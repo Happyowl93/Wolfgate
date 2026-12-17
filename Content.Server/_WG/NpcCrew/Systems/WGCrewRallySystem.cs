@@ -15,7 +15,7 @@ namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>
 /// Turns a whole crew on whoever downs one of them or tampers with their ship, however far off the rest are: the crew's
-/// alarm (<see cref="WGCrewSystem.AnswerAttack"/>) with the helm and the guns included.
+/// alarm (<see cref="WGCrewSystem.AnswerAttack"/>) with the shuttle console and the guns included.
 /// </summary>
 public sealed partial class WGCrewRallySystem : EntitySystem
 {
@@ -41,7 +41,7 @@ public sealed partial class WGCrewRallySystem : EntitySystem
         SubscribeLocalEvent<RoundRestartCleanupEvent>(_ => _tampered.Clear());
     }
 
-    /// <summary>A crewman downed: his crew turns on whoever did it, or on whoever last hurt him (numob's threat).</summary>
+    /// <summary>A crewman downed: its crew turns on whoever did it, or on whoever last hurt it (numob's threat).</summary>
     private void OnCrewDown(ref WGCrewMemberDownEvent args)
     {
         if (!TryComp<WGCrewComponent>(args.Mob, out var crew) || HasComp<ActorComponent>(args.Mob)
@@ -70,7 +70,7 @@ public sealed partial class WGCrewRallySystem : EntitySystem
     }
 
     /// <summary>
-    /// A stranger aboard an NPC ship damaging, cutting into or unbolting part of it: its crew turns on him. Not his
+    /// A stranger aboard an NPC ship damaging, cutting into or unbolting part of it: its crew turns on it. Not its
     /// own crew or company, and not someone the ship lets off.
     /// </summary>
     public void Tampered(EntityUid target, EntityUid culprit)
@@ -88,7 +88,7 @@ public sealed partial class WGCrewRallySystem : EntitySystem
         if (WGCompanyFamily.Same(CompOrNull<CompanyComponent>(grid)?.CompanyName.Id, CompOrNull<CompanyComponent>(culprit)?.CompanyName.Id))
             return;
 
-        // Every crew aboard is asked: one that counts him its own or lets him off speaks for the ship.
+        // Every crew aboard is asked: one that counts it its own or lets it off speaks for the ship.
         _groups.Clear();
         var query = EntityQueryEnumerator<WGCrewComponent>();
         while (query.MoveNext(out var uid, out var crew))

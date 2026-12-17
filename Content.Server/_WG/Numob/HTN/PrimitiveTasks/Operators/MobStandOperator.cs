@@ -8,17 +8,17 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 [NumobRequires(typeof(MobPullBackComponent))]
 public sealed partial class MobStandOperator : MobOperator
 {
-    [Dependency] private IEntityManager _entManager = default!;
+    private MobPullBackSystem _pullBack = default!;
+
+    public override void Initialize(IEntitySystemManager sysManager)
+    {
+        base.Initialize(sysManager);
+        _pullBack = sysManager.GetEntitySystem<MobPullBackSystem>();
+    }
 
     public override void Startup(NPCBlackboard blackboard)
     {
         base.Startup(blackboard);
-        _entManager.System<MobPullBackSystem>()
-            .Stand(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), MobPullBackReason.NoRoute);
-    }
-
-    public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
-    {
-        return HTNOperatorStatus.Finished;
+        _pullBack.Stand(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), MobPullBackReason.NoRoute);
     }
 }

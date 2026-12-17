@@ -22,7 +22,6 @@ public sealed partial class MobMemorySystem : EntitySystem
 
     private readonly Dictionary<(EntityUid Home, string Faction), MobGroupMemory> _groups = new();
     private readonly List<(EntityUid Home, string Faction)> _gone = new();
-    private readonly List<EntityUid> _forgotten = new();
 
     public override void Initialize()
     {
@@ -177,7 +176,8 @@ public sealed partial class MobMemorySystem : EntitySystem
             return;
 
         group.Phase = phase;
-        group.Until = now + (hunted ? memory.HuntedTime : memory.WaryTime);
+        // The hunt is timed from the last fight: a search that ends or a body found later does not draw it out.
+        group.Until = hunted ? group.FoughtAt + memory.HuntedTime : now + memory.WaryTime;
         group.WaryTime = memory.WaryTime;
         memory.NextCheck = TimeSpan.Zero;
     }
@@ -253,16 +253,10 @@ public sealed partial class MobMemorySystem : EntitySystem
 
     private void Forget(MobGroupMemory group, TimeSpan now, TimeSpan memory)
     {
-        _forgotten.Clear();
         foreach (var (hostile, seen) in group.Hostiles)
         {
             if (!Exists(hostile) || now - seen > memory)
-                _forgotten.Add(hostile);
-        }
-
-        foreach (var hostile in _forgotten)
-        {
-            group.Hostiles.Remove(hostile);
+                group.Hostiles.Remove(hostile);
         }
     }
 

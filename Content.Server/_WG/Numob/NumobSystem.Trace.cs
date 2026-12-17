@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using Content.Server._WG.Numob.HTN;
+using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Shared._WG.CCVar;
@@ -42,6 +44,24 @@ public sealed partial class NumobSystem
 
     /// <summary>Whether trace lines are being written.</summary>
     public bool Tracing => _trace;
+
+    /// <summary>Writes a trace line of the given kind for a mob, when tracing is on.</summary>
+    public void TraceNote(EntityUid uid, string kind, string text)
+    {
+        if (_trace && TryComp<NumobComponent>(uid, out var ai))
+            Trace((uid, ai), kind, text);
+    }
+
+    /// <summary>Writes a trace line about any entity, such as a player's footstep, when tracing is on.</summary>
+    public void TraceEntity(EntityUid uid, string kind, string text)
+    {
+        if (!_trace)
+            return;
+
+        var time = _timing.CurTime.TotalSeconds.ToString("F1", CultureInfo.InvariantCulture);
+        var proto = MetaData(uid).EntityPrototype?.ID ?? TraceNone;
+        _traceLog.Info($"{time} {GetNetEntity(uid).Id} {proto} {TraceNone} {kind} {text}");
+    }
 
     /// <summary>Writes the damage a mob took by type, who dealt it, and whether that was an ally.</summary>
     public void TraceHurt(EntityUid uid, EntityUid? origin, DamageSpecifier damage, bool ally)
@@ -106,6 +126,18 @@ public sealed partial class NumobSystem
         _traceGone.Clear();
     }
 
+    /// <summary>Traces a plan as the planner accepts it, so one that ends before the next look still shows.</summary>
+    public void TracePlanAccepted(EntityUid uid)
+    {
+        if (!_trace || !TryComp<NumobComponent>(uid, out var ai))
+            return;
+
+        if (!_traceSeen.TryGetValue(uid, out var seen))
+            _traceSeen[uid] = seen = new TraceSeen();
+
+        PollPlan((uid, ai), seen);
+    }
+
     private void PollTrace(Entity<NumobComponent> mob, TimeSpan now)
     {
         if (!_traceSeen.TryGetValue(mob, out var seen))
@@ -119,12 +151,15 @@ public sealed partial class NumobSystem
 
     /// <summary>
     /// Compares the mob's plan and the step it is on with the last look. A line names the root branch, the steps
-    /// passed since the last look and, when a plan goes away, the step it was on.
+    /// passed since the last look and, when a plan goes away, how it ended and the step it was on.
     /// </summary>
     private void PollPlan(Entity<NumobComponent> mob, TraceSeen seen)
     {
         TryComp<HTNComponent>(mob, out var htn);
         var plan = htn?.Plan;
+        // A failed melee step takes its component with it, so its status is kept from the looks before.
+        if (TryComp<NPCMeleeCombatComponent>(mob, out var melee))
+            seen.Melee = melee.Status;
 
         if (plan == seen.Plan)
         {
@@ -141,11 +176,15 @@ public sealed partial class NumobSystem
         {
             // The plan may have moved on between the last look and its end.
             var at = Math.Clamp(Math.Max(seen.Index, old.Index), 0, old.Tasks.Count - 1);
-            var how = plan != null ? "replaced" : at == old.Tasks.Count - 1 ? "ended" : "stopped early";
-            Trace(mob, "plan", $"{seen.Label} {how} at step {at + 1}/{old.Tasks.Count} {Step(old.Tasks[at])}");
+            var failed = htn != null && htn.Blackboard.TryGetValue<HTNPlan>(NumobBlackboard.FailedPlan, out var lost, EntityManager)
+                         && lost == old;
+            var how = failed ? "failed" : plan != null ? "replaced" : at == old.Tasks.Count - 1 ? "ended" : "stopped early";
+            var meleeNote = failed && seen.Melee is { } status ? $" melee {status}" : string.Empty;
+            Trace(mob, "plan", $"{seen.Label} {how} at step {at + 1}/{old.Tasks.Count} {Step(old.Tasks[at])}{meleeNote}");
         }
 
         seen.Plan = plan;
+        seen.Melee = null;
         if (plan == null || htn == null)
         {
             seen.Index = -1;
@@ -173,9 +212,7 @@ public sealed partial class NumobSystem
 
         var first = tasks[0] switch
         {
-            HTNCompoundTask compound => compound.Task
-                .Replace("WGNumob", string.Empty)
-                .Replace("Compound", string.Empty),
+            HTNCompoundTask compound => ShortTask(compound.Task),
             HTNPrimitiveTask primitive => Step(primitive),
             _ => TraceNone,
         };
@@ -199,7 +236,19 @@ public sealed partial class NumobSystem
 
     private static string Step(HTNPrimitiveTask task)
     {
-        return task.Operator.GetType().Name.Replace("Operator", string.Empty);
+        return ShortOperator(task.Operator);
+    }
+
+    /// <summary>A compound task's ID without the numob prefix and the Compound word, for traces and the debug panel.</summary>
+    public static string ShortTask(string compound)
+    {
+        return compound.Replace("WGNumob", string.Empty).Replace("Compound", string.Empty);
+    }
+
+    /// <summary>An operator's type name without the Operator word, for traces and the debug panel.</summary>
+    public static string ShortOperator(HTNOperator op)
+    {
+        return op.GetType().Name.Replace("Operator", string.Empty);
     }
 
     /// <summary>Compares the mob's target, whether it sees it, and its alert with the last look.</summary>
@@ -285,6 +334,9 @@ public sealed partial class NumobSystem
         public bool Visible;
         public MobAlertKind? Alert;
         public TraceState State;
+
+        /// <summary>The NPC melee status last seen during the plan, shown when the plan fails.</summary>
+        public CombatStatus? Melee;
     }
 
     /// <summary>The states a state line lists.</summary>

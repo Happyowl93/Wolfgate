@@ -20,8 +20,16 @@ public sealed partial class NumobSystem
         typeof(MobHeavyAttackComponent), typeof(MobMoraleComponent),
     };
 
+    /// <summary>The registered names of <see cref="ScaledComponents"/>, in the same order.</summary>
+    private readonly string[] _scaledNames = new string[ScaledComponents.Length];
+
     private void InitializeDifficulty()
     {
+        for (var i = 0; i < ScaledComponents.Length; i++)
+        {
+            _scaledNames[i] = _factory.GetComponentName(ScaledComponents[i]);
+        }
+
         SubscribeLocalEvent<NumobComponent, DamageModifyEvent>(OnDamageModify);
     }
 
@@ -40,9 +48,8 @@ public sealed partial class NumobSystem
         if (prototype == null)
             return;
 
-        foreach (var type in ScaledComponents)
+        foreach (var name in _scaledNames)
         {
-            var name = _factory.GetComponentName(type);
             if (!plan.Add.ContainsKey(name)
                 && !plan.Replace.ContainsKey(name)
                 && prototype.Components.TryGetValue(name, out var entry))

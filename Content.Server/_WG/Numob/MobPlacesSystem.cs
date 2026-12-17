@@ -22,6 +22,9 @@ public sealed class MobPlacesSystem : EntitySystem
 
     private readonly Dictionary<(EntityUid Grid, string Kind), PlaceList> _places = new();
     private readonly HashSet<EntityUid> _found = new();
+
+    /// <summary>The places the running list read took from the whitelist lookup.</summary>
+    private readonly HashSet<EntityUid> _added = new();
     private readonly List<(EntityUid Grid, string Kind)> _stale = new();
 
     public override void Initialize()
@@ -64,14 +67,13 @@ public sealed class MobPlacesSystem : EntitySystem
         if (!_proto.TryIndex(kind, out var prototype))
             return false;
 
-        var xform = Transform(mob);
-        var grid = xform.GridUid ?? CompOrNull<MobLeashComponent>(mob)?.HomeGrid;
-        if (grid is not { } gridUid || !TryComp<MapGridComponent>(gridUid, out var gridComp))
+        if (!TryPlaceGrid(mob, out var grid))
             return false;
 
-        var origin = _transform.GetMapCoordinates(mob, xform);
+        var gridUid = grid.Owner;
+        var origin = _transform.GetMapCoordinates(mob);
         var best = range > 0f ? range * range : float.MaxValue;
-        foreach (var candidate in Places((gridUid, gridComp), prototype))
+        foreach (var candidate in Places(grid, prototype))
         {
             if (TerminatingOrDeleted(candidate) || Transform(candidate).GridUid != gridUid || !_errands.Free(mob, candidate)
                 || filter != null && !_whitelist.IsValid(filter, candidate))
@@ -95,12 +97,22 @@ public sealed class MobPlacesSystem : EntitySystem
     /// <summary>Every place of the kind on the mob's grid, or else its leash's home grid, from the cached list.</summary>
     public IReadOnlyList<EntityUid> PlacesFor(EntityUid mob, ProtoId<MobPlaceKindPrototype> kind)
     {
-        var grid = Transform(mob).GridUid ?? CompOrNull<MobLeashComponent>(mob)?.HomeGrid;
-        if (grid is not { } gridUid || !TryComp<MapGridComponent>(gridUid, out var gridComp)
-            || !_proto.TryIndex(kind, out var prototype))
+        if (!TryPlaceGrid(mob, out var grid) || !_proto.TryIndex(kind, out var prototype))
             return Array.Empty<EntityUid>();
 
-        return Places((gridUid, gridComp), prototype);
+        return Places(grid, prototype);
+    }
+
+    /// <summary>The grid the mob's places are on: the one it stands on, else its leash's home grid.</summary>
+    private bool TryPlaceGrid(EntityUid mob, out Entity<MapGridComponent> grid)
+    {
+        grid = default;
+        if ((Transform(mob).GridUid ?? CompOrNull<MobLeashComponent>(mob)?.HomeGrid) is not { } gridUid
+            || !TryComp<MapGridComponent>(gridUid, out var gridComp))
+            return false;
+
+        grid = (gridUid, gridComp);
+        return true;
     }
 
     /// <summary>Every place of the kind on the grid, from the cached list.</summary>
@@ -114,6 +126,7 @@ public sealed class MobPlacesSystem : EntitySystem
         list ??= new PlaceList();
         list.Until = now + kind.Refresh;
         list.Entities.Clear();
+        _added.Clear();
 
         if (kind.Whitelist != null)
         {
@@ -123,14 +136,17 @@ public sealed class MobPlacesSystem : EntitySystem
             foreach (var uid in _found)
             {
                 if (_whitelist.IsValid(kind.Whitelist, uid) && !_whitelist.IsWhitelistPass(kind.Blacklist, uid))
+                {
                     list.Entities.Add(uid);
+                    _added.Add(uid);
+                }
             }
         }
 
         var marked = EntityQueryEnumerator<MobPlaceComponent, TransformComponent>();
         while (marked.MoveNext(out var uid, out var mark, out var xform))
         {
-            if (xform.GridUid == grid.Owner && mark.Kinds.Contains(kind.ID) && !list.Entities.Contains(uid)
+            if (xform.GridUid == grid.Owner && mark.Kinds.Contains(kind.ID) && !_added.Contains(uid)
                 && !_whitelist.IsWhitelistPass(kind.Blacklist, uid))
                 list.Entities.Add(uid);
         }

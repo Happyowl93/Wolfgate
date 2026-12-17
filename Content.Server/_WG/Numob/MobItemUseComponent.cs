@@ -1,3 +1,4 @@
+using Content.Shared.FixedPoint;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.Numob;
@@ -65,6 +66,14 @@ public sealed partial class MobItemUseComponent : Component
     [DataField]
     public TimeSpan SeekRejectTime = TimeSpan.FromSeconds(120);
 
+    /// <summary>How long a failed or empty search for treatment for itself marks the mob as unable to help itself.</summary>
+    [DataField]
+    public TimeSpan SelfCareFailTime = TimeSpan.FromSeconds(30);
+
+    /// <summary>Until when the mob's own treatment counts as failing (<see cref="SelfCareFailTime"/>).</summary>
+    [ViewVariables]
+    public TimeSpan SelfCareFailedUntil;
+
     /// <summary>The item the mob last set off for, and how many times in a row.</summary>
     [ViewVariables]
     public EntityUid? Seeking;
@@ -94,6 +103,13 @@ public sealed partial class MobItemUseComponent : Component
     /// <summary>When the mob may next treat its own wounds out of a fight.</summary>
     [ViewVariables]
     public TimeSpan NextCalmTreat;
+
+    /// <summary>
+    /// The total damage the last conjured treatment left unchanged. No conjured treatment is planned again until the
+    /// damage changes.
+    /// </summary>
+    [ViewVariables]
+    public FixedPoint2? FutileDamage;
 }
 
 /// <summary>Where an item search looks, checked in this order.</summary>
@@ -111,6 +127,15 @@ public enum MobItemSources : byte
     /// <summary>The nearest loose item in sight, within the mob's search range. Needs <see cref="MobItemUseComponent"/>.</summary>
     Ground = 1 << 2,
 
+    /// <summary>With <see cref="Ground"/>, also inside loose bags and boxes lying about, such as a toolbox on a table.</summary>
+    Storage = 1 << 3,
+
+    /// <summary>With <see cref="Ground"/>, also the kit of a downed or dead ally.</summary>
+    Fallen = 1 << 4,
+
     Carried = Held | Worn,
     All = Held | Worn | Ground,
+
+    /// <summary>Everywhere a player would look for something that does the job.</summary>
+    Anywhere = All | Storage | Fallen,
 }

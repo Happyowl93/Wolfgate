@@ -173,7 +173,7 @@ public sealed partial class MobBarkSystem : EntitySystem
                 continue;
 
             var first = bark.NextIdle == TimeSpan.Zero;
-            bark.NextIdle = now + _random.Next(bark.IdleMin, bark.IdleMax > bark.IdleMin ? bark.IdleMax : bark.IdleMin);
+            bark.NextIdle = now + _ai.Pace(uid, _random.Next(bark.IdleMin, bark.IdleMax > bark.IdleMin ? bark.IdleMax : bark.IdleMin));
             if (!first)
                 TryBark(uid, MobBarkKind.Idle, variant: Activity(uid));
         }

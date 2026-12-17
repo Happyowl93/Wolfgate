@@ -18,11 +18,11 @@ public sealed partial class MobTargetInReachPrecondition : HTNPrecondition
 
     /// <summary>Blackboard key of the target.</summary>
     [DataField]
-    public string TargetKey = "Target";
+    public string TargetKey = NumobBlackboard.Target;
 
     /// <summary>Blackboard key of the range.</summary>
     [DataField]
-    public string RangeKey = "MeleeRange";
+    public string RangeKey = NumobBlackboard.MeleeRange;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {

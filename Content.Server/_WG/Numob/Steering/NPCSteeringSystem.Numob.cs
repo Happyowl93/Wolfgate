@@ -1,4 +1,6 @@
 using Content.Server._WG.Numob;
+using Content.Server.NPC.Components;
+using Robust.Shared.Map;
 
 namespace Content.Server.NPC.Systems;
 
@@ -12,5 +14,21 @@ public sealed partial class NPCSteeringSystem
     private bool MobSparesObstacle(EntityUid uid, EntityUid obstacle)
     {
         return _numob.Running && _mobWindowCare.SparesObstacle(uid, obstacle);
+    }
+
+    /// <summary>
+    /// Whether a flying mob has to start braking now to stop at its destination: with no grip a stop takes far more
+    /// than the arrival range.
+    /// </summary>
+    private bool MobBrakesEarly(EntityUid uid, NPCSteeringComponent steering, EntityCoordinates from, float speed,
+        float deceleration)
+    {
+        if (!_numob.Running
+            || deceleration <= 0f
+            || !HasComp<MobEvaGearComponent>(uid)
+            || !from.TryDistance(EntityManager, steering.Coordinates, out var distance))
+            return false;
+
+        return speed * speed / (2f * deceleration) >= distance - steering.Range;
     }
 }

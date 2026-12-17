@@ -4,10 +4,12 @@ using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
 using Content.Shared.NPC;
 using Content.Shared.NPC.Components;
+using Content.Shared.NPC.Prototypes;
 using Content.Shared.NPC.Systems;
 using Content.Shared.Weapons.Melee;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
@@ -38,9 +40,9 @@ public sealed partial class MobWarySystem : EntitySystem
 
     /// <summary>How far from a shot warning mobs are looked for. Each one's own notice range still applies.</summary>
     private const float ShotLookup = 30f;
-    private const int SampleGap = 3;
 
     private readonly HashSet<Entity<NpcFactionMemberComponent>> _nearby = new();
+    private readonly HashSet<ProtoId<NpcFactionPrototype>> _fears = new();
     private readonly List<EntityUid> _targets = new();
     private readonly HashSet<Entity<MobWaryComponent>> _allies = new();
     private readonly HashSet<Entity<MobWaryComponent>> _shotHeard = new();
@@ -73,7 +75,7 @@ public sealed partial class MobWarySystem : EntitySystem
                 continue;
 
             var senses = _senses.Sense(uid);
-            wary.NextCheck = now + (senses?.SenseInterval ?? DefaultInterval);
+            wary.NextCheck = now + _ai.Pace(uid, senses?.SenseInterval ?? DefaultInterval);
             Evaluate((uid, wary), senses, now);
         }
     }
@@ -109,9 +111,12 @@ public sealed partial class MobWarySystem : EntitySystem
         if (ent.Comp.Fears.Count > 0)
         {
             _nearby.Clear();
-            _faction.WgGetNearbyMembers(ent, ent.Comp.NoticeRange, _nearby);
+            _fears.Clear();
+            _fears.UnionWith(ent.Comp.Fears);
+            _faction.WgGetNearbyMembers(ent, ent.Comp.NoticeRange, _nearby, _fears);
             foreach (var other in _nearby)
             {
+                // The index cells can be a refile behind: the member's own factions decide.
                 if (other.Owner != ent.Owner && _faction.IsMemberOfAny(other.AsNullable(), ent.Comp.Fears))
                     Watch(other.Owner, args);
             }
@@ -269,7 +274,7 @@ public sealed partial class MobWarySystem : EntitySystem
             scale = MathF.Max(scale, wary.GroupFloor);
         }
 
-        if (wary.DarkScale > 1f && senses != null && !_senses.IsLit(threat, senses.LightRange, now))
+        if (wary.DarkScale > 1f && senses != null && !_senses.IsLit(senses, threat, now))
             scale *= wary.DarkScale;
 
         if (wary.HomeScale > 0f

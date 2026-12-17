@@ -1,3 +1,4 @@
+using Content.Shared.EntityTable;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Interaction;
@@ -17,6 +18,7 @@ using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Whitelist;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
@@ -25,7 +27,9 @@ namespace Content.Server._WG.Numob;
 public sealed partial class MobLootSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private EntityTableSystem _tables = default!;
     [Dependency] private EntityWhitelistSystem _whitelist = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private MobInventorySystem _mobInventory = default!;
@@ -47,6 +51,17 @@ public sealed partial class MobLootSystem : EntitySystem
     private readonly HashSet<Entity<MobStateComponent>> _bodies = new();
     private readonly HashSet<Entity<ItemComponent>> _floor = new();
     private readonly List<EntityUid> _carried = new();
+    private readonly Dictionary<ProtoId<EntityTablePrototype>, HashSet<string>> _tableItems = new();
+
+    // Carried counts by want rank, kept for one mob's scan while its inventory can't change.
+    private readonly Dictionary<int, int> _counts = new();
+    private EntityUid? _counting;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
+    }
 
     public override void Update(float frameTime)
     {
@@ -60,7 +75,7 @@ public sealed partial class MobLootSystem : EntitySystem
             if (now < loot.NextScan)
                 continue;
 
-            loot.NextScan = now + loot.ScanInterval;
+            loot.NextScan = now + _ai.Pace(uid, loot.ScanInterval);
             if (senses.Hostile != null)
             {
                 SetTarget(loot, null, null);
@@ -68,6 +83,8 @@ public sealed partial class MobLootSystem : EntitySystem
             }
 
             Entity<MobLootComponent> ent = (uid, loot);
+            _counting = uid;
+            _counts.Clear();
             if (loot.Body is { } body && CanLoot(ent, body)
                 || loot.Item is { } item && CanTake(ent, item))
                 continue;
@@ -89,6 +106,8 @@ public sealed partial class MobLootSystem : EntitySystem
 
             SetTarget(loot, null, wanted);
         }
+
+        _counting = null;
     }
 
     private static void SetTarget(MobLootComponent loot, EntityUid? body, EntityUid? item)
@@ -138,7 +157,7 @@ public sealed partial class MobLootSystem : EntitySystem
             var rank = Rank(ent, item);
             if (rank > best
                 || rank == best && distance > nearest
-                || !CanTake(ent, item)
+                || !CanTake(ent, item, rank)
                 || !_senses.CanSee(own, position))
                 continue;
 
@@ -192,7 +211,7 @@ public sealed partial class MobLootSystem : EntitySystem
             foreach (var child in container.ContainedEntities)
             {
                 var rank = Rank(ent, child);
-                if (rank < best && (onBody ? Wants(ent, child) : CanTake(ent, child)))
+                if (rank < best && (onBody ? Wants(ent, child, rank) : CanTake(ent, child, rank)))
                 {
                     best = rank;
                     found = child;
@@ -235,13 +254,18 @@ public sealed partial class MobLootSystem : EntitySystem
     /// </summary>
     public bool CanLoot(Entity<MobLootComponent> ent, EntityUid body)
     {
+        return CanLootBody(ent, body) && TryFindOn(ent, body, out _);
+    }
+
+    /// <summary>Whether the body is out of the fight, not an ally and not done with, whatever it holds.</summary>
+    private bool CanLootBody(Entity<MobLootComponent> ent, EntityUid body)
+    {
         return body != ent.Owner
             && Exists(body)
             && !ent.Comp.Done.Contains(body)
             && HasComp<MobStateComponent>(body)
             && !_senses.IsFighting(body)
-            && !_faction.IsEntityFriendly(ent.Owner, body)
-            && TryFindOn(ent, body, out _);
+            && !_faction.IsEntityFriendly(ent.Owner, body);
     }
 
     /// <summary>Whether the mob wants the item, may take it and hasn't given up on it.</summary>
@@ -254,6 +278,16 @@ public sealed partial class MobLootSystem : EntitySystem
             && _items.IsFree(ent, item);
     }
 
+    /// <summary><see cref="CanTake(Entity{MobLootComponent}, EntityUid)"/> with the item's rank already known.</summary>
+    private bool CanTake(Entity<MobLootComponent> ent, EntityUid item, int rank)
+    {
+        return Exists(item)
+            && !ent.Comp.Done.Contains(item)
+            && Wants(ent, item, rank)
+            && !_items.IsCarried(ent, item)
+            && _items.IsFree(ent, item);
+    }
+
     /// <summary>
     /// Picks the next item to take from the body and returns how long the take lasts. An item the body wears or
     /// holds takes as long as a strip of it, and the body's owner is warned as a strip warns them.
@@ -262,7 +296,7 @@ public sealed partial class MobLootSystem : EntitySystem
     {
         ent.Comp.Pending = null;
         ent.Comp.Seeking = null;
-        if (!CanLoot(ent, body) || !TryFindOn(ent, body, out var item))
+        if (!CanLootBody(ent, body) || !TryFindOn(ent, body, out var item))
             return ent.Comp.Interval;
 
         ent.Comp.Pending = item;
@@ -304,7 +338,7 @@ public sealed partial class MobLootSystem : EntitySystem
     public bool TakeOne(Entity<MobLootComponent> ent, EntityUid body)
     {
         if (ent.Comp.Taken < ent.Comp.MaxItems
-            && CanLoot(ent, body)
+            && CanLootBody(ent, body)
             && _interaction.InRangeUnobstructed(ent.Owner, body)
             && TryFindOn(ent, body, out var item))
         {
@@ -317,6 +351,10 @@ public sealed partial class MobLootSystem : EntitySystem
                 ent.Comp.Taken++;
                 return true;
             }
+
+            // An item that won't go in its bags is left on the body, and the mob goes on to the next.
+            ent.Comp.Done.Add(item);
+            return true;
         }
 
         ent.Comp.Done.Add(body);
@@ -431,7 +469,7 @@ public sealed partial class MobLootSystem : EntitySystem
                 foreach (var worn in slot.ContainedEntities)
                 {
                     var rank = Rank(ent, worn);
-                    if (rank < best && Wants(ent, worn))
+                    if (rank < best && Wants(ent, worn, rank))
                     {
                         best = rank;
                         found = worn;
@@ -449,12 +487,75 @@ public sealed partial class MobLootSystem : EntitySystem
     /// <summary>Whether the item is in the mob's wants and the mob doesn't carry enough of its kind yet.</summary>
     private bool Wants(Entity<MobLootComponent> ent, EntityUid item)
     {
-        var rank = Rank(ent, item);
-        if (rank == NoRank)
+        if (ent.Comp.Done.Contains(item))
+            return false;
+
+        return Wants(ent, item, Rank(ent, item));
+    }
+
+    /// <summary><see cref="Wants(Entity{MobLootComponent}, EntityUid)"/> with the item's rank already known.</summary>
+    private bool Wants(Entity<MobLootComponent> ent, EntityUid item, int rank)
+    {
+        if (rank == NoRank || ent.Comp.Done.Contains(item))
             return false;
 
         var want = ent.Comp.Wants[rank];
-        return want.Max == int.MaxValue || CountCarried(ent, want.Whitelist) < want.Max;
+        if (want.Max == int.MaxValue)
+            return true;
+
+        if (_counting != ent.Owner)
+            return CountCarried(ent, want) < want.Max;
+
+        if (!_counts.TryGetValue(rank, out var count))
+        {
+            count = CountCarried(ent, want);
+            _counts[rank] = count;
+        }
+
+        return count < want.Max;
+    }
+
+    /// <summary>Whether the item passes the want's whitelist or is something one of its tables spawns.</summary>
+    private bool Matches(MobWant want, EntityUid item)
+    {
+        if (_whitelist.IsWhitelistPass(want.Whitelist, item))
+            return true;
+
+        if (want.Tables.Count == 0 || MetaData(item).EntityPrototype is not { } proto)
+            return false;
+
+        foreach (var table in want.Tables)
+        {
+            if (TableItems(table).Contains(proto.ID))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Every entity a spawn table can produce, nested tables included, read once per table.</summary>
+    private HashSet<string> TableItems(ProtoId<EntityTablePrototype> id)
+    {
+        if (_tableItems.TryGetValue(id, out var items))
+            return items;
+
+        items = new HashSet<string>();
+        if (_proto.TryIndex(id, out var table))
+        {
+            foreach (var (spawn, _) in _tables.ListSpawns(table))
+            {
+                items.Add(spawn);
+            }
+        }
+
+        _tableItems[id] = items;
+        return items;
+    }
+
+    private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
+    {
+        if (args.WasModified<EntityTablePrototype>())
+            _tableItems.Clear();
     }
 
     /// <summary>The index of the first want the item matches. Lower is wanted more.</summary>
@@ -465,15 +566,15 @@ public sealed partial class MobLootSystem : EntitySystem
 
         for (var i = 0; i < ent.Comp.Wants.Count; i++)
         {
-            if (_whitelist.IsWhitelistPass(ent.Comp.Wants[i].Whitelist, item))
+            if (Matches(ent.Comp.Wants[i], item))
                 return i;
         }
 
         return NoRank;
     }
 
-    /// <summary>How many items the mob holds or wears, bags included, that pass the whitelist.</summary>
-    private int CountCarried(EntityUid uid, EntityWhitelist whitelist)
+    /// <summary>How many items the mob holds or wears, bags included, that match the want.</summary>
+    private int CountCarried(EntityUid uid, MobWant want)
     {
         _carried.Clear();
         foreach (var held in _hands.EnumerateHeld(uid))
@@ -502,7 +603,7 @@ public sealed partial class MobLootSystem : EntitySystem
         var count = 0;
         foreach (var carried in _carried)
         {
-            if (_whitelist.IsWhitelistPass(whitelist, carried))
+            if (Matches(want, carried))
                 count++;
         }
 

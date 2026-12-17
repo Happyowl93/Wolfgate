@@ -170,6 +170,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         // Cancel any active pathfinding jobs as they're irrelevant.
         component.PathfindToken?.Cancel();
         component.PathfindToken = null;
+        _numob.TraceSteeringEnd(uid, component); // WOLFGATE(Numob): trace a walk that ends with no path before it goes
     }
 
     /// <summary>

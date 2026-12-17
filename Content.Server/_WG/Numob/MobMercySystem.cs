@@ -65,7 +65,6 @@ public sealed partial class MobMercySystem : EntitySystem
 
     private readonly HashSet<Entity<MobStateComponent>> _found = new();
     private readonly HashSet<Entity<ItemComponent>> _loose = new();
-    private readonly List<EntityUid> _gone = new();
 
     private EntityQuery<MobMercyComponent> _mercyQuery;
     private EntityQuery<CuffableComponent> _cuffQuery;
@@ -161,16 +160,10 @@ public sealed partial class MobMercySystem : EntitySystem
 
     private void Sweep(Dictionary<EntityUid, HashSet<string>> list)
     {
-        _gone.Clear();
         foreach (var uid in list.Keys)
         {
             if (!Exists(uid))
-                _gone.Add(uid);
-        }
-
-        foreach (var uid in _gone)
-        {
-            list.Remove(uid);
+                list.Remove(uid);
         }
     }
 
@@ -559,14 +552,14 @@ public sealed partial class MobMercySystem : EntitySystem
         {
             comp.NextStash = now + comp.StashInterval;
             comp.Taken.RemoveWhere(item => !_items.IsCarried(uid, item));
-            comp.Armoury = comp.Taken.Count > 0 ? FindArmoury(uid) : null;
+            comp.Armoury = comp.Taken.Count > 0 ? FindArmoury(uid, comp) : null;
         }
 
         return comp.Armoury != null && !InSeekGap(comp, comp.Armoury);
     }
 
     /// <summary>The nearest marked storage on the mob's home grid, or its own grid, that it may use.</summary>
-    private EntityUid? FindArmoury(EntityUid uid)
+    private EntityUid? FindArmoury(EntityUid uid, MobMercyComponent comp)
     {
         var home = TryComp<MobLeashComponent>(uid, out var leash) && leash.HomeGrid != null
             ? leash.HomeGrid
@@ -576,13 +569,12 @@ public sealed partial class MobMercySystem : EntitySystem
 
         var own = _transform.GetMapCoordinates(uid);
         var now = _timing.CurTime;
-        var gaveUp = _mercyQuery.CompOrNull(uid)?.GaveUp;
         var nearest = float.MaxValue;
         EntityUid? found = null;
         foreach (var point in _supply.GetPoints(home.Value))
         {
             if (!HasComp<MobArmouryComponent>(point)
-                || gaveUp != null && gaveUp.TryGetValue(point, out var until) && now < until
+                || comp.GaveUp.TryGetValue(point, out var until) && now < until
                 || !TryComp(point, out TransformComponent? xform)
                 || xform.GridUid != home
                 || !_supply.IsPoint(point, xform)

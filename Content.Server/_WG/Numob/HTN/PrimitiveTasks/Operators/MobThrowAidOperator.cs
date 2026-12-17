@@ -34,7 +34,7 @@ public sealed partial class MobThrowAidOperator : MobOperator
 
     /// <summary>Blackboard key of the item to throw.</summary>
     [DataField]
-    public string Key = "Item";
+    public string Key = NumobBlackboard.Item;
 
     /// <summary>Blackboard key of the ally to throw the item to.</summary>
     [DataField]

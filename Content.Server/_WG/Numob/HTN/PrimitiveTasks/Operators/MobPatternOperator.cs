@@ -10,10 +10,17 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 public sealed partial class MobPatternOperator : MobOperator
 {
     [Dependency] private IEntityManager _entities = default!;
+    private MobPatternSystem _pattern = default!;
+
+    public override void Initialize(IEntitySystemManager sysManager)
+    {
+        base.Initialize(sysManager);
+        _pattern = sysManager.GetEntitySystem<MobPatternSystem>();
+    }
 
     private HTNOperatorStatus Tick(NPCBlackboard blackboard, bool preview) =>
         blackboard.TryGetValue<EntityUid>(NumobBlackboard.Target, out var target, _entities)
-            ? _entities.System<MobPatternSystem>().Tick(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), target, preview)
+            ? _pattern.Tick(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), target, preview)
             : HTNOperatorStatus.Failed;
 
     protected override Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
@@ -23,7 +30,7 @@ public sealed partial class MobPatternOperator : MobOperator
     public override void TaskShutdown(NPCBlackboard blackboard, HTNOperatorStatus status)
     {
         if (status != HTNOperatorStatus.Finished)
-            _entities.System<MobPatternSystem>().Interrupt(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
+            _pattern.Interrupt(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
         base.TaskShutdown(blackboard, status);
     }
 

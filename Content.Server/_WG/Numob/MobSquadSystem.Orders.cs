@@ -242,29 +242,27 @@ public sealed partial class MobSquadSystem
         _nearby.Clear();
         if (TryGetGroup(ent, out var group))
         {
-            foreach (var member in group.Members)
-            {
-                if (member == ent.Owner || !TryOrders(member, out var squad) || !_mobState.IsAlive(member))
-                    continue;
-
-                var at = _transform.GetMapCoordinates(member);
-                if (at.MapId == own.MapId && (at.Position - own.Position).Length() <= ent.Comp.SquadRange)
-                    _nearby.Add((member, squad));
-            }
-
+            AddNearby(group.Members, ent, own, ent.Comp.SquadRange);
             return;
         }
 
         if (!_registry.TryGetKey(ent, out var key))
             return;
 
-        foreach (var member in _registry.Members(key))
+        AddNearby(_registry.Members(key), ent, own, ent.Comp.OrderRange);
+    }
+
+    /// <summary>Adds the living order-takers among the members, other than the mob, within the range.</summary>
+    private void AddNearby(IReadOnlyList<EntityUid> members, EntityUid self, MapCoordinates own, float range)
+    {
+        for (var i = 0; i < members.Count; i++)
         {
-            if (member == ent.Owner || !TryOrders(member, out var squad) || !_mobState.IsAlive(member))
+            var member = members[i];
+            if (member == self || !TryOrders(member, out var squad) || !_mobState.IsAlive(member))
                 continue;
 
             var at = _transform.GetMapCoordinates(member);
-            if (at.MapId == own.MapId && (at.Position - own.Position).Length() <= ent.Comp.OrderRange)
+            if (at.MapId == own.MapId && (at.Position - own.Position).Length() <= range)
                 _nearby.Add((member, squad));
         }
     }

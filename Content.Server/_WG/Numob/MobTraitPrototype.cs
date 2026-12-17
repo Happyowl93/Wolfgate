@@ -25,8 +25,8 @@ public sealed partial class MobTraitPrototype : IPrototype, IInheritingPrototype
     public List<ProtoId<MobTraitPrototype>> Includes = new();
 
     // NumobSystem reads these from the raw prototype YAML, so it can merge fields across traits.
-    /// <summary>The components the trait adds or changes.</summary>
-    [DataField]
+    /// <summary>The components the trait adds or changes, merged over its parents' as an entity's are.</summary>
+    [DataField, AlwaysPushInheritance]
     public ComponentRegistry Components = new();
 
     /// <summary>

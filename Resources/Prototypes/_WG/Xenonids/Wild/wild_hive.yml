@@ -61,6 +61,10 @@
       behaviors:
       - !type:DoActsBehavior
         acts: ["Destruction"]
+  # Mended with plasma like a hive's own core.
+  - type: RepairableXenoStructure
+    plasmaCost: 1000
+    repairLength: 4
   - type: MeleeReceivedMultiplier
     xenoDamage:
       types:
@@ -133,6 +137,10 @@
       behaviors:
       - !type:DoActsBehavior
         acts: ["Destruction"]
+  # Mended with plasma like a hive's own pylon.
+  - type: RepairableXenoStructure
+    plasmaCost: 1000
+    repairLength: 4
   - type: MeleeReceivedMultiplier
     xenoDamage:
       types:

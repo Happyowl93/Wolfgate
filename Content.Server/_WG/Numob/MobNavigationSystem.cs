@@ -3,6 +3,7 @@ using Content.Shared.GameTicking;
 using Content.Server.Shuttles.Components;
 using Content.Server._WG.Performance;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 
 namespace Content.Server._WG.Numob;
 
@@ -15,6 +16,7 @@ public sealed class MobNavigationSystem : EntitySystem
     [Dependency] private WGDockIndexSystem _index = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private MobJobSystem _jobs = default!;
+    [Dependency] private SharedMapSystem _maps = default!;
 
     /// <summary>The destination stays relative to its owner, even while steering walks to a port.</summary>
     internal readonly record struct DockRoute(EntityCoordinates Destination, EntityUid Port, EntityUid Mate, EntityCoordinates Waypoint);
@@ -164,4 +166,184 @@ public sealed class MobNavigationSystem : EntitySystem
         return _transform.ToCoordinates(next, new MapCoordinates(inside, Transform(next).MapID));
     }
 
+    private static readonly Vector2i[] Sides = { new(1, 0), new(-1, 0), new(0, 1), new(0, -1) };
+
+    /// <summary>
+    /// The way in and out of a grid's hull from open space nearest a point: a free docking port (an airlock on the
+    /// hull) and the open tile just outside it. False when the grid has none.
+    /// </summary>
+    public bool TryHullEntry(EntityUid grid, Vector2 nearWorld, out EntityCoordinates door, out EntityCoordinates outside)
+    {
+        door = default;
+        outside = default;
+        if (_index.DocksOn(grid) is not { } docks || !TryComp<MapGridComponent>(grid, out var map))
+            return false;
+
+        var best = float.MaxValue;
+        foreach (var dock in docks)
+        {
+            if (TerminatingOrDeleted(dock) || CompOrNull<DockingComponent>(dock)?.DockedWith != null)
+                continue;
+
+            var xform = Transform(dock);
+            if (xform.GridUid != grid)
+                continue;
+
+            var distance = (_transform.GetWorldPosition(xform) - nearWorld).LengthSquared();
+            if (distance >= best)
+                continue;
+
+            var tile = _maps.TileIndicesFor(grid, map, xform.Coordinates);
+            foreach (var side in Sides)
+            {
+                var beyond = tile + side;
+                if (_maps.TryGetTileRef(grid, map, beyond, out var tileRef) && !tileRef.Tile.IsEmpty)
+                    continue;
+
+                best = distance;
+                door = xform.Coordinates;
+                outside = _maps.GridTileToLocal(grid, map, beyond);
+                break;
+            }
+        }
+
+        return best < float.MaxValue;
+    }
+
+    /// <summary>Coordinates on the map, off any grid, for a direct move to a point in open space beside a hull.</summary>
+    public EntityCoordinates InOpenSpace(EntityCoordinates coordinates)
+    {
+        var world = _transform.ToMapCoordinates(coordinates);
+        return _maps.TryGetMap(world.MapId, out var mapUid) ? new EntityCoordinates(mapUid.Value, world.Position) : coordinates;
+    }
+
+    /// <summary>Empty tiles searched round a hull's bounds for the way round it.</summary>
+    private const int RoundMargin = 3;
+
+    /// <summary>Most tiles searched for a way round a hull: a bigger hull is flown at directly.</summary>
+    private const int RoundMaxCells = 40000;
+
+    /// <summary>Half the width of the lane a flight needs clear of hull tiles.</summary>
+    private const float ClearWidth = 0.3f;
+
+    private static readonly Vector2i[] RoundSteps =
+    {
+        new(1, 0), new(-1, 0), new(0, 1), new(0, -1), new(1, 1), new(1, -1), new(-1, 1), new(-1, -1),
+    };
+
+    private readonly Dictionary<Vector2i, Vector2i> _roundFrom = new();
+    private readonly Queue<Vector2i> _roundQueue = new();
+    private readonly List<Vector2i> _roundPath = new();
+
+    /// <summary>
+    /// Where a mob in open space flies next on its way to a point beside a hull: straight at it when no hull tile is
+    /// in the way, else the farthest point it can see on a way round the hull over empty tiles.
+    /// </summary>
+    public EntityCoordinates OpenSpaceStep(EntityUid mob, EntityUid grid, EntityCoordinates target)
+    {
+        var direct = InOpenSpace(target);
+        if (!TryComp<MapGridComponent>(grid, out var map))
+            return direct;
+
+        var inverse = _transform.GetInvWorldMatrix(grid);
+        var from = Vector2.Transform(_transform.GetWorldPosition(mob), inverse);
+        var to = Vector2.Transform(_transform.ToMapCoordinates(target).Position, inverse);
+        if (Clear(grid, map, from, to))
+            return direct;
+
+        var size = map.TileSize;
+        var bounds = map.LocalAABB;
+        var min = Cell(bounds.BottomLeft, size) - new Vector2i(RoundMargin, RoundMargin);
+        var max = Cell(bounds.TopRight, size) + new Vector2i(RoundMargin, RoundMargin);
+        if ((max.X - min.X + 1) * (max.Y - min.Y + 1) > RoundMaxCells)
+            return direct;
+
+        var start = Cell(Vector2.Clamp(from, new Vector2(min.X, min.Y) * size, new Vector2(max.X, max.Y) * size), size);
+        var goal = Cell(to, size);
+        _roundFrom.Clear();
+        _roundQueue.Clear();
+        _roundFrom[start] = start;
+        _roundQueue.Enqueue(start);
+        var found = false;
+        while (_roundQueue.TryDequeue(out var cell))
+        {
+            if (cell == goal)
+            {
+                found = true;
+                break;
+            }
+
+            foreach (var step in RoundSteps)
+            {
+                var next = cell + step;
+                if (next.X < min.X || next.Y < min.Y || next.X > max.X || next.Y > max.Y || _roundFrom.ContainsKey(next)
+                    || Filled(grid, map, next)
+                    || step.X != 0 && step.Y != 0
+                    && (Filled(grid, map, cell + new Vector2i(step.X, 0)) || Filled(grid, map, cell + new Vector2i(0, step.Y))))
+                    continue;
+
+                _roundFrom[next] = cell;
+                _roundQueue.Enqueue(next);
+            }
+        }
+
+        if (!found)
+            return direct;
+
+        _roundPath.Clear();
+        for (var cell = goal; cell != start; cell = _roundFrom[cell])
+        {
+            _roundPath.Add(cell);
+        }
+
+        _roundPath.Add(start);
+        _roundPath.Reverse();
+        var pick = start;
+        foreach (var cell in _roundPath)
+        {
+            if (!Clear(grid, map, from, Centre(cell, size)))
+                break;
+
+            pick = cell;
+        }
+
+        return InOpenSpace(new EntityCoordinates(grid, Centre(pick, size)));
+    }
+
+    /// <summary>Whether a flight between two points in the grid's own space passes over no hull tile.</summary>
+    private bool Clear(EntityUid grid, MapGridComponent map, Vector2 from, Vector2 to)
+    {
+        var size = map.TileSize;
+        var delta = to - from;
+        var length = delta.Length();
+        if (length < 0.01f)
+            return !Filled(grid, map, Cell(from, size));
+
+        var side = new Vector2(-delta.Y, delta.X) / length * ClearWidth;
+        var steps = (int) MathF.Ceiling(length / (size * 0.25f));
+        for (var i = 0; i <= steps; i++)
+        {
+            var at = from + delta * (i / (float) steps);
+            if (Filled(grid, map, Cell(at, size)) || Filled(grid, map, Cell(at + side, size))
+                || Filled(grid, map, Cell(at - side, size)))
+                return false;
+        }
+
+        return true;
+    }
+
+    private bool Filled(EntityUid grid, MapGridComponent map, Vector2i cell)
+    {
+        return _maps.TryGetTileRef(grid, map, cell, out var tile) && !tile.Tile.IsEmpty;
+    }
+
+    private static Vector2i Cell(Vector2 local, float size)
+    {
+        return new Vector2i((int) MathF.Floor(local.X / size), (int) MathF.Floor(local.Y / size));
+    }
+
+    private static Vector2 Centre(Vector2i cell, float size)
+    {
+        return (new Vector2(cell.X, cell.Y) + new Vector2(0.5f)) * size;
+    }
 }

@@ -507,7 +507,6 @@ public sealed partial class MobInventorySystem
         }
     }
 
-    /// <summary>Puts the item into the first bag that takes it, starting at the given index.</summary>
     /// <summary>Adds the storage worn in the mob's stow slots to the bags.</summary>
     private void AddWornBags(Entity<MobInventoryComponent> ent)
     {
@@ -543,6 +542,7 @@ public sealed partial class MobInventorySystem
         }
     }
 
+    /// <summary>Puts the item into the first bag that takes it, starting at the given index.</summary>
     private bool TryStow(EntityUid item, int first)
     {
         for (var i = 0; i < _bags.Count; i++)

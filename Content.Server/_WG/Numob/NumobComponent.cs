@@ -13,6 +13,17 @@ public sealed partial class NumobComponent : Component
     [DataField]
     public List<ProtoId<MobTraitPrototype>> Traits = new();
 
+    /// <summary>Next check of worn magboots and jetpack, for a mob without EVA gear handling of its own.</summary>
+    [ViewVariables]
+    public TimeSpan NextEvaToggle;
+
+    /// <summary>The last empty planning result traced, and when, so a repeat is written only now and then.</summary>
+    [ViewVariables]
+    public string? EmptyPlanTrace;
+
+    [ViewVariables]
+    public TimeSpan EmptyPlanTraceAt;
+
     /// <summary>The mob's family. Null picks the highest-priority family that matches the mob.</summary>
     [DataField]
     public ProtoId<MobFamilyPrototype>? Family;
@@ -77,6 +88,14 @@ public sealed partial class NumobComponent : Component
     /// <summary>The blackboard's own NavInteract before numob set it, null if it had none.</summary>
     [ViewVariables]
     public bool? OriginalNavInteract;
+
+    /// <summary>Whether numob set NavAccess because the mob stands on its own grid, whose doors it opens.</summary>
+    [ViewVariables]
+    public bool HomeAccessSet;
+
+    /// <summary>Until when an ally is treating the mob, so it holds still instead of starting a calm walk.</summary>
+    [ViewVariables]
+    public TimeSpan TreatedUntil;
 
     /// <summary>Set when a mob without senses should replan at once (<c>MobSensesSystem.Rethink</c>); a mob with senses keeps its own.</summary>
     [ViewVariables]

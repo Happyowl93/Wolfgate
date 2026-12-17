@@ -217,7 +217,7 @@ public sealed partial class MobSpotSystem : EntitySystem
     }
 
     /// <summary>The spots of one kind on the grid. An entry can be deleted or moved since.</summary>
-    public List<EntityUid> GetSpots(EntityUid grid, MobSpotUse use)
+    private List<EntityUid> GetSpots(EntityUid grid, MobSpotUse use)
     {
         if (use.Key == null)
         {

@@ -5,7 +5,7 @@ using Robust.Shared.Player;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Raised on a squad member before it follows its squad's rally; cancelled, it stays out, as a crewman at the helm does.</summary>
+/// <summary>Raised on a squad member before it follows its squad's rally; cancelled, it stays out, as a crewman at the shuttle console does.</summary>
 [ByRefEvent]
 public record struct MobSquadRallyJoinEvent(bool Cancelled = false);
 
@@ -92,11 +92,6 @@ public sealed partial class MobSquadSystem
     }
 
     /// <summary>Counts a member who went down towards the squad's next rally.</summary>
-    private void NoteFallen(MobSquadGroup group, EntityUid member, TimeSpan now)
-    {
-        NoteFallen(group.Key, member, now);
-    }
-
     private void NoteFallen(MobGroupKey key, EntityUid member, TimeSpan now)
     {
         if (!HasComp<ActorComponent>(member))
@@ -122,7 +117,7 @@ public sealed partial class MobSquadSystem
         {
             mode |= Comp<MobSquadComponent>(member).RetreatMode == MobSquadRetreatMode.Rally;
             if (!_senses.IsFighting(member))
-                NoteFallen(group, member, now);
+                NoteFallen(group.Key, member, now);
         }
 
         if (!mode)
@@ -329,6 +324,13 @@ public sealed partial class MobSquadSystem
 
             Stir(follower);
         }
+    }
+
+    /// <summary>Takes back a follower's own rally place it could not walk to, so it holds near the rally point.</summary>
+    public void DropRallyPlace(EntityUid uid)
+    {
+        if (TryGetGroup(uid, out var group))
+            group.Places.Remove(uid);
     }
 
     private void ReleaseFollower(MobSquadGroup group, EntityUid follower)

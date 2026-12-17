@@ -10,7 +10,7 @@ public sealed partial class MobEvaGearPrecondition : HTNPrecondition, INumobRequ
 {
     private MobEvaGearSystem _eva = default!;
 
-    /// <summary>Asks whether gear he took from storage should go back.</summary>
+    /// <summary>Asks whether gear it took from storage should go back.</summary>
     [DataField]
     public bool Return;
 
@@ -44,7 +44,7 @@ public sealed partial class MobEvaGearPrecondition : HTNPrecondition, INumobRequ
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (Adrift)
-            return _entManager.GetComponent<TransformComponent>(owner).GridUid == null;
+            return _entManager.System<NumobSystem>().IsAdrift(owner);
 
         if (Away)
             return _eva.WantsGearAway(owner);

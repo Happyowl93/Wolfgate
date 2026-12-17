@@ -193,8 +193,8 @@ public sealed partial class WGCrewFriendlyFireSystem : EntitySystem
     }
 
     /// <summary>
-    /// Whether a crewman counts another as his ally, by the rule his own weapons are held to: his crew, and anyone
-    /// authorized aboard or of a friendly faction, unless they attacked him or his crew.
+    /// Whether a crewman counts another as its ally, by the rule its own weapons are held to: its crew, and anyone
+    /// authorized aboard or of a friendly faction, unless they attacked it or its crew.
     /// </summary>
     public bool IsCrewAlly(EntityUid crewman, EntityUid other)
     {

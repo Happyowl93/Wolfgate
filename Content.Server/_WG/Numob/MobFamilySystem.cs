@@ -236,8 +236,12 @@ public sealed partial class MobFamilySystem : EntitySystem
         if (_refactioned.Count > 0)
             ReresolveRefactioned();
 
-        if (_pending.Count == 0)
+        // The master switch off converts nothing, families that always convert included.
+        if (_pending.Count == 0 || !_enabled)
+        {
+            _pending.Clear();
             return;
+        }
 
         foreach (var uid in _pending)
         {

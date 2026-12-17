@@ -166,7 +166,7 @@ public sealed partial class MobHeavyAttackSystem : EntitySystem
 
                 if (heavy.WantTarget is { } wanted
                     && (now > heavy.WantUntil || !Exists(wanted)
-                        || Ready(uid, wanted) && TryStart((uid, heavy), wanted)))
+                        || TryStart((uid, heavy), wanted)))
                     heavy.WantTarget = null;
 
                 continue;

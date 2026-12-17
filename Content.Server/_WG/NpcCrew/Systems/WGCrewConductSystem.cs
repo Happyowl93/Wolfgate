@@ -14,9 +14,9 @@ namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>
 /// How an NPC crew takes a visitor's conduct aboard its ship. A player seen with a gun in hand is told to put it away
-/// and has <see cref="BrandishTime"/> to do it before the crew turn on him; a player seen by one of its fighters picking
+/// and has <see cref="BrandishTime"/> to do it before the crew turn on it; a player seen by one of its fighters picking
 /// up something of the ship's is a thief and is fought at once. Crews already hostile to strangers are left to that,
-/// and anyone the ship's command forgives or welcomes where he stands may carry a gun aboard. Who sees whom comes from
+/// and anyone the ship's command forgives or welcomes where it stands may carry a gun aboard. Who sees whom comes from
 /// the crew's security scan (<see cref="WGCrewSecuritySystem"/>), one pass over guards and visitors for both.
 /// </summary>
 public sealed partial class WGCrewConductSystem : EntitySystem
@@ -30,7 +30,7 @@ public sealed partial class WGCrewConductSystem : EntitySystem
     [Dependency] private WGCrewSecuritySystem _security = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
 
-    /// <summary>How long a player told to put his gun away has to do it.</summary>
+    /// <summary>How long a player told to put its gun away has to do it.</summary>
     public static readonly TimeSpan BrandishTime = TimeSpan.FromSeconds(10);
 
     /// <summary>How often hauling is checked.</summary>
@@ -79,7 +79,7 @@ public sealed partial class WGCrewConductSystem : EntitySystem
         }
     }
 
-    /// <summary>Whether a player has been told to put his gun away aboard a crew's ship.</summary>
+    /// <summary>Whether a player has been told to put its gun away aboard a crew's ship.</summary>
     public bool IsWarned(EntityUid grid, string group, EntityUid player) => _warned.ContainsKey((grid, group, player));
 
     public override void Update(float frameTime)
@@ -102,8 +102,8 @@ public sealed partial class WGCrewConductSystem : EntitySystem
     }
 
     /// <summary>
-    /// Whether a guard minds this visitor's conduct: a player holding a gun, not his own crew, that his crew minds
-    /// (<see cref="Minds"/>) and his ship's command doesn't let carry one.
+    /// Whether a guard minds this visitor's conduct: a player holding a gun, not its own crew, that its crew minds
+    /// (<see cref="Minds"/>) and its ship's command doesn't let carry one.
     /// </summary>
     public bool Watches(EntityUid guard, WGCrewComponent member, WGCrewSecurityComponent rules, EntityUid grid, EntityUid visitor)
     {
@@ -117,7 +117,7 @@ public sealed partial class WGCrewConductSystem : EntitySystem
                && !Commanded(guard, visitor);
     }
 
-    /// <summary>Notes an armed visitor a guard watches, and whether he sees him.</summary>
+    /// <summary>Notes an armed visitor a guard watches, and whether it sees it.</summary>
     public void Note(EntityUid guard, EntityUid grid, string group, EntityUid visitor, bool seen)
     {
         var key = (grid, group, visitor);
@@ -144,7 +144,7 @@ public sealed partial class WGCrewConductSystem : EntitySystem
             var warning = _warned[key];
             if (warning.Turned)
             {
-                // A player they turned on stays their enemy until he leaves the ship.
+                // A player they turned on stays their enemy until it leaves the ship.
                 if (TerminatingOrDeleted(key.Player) || Transform(key.Player).GridUid != key.Grid)
                     _warned.Remove(key);
                 continue;
@@ -166,11 +166,11 @@ public sealed partial class WGCrewConductSystem : EntitySystem
             _warned[key] = (warning.Deadline, true);
             Say(speaker, "wg-crew-conduct-brandish-hostile");
             _crew.AnswerAttack(key.Grid, key.Group, key.Player);
-            Log.Info($"{ToPrettyString(key.Player)} kept a gun out aboard {ToPrettyString(key.Grid)}; crew {key.Group} turned hostile.");
+            Log.Debug($"{ToPrettyString(key.Player)} kept a gun out aboard {ToPrettyString(key.Grid)}; crew {key.Group} turned hostile.");
         }
     }
 
-    /// <summary>A stranger seen by one of the crew's fighters picking up the ship's property is fought at once, unless the ship forgives him.</summary>
+    /// <summary>A stranger seen by one of the crew's fighters picking up the ship's property is fought at once, unless the ship forgives it.</summary>
     private void OnPickedUp(Entity<WGCrewPropertyComponent> ent, ref GotEquippedHandEvent args)
     {
         var thief = args.User;
@@ -188,14 +188,14 @@ public sealed partial class WGCrewConductSystem : EntitySystem
 
             Say(uid, "wg-crew-conduct-theft");
             _crew.AnswerAttack(grid, member.Group, thief);
-            Log.Info($"{ToPrettyString(thief)} was seen taking {ToPrettyString(ent)} aboard {ToPrettyString(grid)}; crew {member.Group} turned hostile.");
+            Log.Debug($"{ToPrettyString(thief)} was seen taking {ToPrettyString(ent)} aboard {ToPrettyString(grid)}; crew {member.Group} turned hostile.");
             return;
         }
     }
 
     /// <summary>
     /// Whether the crew mind a player's gun: not when they already fight every stranger or are in a fight of their own,
-    /// unless they have already told him.
+    /// unless they have already told it.
     /// </summary>
     private bool Minds(EntityUid grid, string group, WGCrewSecurityComponent rules, EntityUid player)
     {
@@ -204,7 +204,7 @@ public sealed partial class WGCrewConductSystem : EntitySystem
     }
 
     /// <summary>
-    /// Whether the ship's command lets a player carry a gun past this crewman: one it forgives, or welcomes where he
+    /// Whether the ship's command lets a player carry a gun past this crewman: one it forgives, or welcomes where it
     /// stands. Only a commanding system answers, so a ship without one keeps the rule for everyone.
     /// </summary>
     private bool Commanded(EntityUid crew, EntityUid player)

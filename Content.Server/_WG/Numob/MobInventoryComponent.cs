@@ -106,6 +106,8 @@ public sealed partial class MobInventoryComponent : Component
     /// <summary>The slot <see cref="Drawn"/> came from, or null for a weapon drawn where it was held.</summary>
     [ViewVariables]
     public string? HolsterSlot;
+
+    /// <summary>
     /// Share of the most ammo the mob has had at or below which it is low and stops spending rounds freely.
     /// </summary>
     [DataField]

@@ -3,12 +3,12 @@ using Robust.Shared.Map;
 namespace Content.Server._WG.Numob;
 
 /// <summary>Where and when a mob may throw a grenade. Set on the HTN task that throws it.</summary>
-/// <param name="BlastRadius">Nobody the thrower spares may stand within this of where it lands, nor may he.</param>
-/// <param name="HostileRange">The farthest a hostile may be for him to throw at it.</param>
-/// <param name="ThrowRange">The farthest he throws.</param>
+/// <param name="BlastRadius">Nobody the thrower spares may stand within this of where it lands, nor may it.</param>
+/// <param name="HostileRange">The farthest a hostile may be for it to throw at it.</param>
+/// <param name="ThrowRange">The farthest it throws.</param>
 /// <param name="LandNear">The farthest from the hostile it may land.</param>
-/// <param name="MinUnseen">Seconds the hostile must have been out of his sight.</param>
-/// <param name="GroupCooldown">Seconds before anyone of his group (<see cref="MobGroupKey"/>) throws again.</param>
+/// <param name="MinUnseen">Seconds the hostile must have been out of its sight.</param>
+/// <param name="GroupCooldown">Seconds before anyone of its group (<see cref="MobGroupKey"/>) throws again.</param>
 /// <param name="MinFuse">The least fuse, in seconds, left when it lands: the time to react to the shout.</param>
 public readonly record struct MobGrenadeRules(
     float BlastRadius,

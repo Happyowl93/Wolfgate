@@ -20,7 +20,7 @@ public enum MobEvaPiece : byte
 [RegisterComponent]
 public sealed partial class MobEvaGearComponent : Component
 {
-    /// <summary>The pieces he wants, in the order he puts them on.</summary>
+    /// <summary>The pieces it wants, in the order it puts them on.</summary>
     [DataField]
     public List<MobEvaPiece> Pieces = new()
     {
@@ -76,6 +76,13 @@ public sealed partial class MobEvaGearComponent : Component
     };
 
     /// <summary>
+    /// The pieces that only help a mob that floats, fetched only with no gravity where it stands or at home, or to go
+    /// after a hostile off the grid. Bad air under gravity calls for none of them.
+    /// </summary>
+    [DataField]
+    public HashSet<MobEvaPiece> FloatOnly = new() { MobEvaPiece.Magboots, MobEvaPiece.Jetpack };
+
+    /// <summary>
     /// The pieces the mob wears whenever its home grid has one free, with no danger needed and no suit first, and
     /// never puts back.
     /// </summary>
@@ -121,7 +128,7 @@ public sealed partial class MobEvaGearComponent : Component
     [DataField]
     public float AwayRange;
 
-    /// <summary>Drift speed in open space above which the jetpack is switched on to stop him.</summary>
+    /// <summary>Drift speed in open space above which the jetpack is switched on to stop it.</summary>
     [DataField]
     public float JetDriftSpeed = 0.5f;
 
@@ -156,7 +163,11 @@ public sealed partial class MobEvaGearComponent : Component
     [DataField]
     public float ClaimTime = 30f;
 
-    /// <summary>Seconds between checks of his magboots and jetpack.</summary>
+    /// <summary>Seconds a crewman leaves a piece alone after its walk to it failed.</summary>
+    [DataField]
+    public float FetchFailWait = 60f;
+
+    /// <summary>Seconds between checks of its magboots and jetpack.</summary>
     [DataField]
     public float ToggleInterval = 1f;
 
@@ -168,11 +179,11 @@ public sealed partial class MobEvaGearComponent : Component
     [DataField]
     public float ReturnDelay = 60f;
 
-    /// <summary>Gear he took, with the storage it came from.</summary>
+    /// <summary>Gear it took, with the storage it came from.</summary>
     [ViewVariables]
     public Dictionary<EntityUid, EntityUid> Taken = new();
 
-    /// <summary>What he took off to make room, with the slot it came from.</summary>
+    /// <summary>What it took off to make room, with the slot it came from.</summary>
     [ViewVariables]
     public Dictionary<EntityUid, string> Dropped = new();
 
@@ -182,7 +193,7 @@ public sealed partial class MobEvaGearComponent : Component
     [ViewVariables]
     public TimeSpan NextToggle;
 
-    /// <summary>When he last had a reason to be dressed.</summary>
+    /// <summary>When it last had a reason to be dressed.</summary>
     [ViewVariables]
     public TimeSpan LastWanted;
 }

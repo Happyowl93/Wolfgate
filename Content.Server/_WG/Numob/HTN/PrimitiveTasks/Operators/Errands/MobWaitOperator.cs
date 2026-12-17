@@ -73,7 +73,10 @@ public sealed partial class MobWaitOperator : MobOperator
                 && combat.HasClearShot(owner, target)
                 && combat.HasGun(owner)
                 && !combat.HasEmptyGun(owner))
+            {
+                _entManager.System<MobCoverSystem>().OpenFireWindow(owner);
                 return HTNOperatorStatus.Finished;
+            }
         }
 
         return blackboard.TryGetValue<TimeSpan>(UntilKey, out var until, _entManager) && _timing.CurTime < until

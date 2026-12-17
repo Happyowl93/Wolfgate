@@ -673,6 +673,8 @@ Standalone edits outside `_WG` that serve no module: files with an untagged `WOL
   - was AME, but the Europa flies on a fission reactor
 - [`Resources/Prototypes/_Mono/Traits/physical.yml`](../../Resources/Prototypes/_Mono/Traits/physical.yml): restore the licence header removed by Kill Spdx
 - [`Resources/Prototypes/_Mono/Turf/plating.yml`](../../Resources/Prototypes/_Mono/Turf/plating.yml): restore the licence header removed by Kill Spdx
+- [`Resources/Prototypes/_NF/Body/Prototypes/human.yml`](../../Resources/Prototypes/_NF/Body/Prototypes/human.yml): Shitmed registers limbs only by the spaced slot name
+- [`Resources/Prototypes/_NF/Body/Prototypes/human_synthetic_organs.yml`](../../Resources/Prototypes/_NF/Body/Prototypes/human_synthetic_organs.yml): Shitmed registers limbs only by the spaced slot name
 - [`Resources/Prototypes/_NF/bounty_contract_collections.yml`](../../Resources/Prototypes/_NF/bounty_contract_collections.yml)
   - Caelestinus command, such as the Overseer, posts command bounties
   - and removes them

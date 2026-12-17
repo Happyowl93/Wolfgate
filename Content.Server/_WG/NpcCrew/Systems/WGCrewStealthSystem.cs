@@ -45,7 +45,7 @@ public sealed partial class WGCrewStealthSystem : EntitySystem
         return TryComp<IFFComponent>(grid, out var iff) && (iff.Flags & IFFFlags.Hide) != 0 && !Revealed(grid);
     }
 
-    /// <summary>Visibility below which a mob is stealthed to a viewer with no senses of his own: numob's default.</summary>
+    /// <summary>Visibility below which a mob is stealthed to a viewer with no senses of its own: numob's default.</summary>
     public const float StealthThreshold = 0.5f;
 
     /// <summary>Whether numob counts a mob as stealthed to a crew: its stealth hides it and it is not revealed.</summary>

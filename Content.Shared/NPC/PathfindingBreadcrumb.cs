@@ -128,4 +128,7 @@ public enum PathfindingBreadcrumbFlag : ushort
 
     // WOLFGATE(Numob): an anchored hazard such as lava stands here; it costs more only for paths that ask to avoid it.
     Hazard = 1 << 6,
+
+    // WOLFGATE(Numob): a closed door nobody opens by hand, bump or pry stands here.
+    Sealed = 1 << 7,
 }

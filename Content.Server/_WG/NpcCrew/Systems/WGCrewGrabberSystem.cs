@@ -40,7 +40,7 @@ public enum WGCrewGrabState : byte
     /// <summary>The target is cuffed and nobody has them in tow.</summary>
     Cuffed,
 
-    /// <summary>He has the target in tow.</summary>
+    /// <summary>It has the target in tow.</summary>
     Towing,
 
     /// <summary>The target is in the chair, or a mate has them in tow.</summary>
@@ -165,7 +165,7 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
         grabber.NextTry = TimeSpan.Zero;
     }
 
-    /// <summary>Calls a crewman off: lets go of anyone he drags and puts his baton away.</summary>
+    /// <summary>Calls a crewman off: lets go of anyone it drags and puts its baton away.</summary>
     public void StandDown(EntityUid mob)
     {
         if (!TryComp<WGCrewGrabberComponent>(mob, out var grabber))
@@ -202,7 +202,7 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
         return IsDown(target) || grabber.Swings >= SwingsBeforeCuffing ? WGCrewGrabState.Subdued : WGCrewGrabState.Standing;
     }
 
-    /// <summary>Where he walks for the job: the chair, or else the target, through the docking ports if need be.</summary>
+    /// <summary>Where it walks for the job: the chair, or else the target, through the docking ports if need be.</summary>
     public bool Goal(EntityUid mob, bool chair, out EntityCoordinates coordinates)
     {
         coordinates = default;
@@ -213,7 +213,7 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
         return true;
     }
 
-    /// <summary>Whether he stands close enough to the target, or with <paramref name="chair"/> to the chair, to act.</summary>
+    /// <summary>Whether it stands close enough to the target, or with <paramref name="chair"/> to the chair, to act.</summary>
     public bool InReach(EntityUid mob, bool chair)
     {
         if (!TryComp<WGCrewGrabberComponent>(mob, out var grabber))
@@ -241,7 +241,7 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
         return HasComp<StunnedComponent>(target) || CompOrNull<StaminaComponent>(target)?.Critical == true || _mobs.IsCritical(target);
     }
 
-    /// <summary>Puts his weapon away and takes the cuffed target in tow.</summary>
+    /// <summary>Puts its weapon away and takes the cuffed target in tow.</summary>
     public void Tow(EntityUid mob)
     {
         if (!TryComp<WGCrewGrabberComponent>(mob, out var grabber))
@@ -252,7 +252,7 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
     }
 
     /// <summary>
-    /// At the chair: lets go and straps the prisoner in, then stands down. False while he waits to try again.
+    /// At the chair: lets go and straps the prisoner in, then stands down. False while it waits to try again.
     /// </summary>
     public bool Strap(EntityUid mob)
     {
@@ -266,7 +266,7 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
             _pulling.TryStopPull(grabber.Target, pullable, mob);
 
         // The prisoner trails a pace behind and the chair may be out of their reach: they are sat down on it, or
-        // he'd let go and take them up again for good. Failing that, the next look starts the pull over.
+        // it'd let go and take them up again for good. Failing that, the next look starts the pull over.
         _transform.SetCoordinates(grabber.Target, Transform(grabber.Chair).Coordinates);
         if (_buckle.TryBuckle(grabber.Target, mob, grabber.Chair, popup: false))
             StandDown(mob);
@@ -298,7 +298,7 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
             _cuffable.TryCuffing(mob, grabber.Target, cuffs);
     }
 
-    /// <summary>Cuffs he took out and didn't use go back in a free pocket, leaving his hands free for his other work.</summary>
+    /// <summary>Cuffs it took out and didn't use go back in a free pocket, leaving its hands free for its other work.</summary>
     private void PocketCuffs(EntityUid mob)
     {
         foreach (var held in _hands.EnumerateHeld(mob).ToArray())

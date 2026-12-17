@@ -15,6 +15,7 @@ public sealed partial class MobFindLootOperator : MobOperator
     [Dependency] private IEntityManager _entManager = default!;
     private MobItemUseSystem _items = default!;
     private MobLootSystem _loot = default!;
+    private MobHazardSystem _hazards = default!;
     private NumobSystem _ai = default!;
     private PathfindingSystem _pathfinding = default!;
 
@@ -37,6 +38,7 @@ public sealed partial class MobFindLootOperator : MobOperator
         _ai = sysManager.GetEntitySystem<NumobSystem>();
         _pathfinding = sysManager.GetEntitySystem<PathfindingSystem>();
         _loot = sysManager.GetEntitySystem<MobLootSystem>();
+        _hazards = sysManager.GetEntitySystem<MobHazardSystem>();
     }
 
     public override void Startup(NPCBlackboard blackboard)
@@ -46,6 +48,23 @@ public sealed partial class MobFindLootOperator : MobOperator
         if (blackboard.TryGetValue<EntityUid>(Key, out var target, _entManager)
             && _entManager.TryGetComponent<MobLootComponent>(owner, out var loot))
             _loot.NoteSeek((owner, loot), target);
+    }
+
+    /// <summary>A walk to the loot that failed on the way leaves it alone too, as a path that was never found does.</summary>
+    public override void PlanShutdown(NPCBlackboard blackboard)
+    {
+        base.PlanShutdown(blackboard);
+        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        if (!PlanFailed(blackboard) || !WalkFailed(blackboard, _entManager)
+            || !blackboard.TryGetValue<EntityUid>(Key, out var target, _entManager)
+            || !_entManager.TryGetComponent<MobLootComponent>(owner, out var loot))
+            return;
+
+        loot.Done.Add(target);
+        if (_items.TryGetSupplyPoint(target, out var point))
+            loot.Done.Add(point);
+        loot.Body = null;
+        loot.Item = null;
     }
 
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
@@ -59,6 +78,13 @@ public sealed partial class MobFindLootOperator : MobOperator
             return (false, null);
 
         var spot = _items.TakeSpot(target);
+        // Loot on ground the mob knows hurts, which its walk would stop short of, waits for a later look.
+        if (_hazards.IsHazard(owner, spot))
+        {
+            _loot.NoteSeek((owner, loot), target);
+            return (false, null);
+        }
+
         _ai.Tally(NumobStat.Paths);
         var path = await _pathfinding.GetPath(owner, _entManager.GetComponent<TransformComponent>(owner).Coordinates,
             spot, Range, cancelToken, _pathfinding.GetFlags(blackboard));

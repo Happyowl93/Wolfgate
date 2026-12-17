@@ -2,6 +2,7 @@ using Content.Server.NPC.Systems;
 using Content.Shared.Damage;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Movement.Components;
 using Content.Shared.NPC;
 using Content.Shared.NPC.Systems;
 using Robust.Shared.Map;
@@ -27,9 +28,15 @@ public sealed partial class MobLurkSystem : EntitySystem
     private readonly HashSet<Entity<MobLurkComponent>> _lurkers = new();
     private readonly List<Entity<MobLurkComponent>> _group = new();
 
+    /// <summary>Each group member's squared distance to the way in, read by <see cref="_byDistance"/>.</summary>
+    private readonly Dictionary<EntityUid, float> _distances = new();
+
+    private Comparison<Entity<MobLurkComponent>> _byDistance = default!;
+
     public override void Initialize()
     {
         base.Initialize();
+        _byDistance = (a, b) => _distances[a.Owner].CompareTo(_distances[b.Owner]);
 
         SubscribeLocalEvent<MobLurkComponent, DamageChangedEvent>(OnDamageChanged);
 
@@ -74,7 +81,7 @@ public sealed partial class MobLurkSystem : EntitySystem
     private bool Reassess(Entity<MobLurkComponent> ent, TimeSpan now)
     {
         var senses = _senses.Sense(ent);
-        ent.Comp.NextCheck = now + (senses?.SenseInterval ?? DefaultInterval);
+        ent.Comp.NextCheck = now + _ai.Pace(ent, senses?.SenseInterval ?? DefaultInterval);
         ent.Comp.Lurking = Evaluate(ent, senses, now);
         return ent.Comp.Lurking;
     }
@@ -102,7 +109,7 @@ public sealed partial class MobLurkSystem : EntitySystem
     {
         var lurk = ent.Comp;
         // A mob that cannot move, such as a plant, has nowhere to hide.
-        if (TryComp<Content.Shared.Movement.Components.MovementSpeedModifierComponent>(ent, out var speed)
+        if (TryComp<MovementSpeedModifierComponent>(ent, out var speed)
             && speed.CurrentSprintSpeed <= 0f)
             return false;
 
@@ -250,7 +257,13 @@ public sealed partial class MobLurkSystem : EntitySystem
         }
 
         var blockers = (int) MathF.Floor(_group.Count * lurk.BlockShare);
-        _group.Sort((a, b) => Distance(a, entry).CompareTo(Distance(b, entry)));
+        _distances.Clear();
+        foreach (var member in _group)
+        {
+            _distances[member.Owner] = Distance(member, entry);
+        }
+
+        _group.Sort(_byDistance);
         for (var i = 0; i < _group.Count; i++)
         {
             var member = _group[i];

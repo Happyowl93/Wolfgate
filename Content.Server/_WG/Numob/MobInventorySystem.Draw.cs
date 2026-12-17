@@ -29,6 +29,24 @@ public sealed partial class MobInventorySystem
     }
 
     /// <summary>
+    /// Whether a mob with draw slots has nothing drawn but a weapon it could draw. A gun put away on purpose, to free
+    /// both hands for treatment, is not drawable until it is taken back.
+    /// </summary>
+    public bool CanDraw(EntityUid uid)
+    {
+        return TryComp<MobInventoryComponent>(uid, out var comp) && comp.DrawSlots.Count > 0 && !IsDrawn(uid, comp)
+               && _timing.CurTime >= comp.GunAwayUntil
+               && HasAnyWeapon(uid, comp);
+    }
+
+    /// <summary>Whether the mob holds a weapon, has one in a draw slot or carries one put away.</summary>
+    private bool HasAnyWeapon(EntityUid uid, MobInventoryComponent comp)
+    {
+        return FindHeldWeapon(uid, comp) != null || FindSlotWeapon(uid, comp, out _, out _)
+               || TryGetCarriedWeapon(uid, false, out _);
+    }
+
+    /// <summary>
     /// Puts the best weapon into the active hand: one in a draw slot, unless one already held scores as well. True
     /// when a weapon is in hand afterwards, including one already drawn. A mob with no draw slots only answers
     /// whether it holds a weapon.
@@ -40,7 +58,7 @@ public sealed partial class MobInventorySystem
         if (IsDrawn(uid, comp))
             return true;
         if (comp.DrawSlots.Count == 0)
-            return FindHeldWeapon(uid, comp) != null;
+            return FindHeldWeapon(uid, comp) != null || DrawCarried(uid, comp);
 
         comp.Drawn = null;
         comp.HolsterSlot = null;
@@ -50,35 +68,62 @@ public sealed partial class MobInventorySystem
         if (FindHeldWeapon(uid, comp) is { } held
             && (!found || WeaponScore(comp, held, null) >= WeaponScore(comp, item!.Value, slot)))
         {
-            _hands.TrySelect(uid, held);
-            Wield(uid, held);
-            comp.Drawn = held;
-            RaiseDrawn(uid, held);
+            SetDrawn(uid, comp, held, null);
             return true;
         }
 
         if (!found || item == null || slot == null)
+            return DrawCarried(uid, comp);
+
+        if (!TakeFromSlot(uid, item.Value, slot))
             return false;
 
-        // Straight out of the slot into any free hand when the containers allow it; otherwise unequip first.
-        if (!_hands.TryPickupAnyHand(uid, item.Value, checkActionBlocker: false, animateUser: false, animate: false))
-        {
-            if (!_inventory.TryUnequip(uid, slot, silent: true, force: true))
-                return false;
+        SetDrawn(uid, comp, item.Value, slot);
+        return true;
+    }
 
-            if (!_hands.TryPickupAnyHand(uid, item.Value, checkActionBlocker: false, animateUser: false, animate: false))
-            {
-                _inventory.TryEquip(uid, item.Value, slot, silent: true, force: true);
-                return false;
-            }
-        }
+    /// <summary>
+    /// Takes the item into any free hand: straight out of its slot when the containers allow it, else unequipped
+    /// first and put back if no hand takes it.
+    /// </summary>
+    public bool TakeFromSlot(EntityUid uid, EntityUid item, string? slot)
+    {
+        if (_hands.TryPickupAnyHand(uid, item, checkActionBlocker: false, animateUser: false, animate: false))
+            return true;
 
+        if (slot == null || !_inventory.TryUnequip(uid, slot, silent: true, force: true))
+            return false;
+
+        if (_hands.TryPickupAnyHand(uid, item, checkActionBlocker: false, animateUser: false, animate: false))
+            return true;
+
+        _inventory.TryEquip(uid, item, slot, silent: true, force: true);
+        return false;
+    }
+
+    /// <summary>Makes the held weapon the drawn one, in the active hand and wielded.</summary>
+    private void SetDrawn(EntityUid uid, MobInventoryComponent comp, EntityUid weapon, string? slot)
+    {
         // Combat shoots with the active hand; a two-handed weapon fires with its wielded spread.
-        _hands.TrySelect(uid, item.Value);
-        Wield(uid, item.Value);
-        comp.Drawn = item;
+        _hands.TrySelect(uid, weapon);
+        Wield(uid, weapon);
+        comp.Drawn = weapon;
         comp.HolsterSlot = slot;
-        RaiseDrawn(uid, item.Value);
+        RaiseDrawn(uid, weapon);
+    }
+
+    /// <summary>Draws the weapon the mob put away in its bags (<see cref="TryGetCarriedWeapon"/>), a gun first.</summary>
+    private bool DrawCarried(EntityUid uid, MobInventoryComponent comp)
+    {
+        if (!TryGetCarriedWeapon(uid, false, out var gun))
+            return false;
+
+        FreeHand(uid);
+        Unstow(gun);
+        if (!_hands.TryPickupAnyHand(uid, gun, checkActionBlocker: false, animateUser: false, animate: false))
+            return false;
+
+        SetDrawn(uid, comp, gun, null);
         return true;
     }
 
@@ -88,11 +133,43 @@ public sealed partial class MobInventorySystem
         RaiseLocalEvent(uid, ref ev);
     }
 
+    /// <summary>Whether the mob has a drawn weapon and somewhere on it to put that weapon away.</summary>
+    public bool CanHolster(EntityUid uid)
+    {
+        return TryComp<MobInventoryComponent>(uid, out var comp) && IsDrawn(uid, comp) && comp.Drawn is { } drawn
+               && CanHolster(uid, comp, drawn);
+    }
+
+    private bool CanHolster(EntityUid uid, MobInventoryComponent comp, EntityUid drawn)
+    {
+        if (comp.HolsterSlot is { } slot)
+            return !_inventory.TryGetSlotEntity(uid, slot, out _) && _inventory.CanEquip(uid, drawn, slot, out _);
+
+        foreach (var name in comp.DrawSlots)
+        {
+            if (!_inventory.TryGetSlotEntity(uid, name, out _) && _inventory.CanEquip(uid, drawn, name, out _))
+                return true;
+        }
+
+        return CanStowHeld(uid, drawn);
+    }
+
     /// <summary>Puts the drawn weapon back into the slot it came from. Safe to call at any time.</summary>
     public void TryHolster(EntityUid uid)
     {
-        if (!TryComp<MobInventoryComponent>(uid, out var comp) || comp.Drawn is not { } drawn)
+        if (!TryComp<MobInventoryComponent>(uid, out var comp))
             return;
+
+        if (comp.Drawn is not { } drawn)
+        {
+            // A weapon it was spawned holding was never drawn: into a draw slot it is drawn from again, if one is free.
+            if (FindHeldWeapon(uid, comp) is { } held)
+            {
+                Unwield(uid, held);
+                EquipAnyDrawSlot(uid, comp, held);
+            }
+            return;
+        }
 
         if (TerminatingOrDeleted(drawn) || !_hands.IsHolding(uid, drawn, out _))
         {
@@ -101,14 +178,19 @@ public sealed partial class MobInventorySystem
             return;
         }
 
+        // Nowhere on the mob to put it: it stays drawn, one-handed so the other hand is free, rather than going on the
+        // floor, which would read as lost.
         Unwield(uid, drawn);
+        if (!CanHolster(uid, comp, drawn))
+            return;
+
         if (comp.HolsterSlot is { } slot)
         {
             if (!_inventory.TryEquip(uid, drawn, slot, silent: true, force: true))
                 return;
         }
-        // A weapon picked up has no slot of its own: the first draw slot that takes it, else a bag, else the floor.
-        else if (!EquipAnyDrawSlot(uid, comp, drawn) && !StowHeld(uid, drawn))
+        // A weapon picked up has no slot of its own: the first draw slot that takes it, else a bag or spare slot.
+        else if (!EquipAnyDrawSlot(uid, comp, drawn) && !StowHeld(uid, drawn, mayDrop: false))
             return;
 
         comp.Drawn = null;
@@ -136,7 +218,7 @@ public sealed partial class MobInventorySystem
     public bool HasWeapon(EntityUid uid)
     {
         return TryComp<MobInventoryComponent>(uid, out var comp)
-               && (IsDrawn(uid, comp) || FindHeldWeapon(uid, comp) != null || FindSlotWeapon(uid, comp, out _, out _));
+               && (IsDrawn(uid, comp) || HasAnyWeapon(uid, comp));
     }
 
     /// <summary>Whether the mob has in hand, or would draw, a gun it can fire.</summary>
@@ -150,6 +232,8 @@ public sealed partial class MobInventorySystem
             gun = comp.Drawn;
         else if (FindSlotWeapon(uid, comp, out var best, out _))
             gun = best;
+        else if (TryGetCarriedGun(uid, out var carried))
+            gun = carried;
 
         return gun is { } held && HasComp<GunComponent>(held) && (GetAmmo(held) > 0 || CarriesAmmo(uid, held));
     }
@@ -230,12 +314,20 @@ public sealed partial class MobInventorySystem
     }
 
     /// <summary>
+    /// Tanks and grenades swing hard but are no weapons.
+    /// </summary>
+    private bool NotAWeapon(EntityUid item)
+    {
+        return HasComp<GasTankComponent>(item) || HasComp<OnUseTimerTriggerComponent>(item);
+    }
+
+    /// <summary>
     /// A gun it can fire or feed in the first draw slot over any other gun, over anything that swings. Tanks and
     /// grenades are no weapons.
     /// </summary>
     private int WeaponScore(MobInventoryComponent comp, EntityUid item, string? slot)
     {
-        if (HasComp<GasTankComponent>(item) || HasComp<OnUseTimerTriggerComponent>(item))
+        if (NotAWeapon(item))
             return 0;
         if (HasComp<GunComponent>(item))
         {

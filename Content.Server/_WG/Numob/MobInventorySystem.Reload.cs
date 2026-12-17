@@ -69,9 +69,7 @@ public sealed partial class MobInventorySystem
                 && comp.EarlyReload > 0f
                 && _errands.MayRetry(uid, whitelist))
             {
-                var count = new GetAmmoCountEvent();
-                RaiseLocalEvent(gun, ref count);
-                var fuller = new MobItemQuery(whitelist, MinRounds: (int) (count.Capacity * comp.EarlyReload));
+                var fuller = new MobItemQuery(whitelist, MinRounds: (int) (Capacity(gun) * comp.EarlyReload));
                 if (_items.TryFindItem((uid, use), fuller, out item, remember))
                     return true;
 
@@ -368,17 +366,16 @@ public sealed partial class MobInventorySystem
         if (!TryComp<MobInventoryComponent>(uid, out var comp) || comp.EarlyReload <= 0f || TryGetContainerSlot(gun, out _))
             return false;
 
-        var count = new GetAmmoCountEvent();
-        RaiseLocalEvent(gun, ref count);
+        var capacity = Capacity(gun);
         var ammo = GetAmmo(gun);
         var share = _aim.IsBlocked(uid) ? MathF.Max(comp.EarlyReload, comp.BlockedReload) : comp.EarlyReload;
-        if (ammo == 0 || ammo > count.Capacity * share)
+        if (ammo == 0 || ammo > capacity * share)
             return false;
 
         var now = _timing.CurTime;
         if (!TryFindAmmo(uid, gun, out var item)
             || item == gun
-            || !TakesLooseRounds(gun) && GetAmmo(item) <= MathF.Max(ammo, count.Capacity * comp.EarlyReload))
+            || !TakesLooseRounds(gun) && GetAmmo(item) <= MathF.Max(ammo, capacity * comp.EarlyReload))
             return false;
 
         if (now >= comp.NextEarlyCheck)
@@ -492,9 +489,7 @@ public sealed partial class MobInventorySystem
     /// </summary>
     private bool IsFilled(EntityUid gun)
     {
-        var count = new GetAmmoCountEvent();
-        RaiseLocalEvent(gun, ref count);
-        return GetAmmo(gun) >= count.Capacity;
+        return GetAmmo(gun) >= Capacity(gun);
     }
 
     /// <summary>True with no hostile, alert or threat.</summary>
@@ -546,18 +541,8 @@ public sealed partial class MobInventorySystem
     /// </summary>
     public bool StartRefill(Entity<MobInventoryComponent> ent, EntityUid box, EntityUid target)
     {
-        if (!_hands.IsHolding(ent.Owner, box))
-        {
-            if (!_items.IsFree(ent, box)
-                || (_transform.GetWorldPosition(box) - _transform.GetWorldPosition(ent)).Length() > ent.Comp.Reach
-                || !_items.OpenFor(ent, box))
-                return false;
-
-            FreeHand(ent);
-            Unstow(box);
-            if (!_hands.TryPickupAnyHand(ent, box, false, animate: false))
-                return false;
-        }
+        if (!TakeInReach(ent, box, open: true))
+            return false;
 
         if (HasComp<GunComponent>(target))
             ClearSpent(ent, target);
@@ -609,18 +594,8 @@ public sealed partial class MobInventorySystem
     /// </summary>
     public bool Load(Entity<MobInventoryComponent> ent, EntityUid gun, EntityUid item)
     {
-        if (!_hands.IsHolding(ent.Owner, item))
-        {
-            // Only the mob's own ammo or loose ammo, never what someone else has picked up since it was planned.
-            if (!_items.IsFree(ent, item)
-                || (_transform.GetWorldPosition(item) - _transform.GetWorldPosition(ent)).Length() > ent.Comp.Reach)
-                return false;
-
-            FreeHand(ent);
-            Unstow(item);
-            if (!_hands.TryPickupAnyHand(ent, item, false, animate: false))
-                return false;
-        }
+        if (!TakeInReach(ent, item, open: false))
+            return false;
 
         ClearSpent(ent, gun);
         var before = GetAmmo(gun);
@@ -637,6 +612,34 @@ public sealed partial class MobInventorySystem
 
         _items.Reject(ent, item);
         return false;
+    }
+
+    /// <summary>
+    /// Takes the item into a hand unless already held. With <paramref name="open"/> its container is opened first.
+    /// False when it is out of reach or someone else has it.
+    /// </summary>
+    private bool TakeInReach(Entity<MobInventoryComponent> ent, EntityUid item, bool open)
+    {
+        if (_hands.IsHolding(ent.Owner, item))
+            return true;
+
+        // Only the mob's own item or a loose one, never what someone else has picked up since it was planned.
+        if (!_items.IsFree(ent, item)
+            || (_transform.GetWorldPosition(item) - _transform.GetWorldPosition(ent)).Length() > ent.Comp.Reach
+            || open && !_items.OpenFor(ent, item))
+            return false;
+
+        FreeHand(ent);
+        Unstow(item);
+        return _hands.TryPickupAnyHand(ent, item, false, animate: false);
+    }
+
+    /// <summary>How many rounds the gun or magazine takes.</summary>
+    private int Capacity(EntityUid gun)
+    {
+        var count = new GetAmmoCountEvent();
+        RaiseLocalEvent(gun, ref count);
+        return count.Capacity;
     }
 
     private bool TakesRounds(EntityUid gun)

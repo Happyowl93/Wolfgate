@@ -1,19 +1,51 @@
+using Content.Server.NPC.Components;
+using Content.Shared.NPC;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
 public sealed partial class NumobSystem
 {
-    private bool _lowPower;
+    /// <summary>What numobs with no player near do (<c>wg.npc.numob_idle_mode</c>).</summary>
+    private enum IdleMode : byte
+    {
+        Sleep,
+        LowPower,
+        FullPower,
+    }
+
+    private IdleMode _idleMode = IdleMode.LowPower;
     private int _lowPowerBudget;
     private int _thinks;
     private GameTick _thinksTick;
 
+    /// <summary>Reads <c>wg.npc.numob_idle_mode</c>: <c>lowpower</c>, <c>sleep</c> or <c>fullpower</c>.</summary>
+    private void SetIdleMode(string mode)
+    {
+        switch (mode.Trim().ToLowerInvariant())
+        {
+            case "sleep":
+                _idleMode = IdleMode.Sleep;
+                break;
+            case "lowpower":
+                _idleMode = IdleMode.LowPower;
+                break;
+            case "fullpower":
+                _idleMode = IdleMode.FullPower;
+                break;
+            default:
+                base.Log.Warning($"Unknown wg.npc.numob_idle_mode '{mode}', using lowpower.");
+                _idleMode = IdleMode.LowPower;
+                break;
+        }
+    }
+
     /// <summary>
     /// Whether the NPC sleep pass should treat the mob as having a player near. A mob in the middle of something
-    /// (a fight, a flight, a walk home, looting) stays awake for its linger after the last player left its range.
-    /// In low power no mob sleeps: one with no player near and nothing going on goes into low energy, where it
-    /// thinks less often (<see cref="Thinks"/>).
+    /// (a flight, a walk home, looting) stays awake for its linger after the last player left its range, and one in a
+    /// fight until the fight is over. In low power no mob sleeps: one with no player near and nothing going on goes
+    /// into low energy, where everything numob does on it runs less often (<see cref="Thinks"/>,
+    /// <see cref="Pace(EntityUid, TimeSpan)"/>). In full power every numob stays awake at full rate.
     /// </summary>
     public bool KeepAwake(EntityUid uid, bool playerNear)
     {
@@ -21,6 +53,13 @@ public sealed partial class NumobSystem
             return playerNear;
 
         var now = _timing.CurTime;
+        // Full power: no numob sleeps or goes into low energy, player near or not.
+        if (_idleMode == IdleMode.FullPower)
+        {
+            senses.LowEnergy = false;
+            return true;
+        }
+
         if (playerNear)
         {
             senses.PlayerNearAt = now;
@@ -32,13 +71,15 @@ public sealed partial class NumobSystem
         var xform = Transform(uid);
         var adrift = xform.GridUid == null && !IsInsideLeash(uid, null, _transform.GetMapCoordinates(uid, xform));
         var lingering = senses.PlayerNearAt > TimeSpan.Zero && now - senses.PlayerNearAt <= senses.AwakeLinger;
-        if (adrift || IsBusy(uid, senses) && (_lowPower || lingering))
+        // In sleep mode a mob in a fight stays awake until it is over, with a player near or not.
+        var fighting = senses.Hostile != null || now < senses.ThreatUntil || now < senses.AlertUntil;
+        if (adrift || IsBusy(uid, senses) && (_idleMode == IdleMode.LowPower || lingering) || fighting)
         {
             senses.LowEnergy = false;
             return true;
         }
 
-        if (!_lowPower)
+        if (_idleMode != IdleMode.LowPower)
         {
             senses.LowEnergy = false;
             return false;
@@ -56,11 +97,23 @@ public sealed partial class NumobSystem
     }
 
     /// <summary>
+    /// Whether the mob in low energy is still steering at a spot it has reached, at most once per
+    /// <see cref="ArrivedThinkGap"/>, so the step that ends the walk runs and the steering stops.
+    /// </summary>
+    private bool Arrived(EntityUid uid, MobSensesComponent senses, TimeSpan now)
+    {
+        return now - senses.LastThink >= ArrivedThinkGap
+            && TryComp<NPCSteeringComponent>(uid, out var steering)
+            && steering.Status == SteeringStatus.InRange;
+    }
+
+    /// <summary>
     /// Whether the mob thinks this tick, and how much time the think covers. A mob not in low energy thinks every
     /// tick. One in low energy thinks once per <see cref="MobSensesComponent.LowEnergyThink"/> and is given the time
     /// since its last think, so its waits and cooldowns keep real time. At most the low power budget of such thinks
-    /// start in one tick, and the rest wait for a later one. A hostile, an alert, a hit or a forced replan ends low
-    /// energy at once. The answer is the same for every caller within a tick.
+    /// start in one tick, and the rest wait for a later one. A hostile, a threat or an alert ends low energy at once.
+    /// A forced replan makes the next think due once its sense pass is in, and an arrived walk after
+    /// <see cref="ArrivedThinkGap"/>. The answer is the same for every caller within a tick.
     /// </summary>
     public bool Thinks(EntityUid uid, float frameTime, out float elapsed)
     {
@@ -79,8 +132,7 @@ public sealed partial class NumobSystem
         senses.ThinkTick = tick;
         senses.ThinkElapsed = frameTime;
         senses.ThinkGranted = true;
-        if (!_lowPower || senses.Rethink || senses.Hostile != null || now < senses.ThreatUntil
-            || now < senses.AlertUntil)
+        if (_idleMode != IdleMode.LowPower || senses.Hostile != null || now < senses.ThreatUntil || now < senses.AlertUntil)
         {
             senses.LowEnergy = false;
             return true;
@@ -92,7 +144,10 @@ public sealed partial class NumobSystem
             _thinks = 0;
         }
 
-        if (now < senses.NextThink || _thinks >= _lowPowerBudget)
+        // A replan asked for is due once its fresh senses are in, and a walk that has arrived ends at once. The mob
+        // stays in low energy.
+        if (now < senses.NextThink && !(senses.Rethink && RethinkReady(senses, now)) && !Arrived(uid, senses, now)
+            || _thinks >= _lowPowerBudget)
         {
             senses.ThinkGranted = false;
             return false;
@@ -105,6 +160,55 @@ public sealed partial class NumobSystem
         return true;
     }
 
+    /// <summary>
+    /// How long a numob check on the mob waits before it runs again: the given interval, times the mob's
+    /// <see cref="MobSensesComponent.LowEnergySlowdown"/> while it is in low energy.
+    /// </summary>
+    public TimeSpan Pace(EntityUid uid, TimeSpan interval)
+    {
+        return _sensesQuery.TryComp(uid, out var senses) && senses.LowEnergy
+            ? interval * Math.Max(1, senses.LowEnergySlowdown)
+            : interval;
+    }
+
+    /// <inheritdoc cref="Pace(EntityUid, TimeSpan)"/>
+    public float Pace(EntityUid uid, float seconds)
+    {
+        return _sensesQuery.TryComp(uid, out var senses) && senses.LowEnergy
+            ? seconds * Math.Max(1, senses.LowEnergySlowdown)
+            : seconds;
+    }
+
+    /// <summary>
+    /// Whether a numob check that runs every tick skips the mob this tick: in low energy it runs on one tick in
+    /// <see cref="MobSensesComponent.LowEnergySlowdown"/>, spread over the mobs by entity id.
+    /// </summary>
+    public bool Dozing(EntityUid uid)
+    {
+        if (!_sensesQuery.TryComp(uid, out var senses) || !senses.LowEnergy || senses.LowEnergySlowdown <= 1)
+            return false;
+
+        return (_timing.CurTick.Value + (uint) uid.Id) % (uint) senses.LowEnergySlowdown != 0;
+    }
+
+    /// <summary>
+    /// Whether a group's own update skips this time: every awake member is in low energy, and it is not the turn of
+    /// the first member.
+    /// </summary>
+    public bool Dozing(MobGroupState group)
+    {
+        if (group.Members.Count == 0)
+            return false;
+
+        foreach (var member in group.Members)
+        {
+            if (HasComp<ActiveNPCComponent>(member) && !(_sensesQuery.TryComp(member, out var senses) && senses.LowEnergy))
+                return false;
+        }
+
+        return Dozing(group.Members[0]);
+    }
+
     private bool IsBusy(EntityUid uid, MobSensesComponent senses)
     {
         var now = _timing.CurTime;
@@ -112,6 +216,8 @@ public sealed partial class NumobSystem
             || now < senses.ThreatUntil
             || now < senses.AlertUntil
             || now < senses.TenseUntil
+            // Hurt by anything, including fire, a blast or a fall with no one to blame.
+            || now < senses.HarmedUntil
             || TryComp<MobLootComponent>(uid, out var loot) && (loot.Body != null || loot.Item != null)
             || TryComp<MobAidComponent>(uid, out var aid) && (aid.Patient != null || aid.Seeking != null)
             || TryComp<MobMoraleComponent>(uid, out var morale) && morale.State >= MobMoraleState.Flee

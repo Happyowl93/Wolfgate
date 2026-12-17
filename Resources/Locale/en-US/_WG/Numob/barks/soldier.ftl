@@ -78,7 +78,7 @@ numob-bark-soldier-rout-3 = Abort! Get clear!
 
 numob-bark-soldier-surrender-1 = Don't shoot! I'm done!
 numob-bark-soldier-surrender-2 = I give up! Hands up, see?
-numob-bark-soldier-surrender-3 = Weapon's away! I yield!
+numob-bark-soldier-surrender-3 = Okay! Okay! Weapon's down!
 
 numob-bark-soldier-surrendered-1 = I give up!
 numob-bark-soldier-surrendered-2 = Leave me alone!
@@ -90,9 +90,9 @@ numob-bark-soldier-surrendered-6 = Just let me go!
 numob-bark-soldier-group-surrender-1 = We surrender! Hold your fire!
 numob-bark-soldier-group-surrender-2 = Guns down, all of you! It's over!
 
-numob-bark-soldier-last-stand-1 = No quarter? Then come and get me!
+numob-bark-soldier-last-stand-1 = Come on, then!
 numob-bark-soldier-last-stand-2 = Fine! I'm taking you with me!
-numob-bark-soldier-last-stand-3 = You won't let me go? Then fight!
+numob-bark-soldier-last-stand-3 = Not going quietly!
 
 numob-bark-soldier-hit-1 = I'm hit!
 numob-bark-soldier-hit-2 = Taking fire, I'm hurt!
@@ -106,7 +106,7 @@ numob-bark-soldier-hit-reply-4 = Keep it together!
 
 numob-bark-soldier-grenade-1 = Grenade out!
 numob-bark-soldier-grenade-2 = Frag out!
-numob-bark-soldier-grenade-3 = Catch this!
+numob-bark-soldier-grenade-3 = Nade out!
 numob-bark-soldier-grenade-4 = Throwing!
 
 numob-bark-soldier-flank-1 = Moving up!
@@ -143,10 +143,10 @@ numob-bark-soldier-search-2 = Check the corners!
 numob-bark-soldier-search-3 = They can't have gone far!
 numob-bark-soldier-search-4 = Sweep the area!
 
-numob-bark-soldier-search-reply-1 = On it!
+numob-bark-soldier-search-reply-1 = Looking!
 numob-bark-soldier-search-reply-2 = Checking!
 numob-bark-soldier-search-reply-3 = I'll watch the door!
-numob-bark-soldier-search-reply-4 = Moving!
+numob-bark-soldier-search-reply-4 = I'll check over here!
 
 numob-bark-soldier-clear-1 = Nothing here.
 numob-bark-soldier-clear-2 = All clear.
@@ -173,7 +173,7 @@ numob-bark-soldier-target-down-4 = That one's not getting up!
 
 numob-bark-soldier-target-down-reply-1 = Nice shot!
 numob-bark-soldier-target-down-reply-2 = Check for more!
-numob-bark-soldier-target-down-reply-3 = Stay sharp!
+numob-bark-soldier-target-down-reply-3 = Any more?
 
 numob-bark-soldier-target-reloading-1 = They're reloading! Push!
 numob-bark-soldier-target-reloading-2 = Reloading! Move up!
@@ -181,7 +181,7 @@ numob-bark-soldier-target-reloading-3 = Now, while they load!
 
 numob-bark-soldier-target-dry-1 = They're out! Go!
 numob-bark-soldier-target-dry-2 = Empty gun! Rush 'em!
-numob-bark-soldier-target-dry-3 = Heard the click! They're dry!
+numob-bark-soldier-target-dry-3 = They're dry!
 
 numob-bark-soldier-target-fled-1 = They're running!
 numob-bark-soldier-target-fled-2 = Hostile's pulling out, { $direction }!
@@ -208,7 +208,7 @@ numob-bark-soldier-idle-rest-1 = Wake me if anything happens.
 numob-bark-soldier-idle-rest-2 = Five minutes, that's all I ask.
 
 numob-bark-soldier-missing-1 = We're one short. Who's missing?
-numob-bark-soldier-missing-2 = Anyone seen the other one? { $count } of us here.
+numob-bark-soldier-missing-2 = I only count { $count } of us.
 numob-bark-soldier-missing-3 = Somebody's not answering.
 
 numob-bark-soldier-missing-reply-1 = Haven't seen them.
@@ -222,3 +222,11 @@ numob-bark-soldier-warn-5 = You're not wanted here.
 numob-bark-soldier-warn-6 = Keep your distance.
 numob-bark-soldier-warn-7 = I won't say it again.
 numob-bark-soldier-warn-8 = Move along. Now.
+
+numob-bark-soldier-fetch-1 = Need a tool for this.
+numob-bark-soldier-fetch-2 = Going to get what I need.
+numob-bark-soldier-fetch-3 = Back in a moment.
+
+numob-bark-soldier-give-up-1 = Can't get it done.
+numob-bark-soldier-give-up-2 = Nothing here for the job.
+numob-bark-soldier-give-up-3 = No way to do this.

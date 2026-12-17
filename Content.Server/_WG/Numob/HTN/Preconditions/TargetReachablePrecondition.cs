@@ -1,4 +1,3 @@
-using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN.Preconditions;
 using Content.Shared.Interaction;
@@ -26,7 +25,7 @@ public sealed partial class TargetReachablePrecondition : HTNPrecondition
 
     /// <summary>Blackboard key of the range within which the target counts as reached with no path.</summary>
     [DataField]
-    public string TouchRangeKey = "MeleeRange";
+    public string TouchRangeKey = NumobBlackboard.MeleeRange;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {

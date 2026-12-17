@@ -17,8 +17,9 @@ public sealed partial class MobSensesSystem
             return;
 
         ent.Comp.Resting = false;
-        // Any harm, with an attacker or none, ends low energy until the next sleep pass finds the mob quiet again.
+        // Any harm, with an attacker or none, ends low energy and keeps the mob busy a while.
         ent.Comp.LowEnergy = false;
+        ent.Comp.HarmedUntil = _timing.CurTime + ent.Comp.HarmAwake;
         if (_ai.Tracing && args.DamageDelta != null)
         {
             EntityUid? dealer = args.Origin is { } source ? _ai.Attacker(source) : null;
@@ -33,10 +34,17 @@ public sealed partial class MobSensesSystem
         }
 
         var damage = args.DamageDelta?.GetTotal().Float() ?? 0f;
+        if (damage > 0f)
+            _hosts.Hurt(ent.Owner, origin);
+
+        // Fire from off the grid, such as another ship's guns: the tiles round the hit are kept off.
+        if (damage > 0f && Transform(origin).GridUid != Transform(ent).GridUid)
+            _hazard.RecordGunfire(ent.Owner);
+
         if (HasComp<NumobComponent>(origin) && _ai.IsAlly(ent.Owner, origin))
         {
             _ai.Log(origin, MobDecisionKind.FriendlyHit, _transform.GetMapCoordinates(ent), damage);
-            Log.Info($"{ToPrettyString(origin)} hit its ally {ToPrettyString(ent)} for {damage}.");
+            Log.Debug($"{ToPrettyString(origin)} hit its ally {ToPrettyString(ent)} for {damage}.");
         }
 
         if (damage > 0f)
@@ -88,6 +96,9 @@ public sealed partial class MobSensesSystem
         var heard = new MobGunHeardEvent(ent, args.User, quiet, args.ToCoordinates);
         RaiseLocalEvent(ref heard);
         HearGun(args.User, quiet);
+        // A suppressor hides the flash as well as the bang.
+        if (!quiet)
+            MuzzleFlash(args.User);
     }
 
     private void HearGun(EntityUid user, bool quiet)
@@ -187,7 +198,7 @@ public sealed partial class MobSensesSystem
         ent.Comp.NextAlert = now + ent.Comp.AlertCooldown;
         var own = _transform.GetMapCoordinates(ent);
         _listeners.Clear();
-        _lookup.GetEntitiesInRange(own, ent.Comp.AlertRange, _listeners);
+        _lookup.GetEntitiesInRange(own, ent.Comp.AlertRange, _listeners, LookupFlags.Uncontained);
 
         foreach (var ally in _listeners)
         {
@@ -225,7 +236,7 @@ public sealed partial class MobSensesSystem
         var spotted = threat is { } seen && Find(senses.Known, seen) is { Held: false } ? threat : null;
         var own = _transform.GetMapCoordinates(uid);
         _listeners.Clear();
-        _lookup.GetEntitiesInRange(own, senses.AlertRange, _listeners);
+        _lookup.GetEntitiesInRange(own, senses.AlertRange, _listeners, LookupFlags.Uncontained);
         foreach (var ally in _listeners)
         {
             if (!HearsAlert((uid, senses), own, ally))

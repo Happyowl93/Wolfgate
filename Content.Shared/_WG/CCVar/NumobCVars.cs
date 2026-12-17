@@ -11,18 +11,19 @@ public sealed class NumobCVars
     /// with <c>always</c> run numob either way.
     /// </summary>
     public static readonly CVarDef<bool> NumobEnabled =
-        CVarDef.Create("wg.npc.numob", true, CVar.SERVERONLY);
+        CVarDef.Create("wg.npc.numob", false, CVar.SERVERONLY);
 
     /// <summary>Kill switch for converting mobs of a family marked convert as they spawn.</summary>
     public static readonly CVarDef<bool> NumobConvert =
         CVarDef.Create("wg.npc.numob_convert", true, CVar.SERVERONLY);
 
     /// <summary>
-    /// Whether numobs with no player near stay awake in low energy, thinking less often, instead of sleeping, so
-    /// they still patrol, help allies and work.
+    /// What numobs with no player near do. <c>lowpower</c>: they stay awake in low energy, where everything numob does
+    /// on them runs less often, so they still patrol, help allies and work. <c>sleep</c>: they are off until a player
+    /// comes near or they get into a fight. <c>fullpower</c>: they never sleep or slow down.
     /// </summary>
-    public static readonly CVarDef<bool> NumobLowPower =
-        CVarDef.Create("wg.npc.numob_low_power", true, CVar.SERVERONLY);
+    public static readonly CVarDef<string> NumobIdleMode =
+        CVarDef.Create("wg.npc.numob_idle_mode", "lowpower", CVar.SERVERONLY);
 
     /// <summary>How many numobs in low energy may think in one tick. The rest think on a later tick.</summary>
     public static readonly CVarDef<int> NumobLowPowerBudget =
@@ -62,6 +63,14 @@ public sealed class NumobCVars
     public static readonly CVarDef<bool> NumobPlanEarlyExit =
         CVarDef.Create("wg.npc.numob_plan_early_exit", true, CVar.SERVERONLY);
 
+    /// <summary>
+    /// The longest side, in tiles, of a ship whose whole hull a mob aboard searches: for fallen allies, smart objects
+    /// and items, past its own search range and leash. Grids larger than this, and grids that are not ships, keep the
+    /// ranges.
+    /// </summary>
+    public static readonly CVarDef<float> NumobShipSearch =
+        CVarDef.Create("wg.npc.numob_ship_search", 160f, CVar.SERVERONLY);
+
     /// <summary>Whether an admin sees each nearby mob's family, state and latest decisions above its head.</summary>
     public static readonly CVarDef<bool> NumobOverlay =
         CVarDef.Create("wg.npc.numob_overlay", false, CVar.CLIENTONLY);
@@ -71,4 +80,11 @@ public sealed class NumobCVars
     /// </summary>
     public static readonly CVarDef<bool> NumobTrace =
         CVarDef.Create("wg.npc.numob_trace", false, CVar.SERVERONLY);
+
+    /// <summary>
+    /// Whether each mob keeps a record of its recent decisions and their counts, which the <c>numob</c> command and
+    /// the overlay show.
+    /// </summary>
+    public static readonly CVarDef<bool> NumobDecisionLog =
+        CVarDef.Create("wg.npc.numob_decision_log", false, CVar.SERVERONLY);
 }

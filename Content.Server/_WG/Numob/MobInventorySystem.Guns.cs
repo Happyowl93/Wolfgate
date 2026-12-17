@@ -3,6 +3,7 @@ using Content.Server.Power.Components;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Hands.Components;
 using Content.Shared.Interaction.Events;
+using Content.Shared.Storage;
 using Content.Shared.Verbs;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Ranged.Components;
@@ -31,7 +32,8 @@ public sealed partial class MobInventorySystem
         if (TryGetHeldGun(uid, out _) && !IsDry(uid) || HandsBusy(uid))
             return false;
 
-        if (comp.DrawSlots.Count > 0 && FindSlotWeapon(uid, comp, out _, out _))
+        if (comp.DrawSlots.Count > 0 && FindSlotWeapon(uid, comp, out _, out _)
+            || TryGetCarriedWeapon(uid, false, out _))
             return false;
 
         var melee = false;
@@ -50,7 +52,78 @@ public sealed partial class MobInventorySystem
             && comp.Gunner
             && (!TryGetHeldGun(uid, out _) || IsDry(uid))
             && !HasSlotGun(uid, comp)
+            && !TryGetCarriedGun(uid, out _)
             && !HandsBusy(uid);
+    }
+
+    /// <summary>
+    /// A gun the mob can fire or feed that it carries in its worn kit or bags, not in hand: its own gun put away.
+    /// Rearm, draw and holster all read this, so putting a gun in the bag never reads as losing it.
+    /// </summary>
+    public bool TryGetCarriedGun(EntityUid uid, out EntityUid gun)
+    {
+        return TryGetCarriedWeapon(uid, true, out gun);
+    }
+
+    /// <summary>
+    /// A weapon the mob carries in its worn kit or bags, not in hand: a gun it can fire or feed, else (unless
+    /// <paramref name="gunsOnly"/>) a melee weapon worth drawing. A weapon put away is still its own.
+    /// </summary>
+    public bool TryGetCarriedWeapon(EntityUid uid, bool gunsOnly, out EntityUid weapon)
+    {
+        weapon = default;
+        if (!_inventory.TryGetContainerSlotEnumerator(uid, out var slots))
+            return false;
+
+        EntityUid melee = default;
+        while (slots.MoveNext(out var slot))
+        {
+            foreach (var worn in slot.ContainedEntities)
+            {
+                if (FindCarriedWeapon(uid, worn, 2, ref weapon, ref melee))
+                    return true;
+            }
+        }
+
+        // The gun it put down for a moment, within reach, is still its own, if it can still fire or feed it.
+        if (TryGetStowedGun(uid, out var stowed) && IsUsableGun(uid, stowed))
+        {
+            weapon = stowed;
+            return true;
+        }
+
+        weapon = melee;
+        return !gunsOnly && melee.IsValid();
+    }
+
+    /// <summary>Minimum total damage for a carried melee weapon to count as one, as the melee rearm asks.</summary>
+    private const float CarriedMeleeDamage = 8f;
+
+    private bool FindCarriedWeapon(EntityUid uid, EntityUid item, int depth, ref EntityUid gun, ref EntityUid melee)
+    {
+        if (HasComp<GunComponent>(item))
+        {
+            if (!IsUsableGun(uid, item))
+                return false;
+
+            gun = item;
+            return true;
+        }
+
+        if (!melee.IsValid() && !NotAWeapon(item) && TryComp<MeleeWeaponComponent>(item, out var swing)
+            && swing.Damage.GetTotal().Float() >= CarriedMeleeDamage)
+            melee = item;
+
+        if (depth <= 0 || !TryComp<StorageComponent>(item, out var storage))
+            return false;
+
+        foreach (var inside in storage.Container.ContainedEntities)
+        {
+            if (FindCarriedWeapon(uid, inside, depth - 1, ref gun, ref melee))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -217,11 +290,9 @@ public sealed partial class MobInventorySystem
     /// </summary>
     public bool IsFull(EntityUid gun)
     {
-        var ammo = new GetAmmoCountEvent();
-        RaiseLocalEvent(gun, ref ammo);
         return TryGetContainerSlot(gun, out var slot)
             ? slot.HasItem
-            : GetAmmo(gun) + SpentShells(gun) + SpentChamber(gun) >= ammo.Capacity;
+            : GetAmmo(gun) + SpentShells(gun) + SpentChamber(gun) >= Capacity(gun);
     }
 
     /// <summary>

@@ -115,12 +115,12 @@ crew and ship shield integration cases passed; module `--check` and `--pr-check 
   the threat list, gunner fire and when an Attack task completes (`ShouldDisengage`; the range part is skipped for
   the Attack task, which starts out of range). A ship that has fired on a deterring crew is still answered beyond
   `DisengageRange`, by the captain and the gunners alike, but only out to three times it.
-- A pilot looking for a helm takes the nearest console, one square to the hull before any that is turned: cruise
-  flight faces the helm's north while the thrust is laid in the hull's frame, so a turned console flies the ship
+- A pilot looking for a shuttle console takes the nearest console, one square to the hull before any that is turned: cruise
+  flight faces the shuttle console's north while the thrust is laid in the hull's frame, so a turned console flies the ship
   stern first (Saintie's aft console is turned 180 degrees).
 - Each crewman has a `Skill` (Green, Regular, Veteran, Elite; `WGCrewSkills`), set per crew by the mission. It sets
   hand weapon aim error and time to first shot, how far off and how well led the ship's guns are laid, thrust and
-  turn rate at the helm, how far ahead the pilot looks, and whether he dodges incoming fire. Veteran is the crew
+  turn rate at the shuttle console, how far ahead the pilot looks, and whether he dodges incoming fire. Veteran is the crew
   as tuned.
 - A crew profile (`wgCrewProfile`, the mission's `Profile`) rolls each crewman's body from a species pool and his
   loadout from his role's pool, one skill for the crew, and may make roles passive. A profile's body is bare: it
@@ -195,7 +195,7 @@ server fails to load), each directly under `bin/` (the engine finds resources by
   only once in range; hold a heading during an approach with `AlwaysFaceTarget` plus a `TargetRotation` offset.
 - `DockingSystem.GetDocks` clears a set `UndockDocks` still iterates; don't call it from an undock handler.
 - A test deck is a bare grid; add `ShuttleComponent` for steering, `GravitySystem.EnableGravity` for walking, and a
-  helm prototype with `ApcPowerReceiver needsPower: false` to count as powered without an APC.
+  shuttle console prototype with `ApcPowerReceiver needsPower: false` to count as powered without an APC.
   Its Powered state still initializes asynchronously after docking; wait for `TryFindHelm` instead of fixed ticks.
 - Cannon tests must use a closed bolt and a projectile that can reach the target before its lifetime expires.
   Damage probes against walls need `ignoreResistances: true` so flat armor reductions cannot mask a failed control.

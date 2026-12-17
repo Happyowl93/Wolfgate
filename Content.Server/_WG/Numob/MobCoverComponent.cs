@@ -207,6 +207,17 @@ public sealed partial class MobCoverComponent : Component
     [ViewVariables]
     public TimeSpan DuckUntil;
 
+    /// <summary>
+    /// After a wait in cover ends on a clear shot, the mob takes that shot for this long before cover is asked for
+    /// again, so leaving cover to fire is a commitment and not a plan that restarts every tick.
+    /// </summary>
+    [DataField]
+    public TimeSpan FireWindow = TimeSpan.FromSeconds(3);
+
+    /// <summary>End of the current fire window (<see cref="FireWindow"/>).</summary>
+    [ViewVariables]
+    public TimeSpan FireUntil;
+
     /// <summary>The armed hostile the last duck was rolled for.</summary>
     [ViewVariables]
     public EntityUid? GunSeenOn;

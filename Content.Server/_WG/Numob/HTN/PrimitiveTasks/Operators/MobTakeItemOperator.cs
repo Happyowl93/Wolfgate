@@ -1,4 +1,3 @@
-using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -85,6 +84,9 @@ public sealed partial class MobTakeItemOperator : MobOperator
             var stored = _items.TryGetSupplyPoint(item, out var point);
             // An item in a fallen ally's kit is taken from the ally, the way one in a supply point is.
             if (!stored && _items.TryGetFallen(item, out point))
+                stored = true;
+            // So is one in a bag or toolbox lying about.
+            if (!stored && _items.TryGetLooseStorage(item, out point))
                 stored = true;
 
             if (!_items.IsFree(owner, item)

@@ -3,6 +3,11 @@ using System.Threading.Tasks;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Pathfinding;
+using Content.Shared.Ghost;
+using Content.Shared.Mobs.Systems;
+using Robust.Server.Player;
+using Content.Shared.CCVar;
+using Robust.Shared.Configuration;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
@@ -22,6 +27,16 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
 
     private MobErrandSystem _errands = default!;
     private MobJobSystem _jobs = default!;
+    [Dependency] private IPlayerManager _players = default!;
+    private MobStateSystem _mobState = default!;
+    private bool _checkPlayerDistance;
+
+    /// <summary>MoveToOperator's limit: past it from every player, the walk never plans.</summary>
+    private const float PlayerDistance = 2000f;
+
+    /// <summary>How long a mob too far from every player waits before it picks a job goal again.</summary>
+    [DataField]
+    public TimeSpan FarRetry = TimeSpan.FromSeconds(10);
 
     /// <summary>The job, by the name its system registers. Empty: whichever job the mob has under way.</summary>
     [DataField]
@@ -41,7 +56,7 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
 
     /// <summary>Blackboard key of the range for a step the job gives none for; MoveToOperator's own default.</summary>
     [DataField, NumobKey(false)]
-    public string DefaultRangeKey = "MovementRange";
+    public string DefaultRangeKey = NumobBlackboard.MovementRange;
 
     /// <summary>
     /// Whether a goal on the mob's grid needs a path to plan. A goal with none tells its job (<see cref="IMobJob.GoalUnreachable"/>),
@@ -54,6 +69,9 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
     [DataField]
     public TimeSpan Retry = TimeSpan.FromSeconds(2);
 
+    /// <summary>The least a goal whose walk failed on the way is held off.</summary>
+    private static readonly TimeSpan WalkFailRetry = TimeSpan.FromSeconds(20);
+
     public MobPickJobGoalOperator()
     {
         TargetKey = "JobDestination";
@@ -64,13 +82,22 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
         base.Initialize(sysManager);
         _errands = sysManager.GetEntitySystem<MobErrandSystem>();
         _jobs = sysManager.GetEntitySystem<MobJobSystem>();
+        _mobState = sysManager.GetEntitySystem<MobStateSystem>();
+        IoCManager.Resolve<IConfigurationManager>()
+            .OnValueChanged(CCVars.NPCMovementCheckPlayerDistances, value => _checkPlayerDistance = value, true);
     }
 
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
-        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        // The walk would refuse to plan this far from every player, and the job chain would be picked again each tick.
+        if (_checkPlayerDistance && !PlayerNear(owner))
+        {
+            HoldRetry(owner, FarRetry);
+            return (false, null);
+        }
+
         var filter = MobJobFilterOperator.Resolve(blackboard, Jobs, Categories, EntManager);
         if (Job.Length > 0)
             return _jobs.TryGet(Job, out var named)
@@ -92,6 +119,24 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
         return (false, null);
     }
 
+    /// <summary>Whether a living player body is on the mob's own map within <see cref="PlayerDistance"/>.</summary>
+    private bool PlayerNear(EntityUid owner)
+    {
+        var here = TransformSystem.GetMapCoordinates(owner);
+        foreach (var session in _players.Sessions)
+        {
+            if (session.AttachedEntity is not { } body || EntManager.HasComponent<GhostComponent>(body)
+                || !_mobState.IsAlive(body))
+                continue;
+
+            var there = TransformSystem.GetMapCoordinates(body);
+            if (there.MapId == here.MapId && (there.Position - here.Position).LengthSquared() <= PlayerDistance * PlayerDistance)
+                return true;
+        }
+
+        return false;
+    }
+
     private async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanGoal(EntityUid owner, IMobJob job,
         string stage, NPCBlackboard blackboard, CancellationToken cancelToken)
     {
@@ -107,8 +152,7 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
         var destination = goal;
         void Reject(MobJobFailure failure)
         {
-            if (EntManager.TryGetComponent<HTNComponent>(owner, out var htn)
-                && htn.PlanningJob is { } plan && htn.PlanningToken?.Token == cancelToken)
+            if (TryGetPlanningJob(owner, cancelToken, out var plan))
                 (plan.WgPathFailures ??= new()).Add(new MobPathFailure(job, revision, stage, destination, failure, retry, Retry));
         }
 
@@ -157,8 +201,7 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
         if (WalkingTo(owner, goal))
             return (true, effects);
 
-        Ai.Tally(NumobStat.Paths);
-        var path = await Pathfinding.GetPath(owner, xform.Coordinates, goal, reach, cancelToken, Pathfinding.GetFlags(blackboard));
+        var path = await PathTo(owner, xform.Coordinates, goal, reach, Pathfinding.GetFlags(blackboard), cancelToken);
         if (cancelToken.IsCancellationRequested || EntManager.Deleted(owner)
             || job.Revision(owner) != revision || job.Stage(owner) != stage
             || !job.Goal(owner, out var current, out _) || !current.Equals(destination)
@@ -167,6 +210,8 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
 
         if (path.Result != PathResult.Path)
         {
+            if (Ai.Tracing)
+                Ai.TraceNote(owner, "job", $"{job.JobName} {path.Result} to {goal.Position:0.0} at stage {stage}");
             Reject(MobJobSystem.FailureOf(path.Result));
             return (false, null);
         }
@@ -222,6 +267,17 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
         blackboard.Remove<int>(RevisionKey);
         if (!started || intermediate && !PlanFailed(blackboard))
             return;
+
+        // A walk that failed on the way, such as stuck, holds the same goal off as a failed path does, or it is
+        // picked again at once.
+        if (PlanFailed(blackboard) && WalkFailed(blackboard, EntManager) && planned is { } failedRevision
+            && job.Goal(owner, out var failedGoal, out _))
+        {
+            var hold = Retry > WalkFailRetry ? Retry : WalkFailRetry;
+            _errands.HoldRetry(owner, (RetryKey, job.JobName, failedRevision, job.Stage(owner), failedGoal), hold);
+            if (Ai.Tracing)
+                Ai.TraceNote(owner, "job", $"{job.JobName} walk failed at stage {job.Stage(owner)}, held {hold.TotalSeconds:0} s");
+        }
 
         job.GoalEnded(owner, _jobs.PlanEnd(owner, blackboard));
     }

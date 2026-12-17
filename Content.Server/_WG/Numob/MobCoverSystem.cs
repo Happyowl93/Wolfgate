@@ -32,7 +32,8 @@ public sealed partial class MobCoverSystem : EntitySystem
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
-    private const CollisionGroup BulletMask = CollisionGroup.Impassable | CollisionGroup.BulletImpassable;
+    /// <summary>What bullets hit. Both "hidden from" and "clear shot at" use it, so the two never disagree.</summary>
+    public const CollisionGroup BulletMask = CollisionGroup.Impassable | CollisionGroup.BulletImpassable;
     private const CollisionGroup BeamMask = CollisionGroup.Opaque;
 
     /// <summary>The most death blocks remembered at once.</summary>
@@ -82,7 +83,8 @@ public sealed partial class MobCoverSystem : EntitySystem
         var query = EntityQueryEnumerator<MobCoverComponent, MobSensesComponent, ActiveNPCComponent>();
         while (query.MoveNext(out var uid, out var cover, out var senses, out _))
         {
-            UpdateDuck((uid, cover), senses);
+            if (!_ai.Dozing(uid))
+                UpdateDuck((uid, cover), senses);
         }
     }
 
@@ -144,6 +146,13 @@ public sealed partial class MobCoverSystem : EntitySystem
             && !IsExposed(threat, new MapCoordinates(position.Position - side, position.MapId), beams);
     }
 
+    /// <summary>Starts the mob's fire window (<see cref="MobCoverComponent.FireWindow"/>): it has a shot and takes it.</summary>
+    public void OpenFireWindow(EntityUid uid)
+    {
+        if (TryComp<MobCoverComponent>(uid, out var cover))
+            cover.FireUntil = _timing.CurTime + cover.FireWindow;
+    }
+
     /// <summary>True while the mob ducks from an armed hostile. Changes nothing; <see cref="UpdateDuck"/> rolls it.</summary>
     public bool WantsCover(Entity<MobCoverComponent> ent, MobSensesComponent senses)
     {
@@ -176,7 +185,8 @@ public sealed partial class MobCoverSystem : EntitySystem
         cover.GunSeenOn = senses.Hostile;
         cover.LastPause = pause;
         var chance = senses.Allies + 1 >= cover.PushRatio * senses.Hostiles ? cover.DuckChance * cover.PushDuckScale : cover.DuckChance;
-        var duck = first ? cover.DuckOnSight : _random.Prob(chance);
+        // Inside a fire window the mob is taking its shot, so no new duck is rolled.
+        var duck = now >= cover.FireUntil && (first ? cover.DuckOnSight : _random.Prob(chance));
         cover.DuckUntil = duck
             ? now + TimeSpan.FromSeconds(_random.NextFloat(cover.DuckMin, cover.DuckMax))
             : now;

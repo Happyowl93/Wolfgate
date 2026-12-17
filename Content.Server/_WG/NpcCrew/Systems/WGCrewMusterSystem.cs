@@ -19,9 +19,9 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// <summary>
 /// Mustering is numob's rally retreat (<see cref="MobSquadSystem"/>, <c>MobSquadComponent.RetreatMode: Rally</c> from
 /// CrewBody): a crew losing a boarding fight pulls back, holds together and pushes as one. This picks the crew's rally
-/// point, a post the hostile is neither near nor looking at, keeps the helm and the guns out of it, holds the crew's
+/// point, a post the hostile is neither near nor looking at, keeps the shuttle console and the guns out of it, holds the crew's
 /// grudge for as long as it stands together, and has the leader call each move aloud. Whether a crewman can lead one
-/// is his skill's <c>MobSquadComponent.Rallies</c>.
+/// is its skill's <c>MobSquadComponent.Rallies</c>.
 /// </summary>
 public sealed class WGCrewMusterSystem : EntitySystem
 {
@@ -39,7 +39,7 @@ public sealed class WGCrewMusterSystem : EntitySystem
     /// <summary>The least room a rally point needs for a hold.</summary>
     private const int MinToHold = 2;
 
-    /// <summary>The closest a hostile may be to a rally point, in tiles, and how far he is taken to see.</summary>
+    /// <summary>The closest a hostile may be to a rally point, in tiles, and how far it is taken to see.</summary>
     private const float Standoff = 5f;
     private const float SightRange = 10f;
 
@@ -64,7 +64,7 @@ public sealed class WGCrewMusterSystem : EntitySystem
         SubscribeLocalEvent<WGCrewComponent, MobSquadRallyEvent>(OnRally);
     }
 
-    /// <summary>Only fighters aboard their own ship muster: never the helm, the guns, the radio or a crewman who never fights.</summary>
+    /// <summary>Only fighters aboard their own ship muster: never the shuttle console, the guns, the radio or a crewman who never fights.</summary>
     private void OnRallyJoin(Entity<WGCrewComponent> ent, ref MobSquadRallyJoinEvent args)
     {
         var (uid, crew) = ent;
@@ -125,7 +125,7 @@ public sealed class WGCrewMusterSystem : EntitySystem
     /// <summary>
     /// Picks the rally point and lists its places in <see cref="_picked"/>: of the crew's posts aboard that no hostile
     /// is near or looking at, the one its fighters have the least way to go to that has a place for each of them.
-    /// Failing that, the nearest with room for a hold; whoever gets no place covers from where he stands.
+    /// Failing that, the nearest with room for a hold; whoever gets no place covers from where it stands.
     /// </summary>
     private bool PickRally((EntityUid Grid, string Group) key, MapGridComponent grid)
     {

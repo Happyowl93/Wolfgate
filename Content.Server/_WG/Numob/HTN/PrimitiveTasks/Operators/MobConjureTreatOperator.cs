@@ -22,7 +22,9 @@ public sealed partial class MobConjureTreatOperator : MobOperator
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        var valid = _entManager.GetComponent<MobItemUseComponent>(owner).ConjureTreatment.Count > 0;
+        // Damage no conjured medicine treats would plan the branch again every calm gap with nothing done.
+        var valid = _entManager.GetComponent<MobItemUseComponent>(owner).ConjureTreatment.Count > 0
+                    && _items.CanConjureTreat(owner);
         return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((valid, null));
     }
 

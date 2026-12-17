@@ -12,6 +12,15 @@ public sealed partial class PathfindingSystem
     /// <summary>Blackboard key that makes a mob's paths avoid hazard tiles.</summary>
     public const string WgAvoidHazardsKey = "NavAvoidHazards";
 
+    /// <summary>Blackboard key that lets a mob's paths cross open space beside a grid.</summary>
+    public const string WgSpaceKey = "NavSpace";
+
+    /// <summary>Extra cost per open-space cell crossed, so a way indoors wins where there is one.</summary>
+    private const float WgSpaceCost = 4f;
+
+    /// <summary>Blackboard key that makes a mob's paths treat a shut blast door as a wall.</summary>
+    public const string WgSealedDoorsKey = "NavSealedDoors";
+
     /// <summary>Extra cost per hazard tile crossed, so a route a few tiles longer wins.</summary>
     private const float WgHazardCost = 20f;
 

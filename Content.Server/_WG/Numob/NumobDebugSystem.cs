@@ -408,7 +408,7 @@ public sealed partial class NumobDebugSystem : EntitySystem
 
         if (htn.Plan is not { } plan || plan.Index >= plan.Tasks.Count)
         {
-            AppendLine(Loc.GetString("numob-debug-doing", ("task", Short(htn.RootTask.Task))));
+            AppendLine(Loc.GetString("numob-debug-doing", ("task", NumobSystem.ShortTask(htn.RootTask.Task))));
             return;
         }
 
@@ -418,11 +418,11 @@ public sealed partial class NumobDebugSystem : EntitySystem
         {
             for (var i = 1; i < _running.Count; i++)
             {
-                _path.Add(Short(_running[i].Compound));
+                _path.Add(NumobSystem.ShortTask(_running[i].Compound));
             }
         }
 
-        _path.Add(OperatorName(plan.CurrentOperator));
+        _path.Add(NumobSystem.ShortOperator(plan.CurrentOperator));
         AppendLine(Loc.GetString("numob-debug-doing", ("task", string.Join(" > ", _path))));
     }
 
@@ -671,7 +671,7 @@ public sealed partial class NumobDebugSystem : EntitySystem
                 var reason = ended.Index >= ended.Tasks.Count ? "numob-debug-why-finished"
                     : htn.Plan != null ? "numob-debug-why-replaced"
                     : "numob-debug-why-dropped";
-                var at = OperatorName(ended.Tasks[Math.Min(ended.Index, ended.Tasks.Count - 1)].Operator);
+                var at = NumobSystem.ShortOperator(ended.Tasks[Math.Min(ended.Index, ended.Tasks.Count - 1)].Operator);
                 Record(watch, Loc.GetString(reason, ("time", time), ("task", at)));
             }
 
@@ -708,7 +708,16 @@ public sealed partial class NumobDebugSystem : EntitySystem
     {
         if (htn.Plan is not { } plan || plan.Index >= plan.Tasks.Count || !RunningPath(htn, plan))
         {
-            AppendBranches(text, htn.Blackboard, htn.RootTask.Task, -1);
+            // No plan: every branch the last attempt turned down, at any depth.
+            if (_watched.TryGetValue(htn.Blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), out var watch)
+                && watch.Rejected is { } rejected)
+            {
+                foreach (var (key, node) in rejected)
+                {
+                    text.Append('\n').Append(Loc.GetString("numob-debug-why-unmet",
+                        ("compound", NumobSystem.ShortTask(key.Compound)), ("branch", key.Branch + 1), ("condition", node)));
+                }
+            }
             return;
         }
 
@@ -718,7 +727,7 @@ public sealed partial class NumobDebugSystem : EntitySystem
         }
     }
 
-    /// <summary>Appends why each branch of the compound before <paramref name="chosen"/> was passed over; all of them when it is negative.</summary>
+    /// <summary>Appends why each branch of the compound before <paramref name="chosen"/> was passed over.</summary>
     private void AppendBranches(StringBuilder text, NPCBlackboard blackboard, string compound, int chosen)
     {
         if (_watched.TryGetValue(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), out var watch)
@@ -726,24 +735,13 @@ public sealed partial class NumobDebugSystem : EntitySystem
         {
             foreach (var (key, node) in rejected)
             {
-                if (key.Compound == compound && (chosen < 0 || key.Branch < chosen))
+                if (key.Compound == compound && key.Branch < chosen)
                     text.Append('\n').Append(Loc.GetString("numob-debug-why-unmet",
-                        ("compound", Short(compound)), ("branch", key.Branch + 1), ("condition", node)));
+                        ("compound", NumobSystem.ShortTask(compound)), ("branch", key.Branch + 1), ("condition", node)));
             }
         }
 
-        if (chosen >= 0)
-            text.Append('\n').Append(Loc.GetString("numob-debug-why-took", ("compound", Short(compound)), ("branch", chosen + 1)));
-    }
-
-    private static string OperatorName(HTNOperator op)
-    {
-        return op.GetType().Name.Replace("Operator", string.Empty);
-    }
-
-    private static string Short(string compound)
-    {
-        return compound.Replace("WGNumob", string.Empty).Replace("Compound", string.Empty);
+        text.Append('\n').Append(Loc.GetString("numob-debug-why-took", ("compound", NumobSystem.ShortTask(compound)), ("branch", chosen + 1)));
     }
 
     private void AppendLine(string text)

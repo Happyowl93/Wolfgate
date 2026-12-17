@@ -1,7 +1,6 @@
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
-using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN.PrimitiveTasks;
 using Robust.Shared.Map;
@@ -32,12 +31,12 @@ public sealed partial class MobPickTargetOperator : MobOperator, IMobPlanPurpose
         _senses = sysManager.GetEntitySystem<MobSensesSystem>();
     }
 
-    protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
+    protected override Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (_senses.Sense(owner) is not { Hostile: { } target } senses)
-            return (false, null);
+            return InvalidPlan;
 
         EntityCoordinates coordinates;
         if (senses.HostileVisible)
@@ -47,9 +46,9 @@ public sealed partial class MobPickTargetOperator : MobOperator, IMobPlanPurpose
         else if (_ai.ToMap(senses.LastSeenPosition).MapId != MapId.Nullspace)
             coordinates = senses.LastSeenPosition;
         else
-            return (false, null);
+            return InvalidPlan;
 
-        return (true, new Dictionary<string, object>
+        return Plan(true, new Dictionary<string, object>
         {
             { Key, target },
             { KeyCoordinates, coordinates },

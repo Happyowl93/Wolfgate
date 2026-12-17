@@ -5,8 +5,8 @@ namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>
 /// The crew's guard on numob's grenades (<see cref="MobGrenadeSystem"/>): only a provoked crewman with lethal orders
-/// throws, and the blast spares everyone who is not his enemy. Whether his skill throws, his cook time, the weapon he
-/// must carry and the crewmates already down who hold no throw back are his traits' (<see cref="MobGrenadeComponent"/>).
+/// throws, and the blast spares everyone who is not its enemy. Whether its skill throws, its cook time, the weapon it
+/// must carry and the crewmates already down who hold no throw back are its traits' (<see cref="MobGrenadeComponent"/>).
 /// </summary>
 public sealed class WGCrewGrenadeSystem : EntitySystem
 {

@@ -68,6 +68,8 @@
   - type: MobCapabilities
     skills:
       Repair: 1
+  # Puts out fires aboard (WGCrewFireSystem).
+  - type: WGCrewFireFighter
 
 # Mops up puddles and washes dirt off the floors across the ship, back at his post when it's clean. Now and then he
 # runs down a mouse or a roach that came out of the vents.
@@ -104,3 +106,5 @@
   - type: MobCapabilities
     skills:
       Maintenance: 1
+  # Puts out fires aboard (WGCrewFireSystem).
+  - type: WGCrewFireFighter

@@ -35,6 +35,7 @@ namespace Content.Server._WG.Numob;
 /// </summary>
 public sealed partial class MobEvaSystem : EntitySystem
 {
+    [Dependency] private NumobSystem _ai = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IRobustRandom _random = default!;
@@ -70,7 +71,6 @@ public sealed partial class MobEvaSystem : EntitySystem
 
     private readonly HashSet<Entity<GasTankComponent>> _spares = new();
     private readonly Dictionary<EntityUid, (MobBreath Breath, TimeSpan Until)> _breaths = new();
-    private readonly List<EntityUid> _staleBreaths = new();
     private TimeSpan _nextBreathPrune;
 
     public override void Initialize()
@@ -79,7 +79,6 @@ public sealed partial class MobEvaSystem : EntitySystem
         SubscribeLocalEvent<RoundRestartCleanupEvent>(_ =>
         {
             _breaths.Clear();
-            _staleBreaths.Clear();
             _looseTanks.Clear();
             _spares.Clear();
             _nextBreathPrune = TimeSpan.Zero;
@@ -98,7 +97,7 @@ public sealed partial class MobEvaSystem : EntitySystem
             if (now < eva.NextCheck)
                 continue;
 
-            var interval = HasComp<ActiveNPCComponent>(uid) ? eva.Interval : eva.Interval * AsleepSlowdown;
+            var interval = HasComp<ActiveNPCComponent>(uid) ? _ai.Pace(uid, eva.Interval) : eva.Interval * AsleepSlowdown;
             eva.NextCheck = now + interval * _random.NextFloat(0.9f, 1.1f);
             if (!_mobs.IsAlive(uid) || HasComp<ActorComponent>(uid))
             {
@@ -107,7 +106,30 @@ public sealed partial class MobEvaSystem : EntitySystem
             }
 
             Check((uid, eva), xform, now);
+            if (_ai.Tracing)
+                TraceInternals((uid, eva), xform);
         }
+    }
+
+    /// <summary>Traces internals going on or off, with the air and the tank.</summary>
+    private void TraceInternals(Entity<MobEvaComponent> ent, TransformComponent xform)
+    {
+        var working = _internals.AreInternalsWorking(ent.Owner);
+        if (working == ent.Comp.InternalsWere)
+            return;
+
+        ent.Comp.InternalsWere = working;
+        var breathable = InBreathableAir(ent.Owner, ent.Comp.FoulAir, xform);
+        var tank = "none";
+        if (CompOrNull<InternalsComponent>(ent.Owner)?.GasTankEntity is { } feeding)
+        {
+            var pressure = TryComp<GasTankComponent>(feeding, out var gas) ? gas.Air.Pressure : 0f;
+            tank = $"{GetNetEntity(feeding).Id} {pressure:F0} kPa";
+        }
+
+        _ai.TraceNote(ent.Owner, "eva",
+            $"internals {(working ? "on" : "off")}, air breathable {breathable}, tank {tank}"
+            + (working ? $", by {ent.Comp.ConnectedBy}" : ""));
     }
 
     private void Check(Entity<MobEvaComponent> ent, TransformComponent xform, TimeSpan now)
@@ -135,6 +157,7 @@ public sealed partial class MobEvaSystem : EntitySystem
                 return;
             }
 
+            ent.Comp.ConnectedBy = "bad air";
             ConnectAnyTank(uid, internals);
             if (!_internals.AreInternalsWorking(uid))
                 SeekSafeAir(ent, xform, now);
@@ -162,16 +185,29 @@ public sealed partial class MobEvaSystem : EntitySystem
     }
 
     /// <summary>
+    /// Whether bad air can hurt this body at all: pressure damage it isn't immune to, or lungs that can run out. Many
+    /// hostile bodies have neither, such as a respirator whose suffocation threshold is below its lowest saturation.
+    /// </summary>
+    public bool HurtByBadAir(EntityUid mob)
+    {
+        if (HasComp<BarotraumaComponent>(mob) && !HasComp<PressureImmunityComponent>(mob))
+            return true;
+
+        return TryComp<RespiratorComponent>(mob, out var respirator) && !HasComp<BreathingImmunityComponent>(mob)
+               && respirator.SuffocationThreshold > respirator.MinSaturation;
+    }
+
+    /// <summary>
     /// Whether a mob can stand in bad air: immune to it, or ready on internals (<see cref="Ready"/>). With
     /// <paramref name="ensure"/> a mob without EVA gets it first. Ready, it needs no walk to safe air or a spare.
     /// </summary>
-    public bool Prepare(EntityUid mob, bool ensure = false)
+    public bool Prepare(EntityUid mob, bool ensure = false, [System.Runtime.CompilerServices.CallerMemberName] string by = "")
     {
         if (IsImmune(mob))
             return true;
 
         var eva = ensure ? EnsureComp<MobEvaComponent>(mob) : CompOrNull<MobEvaComponent>(mob);
-        if (eva == null || !Ready((mob, eva)))
+        if (eva == null || !Ready((mob, eva), $"Prepare from {by}"))
             return false;
 
         EndErrand((mob, eva), MobEvaStage.SafeAir);
@@ -184,18 +220,18 @@ public sealed partial class MobEvaSystem : EntitySystem
     /// connecting the tank if it must; a run-down tank is first swapped for a spare in reach. Ready keeps internals on
     /// a while in good air.
     /// </summary>
-    public bool Ready(Entity<MobEvaComponent> ent)
+    public bool Ready(Entity<MobEvaComponent> ent, [System.Runtime.CompilerServices.CallerMemberName] string by = "")
     {
         var mob = ent.Owner;
         TryReplaceLowTank(ent);
-        if (!Sealed(mob, "outerClothing") || !Sealed(mob, "head")
-            || !_inventory.TryGetSlotEntity(mob, ent.Comp.TankSlot, out var tank)
-            || !TryComp<GasTankComponent>(tank, out var gas) || gas.Air.Pressure <= ent.Comp.ReservePressure
-            || !IsBreathable(mob, gas.Air, Atmospherics.OneAtmosphere))
+        if (!HasSealedKit(mob, ent.Comp, out var tank, out var gas))
             return false;
 
         if (!gas.IsConnected)
-            _tanks.ConnectToInternals((tank.Value, gas), mob);
+        {
+            ent.Comp.ConnectedBy = by;
+            _tanks.ConnectToInternals((tank, gas), mob);
+        }
         if (!_internals.AreInternalsWorking(mob))
             return false;
 
@@ -203,11 +239,79 @@ public sealed partial class MobEvaSystem : EntitySystem
         return true;
     }
 
+    /// <summary>
+    /// Whether the mob could stand in bad air if it had to, as <see cref="Prepare"/> would find, without connecting a
+    /// tank or swapping one, so asking leaves its internals as they are.
+    /// </summary>
+    public bool CanPrepare(EntityUid mob)
+    {
+        if (IsImmune(mob))
+            return true;
+
+        return HasSealedKit(mob, EnsureComp<MobEvaComponent>(mob), out _, out _);
+    }
+
+    /// <summary>Whether the mob wears a sealed suit and helmet and a charged suit tank of gas it can breathe.</summary>
+    private bool HasSealedKit(EntityUid mob, MobEvaComponent eva, out EntityUid tank, out GasTankComponent gas)
+    {
+        tank = default;
+        gas = default!;
+        return Sealed(mob, "outerClothing") && Sealed(mob, "head")
+               && TryGetWornTank(mob, eva, out tank, out gas) && gas.Air.Pressure > eva.ReservePressure
+               && IsBreathable(mob, gas.Air, Atmospherics.OneAtmosphere);
+    }
+
+    /// <summary>For the trace: which part of <see cref="CanPrepare"/> the mob lacks.</summary>
+    public string ReadyDetail(EntityUid mob)
+    {
+        if (IsImmune(mob))
+            return "immune";
+
+        var eva = EnsureComp<MobEvaComponent>(mob);
+        var tank = TryGetWornTank(mob, eva, out _, out var gas)
+            ? $"{gas.Air.Pressure:0} kPa, breathable {IsBreathable(mob, gas.Air, Atmospherics.OneAtmosphere)}"
+            : "none";
+        return $"suit sealed {Sealed(mob, "outerClothing")}, helmet sealed {Sealed(mob, "head")}, tank {tank}";
+    }
+
     /// <summary>Whether the suit tank is run down, for a mob that is not immune.</summary>
     public bool LowTank(Entity<MobEvaComponent> ent)
     {
-        return !IsImmune(ent) && _inventory.TryGetSlotEntity(ent, ent.Comp.TankSlot, out var tank)
-               && TryComp<GasTankComponent>(tank, out var gas) && gas.Air.Pressure <= ent.Comp.ReservePressure;
+        return !IsImmune(ent) && TryGetWornTank(ent, ent.Comp, out _, out var gas)
+               && gas.Air.Pressure <= ent.Comp.ReservePressure;
+    }
+
+    /// <summary>
+    /// The breathing tank the mob wears: the one in its tank slot, else one in any other worn slot such as a pocket,
+    /// where many kits keep it. Jetpacks don't count.
+    /// </summary>
+    public bool TryGetWornTank(EntityUid mob, MobEvaComponent eva, out EntityUid tank, out GasTankComponent gas)
+    {
+        if (_inventory.TryGetSlotEntity(mob, eva.TankSlot, out var slotted) && !HasComp<JetpackComponent>(slotted)
+            && TryComp(slotted, out GasTankComponent? held))
+        {
+            tank = slotted.Value;
+            gas = held;
+            return true;
+        }
+
+        if (_inventory.TryGetContainerSlotEnumerator(mob, out var slots))
+        {
+            while (slots.MoveNext(out var slot))
+            {
+                if (slot.ContainedEntity is { } worn && !HasComp<JetpackComponent>(worn)
+                    && TryComp(worn, out GasTankComponent? found))
+                {
+                    tank = worn;
+                    gas = found;
+                    return true;
+                }
+            }
+        }
+
+        tank = default;
+        gas = default!;
+        return false;
     }
 
     /// <summary>Whether the item in the slot keeps out vacuum.</summary>
@@ -228,6 +332,13 @@ public sealed partial class MobEvaSystem : EntitySystem
                && IsBreathable(breather is { } mob ? Breath(mob) : MobBreath.Oxygen, gas.Air, Atmospherics.OneAtmosphere);
     }
 
+    /// <summary>Whether the loose tank is one the mob may take as its spare: usable, unclaimed and not vetoed.</summary>
+    private bool IsSpareFor(EntityUid mob, MobEvaComponent eva, EntityUid tank, GasTankComponent gas)
+    {
+        return IsUsableSpare(tank, gas, eva.ReservePressure, mob) && _errands.Free(mob, tank)
+               && Allowed(mob, tank, MobEvaStage.Spare);
+    }
+
     private void TryReplaceLowTank(Entity<MobEvaComponent> ent)
     {
         var (mob, eva) = ent;
@@ -246,8 +357,7 @@ public sealed partial class MobEvaSystem : EntitySystem
         _lookup.GetEntitiesInRange(xform.Coordinates, SpareSearchRange, _spares, LookupFlags.Uncontained);
         foreach (var (candidate, gas) in _spares)
         {
-            if (candidate == old || !_errands.Free(mob, candidate)
-                || !IsUsableSpare(candidate, gas, eva.ReservePressure, mob) || !Allowed(mob, candidate, MobEvaStage.Spare))
+            if (candidate == old || !IsSpareFor(mob, eva, candidate, gas))
                 continue;
 
             anySpare = true;
@@ -307,15 +417,6 @@ public sealed partial class MobEvaSystem : EntitySystem
 
         var tile = _maps.TileIndicesFor(grid, map, destination.Coordinates);
         return BreathableAt(Breath(mob), grid, destination.MapUid, tile, contaminants);
-    }
-
-    /// <summary>Whether the air where something stands is breathable for a human. Prefer the mob overload.</summary>
-    public bool InBreathableAir(TransformComponent xform, float contaminants)
-    {
-        if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map))
-            return false;
-
-        return BreathableAt(MobBreath.Oxygen, grid, xform.MapUid, _maps.TileIndicesFor(grid, map, xform.Coordinates), contaminants);
     }
 
     /// <summary>Whether the air over the tile is breathable for the mob with at most <paramref name="contaminants"/> kPa of foul gases.</summary>
@@ -456,16 +557,10 @@ public sealed partial class MobEvaSystem : EntitySystem
             return;
 
         _nextBreathPrune = now + BreathMemory;
-        _staleBreaths.Clear();
         foreach (var (uid, entry) in _breaths)
         {
             if (now >= entry.Until)
-                _staleBreaths.Add(uid);
-        }
-
-        foreach (var uid in _staleBreaths)
-        {
-            _breaths.Remove(uid);
+                _breaths.Remove(uid);
         }
     }
 }

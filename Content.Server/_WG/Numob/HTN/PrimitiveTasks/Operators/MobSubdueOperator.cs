@@ -17,7 +17,7 @@ public sealed partial class MobSubdueOperator : MobOperator
 
     /// <summary>Blackboard key of the cuffs. Unset, the mob only takes weapons.</summary>
     [DataField]
-    public string Key = "Item";
+    public string Key = NumobBlackboard.Item;
 
     /// <summary>Blackboard key of the foe.</summary>
     [DataField]

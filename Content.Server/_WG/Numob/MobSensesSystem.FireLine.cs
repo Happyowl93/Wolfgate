@@ -136,27 +136,13 @@ public sealed partial class MobSensesSystem
     /// <summary>Whether an ally blocks a shot, with the mob's aim settings, or the defaults when it has none.</summary>
     public bool AllyInFireLine(EntityUid uid, MapCoordinates from, MapCoordinates to, MobAimComponent? aim, float bulletSpeed, float minSpread = 0f)
     {
-        return aim == null
-            ? AllyInFireLine(uid,
-                from,
-                to,
-                MobAimComponent.DefaultFireLineRange,
-                MathF.Max(MobAimComponent.DefaultFireLineSpread, minSpread),
-                MobAimComponent.DefaultFireLineBody,
-                MobAimComponent.DefaultFireLineLead,
-                MobAimComponent.DefaultFireLineContact,
-                bulletSpeed,
-                MobAimComponent.DefaultFireLineMelee)
-            : AllyInFireLine(uid,
-                from,
-                to,
-                aim.FireLineRange,
-                MathF.Max(aim.FireLineSpread, minSpread),
-                aim.FireLineBody,
-                aim.FireLineLead,
-                aim.FireLineContact,
-                bulletSpeed,
-                aim.FireLineMelee);
+        var range = aim?.FireLineRange ?? MobAimComponent.DefaultFireLineRange;
+        var spread = aim?.FireLineSpread ?? MobAimComponent.DefaultFireLineSpread;
+        var body = aim?.FireLineBody ?? MobAimComponent.DefaultFireLineBody;
+        var lead = aim?.FireLineLead ?? MobAimComponent.DefaultFireLineLead;
+        var contact = aim?.FireLineContact ?? MobAimComponent.DefaultFireLineContact;
+        var melee = aim?.FireLineMelee ?? MobAimComponent.DefaultFireLineMelee;
+        return AllyInFireLine(uid, from, to, range, MathF.Max(spread, minSpread), body, lead, contact, bulletSpeed, melee);
     }
 
     /// <summary>Whether a living ally stands in or moves into the line of fire, and no wall shields it.</summary>
@@ -178,7 +164,9 @@ public sealed partial class MobSensesSystem
         var margin = MathF.Min(length, MathF.Max(body + slope * length + reach, MathF.Max(contact, melee)));
         var end = from.Position + direction * length;
         _fireLine.Clear();
-        _lookup.GetEntitiesIntersecting(from.MapId, Box2.FromTwoPoints(from.Position, end).Enlarged(margin), _fireLine);
+        // A mob inside a container can't stand in the line, and walking every inventory is most of the cost.
+        _lookup.GetEntitiesIntersecting(from.MapId, Box2.FromTwoPoints(from.Position, end).Enlarged(margin), _fireLine,
+            LookupFlags.Uncontained);
         var spare = SparesSurrendered(uid);
         foreach (var ally in _fireLine)
         {
@@ -219,21 +207,6 @@ public sealed partial class MobSensesSystem
                     && !WallBefore(uid, from, ahead))
                     return true;
             }
-        }
-
-        return false;
-    }
-
-    /// <summary>Whether the mob itself or a living ally stands within the radius of a point, such as a blast.</summary>
-    public bool FriendlyNear(EntityUid uid, MapCoordinates point, float radius)
-    {
-        _fireLine.Clear();
-        _lookup.GetEntitiesInRange(point, radius, _fireLine);
-        foreach (var mob in _fireLine)
-        {
-            if (mob.Owner == uid
-                || _mobState.IsAlive(mob.Owner, mob.Comp) && IsAllyCached(uid, mob.Owner))
-                return true;
         }
 
         return false;
@@ -282,10 +255,8 @@ public sealed partial class MobSensesSystem
     {
         _ai.Tally(NumobStat.Rays);
         var ray = new CollisionRay(origin, direction, (int) CollisionGroup.BulletImpassable);
-        _rayHits.Clear();
-        _rayHits.AddRange(_physics.IntersectRay(map, ray, length, uid, false));
-        _rayHits.Sort(static (a, b) => a.Distance.CompareTo(b.Distance));
-        foreach (var hit in _rayHits)
+        // Nearest hit first.
+        foreach (var hit in _physics.IntersectRay(map, ray, length, uid, false))
         {
             if (TryComp<RequireProjectileTargetComponent>(hit.HitEntity, out var low) && low.Active
                 || HasComp<ShipShieldComponent>(hit.HitEntity))

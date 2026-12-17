@@ -77,7 +77,7 @@ public sealed partial class MobPullBackSystem : EntitySystem
             if (now < pull.NextCheck)
                 continue;
 
-            pull.NextCheck = now + TimeSpan.FromSeconds(pull.CheckInterval);
+            pull.NextCheck = now + TimeSpan.FromSeconds(_ai.Pace(uid, pull.CheckInterval));
             var pulling = now >= pull.StayUntil && IsPulling(uid);
             if (!pulling)
             {

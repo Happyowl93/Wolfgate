@@ -8,6 +8,10 @@ public sealed partial class MobAidComponent : Component
     [DataField]
     public float Range = 12f;
 
+    /// <summary>How hurt an ally on its feet must be, with its own treatment failing, to be treated by others.</summary>
+    [DataField]
+    public float ConsciousHurt = 0.2f;
+
     /// <summary>A medic goes at once. Others wait <see cref="DeferTime"/> so a medic can take the ally first.</summary>
     [DataField]
     public bool Medic;
@@ -75,6 +79,21 @@ public sealed partial class MobAidComponent : Component
     /// <summary>Time between two uses that did not start.</summary>
     [DataField]
     public TimeSpan RetryDelay = TimeSpan.FromSeconds(1);
+
+    /// <summary>Uses of one item in a row that start nothing, such as a pack for a wound the ally lacks, before the
+    /// mob sets that item aside.</summary>
+    [DataField]
+    public int NoEffectTries = 3;
+
+    [ViewVariables]
+    public EntityUid? NoEffectItem;
+
+    [ViewVariables]
+    public int NoEffectCount;
+
+    /// <summary>How long a healing item is used on an ally who gets no better before the mob sets it aside.</summary>
+    [DataField]
+    public TimeSpan FutileTime = TimeSpan.FromSeconds(12);
 
     /// <summary>How long the mob leaves an ally it gave up on.</summary>
     [DataField]
@@ -165,4 +184,11 @@ public sealed partial class MobAidComponent : Component
 
     /// <summary>Allies the mob gave up on, and until when.</summary>
     public Dictionary<EntityUid, TimeSpan> GaveUp = new();
+
+    /// <summary>How often in a row the mob gave up on each ally, so each give-up lasts twice the one before.</summary>
+    [ViewVariables]
+    public Dictionary<EntityUid, int> GiveUps = new();
+
+    /// <summary>Failed walks and out-of-reach visits per ally, counted apart so switching patients resets nothing.</summary>
+    public Dictionary<EntityUid, int> Misses = new();
 }

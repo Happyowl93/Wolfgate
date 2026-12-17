@@ -130,7 +130,8 @@ public sealed partial class NPCSteeringSystem
                             if (!TryNotePryAttempt(uid, ent))
                                 return SteeringObstacleStatus.Failed;
 
-                            _pryingSystem.TryPry(ent, uid, out id, uid);
+                            if (!WgTryPry(uid, ent, out id))
+                                return SteeringObstacleStatus.Failed;
                         }
                         // WOLFGATE END
 

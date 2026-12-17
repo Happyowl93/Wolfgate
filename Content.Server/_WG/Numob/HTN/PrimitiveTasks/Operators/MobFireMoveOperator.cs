@@ -1,4 +1,3 @@
-using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
@@ -38,7 +37,7 @@ public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalSh
 
     /// <summary>Blackboard key of how close counts as arrived.</summary>
     [DataField]
-    public string RangeKey = "MovementRange";
+    public string RangeKey = NumobBlackboard.MovementRange;
 
     /// <summary>Blackboard key of the time spent walking.</summary>
     [DataField]
@@ -127,10 +126,16 @@ public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalSh
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (!_entManager.TryGetComponent<NPCSteeringComponent>(owner, out var steering))
+        {
+            _ai.TraceNote(owner, "move", "no steering");
             return HTNOperatorStatus.Failed;
+        }
 
         if (_timing.CurTime >= blackboard.GetValueOrDefault<TimeSpan>(TimerKey, _entManager))
+        {
+            _ai.TraceNote(owner, "move", "timed out");
             return HTNOperatorStatus.Failed;
+        }
 
         var armed = _combat.HasGun(owner) && !_combat.HasEmptyGun(owner);
         if (_entManager.TryGetComponent<MobSensesComponent>(owner, out var senses)
@@ -150,6 +155,9 @@ public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalSh
 
         if (steering.Status == SteeringStatus.NoPath)
         {
+            if (_ai.Tracing)
+                _ai.TraceNote(owner, "move", $"no path to {steering.Coordinates}, path {steering.CurrentPath.Count}, "
+                    + $"pathfind {steering.Pathfind}, direct {steering.DirectMove}");
             Refuse(owner, blackboard);
             return HTNOperatorStatus.Failed;
         }

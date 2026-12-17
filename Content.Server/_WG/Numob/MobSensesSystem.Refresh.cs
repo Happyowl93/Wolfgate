@@ -4,6 +4,8 @@ using System.Linq;
 using System.Numerics;
 using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC.HTN;
+using Content.Shared.NPC.Components;
+using Content.Shared._WG.Performance;
 using Robust.Shared.Map;
 using Robust.Shared.Physics.Components;
 
@@ -23,19 +25,21 @@ public sealed partial class MobSensesSystem
     /// <summary>Most wall rays those checks cast in one pass; past it an ally counts as in the line.</summary>
     private const int FireLineRays = 12;
 
-    private readonly HashSet<Entity<NumobComponent>> _kin = new();
+    private readonly HashSet<Entity<NpcFactionMemberComponent>> _kin = new();
     private readonly Dictionary<EntityUid, MobVerdict> _verdicts = new();
 
     /// <summary>Adds the mobs in sight range whose family the mob's own is hostile to (<see cref="MobFamilyPrototype.HostileTo"/>).</summary>
     private void AddFamilyHostiles(EntityUid uid, MapCoordinates own, float vision,
         IReadOnlyDictionary<string, MobFamilyRelation> relations)
     {
-        _kin.Clear();
-        _lookup.GetEntitiesInRange(own, vision, _kin);
+        // Every mob with a family is a faction member, so the faction index finds them without walking inventories.
+        _kin.ClearAndTrim();
+        _faction.WgGetNearbyMembers(uid, vision, _kin);
         foreach (var other in _kin)
         {
             if (other.Owner != uid
-                && other.Comp.ActiveFamily is { } family
+                && TryComp<NumobComponent>(other.Owner, out var numob)
+                && numob.ActiveFamily is { } family
                 && relations.GetValueOrDefault(family.Id) == MobFamilyRelation.Hostile
                 && !_hostiles.Contains(other.Owner))
                 _hostiles.Add(other.Owner);
@@ -94,12 +98,18 @@ public sealed partial class MobSensesSystem
             if (other == entry)
                 continue;
 
-            var near = _ai.ToMap(other.Position);
+            var near = KnownAt(other);
             if (near.MapId == position.MapId && (near.Position - position.Position).Length() <= range)
                 return false;
         }
 
         return true;
+    }
+
+    /// <summary>The known hostile's map position, as worked out once by the running pass.</summary>
+    private MapCoordinates KnownAt(MobKnownHostile entry)
+    {
+        return _knownAt.TryGetValue(entry, out var at) ? at : _ai.ToMap(entry.Position);
     }
 
     /// <summary>One hostile's verdict this pass: the family's relation first, then the modules' rules.</summary>
@@ -151,7 +161,22 @@ public sealed partial class MobSensesSystem
     public void Recall(Entity<MobSensesComponent> ent, EntityUid hostile, EntityCoordinates at, TimeSpan seenAt, TimeSpan now,
         bool? held = null)
     {
+        RecallEntry(ent, hostile, at, seenAt, now, held);
+    }
+
+    /// <summary><see cref="Recall"/>, giving the known entry afterwards, or null when the report was dropped.</summary>
+    private MobKnownHostile? RecallEntry(Entity<MobSensesComponent> ent, EntityUid hostile, EntityCoordinates at,
+        TimeSpan seenAt, TimeSpan now, bool? held)
+    {
         var entry = Find(ent.Comp.Known, hostile);
+        if (entry == null && ent.Comp.SeenEmpty.TryGetValue(hostile, out var empty))
+        {
+            // A report no newer than the look that found the spot empty tells it nothing.
+            if (seenAt <= empty)
+                return null;
+            ent.Comp.SeenEmpty.Remove(hostile);
+        }
+
         if (entry == null)
         {
             entry = new MobKnownHostile { Uid = hostile, Weapon = GetWeapon(hostile), NoticedAt = now, Held = held ?? false };
@@ -163,13 +188,14 @@ public sealed partial class MobSensesSystem
             if (held is { } hold)
                 entry.Held = hold;
             if (entry.Visible || entry.PositionAt >= seenAt)
-                return;
+                return entry;
         }
 
         entry.Position = at;
         entry.PositionAt = seenAt;
         if (entry.KnownUntil < now + ent.Comp.ThreatMemory)
             entry.KnownUntil = now + ent.Comp.ThreatMemory;
+        return entry;
     }
 
     /// <summary>
@@ -192,19 +218,20 @@ public sealed partial class MobSensesSystem
             members = _groups.Members(key);
         else
             return;
+
+        _hunters.Clear();
+        foreach (var member in members)
+        {
+            if (member != uid && CompOrNull<MobSensesComponent>(member)?.Hostile is { } hunted && _mobState.IsAlive(member))
+                _hunters[hunted] = _hunters.GetValueOrDefault(hunted) + 1;
+        }
+
         foreach (var entry in known)
         {
             if (entry.Held || entry.Visible || entry.Damage > 0f || entry.Uid == own)
                 continue;
 
-            var hunters = 0;
-            foreach (var member in members)
-            {
-                if (member != uid && CompOrNull<MobSensesComponent>(member)?.Hostile == entry.Uid && _mobState.IsAlive(member))
-                    hunters++;
-            }
-
-            entry.Held = hunters >= squad.Hunters;
+            entry.Held = _hunters.GetValueOrDefault(entry.Uid) >= squad.Hunters;
         }
     }
 
@@ -224,10 +251,7 @@ public sealed partial class MobSensesSystem
         var entry = Find(senses.Known, hostile);
         // With no place given, one it already knows stays where it was last placed, so a report is no wallhack.
         if (at != null || entry == null)
-        {
-            Recall((mob, senses), hostile, at ?? Transform(hostile).Coordinates, seenAt ?? now, now, held);
-            entry = Find(senses.Known, hostile);
-        }
+            entry = RecallEntry((mob, senses), hostile, at ?? Transform(hostile).Coordinates, seenAt ?? now, now, held);
         else if (held is { } hold)
             entry.Held = hold;
 
@@ -272,8 +296,7 @@ public sealed partial class MobSensesSystem
         var interval = senses.Hostile != null || now < senses.AlertUntil || now < senses.BracedUntil
             ? senses.ContactSenseInterval
             : senses.SenseInterval * (senses.Far ? MathF.Max(1f, senses.FarIntervalScale) : 1f);
-        if (senses.LowEnergy && interval < senses.LowEnergyThink)
-            interval = senses.LowEnergyThink;
+        interval = _ai.Pace(uid, interval);
 
         senses.NextSense = now + interval * _random.NextFloat(0.9f, 1.1f);
         senses.Passes++;
@@ -298,7 +321,7 @@ public sealed partial class MobSensesSystem
 
         var inverse = _transform.GetInvWorldMatrix(Transform(uid).ParentUid);
         var facing = _transform.GetWorldRotation(uid).ToWorldVec();
-        var step = senses.LastSense == TimeSpan.Zero ? 0.5f : MathF.Min(1f, (float) (now - senses.LastSense).TotalSeconds);
+        var step = senses.LastSense == TimeSpan.Zero ? FirstStep : MathF.Min(1f, (float) (now - senses.LastSense).TotalSeconds);
         _noticed.Clear();
         var ownLocal = Vector2.Transform(own.Position, inverse);
 
@@ -327,7 +350,7 @@ public sealed partial class MobSensesSystem
 
         var candidates = new MobSenseHostilesEvent(_hostiles, known, _held);
         RaiseLocalEvent(uid, ref candidates);
-        // Before judging, so the rules can ask what the mob sees (SeenThisPass) and their own sight tests hit the cache.
+        // Before judging, so the rules' own sight tests hit the cache.
         ComputeSight(uid, senses, own, vision, previous, now);
         if (candidates.HoldUnseenRange > 0f)
             HoldUnseen(known, candidates.HoldUnseenRange);
@@ -360,7 +383,7 @@ public sealed partial class MobSensesSystem
             entry.Near = true;
             // Intuition runs from the mob's own last sense of it: a place it was told of stays where it was placed.
             var intuited = entry.SensedAt > TimeSpan.Zero && now - entry.SensedAt <= senses.Intuition;
-            var anchored = visible || intuited ? _ai.Anchor(position) : entry.Position;
+            var anchored = visible || intuited ? _ai.Anchor(hostile, position) : entry.Position;
             entry.Position = anchored;
 
             if (!visible)
@@ -383,11 +406,11 @@ public sealed partial class MobSensesSystem
             var local = Vector2.Transform(position.Position, inverse);
             var toSelf = ownLocal - local;
             var sampled = (float) (now - entry.RushSampleAt).TotalSeconds;
-            if (sampled > 0f
-                && sampled <= senses.SenseInterval.TotalSeconds * 3
-                && distance <= senses.RushRange
-                && toSelf.Length() > 0.01f
-                && Vector2.Dot(local - entry.RushSample, Vector2.Normalize(toSelf)) / sampled >= senses.RushSpeed)
+            var fresh = sampled > 0f && sampled <= senses.SenseInterval.TotalSeconds * SampleGap;
+            var apart = toSelf.Length() > 0.01f;
+            // Speed towards the mob since the last sample; each check below gates it on a non-zero distance.
+            var closing = fresh ? Vector2.Dot(local - entry.RushSample, Vector2.Normalize(toSelf)) / sampled : 0f;
+            if (fresh && distance <= senses.RushRange && apart && closing >= senses.RushSpeed)
             {
                 if (now >= senses.RushedUntil)
                     _bark.TryBark(uid, MobBarkKind.Rushed, target: hostile);
@@ -395,22 +418,16 @@ public sealed partial class MobSensesSystem
                 senses.RushedUntil = now + senses.RushHold;
             }
 
-            if (hostile == previous && now >= senses.FledUntil && sampled > 0f
-                && sampled <= senses.SenseInterval.TotalSeconds * 3 && distance >= senses.FledRange
+            if (hostile == previous && now >= senses.FledUntil && fresh && distance >= senses.FledRange
                 && toSelf.LengthSquared() > 0.0001f
-                && Vector2.Dot(local - entry.RushSample, Vector2.Normalize(toSelf)) / sampled <= -senses.FledSpeed)
+                && closing <= -senses.FledSpeed)
             {
                 senses.FledUntil = now + senses.FledHold;
                 _bark.TryBark(uid, MobBarkKind.TargetFled, target: hostile);
             }
 
-            if (hostile == previous
-                && senses.LeaveSpeed > 0f
-                && sampled > 0f
-                && sampled <= senses.SenseInterval.TotalSeconds * 3
-                && distance >= senses.FledRange
-                && toSelf.Length() > 0.01f
-                && Vector2.Dot(local - entry.RushSample, Vector2.Normalize(toSelf)) / sampled <= -senses.LeaveSpeed)
+            if (hostile == previous && senses.LeaveSpeed > 0f && fresh && distance >= senses.FledRange && apart
+                && closing <= -senses.LeaveSpeed)
                 senses.LeavingUntil = now + senses.LeaveHold;
 
             entry.RushSample = local;
@@ -426,10 +443,13 @@ public sealed partial class MobSensesSystem
         senses.LastSense = now;
         var staleCheck = senses.Passes % StaleCheckEvery == 0;
         MapCoordinates? lost = null;
+        // Every entry's place is worked out once per pass, not once per loop that reads it.
+        _knownAt.Clear();
         for (var i = known.Count - 1; i >= 0; i--)
         {
             var entry = known[i];
             var position = _ai.ToMap(entry.Position);
+            _knownAt[entry] = position;
             entry.Distance = position.MapId == own.MapId ? (position.Position - own.Position).Length() : float.MaxValue;
             var alive = IsFighting(entry.Uid, senses.SparesSurrendered) && !_mercy.Spares(uid, entry.Uid);
             var gone = entry.Uid != threat
@@ -456,6 +476,10 @@ public sealed partial class MobSensesSystem
                     senses.LostAt = now;
                 }
 
+                // Seen empty: an ally's report no newer than this look is not taken up again.
+                if (alive && gone && now < entry.KnownUntil && position.MapId == own.MapId)
+                    LetGo(senses, entry.Uid, now);
+
                 // A plan in progress still aims at it, such as a melee swing, so the mob plans again.
                 if (!alive && entry.Uid == previous)
                 {
@@ -471,10 +495,10 @@ public sealed partial class MobSensesSystem
         }
 
         if (lost != null)
+        {
             _ai.Log(uid, MobDecisionKind.Lost, lost);
-
-        if (lost != null)
             SetAlert(uid, senses, lost.Value, now, now < senses.LoudUntil ? MobAlertKind.Loud : MobAlertKind.Quiet, true);
+        }
 
         if (previous != null && senses.GuardTime > TimeSpan.Zero)
             senses.GuardUntil = now + senses.GuardTime;
@@ -485,14 +509,14 @@ public sealed partial class MobSensesSystem
         var calm = known.Count == 0 && threat == null;
         if (calm && !first && now >= senses.AlertUntil)
         {
-            ClearHostile(uid, senses, vision);
+            ClearHostile(uid, senses, vision, "calm");
             return;
         }
 
         senses.Allies = 0;
         var nearest = senses.AllyRange * senses.AllyRange;
-        _crowd.Clear();
-        _nearby.Clear();
+        _crowd.ClearAndTrim();
+        _nearby.ClearAndTrim();
         _faction.WgGetNearbyMembers(uid, senses.AllyRange, _nearby);
         foreach (var ally in _nearby)
         {
@@ -513,7 +537,7 @@ public sealed partial class MobSensesSystem
 
         if (calm)
         {
-            ClearHostile(uid, senses, vision);
+            ClearHostile(uid, senses, vision, "none known");
             return;
         }
 
@@ -541,7 +565,7 @@ public sealed partial class MobSensesSystem
         foreach (var entry in known)
         {
             entry.Score = float.MinValue;
-            var position = _ai.ToMap(entry.Position);
+            var position = KnownAt(entry);
             if (position.MapId != own.MapId)
                 continue;
 
@@ -582,18 +606,18 @@ public sealed partial class MobSensesSystem
 
         if (best == null)
         {
-            ClearHostile(uid, senses, vision);
+            ClearHostile(uid, senses, vision, "none scored");
             return;
         }
 
+        var bestAt = KnownAt(best);
         if (best.Visible)
         {
             var again = false;
-            var seenAt = _ai.ToMap(best.Position);
             if (best.Uid != previous || !senses.HostileVisible || senses.LostCalled)
-                again = _memory.Seen(uid, best.Uid, seenAt);
+                again = _memory.Seen(uid, best.Uid, bestAt);
             else
-                _memory.Touch(uid, best.Uid, seenAt);
+                _memory.Touch(uid, best.Uid, bestAt);
 
             if (previous == null || senses.LostCalled || again)
                 _bark.TryBark(uid, MobBarkKind.Contact, target: best.Uid, variant: again ? MobBarkSystem.Again : null);
@@ -601,7 +625,7 @@ public sealed partial class MobSensesSystem
             if (again)
             {
                 senses.CalloutAt = now;
-                _ai.Log(uid, MobDecisionKind.KnownAgain, seenAt);
+                _ai.Log(uid, MobDecisionKind.KnownAgain, bestAt);
             }
             else if (previous == null)
                 senses.CalloutAt = now + TimeSpan.FromSeconds(_random.NextFloat(senses.CalloutDelayMin, senses.CalloutDelayMax));
@@ -637,7 +661,7 @@ public sealed partial class MobSensesSystem
         }
 
         if (best.Visible && now >= senses.CalloutAt)
-            AlertAllies((uid, senses), _ai.ToMap(best.Position), null, now, best.Uid);
+            AlertAllies((uid, senses), bestAt, null, now, best.Uid);
 
         if (senses.NoPath != null && (senses.NoPath != best.Uid || now - senses.NoPathAt > senses.NoPathMemory))
             senses.NoPath = null;
@@ -702,16 +726,7 @@ public sealed partial class MobSensesSystem
                 else
                 {
                     checks++;
-                    blocked = AllyInFireLine(uid,
-                        own,
-                        _ai.ToMap(entry.Position),
-                        aim.FireLineRange,
-                        aim.FireLineSpread,
-                        aim.FireLineBody,
-                        aim.FireLineLead,
-                        aim.FireLineContact,
-                        0f,
-                        aim.FireLineMelee);
+                    blocked = AllyInFireLine(uid, own, KnownAt(entry), aim, 0f);
                 }
 
                 // Only penalties remain in this descending list. No later candidate can beat a clear one.
@@ -821,7 +836,10 @@ public sealed partial class MobSensesSystem
         {
             var sight = _passSight[hostile];
             if (senses.Blinded
-                || sight.Distance > SightRange(senses, hostile, vision, now)
+                // Within the dark sight range light makes no difference, so it isn't looked up.
+                || sight.Distance > senses.DarkSightRange
+                && sight.Distance > MathF.Min(vision,
+                    SightRange(senses, hostile, vision, now) * (hostile == previous ? senses.TrackFactor : 1f))
                 || IsStealthed(hostile, senses.StealthThreshold))
             {
                 _passSight[hostile] = sight with { Checked = true };

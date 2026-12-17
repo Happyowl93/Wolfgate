@@ -17,6 +17,15 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 public sealed partial class MobFreeOperator : MobOperator
 {
     [Dependency] private IEntityManager _entities = default!;
+    private ContainerSystem _containers = default!;
+    private MobErrandSystem _claims = default!;
+    private MobMoraleSystem _morale = default!;
+    private ActionBlockerSystem _blocker = default!;
+    private MobHazardSystem _hazard = default!;
+    private MobWarySystem _wary = default!;
+    private MobCommandSystem _commands = default!;
+    private SharedBuckleSystem _buckle = default!;
+    private PullingSystem _pulling = default!;
 
     /// <summary>Also respond to a visible opponent when the tree permits combat.</summary>
     [DataField]
@@ -24,29 +33,41 @@ public sealed partial class MobFreeOperator : MobOperator
 
     protected override object RetryKey => typeof(MobFreeOperator);
 
+    public override void Initialize(IEntitySystemManager sysManager)
+    {
+        base.Initialize(sysManager);
+        _containers = sysManager.GetEntitySystem<ContainerSystem>();
+        _claims = sysManager.GetEntitySystem<MobErrandSystem>();
+        _morale = sysManager.GetEntitySystem<MobMoraleSystem>();
+        _blocker = sysManager.GetEntitySystem<ActionBlockerSystem>();
+        _hazard = sysManager.GetEntitySystem<MobHazardSystem>();
+        _wary = sysManager.GetEntitySystem<MobWarySystem>();
+        _commands = sysManager.GetEntitySystem<MobCommandSystem>();
+        _buckle = sysManager.GetEntitySystem<SharedBuckleSystem>();
+        _pulling = sysManager.GetEntitySystem<PullingSystem>();
+    }
+
     private bool Needed(EntityUid owner)
     {
         var seat = _entities.GetComponentOrNull<BuckleComponent>(owner)?.BuckledTo;
         if (seat == null && _entities.GetComponentOrNull<PullableComponent>(owner)?.BeingPulled != true
-            && !_entities.System<ContainerSystem>().IsEntityInContainer(owner))
+            && !_containers.IsEntityInContainer(owner))
             return false;
 
-        var claims = _entities.System<MobErrandSystem>();
-        var morale = _entities.System<MobMoraleSystem>().GetActingState(owner);
-        if (morale == MobMoraleState.Surrender || claims.Claimant(owner, MobClaimPurpose.Treatment) != null
-            || !_entities.System<ActionBlockerSystem>().CanInteract(owner, owner))
+        var morale = _morale.GetActingState(owner);
+        if (morale == MobMoraleState.Surrender || _claims.Claimant(owner, MobClaimPurpose.Treatment) != null
+            || !_blocker.CanInteract(owner, owner))
             return false;
 
-        if (_entities.System<MobHazardSystem>().InHazard(owner) || morale == MobMoraleState.Flee
-            || _entities.System<MobWarySystem>().GetActingState(owner) == MobWaryState.Flee)
+        if (_hazard.InHazard(owner) || morale == MobMoraleState.Flee
+            || _wary.GetActingState(owner) == MobWaryState.Flee)
             return true;
 
-        var commands = _entities.System<MobCommandSystem>();
-        if (commands.TryGetGoal(owner, out _, out _) && !commands.AtGoal(owner))
+        if (_commands.TryGetGoal(owner, out _, out _) && !_commands.AtGoal(owner))
             return true;
 
         return Combat && _entities.GetComponentOrNull<MobSensesComponent>(owner)?.HostileVisible == true
-            && !(seat is { } post && claims.TryGetClaim(post, out var user, out _, out var priority)
+            && !(seat is { } post && _claims.TryGetClaim(post, out var user, out _, out var priority)
                 && user == owner && priority > 0);
     }
 
@@ -61,10 +82,10 @@ public sealed partial class MobFreeOperator : MobOperator
             return HTNOperatorStatus.Finished;
 
         if (_entities.GetComponentOrNull<BuckleComponent>(owner)?.BuckledTo != null)
-            _entities.System<SharedBuckleSystem>().TryUnbuckle(owner, owner, popup: false);
+            _buckle.TryUnbuckle(owner, owner, popup: false);
         else if (_entities.TryGetComponent<PullableComponent>(owner, out var pull) && pull.BeingPulled)
-            _entities.System<PullingSystem>().TryStopPull(owner, pull, owner);
-        else if (_entities.System<ContainerSystem>().TryGetContainingContainer(owner, out var container))
+            _pulling.TryStopPull(owner, pull, owner);
+        else if (_containers.TryGetContainingContainer(owner, out var container))
         {
             // Use the same movement request as a player. The immediate container decides whether it opens.
             var move = new ContainerRelayMovementEntityEvent(owner);

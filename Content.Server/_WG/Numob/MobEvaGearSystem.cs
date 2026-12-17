@@ -21,6 +21,7 @@ using Content.Shared.Item.ItemToggle;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Systems;
+using Content.Shared.NPC;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -30,7 +31,7 @@ namespace Content.Server._WG.Numob;
 
 /// <summary>
 /// Has a mob fetch the pressure gear on its home grid, wear it, switch its magboots and jetpack and put the gear back
-/// after. Its internals are <see cref="MobEvaSystem"/>'s. A ship's crewman uses the lockers of his ship.
+/// after. Its internals are <see cref="MobEvaSystem"/>'s. A ship's crewman uses the lockers of its ship.
 /// </summary>
 public sealed partial class MobEvaGearSystem : EntitySystem
 {
@@ -58,9 +59,10 @@ public sealed partial class MobEvaGearSystem : EntitySystem
 
     private readonly Dictionary<EntityUid, (TimeSpan Until, List<EntityUid> Items)> _gear = new();
     private readonly Dictionary<EntityUid, (EntityUid Mob, TimeSpan Until)> _claims = new();
+    // The items in _claims by the mob that claimed them.
+    private readonly Dictionary<EntityUid, HashSet<EntityUid>> _claimsBy = new();
     private readonly HashSet<EntityUid> _bare = new();
     private readonly Dictionary<EntityUid, EntityUid> _homes = new();
-    private readonly List<EntityUid> _stale = new();
     private readonly List<(EntityUid Item, string Slot)> _worn = new();
 
     public override void Initialize()
@@ -97,6 +99,7 @@ public sealed partial class MobEvaGearSystem : EntitySystem
     {
         _gear.Clear();
         _claims.Clear();
+        _claimsBy.Clear();
         _bare.Clear();
         _homes.Clear();
     }
@@ -252,25 +255,54 @@ public sealed partial class MobEvaGearSystem : EntitySystem
     /// <summary>Whether the mob has a piece reserved that it has not put on yet, so it is on its way to one.</summary>
     public bool HasClaim(EntityUid mob)
     {
+        if (!_claimsBy.TryGetValue(mob, out var items))
+            return false;
+
         var now = _timing.CurTime;
-        foreach (var (item, claim) in _claims)
+        foreach (var item in items)
         {
-            if (claim.Mob == mob && now < claim.Until && Exists(item))
+            if (now < _claims[item].Until && Exists(item))
                 return true;
         }
 
         return false;
     }
 
+    /// <summary>Reserves the item for the mob until the given time.</summary>
+    private void SetClaim(EntityUid item, EntityUid mob, TimeSpan until)
+    {
+        if (_claims.TryGetValue(item, out var old))
+            UnlinkClaim(old.Mob, item);
+
+        _claims[item] = (mob, until);
+        if (!_claimsBy.TryGetValue(mob, out var items))
+            _claimsBy[mob] = items = new HashSet<EntityUid>();
+
+        items.Add(item);
+    }
+
+    /// <summary>Frees the item's reservation, whoever holds it.</summary>
+    private void RemoveClaim(EntityUid item)
+    {
+        if (_claims.Remove(item, out var claim))
+            UnlinkClaim(claim.Mob, item);
+    }
+
+    private void UnlinkClaim(EntityUid mob, EntityUid item)
+    {
+        if (_claimsBy.TryGetValue(mob, out var items) && items.Remove(item) && items.Count == 0)
+            _claimsBy.Remove(mob);
+    }
+
     /// <summary>
-    /// Whether the mob should look for a piece now: it has a reason to dress, or lacks a piece it keeps on, and its
-    /// last search is old enough.
+    /// Whether the mob should look for a piece now: it has a reason to dress, or lacks a piece it keeps on while it
+    /// floats (nothing else would make it fetch magboots on a deck with gravity), and its last search is old enough.
     /// </summary>
     public bool WantsGear(Entity<MobEvaGearComponent?> ent)
     {
         return Resolve(ent, ref ent.Comp, false)
             && _timing.CurTime >= ent.Comp.NextSearch
-            && (ShouldDress(ent) || LacksKept((ent, ent.Comp)));
+            && (ShouldDress(ent) || LacksKept((ent, ent.Comp)) && Floats((ent, ent.Comp), Transform(ent)));
     }
 
     /// <summary>Whether the mob lacks a piece it keeps on.</summary>
@@ -291,15 +323,20 @@ public sealed partial class MobEvaGearSystem : EntitySystem
     /// </summary>
     public bool WantsGearAway(Entity<MobEvaGearComponent?> ent)
     {
-        return Resolve(ent, ref ent.Comp, false)
-            && ent.Comp.DressOnHostileAway
-            && _timing.CurTime >= ent.Comp.NextSearch
-            && HostileAway((ent, ent.Comp), Transform(ent))
-            && ShouldDress(ent);
+        if (!Resolve(ent, ref ent.Comp, false)
+            || !ent.Comp.DressOnHostileAway
+            || _timing.CurTime < ent.Comp.NextSearch
+            || !HostileAway((ent, ent.Comp), Transform(ent))
+            || !ShouldDress(ent))
+            return false;
+
+        var veto = new MobGearAwayVetoEvent();
+        RaiseLocalEvent(ent, ref veto);
+        return !veto.Cancelled;
     }
 
     /// <summary>
-    /// Whether the ship has been safe long enough for the crewman to put back gear he took from storage.
+    /// Whether the ship has been safe long enough for the crewman to put back gear it took from storage.
     /// </summary>
     public bool ShouldReturn(Entity<MobEvaGearComponent?> ent)
     {
@@ -323,7 +360,7 @@ public sealed partial class MobEvaGearSystem : EntitySystem
         return true;
     }
 
-    /// <summary>The nearest free piece aboard for the first piece he lacks that has one. Reserves it for him.</summary>
+    /// <summary>The nearest free piece aboard for the first piece it lacks that has one. Reserves it for it.</summary>
     public bool TryFind(Entity<MobEvaGearComponent?> ent, out EntityUid item)
     {
         item = default;
@@ -339,11 +376,13 @@ public sealed partial class MobEvaGearSystem : EntitySystem
         var own = _transform.GetMapCoordinates(ent);
         // With no reason to dress only the pieces it keeps on are fetched.
         var dressing = ShouldDress(ent);
+        bool? floating = null;
         foreach (var piece in comp.Pieces)
         {
             var kept = comp.Keeps.Contains(piece);
             if (Worn(ent, comp, piece)
                 || !dressing && !kept
+                || comp.FloatOnly.Contains(piece) && !(floating ??= NeedsFloatGear((ent, comp), grid))
                 || !kept && comp.AfterSuit.Contains(piece) && !Worn(ent, comp, MobEvaPiece.Suit)
                 || piece == MobEvaPiece.Helmet && FitOwnHelmet(ent, comp)
                 || !HasRoom(ent, comp, piece))
@@ -374,13 +413,51 @@ public sealed partial class MobEvaGearSystem : EntitySystem
             if (nearest == float.MaxValue)
                 continue;
 
-            _claims[item] = (ent, now + TimeSpan.FromSeconds(comp.ClaimTime));
+            SetClaim(item, ent, now + TimeSpan.FromSeconds(comp.ClaimTime));
+            if (_ai.Tracing && Worn(ent, comp, MobEvaPiece.Suit) && Worn(ent, comp, MobEvaPiece.Helmet))
+                _ai.TraceNote(ent, "eva", $"fetches {piece} though suited: {SealDetail(ent)}");
             return true;
         }
 
         item = default;
         comp.NextSearch = now + TimeSpan.FromSeconds(comp.SearchCooldown);
         return false;
+    }
+
+    /// <summary>Whether the mob may float: no gravity where it stands or on its home grid, or a hostile off the grid.</summary>
+    private bool NeedsFloatGear(Entity<MobEvaGearComponent> ent, EntityUid home)
+    {
+        var xform = Transform(ent);
+        return !HasGravity(xform.GridUid) && !HasGravity(xform.MapUid)
+            || !HasGravity(home) && !HasGravity(Transform(home).MapUid)
+            || ent.Comp.DressOnHostileAway && HostileAway(ent, xform);
+    }
+
+    /// <summary>What <see cref="IsSealed"/> reads, for the trace.</summary>
+    private string SealDetail(EntityUid mob)
+    {
+        if (!TryComp<InternalsComponent>(mob, out var internals))
+            return "no internals";
+
+        var tank = internals.GasTankEntity is { } gasTank && TryComp<GasTankComponent>(gasTank, out var gas)
+            ? $"tank {ToPrettyString(gasTank)} at {gas.Air.Pressure:0.#} kPa"
+            : "no tank connected";
+        return $"{tank}, {internals.BreathTools.Count} breath tools";
+    }
+
+    /// <summary>Frees the mob's claim on a piece it found and will not fetch, so the piece is open to the rest.</summary>
+    public void ReleaseClaim(EntityUid mob, EntityUid item)
+    {
+        if (_claims.TryGetValue(item, out var claim) && claim.Mob == mob)
+            RemoveClaim(item);
+    }
+
+    /// <summary>Frees the claim on a piece the mob failed to reach, and has it leave it alone for a while.</summary>
+    public void FetchFailed(Entity<MobEvaGearComponent?> ent, EntityUid item)
+    {
+        ReleaseClaim(ent, item);
+        if (Resolve(ent, ref ent.Comp, false))
+            _errands.Reject(ent, item, TimeSpan.FromSeconds(ent.Comp.FetchFailWait));
     }
 
     /// <summary>The next piece of taken gear to put back, last put on first, and the storage it goes to.</summary>
@@ -393,7 +470,7 @@ public sealed partial class MobEvaGearSystem : EntitySystem
 
         var comp = ent.Comp;
         var best = -1;
-        foreach (var (taken, origin) in comp.Taken.ToArray())
+        foreach (var (taken, origin) in comp.Taken)
         {
             if (!_items.IsCarried(ent, taken) || !Exists(origin))
             {
@@ -414,8 +491,8 @@ public sealed partial class MobEvaGearSystem : EntitySystem
     }
 
     /// <summary>
-    /// Puts the piece in his hand on, in the first of its slots that takes it. What it displaces is taken off and
-    /// remembered. Also puts back on something he took off earlier.
+    /// Puts the piece in its hand on, in the first of its slots that takes it. What it displaces is taken off and
+    /// remembered. Also puts back on something it took off earlier.
     /// </summary>
     public bool PutOn(Entity<MobEvaGearComponent?> ent, EntityUid item)
     {
@@ -423,12 +500,12 @@ public sealed partial class MobEvaGearSystem : EntitySystem
             return false;
 
         var comp = ent.Comp;
-        _claims.Remove(item);
+        RemoveClaim(item);
         if (comp.Dropped.Remove(item, out var before))
-            return _inventory.TryEquip(ent, item, before, silent: true);
+            return _inventory.TryEquip(ent, item, before, silent: true) || PutOnFailed(ent, item, $"{before} refused it");
 
         if (Classify(item, comp) is not { } piece || !comp.Slots.TryGetValue(piece, out var slots))
-            return false;
+            return PutOnFailed(ent, item, "no piece or no slot for it");
 
         // Taking a suit off drops what hangs from it, so everything worn is noted and put back after.
         _worn.Clear();
@@ -441,28 +518,41 @@ public sealed partial class MobEvaGearSystem : EntitySystem
             }
         }
 
+        var why = "no slot";
         foreach (var slot in slots)
         {
             EntityUid? old = null;
             if (_inventory.TryGetSlotEntity(ent, slot, out var current))
             {
                 if (Is(current.Value, piece, comp))
-                    return false;
+                    return PutOnFailed(ent, item, $"{piece} already worn in {slot}");
 
-                if (!comp.Displaces.Contains(piece) && !GoesToHand(current.Value, piece, comp)
-                    || !_inventory.TryUnequip(ent, slot, silent: true))
+                if (!comp.Displaces.Contains(piece) && !GoesToHand(current.Value, piece, comp))
+                {
+                    why = $"{slot} holds {ToPrettyString(current.Value)}, not displaced";
                     continue;
+                }
+
+                if (!_inventory.TryUnequip(ent, slot, silent: true))
+                {
+                    why = $"{slot} would not give up {ToPrettyString(current.Value)}";
+                    continue;
+                }
 
                 old = current;
             }
 
             var equipped = _inventory.TryEquip(ent, item, slot, silent: true);
+            if (!equipped)
+                why = $"{slot} refused it";
             if (!equipped && old != null)
                 _inventory.TryEquip(ent, old.Value, slot, silent: true);
 
             foreach (var (worn, name) in _worn)
             {
-                if (worn != old && Exists(worn) && !_items.IsCarried(ent, worn))
+                // A hood went back into its coat with the coat: it is no piece of its own to put on again.
+                if (worn != old && Exists(worn) && !HasComp<AttachedClothingComponent>(worn)
+                    && !_items.IsCarried(ent, worn))
                     _inventory.TryEquip(ent, worn, name, silent: true);
             }
 
@@ -472,7 +562,7 @@ public sealed partial class MobEvaGearSystem : EntitySystem
             if (!comp.Keeps.Contains(piece) && _homes.TryGetValue(item, out var origin))
                 comp.Taken[item] = origin;
 
-            // A rifle the tank took the place of stays with him, in his hand.
+            // A rifle the tank took the place of stays with it, in its hand.
             if (old != null && !(GoesToHand(old.Value, piece, comp) && _hands.TryPickupAnyHand(ent, old.Value)))
                 comp.Dropped[old.Value] = slot;
 
@@ -482,6 +572,14 @@ public sealed partial class MobEvaGearSystem : EntitySystem
             return true;
         }
 
+        return PutOnFailed(ent, item, why);
+    }
+
+    /// <summary>Traces why a piece would not go on. Always false.</summary>
+    private bool PutOnFailed(EntityUid mob, EntityUid item, string why)
+    {
+        if (_ai.Tracing)
+            _ai.TraceNote(mob, "eva", $"put on {ToPrettyString(item)} failed: {why}");
         return false;
     }
 
@@ -512,7 +610,7 @@ public sealed partial class MobEvaGearSystem : EntitySystem
         }
 
         _entityStorage.Insert(item, origin);
-        foreach (var (dropped, name) in comp.Dropped.ToArray())
+        foreach (var (dropped, name) in comp.Dropped)
         {
             if (!Exists(dropped))
             {
@@ -532,7 +630,7 @@ public sealed partial class MobEvaGearSystem : EntitySystem
                 comp.Dropped.Remove(dropped);
         }
 
-        // The last piece from this storage is back: shut it, as he found it.
+        // The last piece from this storage is back: shut it, as it found it.
         if (!comp.Taken.ContainsValue(origin))
             _entityStorage.TryCloseStorage(origin);
 
@@ -540,8 +638,8 @@ public sealed partial class MobEvaGearSystem : EntitySystem
     }
 
     /// <summary>
-    /// Puts up the helmet of the suit he wears, taking off a hat that is in its way. True when his head is covered
-    /// after.
+    /// Puts up the helmet of the suit it wears, tucking a hat under it where the suit allows, else taking off the hat
+    /// or another coat's hood in its way. True when its head is covered after.
     /// </summary>
     private bool FitOwnHelmet(Entity<MobEvaGearComponent?> ent, MobEvaGearComponent comp)
     {
@@ -563,10 +661,25 @@ public sealed partial class MobEvaGearSystem : EntitySystem
 
                 if (_inventory.TryGetSlotEntity(ent, head, out var hat) && HasComp<ItemComponent>(hat))
                 {
+                    // A suit that keeps the hat under its helmet does it as the player's own pick does, and gives
+                    // the hat back when the helmet comes down.
+                    if (toggleable.ReplaceCurrentClothing)
+                    {
+                        _crewEva.TuckHatUnderHelmet(ent);
+                        return Worn(ent, comp, MobEvaPiece.Helmet);
+                    }
+
                     if (!_inventory.TryUnequip(ent, head, silent: true))
                         return false;
 
                     comp.Dropped[hat.Value] = head;
+                }
+                // Another garment's hood, still up: lowered, it goes back into its own coat.
+                else if (hat != null && TryComp<AttachedClothingComponent>(hat, out var hood)
+                         && hood.AttachedUid != suit)
+                {
+                    if (!_inventory.TryUnequip(ent, head, silent: true, force: true))
+                        return false;
                 }
 
                 _crewEva.FitSuitHelmet(ent);
@@ -577,14 +690,19 @@ public sealed partial class MobEvaGearSystem : EntitySystem
         return false;
     }
 
+    /// <summary>Whether the mob wears the piece. A helmet that breathes for it counts as a mask.</summary>
     private bool Worn(EntityUid mob, MobEvaGearComponent comp, MobEvaPiece piece)
     {
-        if (!comp.Slots.TryGetValue(piece, out var slots))
+        if (!comp.Slots.ContainsKey(piece) || Find(mob, comp, piece) != null)
             return true;
 
-        foreach (var slot in slots)
+        // A sealed helmet breathes for it as a mask does, so it needs no mask under it.
+        if (piece != MobEvaPiece.Mask || !comp.Slots.TryGetValue(MobEvaPiece.Helmet, out var heads))
+            return false;
+
+        foreach (var head in heads)
         {
-            if (_inventory.TryGetSlotEntity(mob, slot, out var worn) && Is(worn.Value, piece, comp))
+            if (_inventory.TryGetSlotEntity(mob, head, out var helmet) && HasComp<BreathToolComponent>(helmet.Value))
                 return true;
         }
 
@@ -612,11 +730,17 @@ public sealed partial class MobEvaGearSystem : EntitySystem
     }
 
     /// <summary>
-    /// Whether the piece moves this worn item, which is no piece itself, out of its slot into his hand.
+    /// Whether the piece moves this worn item, which is no piece itself, out of its slot into its hand.
     /// </summary>
     private bool GoesToHand(EntityUid worn, MobEvaPiece piece, MobEvaGearComponent comp)
     {
         return comp.ToHand.Contains(piece) && Classify(worn, comp) == null && !HasComp<GasTankComponent>(worn);
+    }
+
+    /// <summary>Whether the item does the piece's job when the mob wears it, judged by the mob's own gear rules.</summary>
+    public bool Does(EntityUid mob, EntityUid item, MobEvaPiece piece)
+    {
+        return TryComp<MobEvaGearComponent>(mob, out var comp) && Is(item, piece, comp);
     }
 
     /// <summary>Whether the entity does the piece's job when worn.</summary>
@@ -694,7 +818,7 @@ public sealed partial class MobEvaGearSystem : EntitySystem
         {
             var suits = items.Count(item => Classify(item, comp) == MobEvaPiece.Suit);
             if (suits == 0)
-                Log.Info($"No pressure suit aboard {ToPrettyString(grid)}: its crew cannot dress for a hull breach.");
+                Log.Debug($"No pressure suit aboard {ToPrettyString(grid)}: its crew cannot dress for a hull breach.");
         }
 
         return items;
@@ -703,41 +827,25 @@ public sealed partial class MobEvaGearSystem : EntitySystem
     /// <summary>Forgets claims that ran out and what is known of deleted gear, storages and grids.</summary>
     private void Prune(TimeSpan now)
     {
-        _stale.Clear();
         foreach (var (item, claim) in _claims)
         {
             if (now >= claim.Until || !Exists(item))
-                _stale.Add(item);
+                RemoveClaim(item);
         }
 
-        foreach (var item in _stale)
-        {
-            _claims.Remove(item);
-        }
-
-        _stale.Clear();
         foreach (var (item, home) in _homes)
         {
             if (!Exists(item) || !Exists(home))
-                _stale.Add(item);
+                _homes.Remove(item);
         }
 
-        foreach (var item in _stale)
-        {
-            _homes.Remove(item);
-        }
-
-        _stale.Clear();
         foreach (var grid in _gear.Keys)
         {
             if (!Exists(grid))
-                _stale.Add(grid);
-        }
-
-        foreach (var grid in _stale)
-        {
-            _gear.Remove(grid);
-            _bare.Remove(grid);
+            {
+                _gear.Remove(grid);
+                _bare.Remove(grid);
+            }
         }
     }
 
@@ -780,36 +888,65 @@ public sealed partial class MobEvaGearSystem : EntitySystem
             if (now < comp.NextToggle)
                 continue;
 
-            comp.NextToggle = now + TimeSpan.FromSeconds(comp.ToggleInterval);
-            if (!_mobState.IsAlive(uid))
-            {
-                // A downed mob flies nowhere, so its pack stops burning gas.
-                if (Find(uid, comp, MobEvaPiece.Jetpack) is { } worn && TryComp<JetpackComponent>(worn, out var off))
-                    _jetpack.SetEnabled(worn, off, false, uid);
+            comp.NextToggle = now + TimeSpan.FromSeconds(_ai.Pace(uid, comp.ToggleInterval));
+            Switch(uid, comp, xform);
+        }
 
+        // Any numob switches the magboots and jetpack it happens to wear: a capability, not a trait. Fetching the
+        // gear stays with MobEvaGearComponent.
+        var worn = EntityQueryEnumerator<NumobComponent, ActiveNPCComponent, TransformComponent>();
+        while (worn.MoveNext(out var uid, out var numob, out _, out var xform))
+        {
+            if (now < numob.NextEvaToggle || HasComp<MobEvaGearComponent>(uid))
                 continue;
-            }
 
-            // Magboots are on wherever there is no gravity, deck or open space. A jetpack is for open space, and for a
-            // sealed mob whose hostile is across it, so it can leave the deck.
-            var gravity = HasGravity(xform.GridUid) || HasGravity(xform.MapUid);
-            var magboots = Find(uid, comp, MobEvaPiece.Magboots);
-            if (magboots != null)
-                _toggle.TrySetActive(magboots.Value, !gravity, uid);
+            numob.NextEvaToggle = now + TimeSpan.FromSeconds(_ai.Pace(uid, _defaults.ToggleInterval * 2));
+            Switch(uid, _defaults, xform);
+        }
+    }
 
-            if (Find(uid, comp, MobEvaPiece.Jetpack) is { } pack && TryComp<JetpackComponent>(pack, out var jetpack))
+    /// <summary>Slots and piece rules for a numob with no EVA gear handling of its own.</summary>
+    private readonly MobEvaGearComponent _defaults = new();
+
+    /// <summary>Turns the worn magboots and jetpack on or off for the gravity where the mob is.</summary>
+    private void Switch(EntityUid uid, MobEvaGearComponent comp, TransformComponent xform)
+    {
+        if (!_mobState.IsAlive(uid))
+        {
+            // A downed mob flies nowhere, so its pack stops burning gas.
+            if (Find(uid, comp, MobEvaPiece.Jetpack) is { } worn && TryComp<JetpackComponent>(worn, out var off))
+                _jetpack.SetEnabled(worn, off, false, uid);
+
+            return;
+        }
+
+        // Magboots are on wherever there is no gravity, deck or open space. A jetpack is for open space, and for a
+        // sealed mob whose hostile is across it, so it can leave the deck.
+        var gravity = HasGravity(xform.GridUid) || HasGravity(xform.MapUid);
+        var magboots = Find(uid, comp, MobEvaPiece.Magboots);
+        if (magboots != null)
+        {
+            var was = _toggle.IsActivated(magboots.Value);
+            _toggle.TrySetActive(magboots.Value, !gravity, uid);
+            if (_ai.Tracing && was != _toggle.IsActivated(magboots.Value))
             {
-                // The pack stays off on a deck that holds him. Where he floats it burns only while he is on his way
-                // somewhere, or drifts and has to stop.
-                var flying = !gravity
-                    && (xform.GridUid == null || magboots == null)
-                    && (comp.Braking
-                        || TryComp<NPCSteeringComponent>(uid, out var steering)
-                        && steering.Status == SteeringStatus.Moving
-                        || TryComp<PhysicsComponent>(uid, out var body)
-                        && body.LinearVelocity.LengthSquared() > comp.JetDriftSpeed * comp.JetDriftSpeed);
-                _jetpack.SetEnabled(pack, jetpack, flying, uid);
+                var grid = xform.GridUid is { } on ? GetNetEntity(on).Id.ToString() : "none";
+                _ai.TraceNote(uid, "eva", $"magboots {(was ? "off" : "on")}, gravity {gravity}, grid {grid}");
             }
+        }
+
+        if (Find(uid, comp, MobEvaPiece.Jetpack) is { } pack && TryComp<JetpackComponent>(pack, out var jetpack))
+        {
+            // The pack stays off on a deck that holds it. Where it floats it burns only while it is on its way
+            // somewhere, or drifts and has to stop.
+            var flying = !gravity
+                && (xform.GridUid == null || magboots == null)
+                && (comp.Braking
+                    || TryComp<NPCSteeringComponent>(uid, out var steering)
+                    && steering.Status == SteeringStatus.Moving
+                    || TryComp<PhysicsComponent>(uid, out var body)
+                    && body.LinearVelocity.LengthSquared() > comp.JetDriftSpeed * comp.JetDriftSpeed);
+            _jetpack.SetEnabled(pack, jetpack, flying, uid);
         }
     }
 
@@ -840,3 +977,10 @@ public sealed partial class MobEvaGearSystem : EntitySystem
         return null;
     }
 }
+
+/// <summary>
+/// Raised on a mob about to fetch gear for a hostile it can't walk to; cancel it to keep the mob where it is, such
+/// as a pilot at the shuttle console.
+/// </summary>
+[ByRefEvent]
+public record struct MobGearAwayVetoEvent(bool Cancelled = false);

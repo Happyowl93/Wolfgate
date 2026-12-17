@@ -1,1497 +1,2341 @@
 - type: entity
+  abstract: true
   parent: MarkerBase
-  id: WGNumobSpawnDS13MobInfector
+  id: WGNumobSpawnerBase
   name: numob mob spawner
-  suffix: DS13MobInfector
   components:
   - type: Sprite
     layers:
     - state: green
     - state: ai
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnDS13MobInfector
+  suffix: DS13MobInfector
+  components:
   - type: ConditionalSpawner
     prototypes:
     - DS13MobInfector
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnDS13MobPuker
-  name: numob mob spawner
   suffix: DS13MobPuker
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - DS13MobPuker
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnDS13MobTwitcher
-  name: numob mob spawner
   suffix: DS13MobTwitcher
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - DS13MobTwitcher
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobArgocyteCrawler
-  name: numob mob spawner
   suffix: MobArgocyteCrawler
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobArgocyteCrawler
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobArgocyteEnforcer
-  name: numob mob spawner
   suffix: MobArgocyteEnforcer
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobArgocyteEnforcer
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobArgocyteSwiper
-  name: numob mob spawner
   suffix: MobArgocyteSwiper
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobArgocyteSwiper
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobBearSpace
-  name: numob mob spawner
   suffix: MobBearSpace
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobBearSpace
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobBloodCultistZealotMelee
-  name: numob mob spawner
   suffix: MobBloodCultistZealotMelee
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobBloodCultistZealotMelee
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobBloodCultistZealotRanged
-  name: numob mob spawner
   suffix: MobBloodCultistZealotRanged
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobBloodCultistZealotRanged
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobCarp
-  name: numob mob spawner
   suffix: MobCarp
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobCarp
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobCat
-  name: numob mob spawner
   suffix: MobCat
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobCat
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobCatCalico
-  name: numob mob spawner
   suffix: MobCatCalico
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobCatCalico
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobCatCaracal
-  name: numob mob spawner
   suffix: MobCatCaracal
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobCatCaracal
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobCow
-  name: numob mob spawner
   suffix: MobCow
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobCow
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobDinosaurRaptorExpeditions
-  name: numob mob spawner
   suffix: MobDinosaurRaptorExpeditions
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobDinosaurRaptorExpeditions
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobExperimentationVictim
-  name: numob mob spawner
   suffix: MobExperimentationVictim
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobExperimentationVictim
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobExplorerMeleeT1
-  name: numob mob spawner
   suffix: MobExplorerMeleeT1
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobExplorerMeleeT1
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobExplorerMeleeT2
-  name: numob mob spawner
   suffix: MobExplorerMeleeT2
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobExplorerMeleeT2
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobExplorerRangedT1
-  name: numob mob spawner
   suffix: MobExplorerRangedT1
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobExplorerRangedT1
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobExplorerRangedT2
-  name: numob mob spawner
   suffix: MobExplorerRangedT2
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobExplorerRangedT2
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobFleshClampExpeditions
-  name: numob mob spawner
   suffix: MobFleshClampExpeditions
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobFleshClampExpeditions
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobFleshGolemExpeditions
-  name: numob mob spawner
   suffix: MobFleshGolemExpeditions
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobFleshGolemExpeditions
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobFleshJaredExpeditions
-  name: numob mob spawner
   suffix: MobFleshJaredExpeditions
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobFleshJaredExpeditions
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobFleshLoverExpeditions
-  name: numob mob spawner
   suffix: MobFleshLoverExpeditions
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobFleshLoverExpeditions
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobGrimForged
-  name: numob mob spawner
   suffix: MobGrimForged
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobGrimForged
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobHivebot
-  name: numob mob spawner
   suffix: MobHivebot
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobHivebot
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobHivebotRanged
-  name: numob mob spawner
   suffix: MobHivebotRanged
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobHivebotRanged
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobIronCrab
-  name: numob mob spawner
   suffix: MobIronCrab
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobIronCrab
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobKangarooSpace
-  name: numob mob spawner
   suffix: MobKangarooSpace
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobKangarooSpace
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobMercenaryBreacherMachete
-  name: numob mob spawner
   suffix: MobMercenaryBreacherMachete
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobMercenaryBreacherMachete
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobMercenaryBreacherShotgun
-  name: numob mob spawner
   suffix: MobMercenaryBreacherShotgun
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobMercenaryBreacherShotgun
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobMercenarySoldierKnife
-  name: numob mob spawner
   suffix: MobMercenarySoldierKnife
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobMercenarySoldierKnife
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobMercenarySoldierNovalite
-  name: numob mob spawner
   suffix: MobMercenarySoldierNovalite
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobMercenarySoldierNovalite
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobMercenarySoldierPistol
-  name: numob mob spawner
   suffix: MobMercenarySoldierPistol
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobMercenarySoldierPistol
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobMercenarySoldierRevolver
-  name: numob mob spawner
   suffix: MobMercenarySoldierRevolver
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobMercenarySoldierRevolver
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobMercenarySpecialistAssault
-  name: numob mob spawner
   suffix: MobMercenarySpecialistAssault
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobMercenarySpecialistAssault
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobMercenarySpecialistMedic
-  name: numob mob spawner
   suffix: MobMercenarySpecialistMedic
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobMercenarySpecialistMedic
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobMonolithicGestalt
-  name: numob mob spawner
   suffix: MobMonolithicGestalt
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobMonolithicGestalt
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobMonolithicGolom
-  name: numob mob spawner
   suffix: MobMonolithicGolom
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobMonolithicGolom
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobMonolithicGolomRanged
-  name: numob mob spawner
   suffix: MobMonolithicGolomRanged
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobMonolithicGolomRanged
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobMonolithicHellLocust
-  name: numob mob spawner
   suffix: MobMonolithicHellLocust
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobMonolithicHellLocust
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobMouse
-  name: numob mob spawner
   suffix: MobMouse
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobMouse
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobPDVBaseA
-  name: numob mob spawner
   suffix: MobPDVBaseA
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobPDVBaseA
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobPDVBaseB
-  name: numob mob spawner
   suffix: MobPDVBaseB
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobPDVBaseB
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobPDVBaseC
-  name: numob mob spawner
   suffix: MobPDVBaseC
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobPDVBaseC
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobPunkGangerMeleeT1
-  name: numob mob spawner
   suffix: MobPunkGangerMeleeT1
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobPunkGangerMeleeT1
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobPunkGangerMeleeT2
-  name: numob mob spawner
   suffix: MobPunkGangerMeleeT2
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobPunkGangerMeleeT2
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobPunkGangerPistol
-  name: numob mob spawner
   suffix: MobPunkGangerPistol
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobPunkGangerPistol
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobPunkGangerShotgun
-  name: numob mob spawner
   suffix: MobPunkGangerShotgun
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobPunkGangerShotgun
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobPunkGangerSmg
-  name: numob mob spawner
   suffix: MobPunkGangerSmg
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobPunkGangerSmg
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobPurpleSnake
-  name: numob mob spawner
   suffix: MobPurpleSnake
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobPurpleSnake
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobRogueSiliconViscerator
-  name: numob mob spawner
   suffix: MobRogueSiliconViscerator
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobRogueSiliconViscerator
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobSyndicateNavalDeckhandA
-  name: numob mob spawner
   suffix: MobSyndicateNavalDeckhandA
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobSyndicateNavalDeckhandA
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobSyndicateNavalEngineerA
-  name: numob mob spawner
   suffix: MobSyndicateNavalEngineerA
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobSyndicateNavalEngineerA
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobSyndicateNavalMedicA
-  name: numob mob spawner
   suffix: MobSyndicateNavalMedicA
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobSyndicateNavalMedicA
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobSyndicateNavalOperatorA
-  name: numob mob spawner
   suffix: MobSyndicateNavalOperatorA
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobSyndicateNavalOperatorA
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobTSFMCBaseA
-  name: numob mob spawner
   suffix: MobTSFMCBaseA
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobTSFMCBaseA
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobTSFMCBaseB
-  name: numob mob spawner
   suffix: MobTSFMCBaseB
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobTSFMCBaseB
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobTSFMCBaseC
-  name: numob mob spawner
   suffix: MobTSFMCBaseC
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobTSFMCBaseC
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobTSFMCBaseD
-  name: numob mob spawner
   suffix: MobTSFMCBaseD
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobTSFMCBaseD
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobTick
-  name: numob mob spawner
   suffix: MobTick
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobTick
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobVoidBasePDV
-  name: numob mob spawner
   suffix: MobVoidBasePDV
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobVoidBasePDV
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobVoidBasePDVB
-  name: numob mob spawner
   suffix: MobVoidBasePDVB
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobVoidBasePDVB
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobVoidBaseTSF
-  name: numob mob spawner
   suffix: MobVoidBaseTSF
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobVoidBaseTSF
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobVoidBaseTSFB
-  name: numob mob spawner
   suffix: MobVoidBaseTSFB
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobVoidBaseTSFB
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobWizFedWizardBlue
-  name: numob mob spawner
   suffix: MobWizFedWizardBlue
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobWizFedWizardBlue
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobWizFedWizardRed
-  name: numob mob spawner
   suffix: MobWizFedWizardRed
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobWizFedWizardRed
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobWizFedWizardSoap
-  name: numob mob spawner
   suffix: MobWizFedWizardSoap
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobWizFedWizardSoap
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobWizFedWizardViolet
-  name: numob mob spawner
   suffix: MobWizFedWizardViolet
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobWizFedWizardViolet
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnNFMobXenoDrone
-  name: numob mob spawner
   suffix: NFMobXenoDrone
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - NFMobXenoDrone
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnNFMobXenoRunner
-  name: numob mob spawner
   suffix: NFMobXenoRunner
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - NFMobXenoRunner
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnNFMobXenoSpitter
-  name: numob mob spawner
   suffix: NFMobXenoSpitter
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - NFMobXenoSpitter
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnNFMobXeno
-  name: numob mob spawner
   suffix: NFMobXeno
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - NFMobXeno
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnNFMobXenoPraetorian
-  name: numob mob spawner
   suffix: NFMobXenoPraetorian
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - NFMobXenoPraetorian
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnNFMobXenoRavager
-  name: numob mob spawner
   suffix: NFMobXenoRavager
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - NFMobXenoRavager
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobXenoQueen
-  name: numob mob spawner
   suffix: MobXenoQueen
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobXenoQueen
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnPolarisMobGiantSpiderHunter
-  name: numob mob spawner
   suffix: PolarisMobGiantSpiderHunter
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - PolarisMobGiantSpiderHunter
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnPolarisMobGiantSpiderWebslinger
-  name: numob mob spawner
   suffix: PolarisMobGiantSpiderWebslinger
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - PolarisMobGiantSpiderWebslinger
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnShiptestMobBasiliskWhitesands
-  name: numob mob spawner
   suffix: ShiptestMobBasiliskWhitesands
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - ShiptestMobBasiliskWhitesands
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnSojournMobCroakerLord
-  name: numob mob spawner
   suffix: SojournMobCroakerLord
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - SojournMobCroakerLord
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnSojournMobDiyaab
-  name: numob mob spawner
   suffix: SojournMobDiyaab
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - SojournMobDiyaab
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnSojournMobHakhma
-  name: numob mob spawner
   suffix: SojournMobHakhma
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - SojournMobHakhma
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnSojournMobPanther
-  name: numob mob spawner
   suffix: SojournMobPanther
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - SojournMobPanther
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnSojournMobSamak
-  name: numob mob spawner
   suffix: SojournMobSamak
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - SojournMobSamak
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnSojournMobTahca
-  name: numob mob spawner
   suffix: SojournMobTahca
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - SojournMobTahca
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnSojournMobViper
-  name: numob mob spawner
   suffix: SojournMobViper
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - SojournMobViper
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnWGMobBlindCrawler
-  name: numob mob spawner
   suffix: WGMobBlindCrawler
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - WGMobBlindCrawler
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnWGMobCavernEcho
-  name: numob mob spawner
   suffix: WGMobCavernEcho
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - WGMobCavernEcho
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnWGMobChoirist
-  name: numob mob spawner
   suffix: WGMobChoirist
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - WGMobChoirist
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnWGMobCinderSpider
-  name: numob mob spawner
   suffix: WGMobCinderSpider
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - WGMobCinderSpider
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnWGMobDweller
-  name: numob mob spawner
   suffix: WGMobDweller
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - WGMobDweller
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnWGMobDwellerHooded
-  name: numob mob spawner
   suffix: WGMobDwellerHooded
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - WGMobDwellerHooded
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnWGMobEmberViper
-  name: numob mob spawner
   suffix: WGMobEmberViper
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - WGMobEmberViper
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnWGMobLamplighter
-  name: numob mob spawner
   suffix: WGMobLamplighter
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - WGMobLamplighter
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnWGMobLaserRaptorFervidus
-  name: numob mob spawner
   suffix: WGMobLaserRaptorFervidus
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - WGMobLaserRaptorFervidus
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnWGTempleSkeleton
-  name: numob mob spawner
   suffix: WGTempleSkeleton
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - WGTempleSkeleton
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnWGWreckZombieMerak
-  name: numob mob spawner
   suffix: WGWreckZombieMerak
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - WGWreckZombieMerak
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnWGWreckZombieVerda
-  name: numob mob spawner
   suffix: WGWreckZombieVerda
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - WGWreckZombieVerda
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobDinosaurCompyExpeditions
-  name: numob mob spawner
   suffix: MobDinosaurCompyExpeditions
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobDinosaurCompyExpeditions
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobDinosaurDiloExpeditions
-  name: numob mob spawner
   suffix: MobDinosaurDiloExpeditions
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobDinosaurDiloExpeditions
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobDinosaurParaExpeditions
-  name: numob mob spawner
   suffix: MobDinosaurParaExpeditions
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobDinosaurParaExpeditions
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobDinosaurKentroExpeditions
-  name: numob mob spawner
   suffix: MobDinosaurKentroExpeditions
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobDinosaurKentroExpeditions
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobDinosaurTrikeExpeditions
-  name: numob mob spawner
   suffix: MobDinosaurTrikeExpeditions
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobDinosaurTrikeExpeditions
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobDinosaurAnkiExpeditions
-  name: numob mob spawner
   suffix: MobDinosaurAnkiExpeditions
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobDinosaurAnkiExpeditions
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobDinosaurSpinoExpeditions
-  name: numob mob spawner
   suffix: MobDinosaurSpinoExpeditions
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobDinosaurSpinoExpeditions
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobDinosaurStegoExpeditions
-  name: numob mob spawner
   suffix: MobDinosaurStegoExpeditions
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobDinosaurStegoExpeditions
 
 - type: entity
-  parent: MarkerBase
+  parent: WGNumobSpawnerBase
   id: WGNumobSpawnMobDinosaurTrexExpeditions
-  name: numob mob spawner
   suffix: MobDinosaurTrexExpeditions
   components:
-  - type: Sprite
-    layers:
-    - state: green
-    - state: ai
   - type: ConditionalSpawner
     prototypes:
     - MobDinosaurTrexExpeditions
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobFox
+  suffix: MobFox
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobFox
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobKangaroo
+  suffix: MobKangaroo
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobKangaroo
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobGorilla
+  suffix: MobGorilla
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobGorilla
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobPenguin
+  suffix: MobPenguin
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobPenguin
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGGameSaiga
+  suffix: WGGameSaiga
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGGameSaiga
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGGameSaigaBuck
+  suffix: WGGameSaigaBuck
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGGameSaigaBuck
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGGameGoat
+  suffix: WGGameGoat
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGGameGoat
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGGameBadger
+  suffix: WGGameBadger
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGGameBadger
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobVerdaDeer
+  suffix: WGMobVerdaDeer
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobVerdaDeer
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobVerdaDoe
+  suffix: WGMobVerdaDoe
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobVerdaDoe
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnVirgoMobSnowbull
+  suffix: VirgoMobSnowbull
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - VirgoMobSnowbull
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobBee
+  suffix: MobBee
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobBee
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobMonkey
+  suffix: MobMonkey
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobMonkey
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobKobold
+  suffix: MobKobold
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobKobold
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGTimidGoat
+  suffix: WGTimidGoat
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGTimidGoat
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobChicken
+  suffix: MobChicken
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobChicken
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobGoat
+  suffix: MobGoat
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobGoat
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobPig
+  suffix: MobPig
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobPig
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobDuckMallard
+  suffix: MobDuckMallard
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobDuckMallard
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobGoose
+  suffix: MobGoose
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobGoose
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobCorgiCerberus
+  suffix: MobCorgiCerberus
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobCorgiCerberus
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobGrenadePenguin
+  suffix: MobGrenadePenguin
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobGrenadePenguin
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobBoomroach
+  suffix: MobBoomroach
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobBoomroach
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobCatSyndy
+  suffix: MobCatSyndy
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobCatSyndy
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobAugury
+  suffix: MobAugury
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobAugury
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobSyndicateFootsoldier
+  suffix: MobSyndicateFootsoldier
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobSyndicateFootsoldier
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobSalvager
+  suffix: MobSalvager
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobSalvager
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobSpirate
+  suffix: MobSpirate
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobSpirate
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobKoboldSyndicateAgent
+  suffix: MobKoboldSyndicateAgent
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobKoboldSyndicateAgent
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobMonkeySyndicateAgent
+  suffix: MobMonkeySyndicateAgent
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobMonkeySyndicateAgent
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobTunnelRaider
+  suffix: WGMobTunnelRaider
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobTunnelRaider
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobTunnelRaiderGunner
+  suffix: WGMobTunnelRaiderGunner
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobTunnelRaiderGunner
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobCrewMarine
+  suffix: WGMobCrewMarine
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobCrewMarine
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobCrewDeckhand
+  suffix: WGMobCrewDeckhand
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobCrewDeckhand
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobCrewParamedic
+  suffix: WGMobCrewParamedic
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobCrewParamedic
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobCrewSurgeon
+  suffix: WGMobCrewSurgeon
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobCrewSurgeon
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobCrewChef
+  suffix: WGMobCrewChef
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobCrewChef
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobCrewBartender
+  suffix: WGMobCrewBartender
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobCrewBartender
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobCrewGunner
+  suffix: WGMobCrewGunner
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobCrewGunner
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobCrewOfficer
+  suffix: WGMobCrewOfficer
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobCrewOfficer
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobCrewJanitor
+  suffix: WGMobCrewJanitor
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobCrewJanitor
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobExplorerBoss
+  suffix: MobExplorerBoss
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobExplorerBoss
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobMercenaryCaptain
+  suffix: MobMercenaryCaptain
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobMercenaryCaptain
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGPatternDragon
+  suffix: WGPatternDragon
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGPatternDragon
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGPatternKing
+  suffix: WGPatternKing
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGPatternKing
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnCitadelRPMobChameleon
+  suffix: CitadelRPMobChameleon
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - CitadelRPMobChameleon
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnCitadelRPMobGeist
+  suffix: CitadelRPMobGeist
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - CitadelRPMobGeist
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnCitadelRPMobVortex
+  suffix: CitadelRPMobVortex
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - CitadelRPMobVortex
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnOnyxBayMobHoverhead
+  suffix: OnyxBayMobHoverhead
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - OnyxBayMobHoverhead
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnVoidcrewMobCrystalHivelord
+  suffix: VoidcrewMobCrystalHivelord
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - VoidcrewMobCrystalHivelord
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnCitadelRPMobSkallaxWorker
+  suffix: CitadelRPMobSkallaxWorker
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - CitadelRPMobSkallaxWorker
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnN14MobCazador
+  suffix: N14MobCazador
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - N14MobCazador
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnN14MobSporeplant
+  suffix: N14MobSporeplant
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - N14MobSporeplant
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnVirgoMobMimicAirlock
+  suffix: VirgoMobMimicAirlock
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - VirgoMobMimicAirlock
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnVirgoMobMimicCloset
+  suffix: VirgoMobMimicCloset
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - VirgoMobMimicCloset
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnVirgoMobMimicCrate
+  suffix: VirgoMobMimicCrate
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - VirgoMobMimicCrate
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGRemadeBrute
+  suffix: WGRemadeBrute
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGRemadeBrute
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGRemadeDivider
+  suffix: WGRemadeDivider
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGRemadeDivider
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGRemadeExploder
+  suffix: WGRemadeExploder
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGRemadeExploder
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGRemadeHopper
+  suffix: WGRemadeHopper
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGRemadeHopper
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGRemadeHunter
+  suffix: WGRemadeHunter
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGRemadeHunter
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGRemadeLeaper
+  suffix: WGRemadeLeaper
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGRemadeLeaper
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGRemadeMender
+  suffix: WGRemadeMender
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGRemadeMender
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGRemadePuker
+  suffix: WGRemadePuker
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGRemadePuker
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGRemadeSlasher
+  suffix: WGRemadeSlasher
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGRemadeSlasher
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGRemadeTripod
+  suffix: WGRemadeTripod
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGRemadeTripod
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGRemadeTwitcher
+  suffix: WGRemadeTwitcher
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGRemadeTwitcher
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGRemadeUndying
+  suffix: WGRemadeUndying
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGRemadeUndying
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGTraderArmourer
+  suffix: WGTraderArmourer
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGTraderArmourer
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGTraderWanderer
+  suffix: WGTraderWanderer
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGTraderWanderer
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGPoiInnkeeper
+  suffix: WGPoiInnkeeper
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGPoiInnkeeper
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMinigameGambler
+  suffix: WGMinigameGambler
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMinigameGambler
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobCivilian
+  suffix: WGMobCivilian
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobCivilian
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGXenoDefenderWild
+  suffix: WGXenoDefenderWild
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGXenoDefenderWild
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGXenoDroneWild
+  suffix: WGXenoDroneWild
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGXenoDroneWild
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGXenoPraetorianWild
+  suffix: WGXenoPraetorianWild
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGXenoPraetorianWild
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGXenoSpitterWild
+  suffix: WGXenoSpitterWild
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGXenoSpitterWild
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGXenoWarriorWild
+  suffix: WGXenoWarriorWild
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGXenoWarriorWild
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobSyndicateNavalCaptainA
+  suffix: MobSyndicateNavalCaptainA
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobSyndicateNavalCaptainA
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobSyndicateNavalChemwarriorA
+  suffix: MobSyndicateNavalChemwarriorA
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobSyndicateNavalChemwarriorA
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobSyndicateNavalGrenadierA
+  suffix: MobSyndicateNavalGrenadierA
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobSyndicateNavalGrenadierA
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobSyndicateNavalCaptainVoid
+  suffix: MobSyndicateNavalCaptainVoid
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobSyndicateNavalCaptainVoid
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobWizFedWizardBlueHardsuit
+  suffix: MobWizFedWizardBlueHardsuit
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobWizFedWizardBlueHardsuit
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobCinderSlime
+  suffix: WGMobCinderSlime
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobCinderSlime
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobSlagTick
+  suffix: WGMobSlagTick
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobSlagTick
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobSulphurCarp
+  suffix: WGMobSulphurCarp
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobSulphurCarp
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobHellspawnFervidus
+  suffix: WGMobHellspawnFervidus
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobHellspawnFervidus
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobGiantSpiderAngry
+  suffix: MobGiantSpiderAngry
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobGiantSpiderAngry
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobRogueSiliconBoss
+  suffix: MobRogueSiliconBoss
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobRogueSiliconBoss
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobRogueSiliconHunter
+  suffix: MobRogueSiliconHunter
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobRogueSiliconHunter
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobRogueSiliconHerder
+  suffix: MobRogueSiliconHerder
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobRogueSiliconHerder
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobRogueSiliconCatcher
+  suffix: MobRogueSiliconCatcher
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobRogueSiliconCatcher
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobRogueSiliconDroneLethals
+  suffix: MobRogueSiliconDroneLethals
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobRogueSiliconDroneLethals
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobRogueSiliconScrap
+  suffix: MobRogueSiliconScrap
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobRogueSiliconScrap
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobRogueSiliconTesla
+  suffix: MobRogueSiliconTesla
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobRogueSiliconTesla
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobRogueSiliconServo
+  suffix: MobRogueSiliconServo
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobRogueSiliconServo
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobMothroach
+  suffix: MobMothroach
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobMothroach
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobSnail
+  suffix: MobSnail
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobSnail
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobMoproach
+  suffix: MobMoproach
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobMoproach
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobSquackroach
+  suffix: MobSquackroach
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobSquackroach
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobIronCrabNF
+  suffix: MobIronCrabNF
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobIronCrabNF
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobIronGolem
+  suffix: MobIronGolem
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobIronGolem
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobHivebotStrong
+  suffix: MobHivebotStrong
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobHivebotStrong
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobGravityCrab
+  suffix: WGMobGravityCrab
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobGravityCrab
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnVirgoMobPurityPriest
+  suffix: VirgoMobPurityPriest
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - VirgoMobPurityPriest
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnSojournMobAmeridianGolem
+  suffix: SojournMobAmeridianGolem
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - SojournMobAmeridianGolem
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobCarcinomaSpider
+  suffix: WGMobCarcinomaSpider
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobCarcinomaSpider
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobCarcinomaBurrower
+  suffix: WGMobCarcinomaBurrower
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobCarcinomaBurrower
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobCavernAntibody
+  suffix: WGMobCavernAntibody
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobCavernAntibody
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobCavernBloodLeech
+  suffix: WGMobCavernBloodLeech
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobCavernBloodLeech
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobMawExpeditions
+  suffix: MobMawExpeditions
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobMawExpeditions
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnDS13MobBrute
+  suffix: DS13MobBrute
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - DS13MobBrute
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnDS13MobExploder
+  suffix: DS13MobExploder
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - DS13MobExploder
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnDS13MobLurker
+  suffix: DS13MobLurker
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - DS13MobLurker
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnDS13MobUbermorph
+  suffix: DS13MobUbermorph
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - DS13MobUbermorph
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnDS13MobLeaperEnhanced
+  suffix: DS13MobLeaperEnhanced
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - DS13MobLeaperEnhanced
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobArgocyteFounder
+  suffix: MobArgocyteFounder
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobArgocyteFounder
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobArgocyteGlider
+  suffix: MobArgocyteGlider
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobArgocyteGlider
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobArgocyteHarvester
+  suffix: MobArgocyteHarvester
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobArgocyteHarvester
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobArgocyteLeviathing
+  suffix: MobArgocyteLeviathing
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobArgocyteLeviathing
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobArgocyteMolder
+  suffix: MobArgocyteMolder
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobArgocyteMolder
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobArgocytePouncer
+  suffix: MobArgocytePouncer
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobArgocytePouncer
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobArgocyteSkitter
+  suffix: MobArgocyteSkitter
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobArgocyteSkitter
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnCHOMPMobTyrAnt
+  suffix: CHOMPMobTyrAnt
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - CHOMPMobTyrAnt
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnCHOMPMobTyrAntQueen
+  suffix: CHOMPMobTyrAntQueen
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - CHOMPMobTyrAntQueen
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnCP14MobDinoYumkaraptor
+  suffix: CP14MobDinoYumkaraptor
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - CP14MobDinoYumkaraptor
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnCitadelRPMobBasilisk
+  suffix: CitadelRPMobBasilisk
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - CitadelRPMobBasilisk
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnCitadelRPMobGoliathCalf
+  suffix: CitadelRPMobGoliathCalf
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - CitadelRPMobGoliathCalf
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnCitadelRPMobDrifter
+  suffix: CitadelRPMobDrifter
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - CitadelRPMobDrifter
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnCitadelRPMobAmbusher
+  suffix: CitadelRPMobAmbusher
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - CitadelRPMobAmbusher
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnCP14MobMonsterCackle
+  suffix: CP14MobMonsterCackle
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - CP14MobMonsterCackle
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnVirgoMobGiantSpiderBroodmother
+  suffix: VirgoMobGiantSpiderBroodmother
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - VirgoMobGiantSpiderBroodmother
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnSojournMobKorolevaTermite
+  suffix: SojournMobKorolevaTermite
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - SojournMobKorolevaTermite
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnSojournMobPushkaTermite
+  suffix: SojournMobPushkaTermite
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - SojournMobPushkaTermite
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnSojournMobTengoloBrute
+  suffix: SojournMobTengoloBrute
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - SojournMobTengoloBrute
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnSojournMobShellHound
+  suffix: SojournMobShellHound
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - SojournMobShellHound
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnSojournMobChimera
+  suffix: SojournMobChimera
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - SojournMobChimera
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnSojournMobGiantSnake
+  suffix: SojournMobGiantSnake
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - SojournMobGiantSnake
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnSojournMobRender
+  suffix: SojournMobRender
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - SojournMobRender
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobDwellerKing
+  suffix: WGMobDwellerKing
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobDwellerKing
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobPunkGangerMeleeT3
+  suffix: MobPunkGangerMeleeT3
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobPunkGangerMeleeT3
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobExplorerMeleeT3
+  suffix: MobExplorerMeleeT3
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobExplorerMeleeT3
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobExplorerRangedT3
+  suffix: MobExplorerRangedT3
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobExplorerRangedT3
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobExplorerHauler
+  suffix: MobExplorerHauler
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobExplorerHauler
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobHumanoidHostileBaseShade
+  suffix: MobHumanoidHostileBaseShade
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobHumanoidHostileBaseShade
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobBloodCultistAcolyte
+  suffix: MobBloodCultistAcolyte
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobBloodCultistAcolyte
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobBloodCultistCaster
+  suffix: MobBloodCultistCaster
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobBloodCultistCaster
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobBloodCultistPriest
+  suffix: MobBloodCultistPriest
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobBloodCultistPriest
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobBloodCultLeech
+  suffix: MobBloodCultLeech
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobBloodCultLeech
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobBloodCultShade
+  suffix: MobBloodCultShade
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobBloodCultShade
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnWGMobPlanetPdvA
+  suffix: WGMobPlanetPdvA
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - WGMobPlanetPdvA
+
+- type: entity
+  parent: WGNumobSpawnerBase
+  id: WGNumobSpawnMobVoidBaseTSFC
+  suffix: MobVoidBaseTSFC
+  components:
+  - type: ConditionalSpawner
+    prototypes:
+    - MobVoidBaseTSFC

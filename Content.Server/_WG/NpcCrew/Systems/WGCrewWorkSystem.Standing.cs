@@ -126,8 +126,16 @@ public sealed partial class WGCrewWorkSystem
                 // A queued work order already hands out this crew's jobs.
                 if (objectives.TryGetQueue(grid, group, out var queue) && queue.Count > 0
                     && queue[0].Kind is WGCrewObjectiveKind.Repair or WGCrewObjectiveKind.Resupply
-                        or WGCrewObjectiveKind.Salvage or WGCrewObjectiveKind.Loot
-                    || Advance(grid, group, WGCrewObjectiveKind.Repair, grid) != "complete")
+                        or WGCrewObjectiveKind.Salvage or WGCrewObjectiveKind.Loot)
+                {
+                    left = true;
+                    continue;
+                }
+
+                var status = Advance(grid, group, WGCrewObjectiveKind.Repair, grid);
+                if (_numob.Tracing)
+                    _numob.TraceEntity(grid, "repair", $"{group} {status}");
+                if (status != "complete")
                     left = true;
             }
 

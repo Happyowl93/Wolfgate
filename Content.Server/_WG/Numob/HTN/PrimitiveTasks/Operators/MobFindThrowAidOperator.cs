@@ -18,11 +18,11 @@ public sealed partial class MobFindThrowAidOperator : MobOperator
 
     /// <summary>Blackboard key the item is written to.</summary>
     [DataField]
-    public string Key = "Item";
+    public string Key = NumobBlackboard.Item;
 
     /// <summary>Blackboard key the place to take the item from is written to.</summary>
     [DataField]
-    public string CoordinatesKey = "ItemCoordinates";
+    public string CoordinatesKey = NumobBlackboard.ItemCoordinates;
 
     /// <summary>Blackboard key the ally is written to.</summary>
     [DataField]
@@ -45,17 +45,18 @@ public sealed partial class MobFindThrowAidOperator : MobOperator
             _ai.Log(owner, MobDecisionKind.Aid, _transform.GetMapCoordinates(ally));
     }
 
-    protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
+    protected override Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (!_aid.TryFindThrow(owner, out var ally, out var item))
-            return (false, null);
+            return InvalidPlan;
 
-        return (true, new Dictionary<string, object>
+        return Plan(true, new Dictionary<string, object>
         {
             { Key, item },
             { CoordinatesKey, _items.TakeSpot(item) },
+            { NumobBlackboard.TakeRange, _items.TakeRange(item) },
             { AllyKey, ally },
         });
     }

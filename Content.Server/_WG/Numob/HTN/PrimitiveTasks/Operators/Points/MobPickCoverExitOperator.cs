@@ -29,7 +29,6 @@ public sealed partial class MobPickCoverExitOperator : MobPointOperator
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
-        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var search = EntManager.GetComponent<MobSearchComponent>(owner);
         var xform = EntManager.GetComponent<TransformComponent>(owner);
@@ -52,9 +51,7 @@ public sealed partial class MobPickCoverExitOperator : MobPointOperator
         if (search.ExitSearch != state.Id || search.ExitDoor != door)
         {
             // The search area can reach a door the mob has no route to, such as through a door it cannot open.
-            Ai.Tally(NumobStat.Paths);
-            var path = await Pathfinding.GetPath(owner, xform.Coordinates, spot, 1f, cancelToken,
-                Pathfinding.GetFlags(blackboard));
+            var path = await PathTo(owner, xform.Coordinates, spot, 1f, Pathfinding.GetFlags(blackboard), cancelToken);
             if (cancelToken.IsCancellationRequested)
                 return (false, null);
 

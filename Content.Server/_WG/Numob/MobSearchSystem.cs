@@ -68,7 +68,6 @@ public sealed partial class MobSearchSystem : EntitySystem
 
     [Dependency] private MobBarkSystem _bark = default!;
     [Dependency] private MobMemorySystem _memory = default!;
-    [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobHazardSystem _hazard = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private MobSquadSystem _squad = default!;
@@ -81,7 +80,6 @@ public sealed partial class MobSearchSystem : EntitySystem
     private static readonly TimeSpan EndInterval = TimeSpan.FromSeconds(0.5);
 
     private readonly Dictionary<int, MobSearchState> _searches = new();
-    private readonly List<int> _expired = new();
     private readonly List<Entity<MobSearchComponent>> _ending = new();
     private int _nextId;
     private TimeSpan _nextEnd;
@@ -172,7 +170,6 @@ public sealed partial class MobSearchSystem : EntitySystem
         foreach (var member in state.Members)
         {
             if (member != ent.Owner
-                && _mobState.IsAlive(member)
                 && TryComp<MobSearchComponent>(member, out var other)
                 && other.Search == state.Id
                 && other.Role == MobSearchRole.Search
@@ -405,16 +402,10 @@ public sealed partial class MobSearchSystem : EntitySystem
     /// <summary>Drops expired searches.</summary>
     private void Sweep(TimeSpan now)
     {
-        _expired.Clear();
         foreach (var (id, state) in _searches)
         {
             if (now >= state.Expires)
-                _expired.Add(id);
-        }
-
-        foreach (var id in _expired)
-        {
-            _searches.Remove(id);
+                _searches.Remove(id);
         }
     }
 

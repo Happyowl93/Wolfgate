@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Content.Shared.GameTicking;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Mobs;
@@ -91,7 +92,7 @@ public sealed partial class MobHiveSystem : EntitySystem
     }
 
     /// <summary>Gets the hive the body belongs to.</summary>
-    public bool TryGetHive(EntityUid uid, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out MobHive? hive)
+    public bool TryGetHive(EntityUid uid, [NotNullWhen(true)] out MobHive? hive)
     {
         hive = null;
         return TryComp<MobHiveComponent>(uid, out var body) && _roster.TryGet(body.Hive, out hive);
@@ -142,7 +143,7 @@ public sealed partial class MobHiveSystem : EntitySystem
                 continue;
             }
 
-            if (hive.AnyAwake(EntityManager))
+            if (hive.AnyAwake(EntityManager) && !_ai.Dozing(hive))
                 UpdateHive(hive, now);
         }
 
@@ -155,17 +156,9 @@ public sealed partial class MobHiveSystem : EntitySystem
         if (!_registry.TryGetKey(ent, out var key))
             return;
 
-        MobHive? found = null;
-        foreach (var hive in _roster.Groups.Values)
-        {
-            if (hive.Key == key)
-            {
-                found = hive;
-                break;
-            }
-        }
+        if (!_roster.TryGetByKey(key, out var found))
+            found = _roster.Create(key);
 
-        found ??= _roster.Create(key);
         MobGroupRoster<MobHive>.Add(found, ent);
         ent.Comp.Hive = found.Id;
     }

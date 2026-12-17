@@ -1,4 +1,5 @@
 using Content.Server.Storage.Components;
+using Content.Shared.Cabinet;
 using Content.Shared.GameTicking;
 using Content.Shared.Lock;
 using Content.Shared.Storage;
@@ -8,9 +9,9 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.Numob;
 
 /// <summary>
-/// Knows the supply points of a grid: its lockers, crates and anchored storage, which mobs take healing items, ammo
-/// and weapons from. The list is made per grid when one of its mobs needs something, and again once it is old, so
-/// storage placed or built later is found.
+/// Knows the supply points of a grid: its lockers, crates, anchored storage and wall cabinets, which mobs take healing
+/// items, ammo, weapons and extinguishers from. The list is made per grid when one of its mobs needs something, and
+/// again once it is old, so storage placed or built later is found.
 /// </summary>
 public sealed partial class MobSupplySystem : EntitySystem
 {
@@ -36,7 +37,9 @@ public sealed partial class MobSupplySystem : EntitySystem
         _grids.Clear();
     }
 
-    /// <summary>The storage on the grid. An entry can be deleted or moved since, so check it with IsPoint.</summary>
+    /// <summary>
+    /// The storage and wall cabinets on the grid. An entry can be deleted or moved since, so check it with IsPoint.
+    /// </summary>
     public List<EntityUid> GetPoints(EntityUid grid)
     {
         var now = _timing.CurTime;
@@ -62,17 +65,25 @@ public sealed partial class MobSupplySystem : EntitySystem
                 points.Add(uid);
         }
 
+        var cabinets = EntityQueryEnumerator<ItemCabinetComponent, TransformComponent>();
+        while (cabinets.MoveNext(out var uid, out _, out var xform))
+        {
+            if (xform.ParentUid == grid && xform.Anchored && !HasComp<StorageComponent>(uid))
+                points.Add(uid);
+        }
+
         _grids[grid] = (points, now + ListAge);
         return points;
     }
 
-    /// <summary>Whether the entity is a storage standing on a grid.</summary>
+    /// <summary>Whether the entity is a storage or a wall cabinet standing on a grid.</summary>
     public bool IsPoint(EntityUid uid, TransformComponent? xform = null)
     {
         if (!Resolve(uid, ref xform, false) || !HasComp<MapGridComponent>(xform.ParentUid))
             return false;
 
-        return HasComp<EntityStorageComponent>(uid) || xform.Anchored && HasComp<StorageComponent>(uid);
+        return HasComp<EntityStorageComponent>(uid)
+            || xform.Anchored && (HasComp<StorageComponent>(uid) || HasComp<ItemCabinetComponent>(uid));
     }
 
     /// <summary>

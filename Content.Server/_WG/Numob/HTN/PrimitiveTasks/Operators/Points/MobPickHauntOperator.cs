@@ -10,7 +10,7 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
 /// <summary>Reserve a spot near a matching landmark.</summary>
 [NumobRequires(typeof(MobHauntComponent))]
-public sealed partial class MobPickHauntOperator : MobPointOperator
+public sealed partial class MobPickHauntOperator : MobPointOperator, IMobStroll
 {
     private const string SpotKey = "MobHauntSpot";
 
@@ -40,7 +40,6 @@ public sealed partial class MobPickHauntOperator : MobPointOperator
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
-        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var haunt = EntManager.GetComponent<MobHauntComponent>(owner);
         var xform = EntManager.GetComponent<TransformComponent>(owner);
@@ -60,8 +59,10 @@ public sealed partial class MobPickHauntOperator : MobPointOperator
                 continue;
 
             var target = Ai.ToGridCoordinates(point);
-            Ai.Tally(NumobStat.Paths);
-            var path = await Pathfinding.GetPath(owner, xform.Coordinates, target, 0.5f, cancelToken, flags);
+            if (!target.IsValid(EntManager))
+                return (false, null);
+
+            var path = await PathTo(owner, xform.Coordinates, target, 0.5f, flags, cancelToken);
             if (cancelToken.IsCancellationRequested)
                 return (false, null);
 

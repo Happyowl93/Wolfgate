@@ -30,10 +30,10 @@ public sealed partial class MobMeleeReactSystem : EntitySystem
         SubscribeLocalEvent<MobMeleeReactComponent, WGNpcGuardAttemptEvent>(OnGuardAttempt);
     }
 
-    /// <summary>Takes over the answer to a heavy windup from the reflex guard.</summary>
+    /// <summary>Takes over the answer to a heavy windup from the reflex guard while the mob is awake.</summary>
     private void OnGuardAttempt(Entity<MobMeleeReactComponent> ent, ref WGNpcGuardAttemptEvent args)
     {
-        if (args.Heavy && _ai.Running && !HoldsGun(ent))
+        if (args.Heavy && _ai.Running && HasComp<ActiveNPCComponent>(ent) && !HoldsGun(ent))
             args.Cancelled = true;
     }
 
@@ -50,7 +50,7 @@ public sealed partial class MobMeleeReactSystem : EntitySystem
             if (now < react.NextCheck)
                 continue;
 
-            react.NextCheck = now + TimeSpan.FromSeconds(react.Interval);
+            react.NextCheck = now + TimeSpan.FromSeconds(_ai.Pace(uid, react.Interval));
             if (senses.Hostile is not { } target
                 || !Exists(target)
                 || !senses.HostileVisible
@@ -58,19 +58,25 @@ public sealed partial class MobMeleeReactSystem : EntitySystem
                 || !_combat.CanFight(uid)
                 || HoldsGun(uid))
             {
-                react.Pending = MobMeleeAnswer.None;
-                react.DodgeNext = false;
-                react.TargetWinding = false;
-                react.WasOpen = false;
-                react.WasBusy = false;
-                react.WasGuarding = false;
-                react.WasBehind = false;
-                react.Resting = false;
+                Reset(react);
                 continue;
             }
 
             Look((uid, react), combatant, senses, target, now);
         }
+    }
+
+    /// <summary>Forgets what the mob read of its target, as when no target is in reach.</summary>
+    private static void Reset(MobMeleeReactComponent react)
+    {
+        react.Pending = MobMeleeAnswer.None;
+        react.DodgeNext = false;
+        react.TargetWinding = false;
+        react.WasOpen = false;
+        react.WasBusy = false;
+        react.WasGuarding = false;
+        react.WasBehind = false;
+        react.Resting = false;
     }
 
     private bool HoldsGun(EntityUid uid)

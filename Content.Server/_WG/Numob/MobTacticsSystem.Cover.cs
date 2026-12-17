@@ -72,8 +72,6 @@ public sealed partial class MobTacticsSystem
     /// </summary>
     private readonly Dictionary<EntityUid, (HTNPlanJob Job, bool Wait, bool Bark)> _failEffects = new();
 
-    private readonly List<EntityUid> _failResolved = new();
-
     /// <summary>Scores tiles near the mob or its hostile and paths to the best point for the mode, or null.</summary>
     public async Task<CoverPick?> PickCoverPoint(EntityUid owner, CoverPointMode mode, CoverPickWeights weights,
         NPCBlackboard blackboard, CancellationToken cancelToken)
@@ -230,6 +228,8 @@ public sealed partial class MobTacticsSystem
         _cover.GetAvoid(owner, gridUid, own, radius + cover.SpreadRadius, avoid);
         var shooters = search.Shooters;
         _cover.GetShooters(owner, gridUid, own, radius + cover.SpreadRadius, shooters);
+        // A negative radius spreads from nothing, as no distance is below it.
+        var spreadSquared = cover.SpreadRadius >= 0f ? cover.SpreadRadius * cover.SpreadRadius : -1f;
         var pathLimit = mode switch
         {
             CoverPointMode.Flank or CoverPointMode.Fire => MathF.Min(cover.MinThreatDistance, ownThreatDistance - 0.5f),
@@ -334,7 +334,7 @@ public sealed partial class MobTacticsSystem
                     // the search reaches, best first (NextValid).
                     foreach (var other in avoid)
                     {
-                        if ((other - coordinates.Position).Length() <= cover.SpreadRadius)
+                        if ((other - coordinates.Position).LengthSquared() <= spreadSquared)
                             score -= cover.SpreadWeight;
                     }
 
@@ -521,16 +521,10 @@ public sealed partial class MobTacticsSystem
         if (_failEffects.Count == 0)
             return;
 
-        _failResolved.Clear();
         foreach (var (owner, pending) in _failEffects)
         {
             if (ResolveFail(owner, pending))
-                _failResolved.Add(owner);
-        }
-
-        foreach (var owner in _failResolved)
-        {
-            _failEffects.Remove(owner);
+                _failEffects.Remove(owner);
         }
     }
 

@@ -87,11 +87,15 @@ public sealed partial class MobSensesComponent : Component
     public TimeSpan PlayerNearAt;
 
     /// <summary>
-    /// Low energy: how long a mob with no player near and nothing going on waits between two thinks (a plan step, a
-    /// sense pass). It keeps its plan and its walk meanwhile.
+    /// Low energy: how long a mob with no player near and nothing going on waits between two plan steps. It keeps its
+    /// plan and its walk meanwhile.
     /// </summary>
     [DataField]
     public TimeSpan LowEnergyThink = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>Low energy: how many times slower the mob's other numob checks run, such as its sense passes.</summary>
+    [DataField]
+    public int LowEnergySlowdown = 3;
 
     /// <summary>Whether the mob is in low energy, as the last sleep pass left it.</summary>
     [ViewVariables]
@@ -200,6 +204,10 @@ public sealed partial class MobSensesComponent : Component
     [ViewVariables]
     public TimeSpan StuckSince;
 
+    /// <summary>When the trace next notes the obstacle the mob breaks through.</summary>
+    [ViewVariables]
+    public TimeSpan NextBreakTrace;
+
     [ViewVariables]
     public TimeSpan NextStuckCheck;
 
@@ -242,6 +250,14 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public float TenseNotice = 0.6f;
 
+    /// <summary>How long any harm, with an attacker or none, counts the mob as busy and out of low energy.</summary>
+    [DataField]
+    public TimeSpan HarmAwake = TimeSpan.FromSeconds(10);
+
+    /// <summary>The mob counts as busy from harm until this time.</summary>
+    [ViewVariables]
+    public TimeSpan HarmedUntil;
+
     /// <summary>The mob is tense until this time.</summary>
     [ViewVariables]
     public TimeSpan TenseUntil;
@@ -250,16 +266,36 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public float AwarenessDecay = 0.4f;
 
-    /// <summary>Sight multiplier for a hostile in the dark.</summary>
+    /// <summary>
+    /// Sight score multiplier for a hostile in pitch dark, rising to 1 as the light on it reaches <see cref="WellLit"/>.
+    /// </summary>
     [DataField]
     public float DarkFactor = 0.5f;
 
     /// <summary>
-    /// Share of its sight range the mob sees a hostile at that no light falls on. A hostile in a lit place or with a
-    /// working light on it is seen at the full range. 1 is a mob that sees in the dark.
+    /// How far, in tiles, the mob sees a hostile no light falls on, growing to its full sight range at
+    /// <see cref="WellLit"/>. At or above the sight range, the mob sees in the dark.
     /// </summary>
     [DataField]
-    public float DarkSight = 0.5f;
+    public float DarkSightRange = 1.5f;
+
+    /// <summary>How long a shot that isn't suppressed lights its shooter for the mob. Zero ignores muzzle flashes.</summary>
+    [DataField]
+    public TimeSpan MuzzleReveal = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// How many times further than its light allows the mob keeps sight of the hostile it already watches, up to its
+    /// full sight range, so one at the edge of the dark isn't lost and found again with every step.
+    /// </summary>
+    [DataField]
+    public float TrackFactor = 1.25f;
+
+    /// <summary>
+    /// The light level on a hostile, from 0 to 1 as the engine's light shader works it out, at which the mob sees it at
+    /// its full range. About 3 tiles from an ordinary wall light.
+    /// </summary>
+    [DataField]
+    public float WellLit = 0.25f;
 
     /// <summary>Whether a flashed or blinded mob sees nothing for as long as the effect lasts.</summary>
     [DataField]
@@ -318,6 +354,13 @@ public sealed partial class MobSensesComponent : Component
     [ViewVariables]
     public Dictionary<EntityUid, float> Awareness = new();
 
+    /// <summary>
+    /// When the mob last let a hostile go, having seen its known spot empty or found no path to one it never saw, so
+    /// an ally's older report of it is not taken up again.
+    /// </summary>
+    [ViewVariables]
+    public Dictionary<EntityUid, TimeSpan> SeenEmpty = new();
+
     /// <summary>Where the mob lost the hostile.</summary>
     [ViewVariables]
     public EntityCoordinates LostPosition = EntityCoordinates.Invalid;
@@ -329,6 +372,10 @@ public sealed partial class MobSensesComponent : Component
     /// <summary>When the mob lost the hostile.</summary>
     [ViewVariables]
     public TimeSpan LostAt;
+
+    /// <summary>When the senses last let go of a hostile for any reason, lost from sight or no longer scored.</summary>
+    [ViewVariables]
+    public TimeSpan HostileClearedAt;
 
     /// <summary>Time between sense passes while the mob has a hostile or an alert.</summary>
     [DataField]

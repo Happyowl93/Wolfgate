@@ -1,4 +1,6 @@
+using Content.Shared.EntityTable;
 using Content.Shared.Whitelist;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.Numob;
 
@@ -9,13 +11,13 @@ namespace Content.Server._WG.Numob;
 [RegisterComponent]
 public sealed partial class MobLootComponent : Component
 {
-    /// <summary>What the mob takes, most wanted first.</summary>
-    [DataField(required: true)]
+    /// <summary>What the mob takes, most wanted first. LootBodies and LootArea get it from LootWants.</summary>
+    [DataField]
     public List<MobWant> Wants = new();
 
-    /// <summary>Whether the mob takes items off downed and dead hostiles.</summary>
+    /// <summary>Whether the mob takes items off downed and dead hostiles (the LootBodies trait).</summary>
     [DataField]
-    public bool Bodies = true;
+    public bool Bodies;
 
     /// <summary>Whether the mob picks up items lying on the floor.</summary>
     [DataField]
@@ -104,8 +106,12 @@ public sealed partial class MobLootComponent : Component
 public sealed partial class MobWant
 {
     /// <summary>The items this entry covers.</summary>
-    [DataField(required: true)]
-    public EntityWhitelist Whitelist = new();
+    [DataField]
+    public EntityWhitelist? Whitelist;
+
+    /// <summary>Spawn tables whose items this entry also covers, such as the salvage treasure tables.</summary>
+    [DataField]
+    public List<ProtoId<EntityTablePrototype>> Tables = new();
 
     /// <summary>How many the mob carries before it stops wanting more. A stack counts as one.</summary>
     [DataField]

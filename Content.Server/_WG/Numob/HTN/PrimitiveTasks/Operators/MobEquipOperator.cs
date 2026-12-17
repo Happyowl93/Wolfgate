@@ -23,7 +23,7 @@ public sealed partial class MobEquipOperator : MobOperator
 
     /// <summary>Blackboard key of the piece.</summary>
     [DataField]
-    public string Key = "Item";
+    public string Key = NumobBlackboard.Item;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {
@@ -45,7 +45,7 @@ public sealed partial class MobEquipOperator : MobOperator
         if (_eva.PutOn(owner, item))
             return HTNOperatorStatus.Finished;
 
-        // It fits nowhere on him: he lets go of it and leaves it be for a while.
+        // It fits nowhere on it: it lets go of it and leaves it be for a while.
         _hands.TryDrop(owner, item);
         _items.Reject(owner, item);
         return HTNOperatorStatus.Failed;

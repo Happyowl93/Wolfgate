@@ -24,6 +24,7 @@ using Content.Server.NPC.HTN.PrimitiveTasks.Operators.Combat.Melee;
 using Content.Server.NPC.HTN.PrimitiveTasks.Operators.Combat.Ranged;
 using Content.Server.NPC.Systems;
 using Content.Shared.NPC;
+using Content.Shared._WG.Performance;
 
 
 namespace Content.Server._WG.Numob;
@@ -54,6 +55,7 @@ public sealed partial class MobSensesSystem : EntitySystem
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private SharedStealthSystem _stealth = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private MobHostSystem _hosts = default!;
 
     /// <summary>The <see cref="MobAggroSystem"/> owner of aggro an ally's alert gave the mob.</summary>
     public const string AlertAggro = "numob-alert";
@@ -66,9 +68,10 @@ public sealed partial class MobSensesSystem : EntitySystem
     private readonly HashSet<Entity<MobStateComponent>> _fireLine = new();
     private readonly List<EntityUid> _hostiles = new();
     private readonly HashSet<EntityUid> _held = new();
-    private readonly List<RayCastResults> _rayHits = new();
     private readonly HashSet<EntityUid> _heardShooters = new();
     private readonly Dictionary<EntityUid, int> _crowd = new();
+    private readonly Dictionary<EntityUid, int> _hunters = new();
+    private readonly Dictionary<MobKnownHostile, MapCoordinates> _knownAt = new();
     private readonly HashSet<EntityUid> _firstSeen = new();
 
     /// <summary>How long a sight ray between two entities is trusted.</summary>
@@ -80,17 +83,20 @@ public sealed partial class MobSensesSystem : EntitySystem
     /// <summary>Most sight rays one sense pass casts at its candidates, nearest first.</summary>
     private const int SightRays = 6;
 
+    /// <summary>How many slots the first sense passes are spread over.</summary>
+    private const int FirstPassSlots = 8;
+
     /// <summary>A stale known hostile's spot is looked at every this many passes.</summary>
     private const int StaleCheckEvery = 3;
+    /// <summary>Most hostiles whose spot a mob remembers seeing empty before it clears the list.</summary>
+    private const int SeenEmptyLimit = 16;
 
     /// <summary>Gap between the staggered sense passes of mobs asked to rethink at once.</summary>
     private static readonly TimeSpan RethinkSpread = TimeSpan.FromMilliseconds(25);
     private const int RethinkSlots = 4;
 
     private readonly Dictionary<(EntityUid Viewer, EntityUid Target), (bool Seen, TimeSpan Until)> _sight = new();
-    private readonly List<(EntityUid Viewer, EntityUid Target)> _staleSight = new();
     private readonly Dictionary<EntityUid, TimeSpan> _revealed = new();
-    private readonly List<EntityUid> _expiredReveals = new();
 
     /// <summary>What the running pass saw of each candidate, worked out before they are judged.</summary>
     private readonly Dictionary<EntityUid, PassSight> _passSight = new();
@@ -113,7 +119,6 @@ public sealed partial class MobSensesSystem : EntitySystem
     private const float MaxAllySpeed = 6f;
     private const int SampleGap = 3;
     private const float FirstStep = 0.5f;
-    private const float SamePlace = 0.5f;
     private TimeSpan _heardShootersUntil;
 
     public override void Initialize()
@@ -144,6 +149,10 @@ public sealed partial class MobSensesSystem : EntitySystem
         var query = EntityQueryEnumerator<MobSensesComponent, ActiveNPCComponent, NumobComponent>();
         while (query.MoveNext(out var uid, out var senses, out _, out var ai))
         {
+            // Mobs spawned together would all sense on the same tick, so their first passes are spread over one interval.
+            if (senses.NextSense == TimeSpan.Zero)
+                senses.NextSense = now + senses.SenseInterval * (uid.Id % FirstPassSlots / (float) FirstPassSlots);
+
             if (ai.Live && now >= senses.NextSense)
                 Refresh(uid, senses);
         }
@@ -184,16 +193,31 @@ public sealed partial class MobSensesSystem : EntitySystem
             // One the mob sensed itself, seen or struck by, is kept and tried again after the no-path memory.
             if (!visible && hostile is { } unseen && Find(senses.Known, unseen) is not { SensedAt.Ticks: > 0 })
             {
+                LetGo(senses, unseen, now);
                 Forget(mob, unseen);
                 continue;
             }
 
-            senses.NoPath = hostile;
-            senses.NoPathPosition = target;
-            senses.NoPathAt = now;
+            MarkNoPath(senses, hostile, target);
         }
 
         _advancePaths.Clear();
+    }
+
+    /// <summary>Marks the hostile unreachable from now, at the given spot, so the mob doesn't retry it for a while.</summary>
+    public void MarkNoPath(MobSensesComponent senses, EntityUid? hostile, EntityCoordinates at)
+    {
+        senses.NoPath = hostile;
+        senses.NoPathPosition = at;
+        senses.NoPathAt = _timing.CurTime;
+    }
+
+    /// <summary>Marks the hostile let go now, so an ally's report no newer than this is not taken up again.</summary>
+    private void LetGo(MobSensesComponent senses, EntityUid hostile, TimeSpan now)
+    {
+        if (senses.SeenEmpty.Count >= SeenEmptyLimit)
+            senses.SeenEmpty.Clear();
+        senses.SeenEmpty[hostile] = now;
     }
 
     /// <summary>Whether the mob's last sense pass saw the hostile.</summary>
@@ -225,18 +249,6 @@ public sealed partial class MobSensesSystem : EntitySystem
     }
 
     /// <summary>
-    /// Whether the viewer sees the target by its sense pass: while the pass runs, as it worked out before judging its
-    /// candidates, so a <see cref="MobJudgeHostileEvent"/> handler can read it; otherwise as its last pass left it.
-    /// </summary>
-    public bool SeenThisPass(EntityUid viewer, EntityUid target)
-    {
-        if (viewer == _sensing && _passSight.TryGetValue(target, out var sight))
-            return sight.Visible;
-
-        return Sees(viewer, target);
-    }
-
-    /// <summary>
     /// Whether nothing occludes the line from the viewer to the target, cached per pair for 0.1 seconds. A sense pass
     /// casts <paramref name="fresh"/> and refreshes the cache for the other readers.
     /// </summary>
@@ -260,16 +272,10 @@ public sealed partial class MobSensesSystem : EntitySystem
 
     private void SweepSight(TimeSpan now)
     {
-        _staleSight.Clear();
         foreach (var (key, cached) in _sight)
         {
             if (now >= cached.Until)
-                _staleSight.Add(key);
-        }
-
-        foreach (var key in _staleSight)
-        {
-            _sight.Remove(key);
+                _sight.Remove(key);
         }
     }
 
@@ -292,7 +298,7 @@ public sealed partial class MobSensesSystem : EntitySystem
     }
 
     /// <summary>Whether <see cref="Reveal"/> still shows the target.</summary>
-    public bool IsRevealed(EntityUid target)
+    private bool IsRevealed(EntityUid target)
     {
         if (!_revealed.TryGetValue(target, out var until))
             return false;
@@ -306,16 +312,10 @@ public sealed partial class MobSensesSystem : EntitySystem
 
     private void SweepReveals(TimeSpan now)
     {
-        _expiredReveals.Clear();
         foreach (var (target, until) in _revealed)
         {
             if (now >= until)
-                _expiredReveals.Add(target);
-        }
-
-        foreach (var target in _expiredReveals)
-        {
-            _revealed.Remove(target);
+                _revealed.Remove(target);
         }
     }
 
@@ -352,7 +352,7 @@ public sealed partial class MobSensesSystem : EntitySystem
         var tick = _timing.CurTick;
         if (uid != _alliesOf || tick != _alliesTick)
         {
-            _allies.Clear();
+            _allies.ClearAndTrim();
             _alliesOf = uid;
             _alliesTick = tick;
         }
@@ -401,6 +401,23 @@ public sealed partial class MobSensesSystem : EntitySystem
         return CompOrNull<MobSensesComponent>(uid);
     }
 
+    /// <summary>
+    /// Whether the mob senses a hostile or a recent threat (unless <paramref name="sensedOnly"/>), or lost or let go of
+    /// one within <paramref name="lostWithin"/>. A mob without senses counts as in contact.
+    /// </summary>
+    public bool InContact(EntityUid uid, TimeSpan lostWithin = default, bool sensedOnly = false)
+    {
+        if (Sense(uid) is not { } senses)
+            return true;
+
+        var now = _timing.CurTime;
+        if (senses.Hostile != null || !sensedOnly && now < senses.ThreatUntil)
+            return true;
+
+        var last = senses.LostAt > senses.HostileClearedAt ? senses.LostAt : senses.HostileClearedAt;
+        return lostWithin > TimeSpan.Zero && last > TimeSpan.Zero && now - last < lostWithin;
+    }
+
     /// <summary>Whether the mob has a hostile, a threat, an alert or a brace running: never slowed for distance.</summary>
     public static bool InContact(MobSensesComponent senses, TimeSpan now)
     {
@@ -431,10 +448,15 @@ public sealed partial class MobSensesSystem : EntitySystem
         return plan.Owns(MobPlanPurpose.CombatTarget);
     }
 
-    private void ClearHostile(EntityUid uid, MobSensesComponent senses, float vision)
+    private void ClearHostile(EntityUid uid, MobSensesComponent senses, float vision, string why)
     {
         if (senses.Hostile is { } previous)
         {
+            if (_ai.Tracing)
+                _ai.TraceNote(uid, "hostile",
+                    $"cleared {(TerminatingOrDeleted(previous) ? "deleted" : GetNetEntity(previous).Id.ToString())} {why}");
+            senses.HostileClearedAt = _timing.CurTime;
+
             if (TryComp<HTNComponent>(uid, out var htn))
             {
                 htn.Blackboard.Remove<EntityUid>(NumobBlackboard.Hostile);
@@ -442,7 +464,11 @@ public sealed partial class MobSensesSystem : EntitySystem
                 // A lower-priority idle plan cannot interrupt an attack. Invalidate its target instead.
                 if (RetargetsFight(htn)
                     && htn.Blackboard.TryGetValue<EntityUid>(TargetKey, out var target, EntityManager) && target == previous)
+                {
                     htn.Blackboard.Remove<EntityUid>(TargetKey);
+                    if (_ai.Tracing)
+                        _ai.TraceNote(uid, "target", $"dropped {(TerminatingOrDeleted(previous) ? "deleted" : GetNetEntity(previous).Id.ToString())} {why}");
+                }
             }
 
             Rethink(uid, senses);
@@ -458,9 +484,10 @@ public sealed partial class MobSensesSystem : EntitySystem
     private void OnStandDown(Entity<MobSensesComponent> ent, ref MobStandDownEvent args)
     {
         var senses = ent.Comp;
-        ClearHostile(ent, senses, Vision(ent));
+        ClearHostile(ent, senses, Vision(ent), "stand down");
         senses.Known.Clear();
         senses.Awareness.Clear();
+        senses.SeenEmpty.Clear();
         senses.Hostiles = 0;
         senses.Guns = 0;
         senses.ThreatUntil = TimeSpan.Zero;
@@ -485,39 +512,6 @@ public sealed partial class MobSensesSystem : EntitySystem
         }
 
         return null;
-    }
-
-    public bool TryGetHerdHeading(EntityUid uid, out Vector2 heading, out float movingShare)
-    {
-        heading = default;
-        movingShare = 0f;
-        if (!TryComp<MobHerdComponent>(uid, out var herd))
-            return false;
-
-        var count = 0;
-        var moving = 0;
-        _herd.Clear();
-        _lookup.GetEntitiesInRange(_transform.GetMapCoordinates(uid), herd.Range, _herd);
-        foreach (var other in _herd)
-        {
-            if (other.Owner == uid || !_mobState.IsAlive(other) || !_faction.IsEntityFriendly(uid, other.Owner))
-                continue;
-
-            count++;
-            if (!TryComp<PhysicsComponent>(other, out var body)
-                || body.LinearVelocity.LengthSquared() < MovingSpeed * MovingSpeed)
-                continue;
-
-            moving++;
-            heading += Vector2.Normalize(body.LinearVelocity);
-        }
-
-        if (moving == 0)
-            return false;
-
-        movingShare = (float) moving / count;
-        heading = heading.LengthSquared() > 0.01f ? Vector2.Normalize(heading) : Vector2.Zero;
-        return true;
     }
 }
 

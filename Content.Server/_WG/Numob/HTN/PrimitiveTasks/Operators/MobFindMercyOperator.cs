@@ -22,11 +22,11 @@ public sealed partial class MobFindMercyOperator : MobOperator
 
     /// <summary>Blackboard key the cuffs are written to.</summary>
     [DataField]
-    public string Key = "Item";
+    public string Key = NumobBlackboard.Item;
 
     /// <summary>Blackboard key the place to take the cuffs from is written to.</summary>
     [DataField]
-    public string CoordinatesKey = "ItemCoordinates";
+    public string CoordinatesKey = NumobBlackboard.ItemCoordinates;
 
     /// <summary>Blackboard key the foe or the armoury is written to.</summary>
     [DataField]
@@ -50,16 +50,16 @@ public sealed partial class MobFindMercyOperator : MobOperator
             _mercy.NoteSeek(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), foe);
     }
 
-    protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
+    protected override Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (Stash)
         {
             if (!_mercy.TryGetArmoury(owner, out var point, out var at))
-                return (false, null);
+                return InvalidPlan;
 
-            return (true, new Dictionary<string, object>
+            return Plan(true, new Dictionary<string, object>
             {
                 { TargetKey, point },
                 { TargetCoordinatesKey, at },
@@ -67,7 +67,7 @@ public sealed partial class MobFindMercyOperator : MobOperator
         }
 
         if (!_mercy.TryGetSubdue(owner, out var foe, out var cuffs))
-            return (false, null);
+            return InvalidPlan;
 
         var effects = new Dictionary<string, object>
         {
@@ -79,8 +79,9 @@ public sealed partial class MobFindMercyOperator : MobOperator
         {
             effects[Key] = item;
             effects[CoordinatesKey] = _items.TakeSpot(item);
+            effects[NumobBlackboard.TakeRange] = _items.TakeRange(item);
         }
 
-        return (true, effects);
+        return Plan(true, effects);
     }
 }

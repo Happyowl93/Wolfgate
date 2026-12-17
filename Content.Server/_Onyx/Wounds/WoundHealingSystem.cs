@@ -55,8 +55,8 @@ public sealed partial class WoundHealingSystem : EntitySystem
         if (!HasComp<TargetingComponent>(user)) // WOLFGATE(LimbTargeting): the resolver reads the target
             return true;
 
-        // WOLFGATE(Numob) START: Let automatic self-treatment resolve a wound independently of the NPC's combat aim.
-        if (body == user && HasComp<ActiveNPCComponent>(user) && HasComp<MobItemUseComponent>(user)
+        // WOLFGATE(Numob) START: Let an NPC's treatment, of itself or another, resolve a wound apart from its combat aim.
+        if (HasComp<ActiveNPCComponent>(user) && HasComp<MobItemUseComponent>(user)
             && !HasComp<ActorComponent>(user))
             return true;
         // WOLFGATE END

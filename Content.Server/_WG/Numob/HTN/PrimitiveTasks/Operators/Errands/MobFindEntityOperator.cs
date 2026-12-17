@@ -66,7 +66,7 @@ public sealed partial class MobFindEntityOperator : MobFindOperator
             && _factory.TryGetRegistration(names[0], out var registration))
         {
             _withComponent.Clear();
-            Lookup.GetEntitiesInRange(registration.Type, origin, Range, _withComponent, flags);
+            Lookup.GetEntitiesInRange(registration.Type, origin, SearchRadius, _withComponent, flags);
             foreach (var (uid, _) in _withComponent)
             {
                 yield return uid;
@@ -76,7 +76,7 @@ public sealed partial class MobFindEntityOperator : MobFindOperator
         }
 
         _near.Clear();
-        Lookup.GetEntitiesInRange(origin.MapId, origin.Position, Range, _near, flags);
+        Lookup.GetEntitiesInRange(origin.MapId, origin.Position, SearchRadius, _near, flags);
         foreach (var uid in _near)
         {
             yield return uid;

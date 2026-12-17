@@ -203,7 +203,8 @@ public sealed partial class MobCommsSystem : EntitySystem
         }
 
         var own = _transform.GetMapCoordinates(ent);
-        var grid = ent.Comp.Kind == MobCommsKind.Hivemind ? Transform(ent).GridUid : null;
+        var ownGrid = Transform(ent).GridUid;
+        var grid = ent.Comp.Kind == MobCommsKind.Hivemind ? ownGrid : null;
         var range = ent.Comp.Range;
         var sent = 0;
         _candidates.Clear();
@@ -232,7 +233,8 @@ public sealed partial class MobCommsSystem : EntitySystem
             }
 
             var distance = (_transform.GetWorldPosition(xform) - own.Position).Length();
-            if (distance > range || !_senses.IsFighting(uid) || ent.Comp.Jammable && Jammed(uid))
+            var unlimited = ent.Comp.SameGridUnlimited && ownGrid != null && xform.GridUid == ownGrid;
+            if (distance > range && !unlimited || !_senses.IsFighting(uid) || ent.Comp.Jammable && Jammed(uid))
                 continue;
 
             var deliver = new MobCommsDeliverEvent(ent.Owner, ent.Comp.Kind, hostile.Value, position);

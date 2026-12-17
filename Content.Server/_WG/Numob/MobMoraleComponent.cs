@@ -180,6 +180,28 @@ public sealed partial class MobMoraleComponent : Component
     [DataField]
     public float SurrenderBelow = 0.05f;
 
+    /// <summary>How long a surrendered mob waits with no hostile in sight and no threat before it gets up again.</summary>
+    [DataField]
+    public TimeSpan SurrenderRelease = TimeSpan.FromSeconds(30);
+
+    /// <summary>When a surrendered mob last saw a hostile or felt a threat.</summary>
+    [ViewVariables]
+    public TimeSpan SurrenderDanger;
+
+    /// <summary>
+    /// How hurt, 0 to 1 toward going down, a mob must be before low morale makes it flee. A rout, a hive withdrawal or
+    /// a wary mob's flight sends it however hurt it is.
+    /// </summary>
+    [DataField]
+    public float FleeHurt = 0.25f;
+
+    /// <summary>
+    /// How hurt, 0 to 1 toward going down, a mob must be before it surrenders, however low its morale or its squad's.
+    /// It gives up only near going down.
+    /// </summary>
+    [DataField]
+    public float SurrenderHurt = 0.85f;
+
     /// <summary>A fleeing mob with a hostile in sight this close surrenders, as it can't get away.</summary>
     [DataField]
     public float SurrenderDistance = 4f;

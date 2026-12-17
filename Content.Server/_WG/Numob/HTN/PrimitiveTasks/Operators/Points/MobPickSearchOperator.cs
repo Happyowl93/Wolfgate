@@ -27,7 +27,6 @@ public sealed partial class MobPickSearchOperator : MobPointOperator
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
-        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var search = EntManager.GetComponent<MobSearchComponent>(owner);
         if (!_search.TryGetSearch((owner, search), out var state)
@@ -43,8 +42,7 @@ public sealed partial class MobPickSearchOperator : MobPointOperator
         if (!state.OriginVisited)
         {
             var origin = state.Origin;
-            Ai.Tally(NumobStat.Paths);
-            var originPath = await Pathfinding.GetPath(owner, xform.Coordinates, origin, 1.5f, cancelToken, flags);
+            var originPath = await PathTo(owner, xform.Coordinates, origin, 1.5f, flags, cancelToken);
             if (cancelToken.IsCancellationRequested)
                 return (false, null);
 
@@ -96,8 +94,7 @@ public sealed partial class MobPickSearchOperator : MobPointOperator
         for (var i = 0; i < candidates.Count && i < search.MaxPaths; i++)
         {
             var (_, tile, coordinates) = candidates[i];
-            Ai.Tally(NumobStat.Paths);
-            var path = await Pathfinding.GetPath(owner, xform.Coordinates, coordinates, 0.5f, cancelToken, flags);
+            var path = await PathTo(owner, xform.Coordinates, coordinates, 0.5f, flags, cancelToken);
             if (cancelToken.IsCancellationRequested)
                 return (false, null);
 

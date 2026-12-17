@@ -1,4 +1,3 @@
-using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -27,6 +26,10 @@ public sealed partial class MobUseInHandOperator : MobOperator
     /// <summary>Blackboard key of the time spent on the use.</summary>
     [DataField]
     public string TimerKey = "ItemUseTimer";
+
+    /// <summary>Blackboard key of how the mob stood when a treating use started.</summary>
+    [DataField]
+    public string ProgressKey = "ItemUseProgress";
 
     /// <summary>The use fails after this many seconds.</summary>
     [DataField]
@@ -64,7 +67,7 @@ public sealed partial class MobUseInHandOperator : MobOperator
                 return _doAfter.GetStatus(owner, running, null) switch
                 {
                     DoAfterStatus.Running => HTNOperatorStatus.Continuing,
-                    DoAfterStatus.Finished => Finish(owner),
+                    DoAfterStatus.Finished => Finish(owner, blackboard),
                     _ => HTNOperatorStatus.Failed,
                 };
             }
@@ -75,6 +78,9 @@ public sealed partial class MobUseInHandOperator : MobOperator
         if (!blackboard.TryGetValue<EntityUid>(Key, out var item, _entManager) || !_entManager.EntityExists(item))
             return HTNOperatorStatus.Failed;
 
+        if (Treat)
+            blackboard.SetValue(ProgressKey, _items.Progress(owner));
+
         var used = _interaction.UseInHandInteraction(owner, item);
         if (doAfter != null && nextId != doAfter.NextId)
         {
@@ -83,16 +89,28 @@ public sealed partial class MobUseInHandOperator : MobOperator
         }
 
         if (used)
-            return Finish(owner);
+            return Finish(owner, blackboard);
 
         _items.Reject(owner, item);
         return HTNOperatorStatus.Failed;
     }
 
-    private HTNOperatorStatus Finish(EntityUid owner)
+    private HTNOperatorStatus Finish(EntityUid owner, NPCBlackboard blackboard)
     {
-        if (Treat)
-            _items.Treated(owner, Calm);
+        if (!Treat)
+            return HTNOperatorStatus.Finished;
+
+        _items.Treated(owner, Calm);
+        // A treatment that left the mob no better is no use: the item is set aside and allies may help instead.
+        if (blackboard.TryGetValue<MobTreatProgress>(ProgressKey, out var before, _entManager)
+            && !_items.Better(owner, before)
+            && blackboard.TryGetValue<EntityUid>(Key, out var item, _entManager)
+            && _entManager.EntityExists(item))
+        {
+            _items.Reject(owner, item);
+            _items.SelfCareFailed(owner);
+        }
+
         return HTNOperatorStatus.Finished;
     }
 
@@ -101,5 +119,6 @@ public sealed partial class MobUseInHandOperator : MobOperator
         base.TaskShutdown(blackboard, status);
         blackboard.Remove<ushort>(DoAfterKey);
         blackboard.Remove<float>(TimerKey);
+        blackboard.Remove<MobTreatProgress>(ProgressKey);
     }
 }

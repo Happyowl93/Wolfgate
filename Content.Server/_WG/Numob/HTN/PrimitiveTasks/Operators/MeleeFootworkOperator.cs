@@ -20,11 +20,6 @@ public sealed partial class MeleeFootworkOperator : MobOperator, IHtnConditional
         _entManager.EnsureComponent<ActiveMeleeFootworkComponent>(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
     }
 
-    public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
-    {
-        return HTNOperatorStatus.Finished;
-    }
-
     /// <summary>Turns melee footwork off.</summary>
     public void ConditionalShutdown(NPCBlackboard blackboard)
     {

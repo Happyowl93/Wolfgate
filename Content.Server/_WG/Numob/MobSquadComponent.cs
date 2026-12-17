@@ -58,11 +58,20 @@ public sealed partial class MobSquadComponent : Component
     [DataField]
     public float RouteBelow = 0.35f;
 
-    /// <summary>
-    /// Share of living members fleeing that routs the squad, or surrendered that makes it all surrender.
-    /// </summary>
+    /// <summary>Share of living members fleeing or surrendered that routs the squad.</summary>
     [DataField]
     public float SurrenderShare = 0.5f;
+
+    /// <summary>Share of living members surrendered that makes the whole squad surrender.</summary>
+    [DataField]
+    public float GroupSurrenderShare = 0.75f;
+
+    /// <summary>
+    /// Share of the squad that has to be crit, dead or gone, and passed, before its members flee on their own morale,
+    /// surrender or rout. Until then the squad holds together.
+    /// </summary>
+    [DataField]
+    public float BreakShare = 0.5f;
 
     /// <summary>Whether a retreat needs a member with a loaded ranged weapon to cover it.</summary>
     [DataField]

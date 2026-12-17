@@ -6,8 +6,8 @@ using Content.Shared._WG.NpcCrew;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>
-/// Not met for a ship's crewman who only fights his own attackers, such as the pilot or a gunner, so an alert does
-/// not pull him off his post to look for a hostile.
+/// Not met for a ship's crewman who only fights its own attackers, such as the pilot or a gunner, so an alert does
+/// not pull it off its post to look for a hostile.
 /// </summary>
 [NumobRequires]
 public sealed partial class MobCrewHuntsPrecondition : HTNPrecondition

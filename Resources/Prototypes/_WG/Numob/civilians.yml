@@ -124,6 +124,10 @@
     - !type:MobMayTreatPrecondition
       calm: true
     tasks:
+    # A walk to a vendor that fails at once is not planned again every second.
+    - !type:HTNPrimitiveTask
+      operator: !type:MobHoldOnFailOperator
+        wait: 5
     - !type:HTNPrimitiveTask
       operator: !type:MobFindVendorOperator
         sells: Medicine
@@ -144,6 +148,10 @@
     - !type:ThirstyPrecondition
       minThirstState: Thirsty
     tasks:
+    # A walk to a vendor that fails at once is not planned again every second.
+    - !type:HTNPrimitiveTask
+      operator: !type:MobHoldOnFailOperator
+        wait: 5
     - !type:HTNPrimitiveTask
       operator: !type:MobFindVendorOperator
         sells: Drink
@@ -155,6 +163,10 @@
     - !type:HungryPrecondition
       minHungerState: Peckish
     tasks:
+    # A walk to a vendor that fails at once is not planned again every second.
+    - !type:HTNPrimitiveTask
+      operator: !type:MobHoldOnFailOperator
+        wait: 5
     - !type:HTNPrimitiveTask
       operator: !type:MobFindVendorOperator
         sells: Snack
@@ -168,6 +180,10 @@
     - !type:MobChancePrecondition
       chance: 0.35
     tasks:
+    # A walk to a vendor that fails at once is not planned again every second.
+    - !type:HTNPrimitiveTask
+      operator: !type:MobHoldOnFailOperator
+        wait: 5
     - !type:HTNPrimitiveTask
       operator: !type:MobFindVendorOperator
         sells: Snack
@@ -186,6 +202,10 @@
     - !type:MobChancePrecondition
       chance: 0.54
     tasks:
+    # A walk to a vendor that fails at once is not planned again every second.
+    - !type:HTNPrimitiveTask
+      operator: !type:MobHoldOnFailOperator
+        wait: 5
     - !type:HTNPrimitiveTask
       operator: !type:MobFindVendorOperator
         sells: Drink
@@ -229,12 +249,16 @@
     - !type:HTNCompoundTask
       task: WGNumobBinCompound
 
-# Sit down in a free seat: the one place the break seat rules live. WGPlaceSeat leaves beds and operating tables out;
-# a seat at a helm or a gun console is a pilot's or a gunner's, whose seat claims outrank a sitter's.
+# Sit down in a free seat: the one place the break seat rules live. WGPlaceSeat leaves beds, operating tables and
+# toilets out; a seat at a shuttle console or a gun console is a pilot's or a gunner's, whose seat claims outrank a sitter's.
 - type: htnCompound
   id: WGNumobSitCompound
   branches:
   - tasks:
+    # A seat that can't be sat on is not planned again every second.
+    - !type:HTNPrimitiveTask
+      operator: !type:MobHoldOnFailOperator
+        wait: 5
     - !type:HTNPrimitiveTask
       operator: !type:MobFindSeatOperator
         place: WGPlaceSeat
@@ -276,6 +300,10 @@
   id: WGNumobBinCompound
   branches:
   - tasks:
+    # A bin that can't be reached is not walked to again at once: the next branch drops the rubbish instead.
+    - !type:HTNPrimitiveTask
+      operator: !type:MobHoldOnFailOperator
+        wait: 5
     - !type:HTNPrimitiveTask
       operator: !type:MobFindPlaceOperator
         kind: WGPlaceBin

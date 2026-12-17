@@ -85,8 +85,8 @@ public sealed partial class MobSpaceMoveSystem : EntitySystem
     }
 
     /// <summary>
-    /// A mob adrift with nowhere to go pushes against its own drift, the way a player with a jetpack stops himself
-    /// after recoil. A deck with no gravity stops him no better than open space.
+    /// A mob adrift with nowhere to go pushes against its own drift, the way a player with a jetpack stops itself
+    /// after recoil. A deck with no gravity stops it no better than open space.
     /// </summary>
     private void Brake()
     {
@@ -95,12 +95,12 @@ public sealed partial class MobSpaceMoveSystem : EntitySystem
         while (query.MoveNext(out var uid, out var eva, out var mover, out var body, out var xform))
         {
             var velocity = body.LinearVelocity;
-            // A brake once started goes on down to the stop speed, or the rest of the drift carries him off. A deck
-            // stops the rest itself, and a pack held on over one never gets him under the stop speed.
+            // A brake once started goes on down to the stop speed, or the rest of the drift carries it off. A deck
+            // stops the rest itself, and a pack held on over one never gets it under the stop speed.
             var limit = eva.Braking && xform.GridUid == null ? eva.JetStopSpeed : eva.JetDriftSpeed;
             var drifting = eva.FliesStraight
                 && velocity.LengthSquared() > limit * limit
-                // One push can carry him past still and back the other way. That counts as stopped.
+                // One push can carry it past still and back the other way. That counts as stopped.
                 && !(eva.Braking && Vector2.Dot(velocity, eva.BrakeDrift) <= 0f)
                 && !(TryComp<NPCSteeringComponent>(uid, out var steering) && steering.Status == SteeringStatus.Moving)
                 && _eva.Floats((uid, eva), xform);

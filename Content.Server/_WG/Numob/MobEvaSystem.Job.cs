@@ -179,20 +179,20 @@ public sealed partial class MobEvaSystem : IMobJob
         eva.NextSafetySearch = now + eva.SafetySearchGap;
         var breath = Breath(mob);
         var here = _transform.GetWorldPosition(mob);
+        var map = Transform(grid.Owner).MapUid;
         EntityUid? best = null;
         var distance = float.MaxValue;
         _looseTanks.Clear();
         _lookup.GetLocalEntitiesIntersecting(grid.Owner, grid.Comp.LocalAABB, _looseTanks, LookupFlags.Uncontained);
         foreach (var (tank, gas) in _looseTanks)
         {
-            if (!IsUsableSpare(tank, gas, eva.ReservePressure, mob) || !_errands.Free(mob, tank)
-                || !Allowed(mob, tank, MobEvaStage.Spare))
+            if (!IsSpareFor(mob, eva, tank, gas))
                 continue;
 
             var xform = Transform(tank);
             var squared = (_transform.GetWorldPosition(xform) - here).LengthSquared();
             if (squared >= distance
-                || !SafeTile(breath, grid, _maps.TileIndicesFor(grid.Owner, grid.Comp, xform.Coordinates), 0.1f))
+                || !SafeTile(breath, grid, map, _maps.TileIndicesFor(grid.Owner, grid.Comp, xform.Coordinates), 0.1f))
                 continue;
 
             best = tank;
@@ -217,9 +217,10 @@ public sealed partial class MobEvaSystem : IMobJob
         eva.NextSafetySearch = now + eva.SafetySearchGap;
         var breath = Breath(ent);
         var origin = _maps.TileIndicesFor(grid.Owner, grid.Comp, xform.Coordinates);
+        var gridMap = Transform(grid.Owner).MapUid;
         foreach (var tile in MobHazardSystem.TilesOutward(origin, eva.SafeAirRange))
         {
-            if (!SafeTile(breath, grid, tile, 0.1f))
+            if (!SafeTile(breath, grid, gridMap, tile, 0.1f))
                 continue;
 
             if (eva.Errand == MobEvaStage.Spare && eva.Source is { } claimed)
@@ -381,10 +382,10 @@ public sealed partial class MobEvaSystem : IMobJob
     }
 
     /// <summary>Whether a mob could stand on the tile and breathe without a suit.</summary>
-    private bool SafeTile(MobBreath breath, Entity<MapGridComponent> grid, Vector2i tile, float contaminants)
+    private bool SafeTile(MobBreath breath, Entity<MapGridComponent> grid, EntityUid? map, Vector2i tile, float contaminants)
     {
         return _maps.TryGetTileRef(grid.Owner, grid.Comp, tile, out var turf) && !turf.Tile.IsEmpty
-               && BreathableAt(breath, grid.Owner, Transform(grid.Owner).MapUid, tile, contaminants)
+               && BreathableAt(breath, grid.Owner, map, tile, contaminants)
                && !_turf.IsTileBlocked(grid.Owner, tile, CollisionGroup.MobMask, grid.Comp);
     }
 

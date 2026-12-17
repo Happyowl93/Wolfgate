@@ -79,11 +79,14 @@ public sealed partial class MobHazardSystem
         if (_quiet.Count == 0)
             return;
 
+        // Overwriting a value doesn't break the enumeration; the gone are heard after it, as hearing may prime more.
         _quietGone.Clear();
         foreach (var uid in _quiet.Keys)
         {
             if (TerminatingOrDeleted(uid) || !HasComp<ActiveTimerTriggerComponent>(uid))
                 _quietGone.Add(uid);
+            else
+                _quiet[uid] = _transform.GetMapCoordinates(uid);
         }
 
         foreach (var uid in _quietGone)
@@ -91,17 +94,6 @@ public sealed partial class MobHazardSystem
             _quiet.Remove(uid, out var last);
             if (last.MapId != MapId.Nullspace)
                 _senses.Hear(last, uid, GrenadeSound, true);
-        }
-
-        _quietGone.Clear();
-        foreach (var uid in _quiet.Keys)
-        {
-            _quietGone.Add(uid);
-        }
-
-        foreach (var uid in _quietGone)
-        {
-            _quiet[uid] = _transform.GetMapCoordinates(uid);
         }
     }
 

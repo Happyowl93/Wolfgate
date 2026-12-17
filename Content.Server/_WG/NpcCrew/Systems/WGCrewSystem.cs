@@ -1,3 +1,4 @@
+using Robust.Shared.Map.Components;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcIntents;
 using Content.Server._WG.Numob;
@@ -53,7 +54,7 @@ public sealed partial class WGCrewSystem : EntitySystem
     private readonly List<EntityUid> _expired = new();
     private TimeSpan _nextKeep;
 
-    /// <summary>How long a crewman with no attack memory length of his own holds a grudge.</summary>
+    /// <summary>How long a crewman with no attack memory length of its own holds a grudge.</summary>
     public static readonly TimeSpan DefaultGrudge = TimeSpan.FromSeconds(60);
 
     /// <summary>How long a blow is kept in <see cref="WGCrewComponent.Struck"/>.</summary>
@@ -68,12 +69,12 @@ public sealed partial class WGCrewSystem : EntitySystem
     /// <summary>Blackboard key holding how close to the post counts as being there.</summary>
     public const string PostRangeKey = "WGCrewPostRange";
 
-    /// <summary>Blackboard key holding how far from the post a crewman strays before he walks back to it.</summary>
+    /// <summary>Blackboard key holding how far from the post a crewman strays before it walks back to it.</summary>
     public const string PostLeaveRangeKey = "WGCrewPostLeaveRange";
 
     /// <summary>
-    /// Sends a crewman to a patrol point for one leg of his round. It only moves where he walks to (the
-    /// <see cref="PostKey"/> blackboard point); his standing post (<see cref="WGCrewComponent.Post"/>) stays, and
+    /// Sends a crewman to a patrol point for one leg of its round. It only moves where it walks to (the
+    /// <see cref="PostKey"/> blackboard point); its standing post (<see cref="WGCrewComponent.Post"/>) stays, and
     /// changes only through <see cref="SetPost(Entity{WGCrewComponent?}, EntityCoordinates?)"/>.
     /// </summary>
     public void SetPatrolPoint(EntityUid uid, WGCrewComponent crew, HTNComponent htn, EntityCoordinates point)
@@ -82,7 +83,7 @@ public sealed partial class WGCrewSystem : EntitySystem
     }
 
     /// <summary>
-    /// Writes the point a crewman walks to. Until he reaches it he walks there from anywhere past
+    /// Writes the point a crewman walks to. Until it reaches the point it walks there from anywhere past
     /// <see cref="WGCrewComponent.PostRange"/>; <see cref="MarkPostReached"/> then widens that to the leave range.
     /// </summary>
     private void WritePostPoint(EntityUid uid, WGCrewComponent crew, HTNComponent htn, EntityCoordinates point)
@@ -92,7 +93,7 @@ public sealed partial class WGCrewSystem : EntitySystem
         _npc.SetBlackboard(uid, PostKey, point, htn);
     }
 
-    /// <summary>Marks the crewman's post reached once he stands within its range, so small nudges no longer send him back.</summary>
+    /// <summary>Marks the crewman's post reached once it stands within its range, so small nudges no longer send it back.</summary>
     public void MarkPostReached(EntityUid uid, WGCrewComponent crew, HTNComponent htn, TransformComponent xform)
     {
         if (crew.PostReached || !htn.Blackboard.TryGetValue<EntityCoordinates>(PostKey, out var post, EntityManager)
@@ -129,8 +130,16 @@ public sealed partial class WGCrewSystem : EntitySystem
         return crew.Post?.EntityId ?? Transform(uid).GridUid;
     }
 
+    /// <summary>The ship the crewman spawned on (<see cref="WGCrewComponent.HomeShip"/>), null once it is gone.</summary>
+    public EntityUid? HomeShip(EntityUid uid, WGCrewComponent? crew = null)
+    {
+        if (!Resolve(uid, ref crew, false) || crew.HomeShip is not { } ship || TerminatingOrDeleted(ship))
+            return null;
+        return ship;
+    }
+
     /// <summary>
-    /// Whether a crewman may work a console on this grid: one with no post serves where he stands, one posted to a
+    /// Whether a crewman may work a console on this grid: one with no post serves where it stands, one posted to a
     /// grid serves only that grid, and one whose posted grid is gone serves none.
     /// </summary>
     public bool MayCrewGrid(EntityUid uid, EntityUid grid)
@@ -188,14 +197,14 @@ public sealed partial class WGCrewSystem : EntitySystem
         if (!Remember(ent.Owner, attacker, struck: true))
             return;
 
-        // Shot at, he answers on this tick's plan, not when the cached look round falls due.
+        // Shot at, it answers on this tick's plan, not when the cached look round falls due.
         _senses.Rethink(ent.Owner);
         if (HomeGrid(ent.Owner, crew) is { } home)
             AnswerAttack(home, crew.Group, attacker);
     }
 
     /// <summary>
-    /// Going through a living crewman's pockets is an attack on him and his crew. A thief nobody notices gets away
+    /// Going through a living crewman's pockets is an attack on it and its crew. A thief nobody notices gets away
     /// with it, and the dead and the downed can't object.
     /// </summary>
     private void OnGettingStripped(Entity<WGCrewComponent> ent, ref WGStripAttemptEvent args)
@@ -210,10 +219,10 @@ public sealed partial class WGCrewSystem : EntitySystem
     }
 
     /// <summary>
-    /// The one way a crewman takes a grudge against someone who attacked or robbed him or his crew: numob's timed
-    /// grudge (<see cref="Grudge"/>), whatever the attacker's faction. A blow on him himself (<paramref name="struck"/>)
-    /// is also noted in <see cref="WGCrewComponent.Struck"/>. False, and nothing remembered, for no mob, himself, his own
-    /// crew or someone his ship forgives.
+    /// The one way a crewman takes a grudge against someone who attacked or robbed it or its crew: numob's timed
+    /// grudge (<see cref="Grudge"/>), whatever the attacker's faction. A blow on it itself (<paramref name="struck"/>)
+    /// is also noted in <see cref="WGCrewComponent.Struck"/>. False, and nothing remembered, for no mob, itself, its own
+    /// crew or someone its ship forgives.
     /// </summary>
     public bool Remember(EntityUid uid, EntityUid attacker, bool struck = false)
     {
@@ -228,7 +237,7 @@ public sealed partial class WGCrewSystem : EntitySystem
     }
 
     /// <summary>
-    /// Makes a crewman hostile to an attacker of him or his crew for his attack memory's length
+    /// Makes a crewman hostile to an attacker of it or its crew for its attack memory's length
     /// (<see cref="NPCRetaliationComponent.AttackMemoryLength"/>, else <see cref="DefaultGrudge"/>), as numob's grudge.
     /// </summary>
     public void Grudge(EntityUid uid, EntityUid attacker)
@@ -237,12 +246,12 @@ public sealed partial class WGCrewSystem : EntitySystem
         _aggro.Grudge(uid, attacker, _timing.CurTime + length);
     }
 
-    /// <summary>Whether the crewman holds a grudge on the target: it attacked him or his crew lately.</summary>
+    /// <summary>Whether the crewman holds a grudge on the target: it attacked it or its crew lately.</summary>
     public bool HasGrudge(EntityUid uid, EntityUid target) => _aggro.HasGrudge(uid, target);
 
     /// <summary>
-    /// Whether the target struck this crewman himself lately, by numob's memory: his last attacker within its threat
-    /// memory, or a known hostile whose damage to him has not yet faded. A crewmate's attack does not count.
+    /// Whether the target struck this crewman itself lately, by numob's memory: its last attacker within its threat
+    /// memory, or a known hostile whose damage to it has not yet faded. A crewmate's attack does not count.
     /// </summary>
     public bool StruckBy(EntityUid uid, EntityUid target)
     {
@@ -260,8 +269,8 @@ public sealed partial class WGCrewSystem : EntitySystem
     }
 
     /// <summary>
-    /// Whether a crewman takes on whoever attacks his crew or will not leave his ship: everyone but the cowards, who
-    /// panic instead, and the hands at the helm and the guns, which stay manned.
+    /// Whether a crewman takes on whoever attacks its crew or will not leave its ship: everyone but the cowards, who
+    /// panic instead, and the hands at the shuttle console and the guns, which stay manned.
     /// </summary>
     public bool IsFighter(EntityUid uid, WGCrewComponent crew)
     {
@@ -272,8 +281,8 @@ public sealed partial class WGCrewSystem : EntitySystem
     /// <summary>
     /// The crew's one ship-wide alarm, for an attack on a crewman, a theft, a stranger who would not leave, a crewman
     /// downed or the ship tampered with. Every crewman aboard who fights is told of the culprit through numob
-    /// (<see cref="MobSensesSystem.Report"/>) and holds a grudge on him, the helm and the guns too when
-    /// <paramref name="stations"/>; those who never fight panic. The culprit is revealed and his ship is wanted.
+    /// (<see cref="MobSensesSystem.Report"/>) and holds a grudge on it, the shuttle console and the guns too when
+    /// <paramref name="stations"/>; those who never fight panic. The culprit is revealed and its ship is wanted.
     /// </summary>
     public void AnswerAttack(EntityUid grid, string group, EntityUid attacker, bool stations = false)
     {
@@ -282,11 +291,14 @@ public sealed partial class WGCrewSystem : EntitySystem
 
         // A delayed crew death must not revoke mercy while the attacker is still down.
         var renewFight = stations && !_numob.IsDowned(attacker);
+        // Every crewman below shares the group and home grid, so being of its crew is the attacker's alone.
+        var ownCrew = TryComp<WGCrewComponent>(attacker, out var attackerCrew) && attackerCrew.Group == group
+            && HomeGrid(attacker, attackerCrew) == grid;
         var query = EntityQueryEnumerator<WGCrewComponent, HTNComponent>();
         while (query.MoveNext(out var uid, out var member, out _))
         {
             if (uid == attacker || member.Group != group || HomeGrid(uid, member) != grid
-                || !_mobs.IsAlive(uid) || HasComp<ActorComponent>(uid) || SameCrew(uid, attacker))
+                || !_mobs.IsAlive(uid) || HasComp<ActorComponent>(uid) || ownCrew)
                 continue;
 
             if (GetEngagement(uid) == MobEngagement.Never)
@@ -315,7 +327,7 @@ public sealed partial class WGCrewSystem : EntitySystem
         RaiseLocalEvent(grid, ref answered);
     }
 
-    /// <summary>How long after his last attack on a crew an attacker's ship is taken for an enemy vessel.</summary>
+    /// <summary>How long after its last attack on a crew an attacker's ship is taken for an enemy vessel.</summary>
     public static readonly TimeSpan WantedTime = TimeSpan.FromMinutes(3);
 
     private readonly Dictionary<(EntityUid Grid, string Group), Dictionary<EntityUid, TimeSpan>> _wanted = new();
@@ -323,7 +335,7 @@ public sealed partial class WGCrewSystem : EntitySystem
 
     /// <summary>
     /// The ship a crew's attacker is aboard has attacked the crew's ship as surely as if it had fired on it. For an
-    /// attacker with a crew of his own that is his own ship, wherever he stands.
+    /// attacker with a crew of its own that is its own ship, wherever it stands.
     /// </summary>
     private void ReportShip(EntityUid grid, string group, EntityUid attacker)
     {
@@ -386,6 +398,11 @@ public sealed partial class WGCrewSystem : EntitySystem
 
     private void OnCrewMapInit(EntityUid uid, WGCrewComponent component, MapInitEvent args)
     {
+        if (component.HomeShip == null && Transform(uid).GridUid is { } spawnShip)
+        {
+            component.HomeShip = spawnShip;
+            component.HomeSpot = Transform(uid).Coordinates;
+        }
         Apply((uid, component));
     }
 
@@ -394,34 +411,19 @@ public sealed partial class WGCrewSystem : EntitySystem
         EntityManager.System<WGCrewEscortSystem>().Invalidate();
         _crewAccess.SetDown(uid, component, args.NewMobState);
         if (args.NewMobState == MobState.Alive)
-        {
-            // Revival may pass through Critical, so any return to Alive gives back a tool his death took.
-            RestoreRepair(uid, component);
             return;
-        }
 
+        // Its SRD stays on it as an item, for a crewmate to take up (WGCrewWorkSystem.Srd).
         EntityManager.System<WGCrewWorkSystem>().CancelWorker(uid);
-        if (args.NewMobState == MobState.Dead && HasComp<WGCrewRepairComponent>(uid))
-        {
-            RemComp<Content.Shared._Mono.ShipRepair.Components.ShipRepairToolComponent>(uid);
-            RemComp<Content.Shared.Tools.Components.ToolComponent>(uid);
-            RemComp<WGCrewRepairComponent>(uid);
-        }
 
         var ev = new WGCrewMemberDownEvent(uid, component.Group, component.Role, args.NewMobState == MobState.Dead, args.Origin);
         RaiseLocalEvent(uid, ref ev, true);
     }
 
-    /// <summary>A zombie is no crewman: he leaves his crew and every crew role, and his work is cancelled.</summary>
+    /// <summary>A zombie is no crewman: it leaves its crew and every crew role, and its work is cancelled.</summary>
     private void OnZombified(Entity<WGCrewComponent> ent, ref EntityZombifiedEvent args)
     {
         EntityManager.System<WGCrewWorkSystem>().CancelWorker(ent);
-        // Rising alive gave back the repair tool his death took.
-        if (HasComp<WGCrewRepairComponent>(ent))
-        {
-            RemComp<Content.Shared._Mono.ShipRepair.Components.ShipRepairToolComponent>(ent);
-            RemComp<Content.Shared.Tools.Components.ToolComponent>(ent);
-        }
 
         var crewComponents = new List<IComponent>();
         foreach (var comp in EntityManager.GetComponents(ent))
@@ -433,34 +435,6 @@ public sealed partial class WGCrewSystem : EntitySystem
 
         foreach (var comp in crewComponents)
             RemComp(ent, comp);
-    }
-
-    /// <summary>
-    /// Gives a revived crewman back the built-in repair tool his body or kit came with, which his death took so the
-    /// corpse would be no endless tool. Without it a revived deckhand never repaired again.
-    /// </summary>
-    private void RestoreRepair(EntityUid uid, WGCrewComponent component)
-    {
-        if (HasComp<WGCrewRepairComponent>(uid))
-            return;
-        var sources = new List<EntityPrototype>();
-        if (MetaData(uid).EntityPrototype is { } body)
-            sources.Add(body);
-        if (component.Role is { } roleId && _prototypes.TryIndex(roleId, out var role) && role.Kit is { } kit
-            && _prototypes.TryIndex<EntityPrototype>(kit, out var parts))
-            sources.Add(parts);
-        foreach (var source in sources)
-        {
-            if (!source.Components.TryGetValue("WGCrewRepair", out var marker)
-                || !source.Components.TryGetValue("ShipRepairTool", out var tool))
-                continue;
-            var registry = new ComponentRegistry { ["ShipRepairTool"] = tool, ["WGCrewRepair"] = marker };
-            // His death took the tool qualities too.
-            if (source.Components.TryGetValue("Tool", out var qualities))
-                registry["Tool"] = qualities;
-            EntityManager.AddComponents(uid, registry);
-            return;
-        }
     }
 
     private void OnSpawnPointMapInit(EntityUid uid, WGCrewSpawnPointComponent component, MapInitEvent args)
@@ -503,10 +477,17 @@ public sealed partial class WGCrewSystem : EntitySystem
         var crew = EnsureComp<WGCrewComponent>(uid);
         crew.Role = roleId;
         crew.Profile = profile;
+        if (profile != null && _prototypes.TryIndex(profile.Value, out var profileProto))
+            crew.VoidKit = loadout is { } worn && profileProto.VoidKits.TryGetValue(worn, out var own)
+                ? own
+                : profileProto.VoidKit;
         crew.Duty = role.Duty;
         EnsureComp<MobRulesComponent>(uid).Engagement = (MobEngagement) role.Engagement;
         crew.Group = group;
         crew.Post = post;
+        var shipKit = EntityManager.System<WGCrewShipKitSystem>();
+        if (shipKit.OnShip(post))
+            shipKit.Dress(uid, profile);
         EntityManager.System<WGCrewEvaSystem>().FitSuitHelmet(uid);
         // A name given here replaces the body's before the title goes on and the card and records are written.
         if (name != null)
@@ -555,19 +536,21 @@ public sealed partial class WGCrewSystem : EntitySystem
         return count;
     }
 
-    public void SetDuty(Entity<WGCrewComponent?> ent, string duty)
+    public void SetDuty(Entity<WGCrewComponent?> ent, string duty, [System.Runtime.CompilerServices.CallerMemberName] string caller = "")
     {
         if (!Resolve(ent, ref ent.Comp))
             return;
 
+        if (_numob.Tracing && ent.Comp.Duty != duty)
+            _numob.TraceNote(ent, "duty", $"{ent.Comp.Duty} -> {duty}, by {caller}");
         ent.Comp.Duty = duty;
         Apply((ent, ent.Comp));
     }
 
     /// <summary>
-    /// Gives a crewman his standing post, or none, and applies it. The one writer of <see cref="WGCrewComponent.Post"/>
-    /// after spawning: the post decides which ship is his and where his duty is worked, so it is an assignment and not
-    /// a numob command. It is his numob leash home (<see cref="SyncHome"/>), which his tree walks back to through the
+    /// Gives a crewman its standing post, or none, and applies it. The one writer of <see cref="WGCrewComponent.Post"/>
+    /// after spawning: the post decides which ship is its and where its duty is worked, so it is an assignment and not
+    /// a numob command. It is its numob leash home (<see cref="SyncHome"/>), which its tree walks back to through the
     /// docks. Duty, engagement and the like set beforehand are applied with it.
     /// </summary>
     public void SetPost(Entity<WGCrewComponent?> ent, EntityCoordinates? post)
@@ -576,6 +559,12 @@ public sealed partial class WGCrewSystem : EntitySystem
             return;
 
         ent.Comp.Post = post;
+        // One spawned off any grid and then posted takes its first post's grid as home.
+        if (ent.Comp.HomeShip == null && post is { } first && HasComp<MapGridComponent>(first.EntityId))
+        {
+            ent.Comp.HomeShip = first.EntityId;
+            ent.Comp.HomeSpot = first;
+        }
         Apply((ent, ent.Comp));
     }
 
@@ -595,7 +584,7 @@ public sealed partial class WGCrewSystem : EntitySystem
         SetEngagement(ent, (MobEngagement) engagement);
     }
 
-    /// <summary>Makes the crewman's post his numob leash home, which his tree walks back to.</summary>
+    /// <summary>Makes the crewman's post its numob leash home, which its tree walks back to.</summary>
     public void SyncHome(EntityUid uid, WGCrewComponent crew)
     {
         if (crew.Post is not { } post || !post.IsValid(EntityManager) || !TryComp<MobLeashComponent>(uid, out var leash))
@@ -603,9 +592,15 @@ public sealed partial class WGCrewSystem : EntitySystem
 
         leash.Home = post;
         leash.HomeGrid = _transform.GetGrid(post);
+        // Home is the ship it spawned on: a post elsewhere still sends it back to it once it is cut off.
+        if (HomeShip(uid, crew) is { } ship && leash.HomeGrid != ship && crew.HomeSpot is { } spot && spot.IsValid(EntityManager))
+        {
+            leash.Home = spot;
+            leash.HomeGrid = ship;
+        }
     }
 
-    /// <summary>A command over, his post is home again: a move's point was home only while it lasted.</summary>
+    /// <summary>A command over, its post is home again: a move's point was home only while it lasted.</summary>
     private void OnCommandEnded(Entity<WGCrewComponent> ent, ref MobCommandEndedEvent args)
     {
         SyncHome(ent, ent.Comp);
@@ -630,9 +625,9 @@ public sealed partial class WGCrewSystem : EntitySystem
                 _suitSensors.SetSensor((worn, sensor), SuitSensorMode.SensorOff);
         }
         EntityManager.System<WGCrewEscortSystem>().Invalidate();
-        // His crew and post make his numob group key; move him to it now rather than at the next refresh.
+        // Its crew and post make its numob group key; move it to it now rather than at the next refresh.
         _groups.Refresh(uid);
-        // His skill, kit and engagement, which a spawner may have just set, are numob traits and values.
+        // Its skill, kit and engagement, which a spawner may have just set, are numob traits and values.
         _numob.ReapplyTraits(uid);
         SyncHome(uid, crew);
 
@@ -642,7 +637,7 @@ public sealed partial class WGCrewSystem : EntitySystem
             _npc.SetBlackboard(uid, "NavShove", true, htn);
             _npc.SetBlackboard(uid, DutyKey, crew.Duty, htn);
             _npc.SetBlackboard(uid, PostRangeKey, crew.PostRange, htn);
-            // The same post again (an engagement change re-applies it) keeps whether he has reached it.
+            // The same post again (an engagement change re-applies it) keeps whether it has reached it.
             if (crew.Post is { } post && crew.PostReached
                 && htn.Blackboard.TryGetValue<EntityCoordinates>(PostKey, out var current, EntityManager) && current.Equals(post))
                 _npc.SetBlackboard(uid, PostLeaveRangeKey, Math.Max(crew.PostLeaveRange, crew.PostRange), htn);

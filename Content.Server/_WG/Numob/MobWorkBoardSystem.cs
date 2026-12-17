@@ -132,6 +132,7 @@ public readonly record struct MobBreakStartedEvent;
 /// </summary>
 public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
 {
+    [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobPlacesSystem _places = default!;
     [Dependency] private MobErrandSystem _errands = default!;
     [Dependency] private MobJobSystem _jobs = default!;
@@ -289,6 +290,8 @@ public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
         while (workers.MoveNext(out var mob, out var worker, out var xform))
         {
             TickShift(mob, worker, now);
+            if (_ai.Dozing(mob))
+                continue;
 
             if (!worker.Rounds || !HasComp<ActiveNPCComponent>(mob) || !_mobs.IsAlive(mob) || OnBreak(mob)
                 || HasComp<ActorComponent>(mob) || _jobs.Unsettled(mob)

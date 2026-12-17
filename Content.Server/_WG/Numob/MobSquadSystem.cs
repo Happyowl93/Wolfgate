@@ -96,7 +96,7 @@ public sealed partial class MobSquadSystem : EntitySystem
     {
         var squad = ent.Comp;
         var now = _timing.CurTime;
-        if (squad.SlotTarget == target && now < squad.SlotUntil || !CanHold(ent, target))
+        if (Holds(ent, target) || !CanHold(ent, target))
             return;
 
         Release(ent);

@@ -13,7 +13,7 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// <summary>
 /// Decides which crew must keep thinking with no player nearby, answering the NPC sleep pass
 /// (<see cref="NPCStayAwakeEvent"/>). Flying, gunnery, radio, alerts and boarding detection run in their own systems,
-/// so a crewman at his station with nothing to react to can sleep.
+/// so a crewman at its station with nothing to react to can sleep.
 /// </summary>
 public sealed partial class WGCrewSleepSystem : EntitySystem
 {
@@ -55,12 +55,12 @@ public sealed partial class WGCrewSleepSystem : EntitySystem
         if (!_dormancy.IsActive(uid))
             return false;
 
-        // Numob has him after a hostile, or he is under orders; standing down needs no thought.
+        // Numob has it after a hostile, or it is under orders; standing down needs no thought.
         if (_senses.Sense(uid) is { Hostile: not null }
             || _commands.Kind(uid) is not (MobCommandKind.None or MobCommandKind.StandDown))
             return true;
 
-        // Still on the way to the helm or the gunnery console.
+        // Still on the way to the shuttle console or the gunnery console.
         if (crew.Duty == WGCrewDuties.Pilot && TryComp<WGPilotDutyComponent>(uid, out var pilot) && !pilot.AtHelm
             || crew.Duty == WGCrewDuties.Gunnery && TryComp<WGGunnerDutyComponent>(uid, out var gunner) && !gunner.AtConsole)
             return true;
@@ -69,7 +69,7 @@ public sealed partial class WGCrewSleepSystem : EntitySystem
         if (_crew.HomeGrid(uid, crew) is not { } home || xform.GridUid != home)
             return true;
 
-        // Off the spot the HTN wants him at, he walks there before he rests. Pilots and gunners work from their console.
+        // Off the spot the HTN wants it at, it walks there before it rests. Pilots and gunners work from their console.
         if (crew.Duty != WGCrewDuties.Pilot && crew.Duty != WGCrewDuties.Gunnery && TryComp<HTNComponent>(uid, out var htn)
             && htn.Blackboard.TryGetValue<EntityCoordinates>(WGCrewSystem.PostKey, out var post, EntityManager)
             && !TerminatingOrDeleted(post.EntityId) && !_transform.InRange(xform.Coordinates, post, crew.PostRange + 1f))

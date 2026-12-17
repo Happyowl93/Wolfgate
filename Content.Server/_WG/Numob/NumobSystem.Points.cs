@@ -22,6 +22,15 @@ public sealed partial class NumobSystem
             : EntityCoordinates.Invalid;
     }
 
+    /// <summary>Anchors where an entity stands: to the grid it is on, with no search for a grid at the point.</summary>
+    public EntityCoordinates Anchor(EntityUid entity, MapCoordinates point)
+    {
+        var xform = Transform(entity);
+        return xform.GridUid is { } grid && xform.MapID == point.MapId
+            ? _transform.ToCoordinates(grid, point)
+            : Anchor(point);
+    }
+
     /// <summary>A remembered point in world terms, or nullspace once the grid or map it was anchored to is gone.</summary>
     public MapCoordinates ToMap(EntityCoordinates point)
     {

@@ -5,6 +5,7 @@ using Content.Server._WG.Numob.Ship;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Pathfinding;
+using Content.Server.Shuttles.Components;
 using Content.Shared._WG.CCVar;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
@@ -16,6 +17,7 @@ using Content.Shared.Zombies;
 using Robust.Shared.Configuration;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Content.Server.Destructible;
 using Robust.Shared.Prototypes;
 using Content.Server.NPC;
 using Content.Server.NPC.Systems;
@@ -44,11 +46,16 @@ public sealed partial class NumobSystem : EntitySystem
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private NPCSystem _npc = default!;
     [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private Content.Server.Atmos.EntitySystems.AtmosphereSystem _atmos = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private RotateToFaceSystem _rotate = default!;
     [Dependency] private SharedMeleeWeaponSystem _meleeWeapon = default!;
     [Dependency] private MobAidSystem _aid = default!;
     [Dependency] private MobEvaGearSystem _gear = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private MobDoorSystem _doors = default!;
+    [Dependency] private MobJobSystem _jobs = default!;
+    [Dependency] private Content.Server.NPC.Systems.NPCSteeringSystem _steering = default!;
 
     /// <summary>The HTN root task a mob runs when neither it nor its family names one.</summary>
     public static readonly ProtoId<HTNCompoundPrototype> DefaultRoot = "WGNumobCompound";
@@ -57,22 +64,23 @@ public sealed partial class NumobSystem : EntitySystem
     private const string AggroVisionKey = NumobBlackboard.AggroVisionRadius;
     private const int MaxHolderDepth = 3;
 
+    /// <summary>The registered name of <see cref="MobInventoryComponent"/>, which the traits never take off.</summary>
+    private string _inventoryName = default!;
+
     private readonly Dictionary<string, TraitPlan> _plans = new();
     private readonly List<ProtoId<MobTraitPrototype>> _collected = new();
 
     /// <summary>Whether numob takes the mobs that spawn now, from its cvar.</summary>
     public bool Enabled { get; private set; }
 
-    private const float IdleReplan = 0.1f;
     /// <summary>Blackboard key that lets the planner stop once it lands on the running plan's branch.</summary>
     public const string PlanEarlyExitKey = "WGPlanEarlyExit";
 
     private bool _planEarlyExit;
+    private bool _decisionLog;
+    private float _shipSearch;
 
-    private const double CloseSpread = 20;
-    private const double LongSpread = 8;
     private const float StuckChecks = 4f;
-    private const float KeepBase = 3f;
 
     /// <summary>How far past its melee range a swing may plan (<see cref="NumobBlackboard.MeleeSwingRange"/>).</summary>
     private const float MeleeSwingMargin = 0.1f;
@@ -82,6 +90,9 @@ public sealed partial class NumobSystem : EntitySystem
 
     /// <summary>A rethink whose sense pass hasn't come by then replans anyway.</summary>
     private static readonly TimeSpan RethinkWait = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>The least time between the thinks a low energy mob is given on arriving.</summary>
+    private static readonly TimeSpan ArrivedThinkGap = TimeSpan.FromSeconds(0.25);
 
     private EntityQuery<MobSensesComponent> _sensesQuery;
 
@@ -99,7 +110,7 @@ public sealed partial class NumobSystem : EntitySystem
         base.Initialize();
         SubscribeLocalEvent<Content.Shared.GameTicking.RoundRestartCleanupEvent>(_ =>
         {
-            EntityManager.System<Content.Server.NPC.Systems.NPCSteeringSystem>().ClearMobSteering();
+            _steering.ClearMobSteering();
         });
 
         SubscribeLocalEvent<NumobComponent, ComponentShutdown>(OnShutdown);
@@ -112,11 +123,13 @@ public sealed partial class NumobSystem : EntitySystem
         InitializeTrace();
 
         Subs.CVar(_cfg, NumobCVars.NumobPlanEarlyExit, OnPlanEarlyExitChanged, true);
-        Subs.CVar(_cfg, NumobCVars.NumobLowPower, value => _lowPower = value, true);
+        Subs.CVar(_cfg, NumobCVars.NumobIdleMode, SetIdleMode, true);
         Subs.CVar(_cfg, NumobCVars.NumobLowPowerBudget, value => _lowPowerBudget = value, true);
+        Subs.CVar(_cfg, NumobCVars.NumobShipSearch, value => _shipSearch = value, true);
 
         // Read as each mob spawns: switching it leaves the mobs already spawned as they are.
         Subs.CVar(_cfg, NumobCVars.NumobEnabled, enabled => Enabled = enabled, true);
+        Subs.CVar(_cfg, NumobCVars.NumobDecisionLog, value => _decisionLog = value, true);
 
         // Rethinks from this tick's sense passes replan before the NPCs plan.
         UpdatesAfter.Add(typeof(MobSensesSystem));
@@ -155,14 +168,15 @@ public sealed partial class NumobSystem : EntitySystem
         if (TryComp<HTNComponent>(ent, out var htn))
         {
             htn.Blackboard.Remove<bool>(PathfindingSystem.WgAvoidHazardsKey);
+            htn.Blackboard.Remove<bool>(PathfindingSystem.WgSealedDoorsKey);
+            htn.Blackboard.Remove<bool>(PathfindingSystem.WgSpaceKey);
             SetPlanEarlyExit(htn, false);
             RestoreVision(ent, htn);
             RestoreDoorUse(ent, htn);
             if (ent.Comp.ActiveRoot != null
                 && !ent.Comp.KeptRoot
-                && MetaData(ent).EntityPrototype is { } prototype
-                && prototype.TryGetComponent<HTNComponent>(out var original, _factory))
-                SetRoot((ent, htn), original.RootTask.Task);
+                && PrototypeRoot(ent) is { } original)
+                SetRoot((ent, htn), original);
         }
 
         ent.Comp.ActiveRoot = null;
@@ -239,14 +253,9 @@ public sealed partial class NumobSystem : EntitySystem
             _patrol.Died(ent);
         }
         // Numob took the mob as it spawned, so it runs it again on rising whatever the cvar says now.
+        // One whose factions changed while it lay dead rises into its new family.
         else if (args.OldMobState == MobState.Dead && ent.Comp.ActiveRoot != null)
-        {
-            // One whose factions changed while it lay dead rises into its new family.
-            if (ent.Comp.TraitsApplied && FindFamily(ent)?.ID != ent.Comp.ActiveFamily?.Id)
-                RemoveTraits(ent);
-
-            Activate(ent);
-        }
+            Reresolve(ent);
     }
 
     /// <summary>
@@ -297,6 +306,15 @@ public sealed partial class NumobSystem : EntitySystem
         Activate(ent);
     }
 
+    /// <summary>The root task the mob's own prototype gives its HTN, or null.</summary>
+    private string? PrototypeRoot(EntityUid uid)
+    {
+        return MetaData(uid).EntityPrototype is { } prototype
+               && prototype.TryGetComponent<HTNComponent>(out var original, _factory)
+            ? original.RootTask.Task
+            : null;
+    }
+
     private void SetLive(Entity<NumobComponent> ent, bool live)
     {
         if (ent.Comp.Live == live)
@@ -313,15 +331,14 @@ public sealed partial class NumobSystem : EntitySystem
             return;
 
         // Shut operators down while their dependencies still exist, even if the new family uses this root.
-        EntityManager.System<MobJobSystem>().DropPlan(ent);
+        _jobs.DropPlan(ent);
         var removed = new MobTraitsRemovedEvent();
         RaiseLocalEvent(ent, ref removed);
 
         // Works from what was recorded when the traits went on, which a prototype reload since can't change.
-        var inventory = _factory.GetComponentName(typeof(MobInventoryComponent));
         foreach (var name in ent.Comp.AddedComponents)
         {
-            if (name != inventory && _factory.TryGetRegistration(name, out var registration))
+            if (name != _inventoryName && _factory.TryGetRegistration(name, out var registration))
                 RemComp(ent, registration.Type);
         }
 
@@ -373,6 +390,7 @@ public sealed partial class NumobSystem : EntitySystem
 
         SetPlanEarlyExit(htn, _planEarlyExit);
         htn.Blackboard.SetValue(PathfindingSystem.WgAvoidHazardsKey, true);
+        htn.Blackboard.SetValue(PathfindingSystem.WgSealedDoorsKey, true);
         htn.Blackboard.SetValue(NumobBlackboard.MeleeSwingRange,
             htn.Blackboard.GetValueOrDefault<float>(NumobBlackboard.MeleeRange, EntityManager) + MeleeSwingMargin);
 
@@ -384,10 +402,8 @@ public sealed partial class NumobSystem : EntitySystem
         if (ent.Comp.ActiveRoot == null)
         {
             ent.Comp.OriginalRoot = htn.RootTask.Task;
-            if (ent.Comp.OriginalRoot == ResolveRoot(ent.Comp).Id
-                && MetaData(ent).EntityPrototype is { } prototype
-                && prototype.TryGetComponent<HTNComponent>(out var original, _factory))
-                ent.Comp.OriginalRoot = original.RootTask.Task;
+            if (ent.Comp.OriginalRoot == ResolveRoot(ent.Comp).Id && PrototypeRoot(ent) is { } original)
+                ent.Comp.OriginalRoot = original;
         }
 
         // A family that keeps its members' own root task adds the traits on top of it.
@@ -529,17 +545,16 @@ public sealed partial class NumobSystem : EntitySystem
         {
             if (!plan.Traits.Contains(old) && _proto.TryIndex(old, out var trait) && trait.Slots.Count > 0)
             {
-                EntityManager.System<MobJobSystem>().DropPlan(ent);
+                _jobs.DropPlan(ent);
                 break;
             }
         }
 
         // As when the traits went on, a component the mob had from elsewhere keeps its values, and so does its
         // inventory, which the traits never take off again.
-        var inventory = _factory.GetComponentName(typeof(MobInventoryComponent));
         foreach (var name in added)
         {
-            if (name != inventory)
+            if (name != _inventoryName)
                 CopyOnto(ent, name, plan.Add[name]);
         }
 
@@ -621,11 +636,47 @@ public sealed partial class NumobSystem : EntitySystem
         htn.Blackboard.SetValue(NPCBlackboard.NavInteract, true);
     }
 
+    private const string NavAccessKey = "NavAccess";
+
+    /// <summary>
+    /// Lets a door-using mob path through access doors while it stands on its own grid, whose doors it opens
+    /// (<see cref="MobDoorSystem.IsHomeDoor"/>). Away from it the mob uses its own access or the pry need.
+    /// </summary>
+    private void SyncHomeAccess(EntityUid uid, NumobComponent numob, HTNComponent htn)
+    {
+        var home = numob.NavInteractSet
+            && _doors.MemberGrid(uid) is { } grid
+            && Transform(uid).GridUid == grid;
+        if (home == numob.HomeAccessSet)
+            return;
+
+        if (home)
+        {
+            // A mob granted access by its own system, as crew are, keeps that grant.
+            if (htn.Blackboard.TryGetValue<bool>(NavAccessKey, out var own, EntityManager) && own)
+                return;
+
+            htn.Blackboard.SetValue(NavAccessKey, true);
+        }
+        else
+        {
+            htn.Blackboard.Remove<bool>(NavAccessKey);
+        }
+
+        numob.HomeAccessSet = home;
+    }
+
     /// <summary>Puts back the NavInteract numob replaced: the prototype's own, or none.</summary>
     private static void RestoreDoorUse(Entity<NumobComponent> ent, HTNComponent htn)
     {
         if (!ent.Comp.NavInteractSet)
             return;
+
+        if (ent.Comp.HomeAccessSet)
+        {
+            ent.Comp.HomeAccessSet = false;
+            htn.Blackboard.Remove<bool>(NavAccessKey);
+        }
 
         ent.Comp.NavInteractSet = false;
         if (ent.Comp.OriginalNavInteract is { } original)
@@ -881,8 +932,10 @@ public sealed partial class NumobSystem : EntitySystem
             || (position - senses.StuckPosition).Length() > senses.StuckDistance
             // A mob standing beside what it walks to, such as its melee target, is where it wants to be.
             || (_transform.ToMapCoordinates(steering.Coordinates).Position - position).Length() <= senses.StuckNear
-            // A mob breaking through an obstacle stands still while its swings land.
-            || senses.Smashing && _meleeWeapon.TryGetWeapon(uid, out _, out var weapon) && weapon.NextAttack > now)
+            // A mob breaking through an obstacle stands still while its swings land, and between them.
+            || senses.Smashing
+            && (_meleeWeapon.TryGetWeapon(uid, out _, out var weapon) && weapon.NextAttack > now
+                || BreaksThrough(uid, senses, steering, position, now)))
         {
             senses.StuckPosition = position;
             senses.StuckSince = now;
@@ -893,10 +946,69 @@ public sealed partial class NumobSystem : EntitySystem
             return;
 
         senses.StuckSince = now;
+        // Within a tile of a point a mate stands on, the mob is as near as it gets: it has arrived.
+        if (GoalHeldByMob(uid, steering, position))
+        {
+            steering.Status = SteeringStatus.InRange;
+            return;
+        }
+
         senses.DetourUntil = now + TimeSpan.FromSeconds(senses.StuckDetour);
         steering.Status = SteeringStatus.NoPath;
         Log(uid, MobDecisionKind.NoPath, _transform.GetMapCoordinates(uid));
     }
+
+    /// <summary>
+    /// Whether the mob's next path node is an obstacle it can break, within its reach. Traced once a stuck time while
+    /// it breaks it.
+    /// </summary>
+    private bool BreaksThrough(EntityUid uid, MobSensesComponent senses, NPCSteeringComponent steering,
+        Vector2 position, TimeSpan now)
+    {
+        if (!steering.CurrentPath.TryPeek(out var node)
+            || node.Data.Damage <= 0f
+            || (_transform.ToMapCoordinates(node.Coordinates).Position - position).Length() > BreakReach)
+            return false;
+
+        if (_trace && now >= senses.NextBreakTrace && TryComp<MapGridComponent>(node.GraphUid, out var grid))
+        {
+            senses.NextBreakTrace = now + TimeSpan.FromSeconds(senses.StuckTime);
+            foreach (var obstacle in _map.GetLocalAnchoredEntities(node.GraphUid, grid, node.Box))
+            {
+                if (!HasComp<DestructibleComponent>(obstacle))
+                    continue;
+
+                TraceNote(uid, "smash", $"breaks through {MetaData(obstacle).EntityPrototype?.ID ?? "?"} "
+                    + $"{GetNetEntity(obstacle).Id}, its damage {node.Data.Damage:0}");
+                break;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>How near the next path node a smashing mob stands to be swinging at it.</summary>
+    private const float BreakReach = 1.5f;
+
+    /// <summary>Whether the mob is within a tile of its walk's end and another mob, living or not, lies on that end.</summary>
+    private bool GoalHeldByMob(EntityUid uid, NPCSteeringComponent steering, Vector2 position)
+    {
+        var goal = _transform.ToMapCoordinates(steering.Coordinates);
+        if ((goal.Position - position).Length() > steering.Range + 1f)
+            return false;
+
+        _goalHolders.Clear();
+        _lookup.GetEntitiesInRange(goal, 0.5f, _goalHolders);
+        foreach (var other in _goalHolders)
+        {
+            if (other.Owner != uid)
+                return true;
+        }
+
+        return false;
+    }
+
+    private readonly HashSet<Entity<MobStateComponent>> _goalHolders = new();
 
     /// <summary>
     /// Removes traits from dead mobs, fails stuck walks, sets how often each mob plans and replans on sense changes.
@@ -907,17 +1019,23 @@ public sealed partial class NumobSystem : EntitySystem
             return;
 
         var now = _timing.CurTime;
-        UpdateStats(now);
         if (_trace)
             PollTrace(now);
 
         var rethinks = 0;
+        var awake = 0;
         // Awake mobs are few and numobs many, so the per-tick query starts from ActiveNPC.
         var query = EntityQueryEnumerator<ActiveNPCComponent, NumobComponent, HTNComponent>();
         while (query.MoveNext(out var uid, out _, out var ai, out var htn))
         {
+            awake++;
+            TallyPlans(ai, htn);
             if (!Thinks(uid, frameTime, out _))
                 continue;
+
+            SyncHomeAccess(uid, ai, htn);
+            SyncSpaceWalk(uid, htn);
+            TraceWalk(uid);
 
             _sensesQuery.TryComp(uid, out var senses);
             if (senses != null)
@@ -929,12 +1047,13 @@ public sealed partial class NumobSystem : EntitySystem
                 }
 
                 var calm = senses.Hostile == null && now >= senses.AlertUntil;
-                if (senses.CalmPlanInterval > 0f)
-                {
-                    if (senses.OwnPlanInterval <= 0f)
-                        senses.OwnPlanInterval = htn.PlanCooldown;
-                    htn.PlanCooldown = calm ? senses.CalmPlanInterval : senses.OwnPlanInterval;
-                }
+                if (senses.OwnPlanInterval <= 0f)
+                    senses.OwnPlanInterval = htn.PlanCooldown;
+                // The plan step is paced by Thinks, but each step gets the time since the last, so the replan wait
+                // is stretched as well or low energy would plan as often as ever.
+                htn.PlanCooldown = Pace(uid, calm && senses.CalmPlanInterval > 0f
+                    ? senses.CalmPlanInterval
+                    : senses.OwnPlanInterval);
                 UpdateSmashing(senses, htn, (senses.CalmSmash || !calm) && now >= senses.DetourUntil);
 
                 // A fight has started: the walk to a downed foe ends, as its treatment does.
@@ -949,10 +1068,7 @@ public sealed partial class NumobSystem : EntitySystem
             {
                 // The replan plans on fresh senses: it waits for the staggered pass MobSensesSystem.Rethink brought
                 // forward, unless the mob senses no passes or the pass is overdue.
-                var fresh = senses == null
-                    || senses.LastSense >= senses.RethinkAt
-                    || now - senses.RethinkAt >= RethinkWait
-                    || !ai.Live;
+                var fresh = senses == null || RethinkReady(senses, now) || !ai.Live;
                 if (fresh && rethinks < MaxRethinks)
                 {
                     rethinks++;
@@ -987,6 +1103,14 @@ public sealed partial class NumobSystem : EntitySystem
 
             StretchPlanning(uid, ai, htn, senses, now);
         }
+
+        FlushStats(now, awake);
+    }
+
+    /// <summary>Whether a replan asked for may run: the sense pass it waits for is in, or overdue.</summary>
+    private static bool RethinkReady(MobSensesComponent senses, TimeSpan now)
+    {
+        return senses.LastSense >= senses.RethinkAt || now - senses.RethinkAt >= RethinkWait;
     }
 
     /// <summary>
@@ -1051,16 +1175,18 @@ public sealed partial class NumobSystem : EntitySystem
         Log(uid, DecisionNames[(int) kind], position, score);
     }
 
-    /// <summary>Records a decision another module names in the mob's log and counts it.</summary>
+    /// <summary>
+    /// Records a decision another module names in the mob's log and counts it, while
+    /// <see cref="NumobCVars.NumobDecisionLog"/> is on.
+    /// </summary>
     public void Log(EntityUid uid, string kind, MapCoordinates? position = null, float score = 0f)
     {
-        if (!TryComp<NumobComponent>(uid, out var ai))
+        if (!_decisionLog || !TryComp<NumobComponent>(uid, out var ai))
             return;
 
         ai.Log[ai.LogNext] = new MobDecision(_timing.CurTime, kind, position?.Position ?? default, score);
         ai.LogNext = (ai.LogNext + 1) % ai.Log.Length;
         ai.Counts[kind] = ai.Counts.GetValueOrDefault(kind) + 1;
-
     }
 
     /// <summary>
@@ -1091,6 +1217,65 @@ public sealed partial class NumobSystem : EntitySystem
             Face(uid, offset.ToWorldAngle(), xform);
     }
 
+    /// <summary>Lets the mob's paths cross open space while it can move there, such as with a jetpack.</summary>
+    private void SyncSpaceWalk(EntityUid uid, HTNComponent htn)
+    {
+        var can = CanMoveInSpace(uid);
+        // The key is only ever set to true, so its presence is the setting.
+        if (htn.Blackboard.ContainsKey(PathfindingSystem.WgSpaceKey) == can)
+            return;
+
+        if (can)
+            htn.Blackboard.SetValue(PathfindingSystem.WgSpaceKey, true);
+        else
+            htn.Blackboard.Remove<bool>(PathfindingSystem.WgSpaceKey);
+    }
+
+    /// <summary>Whether the mob floats in open space: off any grid, or over no tile of the grid it is on.</summary>
+    public bool IsAdrift(EntityUid uid)
+    {
+        var xform = Transform(uid);
+        if (xform.GridUid is not { } grid)
+            return true;
+
+        return TryComp<MapGridComponent>(grid, out var gridComp)
+            && (!_map.TryGetTileRef(grid, gridComp, xform.Coordinates, out var tile) || tile.Tile.IsEmpty);
+    }
+
+    /// <summary>The nearest cell of open space beside the grid within the range, to step off the hull into.</summary>
+    public bool TryNearestOpenSpace(EntityUid uid, int range, out EntityCoordinates open)
+    {
+        open = default;
+        var xform = Transform(uid);
+        if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var gridComp))
+            return false;
+
+        var origin = _map.CoordinatesToTile(grid, gridComp, xform.Coordinates);
+        foreach (var tile in MobHazardSystem.TilesOutward(origin, range))
+        {
+            if (_map.TryGetTileRef(grid, gridComp, tile, out var tileRef) && !tileRef.Tile.IsEmpty
+                || _map.GetAnchoredEntitiesEnumerator(grid, gridComp, tile).MoveNext(out _))
+                continue;
+
+            open = _map.GridTileToLocal(grid, gridComp, tile);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether the mob stands in vacuum on a grid: on the hull outside, or in a room open to space.</summary>
+    public bool InVacuum(EntityUid uid)
+    {
+        var xform = Transform(uid);
+        if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var gridComp))
+            return false;
+
+        var tile = _map.CoordinatesToTile(grid, gridComp, xform.Coordinates);
+        return _atmos.GetTileMixture(grid, xform.MapUid, tile) is not { } air
+            || air.Pressure < Content.Shared.Atmos.Atmospherics.WarningLowPressure;
+    }
+
     /// <summary>Whether the mob can fly, swims through space or uses a jetpack.</summary>
     public bool CanMoveInSpace(EntityUid uid)
     {
@@ -1110,6 +1295,10 @@ public sealed partial class NumobSystem : EntitySystem
     /// <summary>The point relative to the grid under it, or to its map off a grid, as the pathfinder needs.</summary>
     public EntityCoordinates ToGridCoordinates(MapCoordinates point)
     {
+        // A point kept across a path request can be on a map that is gone, such as an FTL map a grid just left.
+        if (!_map.MapExists(point.MapId))
+            return EntityCoordinates.Invalid;
+
         return _map.TryFindGridAt(point, out var grid, out _)
             ? _transform.ToCoordinates(grid, point)
             : _transform.ToCoordinates(point);
@@ -1207,10 +1396,60 @@ public sealed partial class NumobSystem : EntitySystem
             return false;
         }
 
-        var xform = Transform(grid!.Value);
-        centre = new MapCoordinates(Vector2.Transform(box.Center, _transform.GetWorldMatrix(xform)), xform.MapID);
-        radius = box.Size.Length() / 2f;
+        centre = BoxCircle(grid!.Value, box, out radius);
         return true;
+    }
+
+    /// <summary>The circle round a box in the grid's local coordinates, on the map.</summary>
+    private MapCoordinates BoxCircle(EntityUid grid, Box2 box, out float radius)
+    {
+        var xform = Transform(grid);
+        radius = box.Size.Length() / 2f;
+        return new MapCoordinates(Vector2.Transform(box.Center, _transform.GetWorldMatrix(xform)), xform.MapID);
+    }
+
+    /// <summary>Whether the grid is a ship small enough to be searched whole (<see cref="NumobCVars.NumobShipSearch"/>).</summary>
+    public bool IsSearchedWhole(EntityUid? grid)
+    {
+        return grid is { } uid
+               && HasComp<ShuttleComponent>(uid)
+               && TryComp<MapGridComponent>(uid, out var gridComp)
+               && MathF.Max(gridComp.LocalAABB.Width, gridComp.LocalAABB.Height) <= _shipSearch;
+    }
+
+    /// <summary>
+    /// The circle round the whole ship the mob stands on, for a search that covers the ship and not only its own
+    /// range. False off a ship or on one too big (<see cref="IsSearchedWhole"/>). Keep only what is on
+    /// <paramref name="grid"/>: the circle reaches past the hull.
+    /// </summary>
+    public bool TryGetShipReach(EntityUid uid, out EntityUid grid, out MapCoordinates centre, out float radius)
+    {
+        grid = default;
+        centre = MapCoordinates.Nullspace;
+        radius = 0f;
+        if (Transform(uid).GridUid is not { } on || !IsSearchedWhole(on))
+            return false;
+
+        grid = on;
+        centre = BoxCircle(on, Comp<MapGridComponent>(on).LocalAABB, out radius);
+        return true;
+    }
+
+    /// <summary>
+    /// The circle a mob searches for <paramref name="range"/>: the whole ship it stands on when it is searched whole,
+    /// else the range round the mob. <paramref name="grid"/> is the ship, to keep only what is on it.
+    /// </summary>
+    public MapCoordinates SearchCircle(EntityUid uid, float range, out float radius, out EntityUid? grid)
+    {
+        if (TryGetShipReach(uid, out var ship, out var centre, out radius))
+        {
+            grid = ship;
+            return centre;
+        }
+
+        grid = null;
+        radius = range;
+        return _transform.GetMapCoordinates(uid);
     }
 
     /// <summary>
@@ -1238,8 +1477,7 @@ public sealed partial class NumobSystem : EntitySystem
         if (!TryComp<MobLeashComponent>(uid, out var leash) || leash.Range <= 0f || !TrySetHome(uid, leash))
             return true;
 
-        var home = _transform.ToMapCoordinates(leash.Home);
-        return position.MapId == home.MapId && (position.Position - home.Position).Length() <= leash.Range;
+        return NearHome(leash, position, leash.Range);
     }
 
     /// <summary>
@@ -1258,11 +1496,28 @@ public sealed partial class NumobSystem : EntitySystem
         if (grid != leash.HomeGrid)
             return false;
 
+        // A search aboard a ship covers the whole ship, and a patrol of the whole grid the whole grid.
+        if (search && IsSearchedWhole(grid) || CompOrNull<MobPatrolComponent>(uid)?.WholeGrid == true)
+            return true;
+
         var extra = search ? leash.SearchStray : 0f;
         if (leash.Area && _area.TryGetArea((uid, leash), out var box, out var areaGrid))
             return _area.IsInBox(areaGrid, box.Enlarged(leash.Stray + extra), position);
 
+        return NearHome(leash, position, leash.Range + extra);
+    }
+
+    /// <summary>Whether the position is on the leash home's map and within <paramref name="range"/> of it.</summary>
+    private bool NearHome(MobLeashComponent leash, MapCoordinates position, float range)
+    {
         var home = _transform.ToMapCoordinates(leash.Home);
-        return position.MapId == home.MapId && (position.Position - home.Position).Length() <= leash.Range + extra;
+        return position.MapId == home.MapId && (position.Position - home.Position).Length() <= range;
+    }
+
+    /// <summary>Sets the leash home of a leashed mob to where it stands, if it has none yet.</summary>
+    public void EnsureHome(EntityUid uid)
+    {
+        if (TryComp<MobLeashComponent>(uid, out var leash) && leash.Range > 0f)
+            TrySetHome(uid, leash);
     }
 }

@@ -8,6 +8,7 @@ public sealed partial class MobTargetVisiblePrecondition : HTNPrecondition, INum
 {
     private MobCombatSystem _combat = default!;
     private MobSensesSystem _senses = default!;
+    private SharedTransformSystem _transform = default!;
 
     /// <summary>Met when the target is not visible instead.</summary>
     [DataField]
@@ -17,11 +18,16 @@ public sealed partial class MobTargetVisiblePrecondition : HTNPrecondition, INum
     [DataField]
     public bool ClearShot;
 
+    /// <summary>Also met for a hostile this close, seen or not, as one felt at the mob's back.</summary>
+    [DataField]
+    public float Within;
+
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
         _combat = sysManager.GetEntitySystem<MobCombatSystem>();
         _senses = sysManager.GetEntitySystem<MobSensesSystem>();
+        _transform = sysManager.GetEntitySystem<SharedTransformSystem>();
     }
 
     public override bool IsMet(NPCBlackboard blackboard)
@@ -32,8 +38,19 @@ public sealed partial class MobTargetVisiblePrecondition : HTNPrecondition, INum
 
     private bool IsVisible(EntityUid owner)
     {
-        if (_senses.Sense(owner) is not { HostileVisible: true, Hostile: { } hostile })
+        if (_senses.Sense(owner) is not { Hostile: { } hostile } senses)
             return false;
+
+        // Measured to where the hostile is, not to where it was last seen.
+        if (!senses.HostileVisible)
+        {
+            if (Within <= 0f)
+                return false;
+
+            var own = _transform.GetMapCoordinates(owner);
+            var there = _transform.GetMapCoordinates(hostile);
+            return own.MapId == there.MapId && (own.Position - there.Position).LengthSquared() <= Within * Within;
+        }
 
         return !ClearShot || _combat.HasClearShot(owner, hostile);
     }

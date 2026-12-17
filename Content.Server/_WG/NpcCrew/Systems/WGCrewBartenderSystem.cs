@@ -32,11 +32,11 @@ namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>
 /// NPC bartenders (<see cref="WGCrewBartenderComponent"/>, duty Bartender). Orders come in by speech or verb
-/// (<c>WGCrewBartenderSystem.Orders.cs</c>) and are served in turn: he takes a glass from his rack, walks to each
+/// (<c>WGCrewBartenderSystem.Orders.cs</c>) and are served in turn: it takes a glass from its rack, walks to each
 /// dispenser behind the bar that holds what the drink needs, pours it from the real bottles behind a short do-after,
-/// and sets the glass on the counter in front of the customer, or hands it over where there is no counter. Idle, he
-/// collects empty glasses left on the bar back onto his rack. <c>WGCrewBartenderCompound</c> walks him and orders the
-/// steps; this system says which step he is at, where it is done, and does it.
+/// and sets the glass on the counter in front of the customer, or hands it over where there is no counter. Idle, it
+/// collects empty glasses left on the bar back onto its rack. <c>WGCrewBartenderCompound</c> walks it and orders the
+/// steps; this system says which step it is at, where it is done, and does it.
 /// </summary>
 public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
 {
@@ -72,6 +72,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         return HTNOperatorStatus.Finished;
     }
 
+    [Dependency] private NumobSystem _numob = default!;
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private ExamineSystemShared _examine = default!;
@@ -90,7 +91,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
     [Dependency] private WGCrewSystem _crew = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
 
-    /// <summary>How close he stands to a dispenser, counter, customer or glass to work at it.</summary>
+    /// <summary>How close it stands to a dispenser, counter, customer or glass to work at it.</summary>
     public const float Reach = 1.5f;
 
     /// <summary>How far round a customer a counter may stand and still be the one in front of them.</summary>
@@ -125,14 +126,14 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
             Reset(ent);
     }
 
-    /// <summary>Whether he is tending the bar: alive, on the Bartender duty and not played by anyone.</summary>
+    /// <summary>Whether it is tending the bar: alive, on the Bartender duty and not played by anyone.</summary>
     public bool CanWork(EntityUid uid)
     {
         return TryComp<WGCrewComponent>(uid, out var crew) && crew.Duty == WGCrewDuties.Bartender
             && _mobs.IsAlive(uid) && !HasComp<ActorComponent>(uid);
     }
 
-    /// <summary>Where he stands when there is nothing to do.</summary>
+    /// <summary>Where it stands when there is nothing to do.</summary>
     private EntityCoordinates Post(EntityUid uid)
     {
         return CompOrNull<WGCrewComponent>(uid)?.Post ?? Transform(uid).Coordinates;
@@ -175,7 +176,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
 
             if (comp.Collect == null && comp.Queue.Count == 0 && now >= comp.NextCollectScan)
             {
-                comp.NextCollectScan = now + CollectScanGap;
+                comp.NextCollectScan = now + _numob.Pace(uid, CollectScanGap);
                 SetCollection(ent, FindEmptyGlass(ent));
                 comp.StepSince = now;
             }
@@ -208,7 +209,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         comp.NextRestock = now + comp.RestockTime;
     }
 
-    /// <summary>Drops everything under way: on death, or when he leaves the duty. The glass stays wherever it is.</summary>
+    /// <summary>Drops everything under way: on death, or when it leaves the duty. The glass stays wherever it is.</summary>
     public void Reset(Entity<WGCrewBartenderComponent> ent)
     {
         CancelPour(ent);
@@ -226,7 +227,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
     {
         if (ent.Comp.Pouring is { } pouring)
         {
-            // Cleared first, so the cancelled do-after's event is seen as one he dropped.
+            // Cleared first, so the cancelled do-after's event is seen as one it dropped.
             ent.Comp.Pouring = null;
             if (!TerminatingOrDeleted(ent.Owner) && _doAfter.IsRunning(pouring))
                 _doAfter.Cancel(pouring);
@@ -235,7 +236,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         ent.Comp.PouringAt = null;
     }
 
-    /// <summary>Starts the next queued order if none is under way, skipping any he can no longer pour.</summary>
+    /// <summary>Starts the next queued order if none is under way, skipping any it can no longer pour.</summary>
     private void EnsureCurrent(Entity<WGCrewBartenderComponent> ent)
     {
         var comp = ent.Comp;
@@ -280,7 +281,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
 
     #region HTN
 
-    /// <summary>The step he is at: mixing the order under way or the next one waiting, serving it, or collecting a glass.</summary>
+    /// <summary>The step it is at: mixing the order under way or the next one waiting, serving it, or collecting a glass.</summary>
     public WGCrewBartenderStage Stage(EntityUid mob)
     {
         return TryComp<WGCrewBartenderComponent>(mob, out var comp) && CanWork(mob)
@@ -307,7 +308,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
     }
 
     /// <summary>
-    /// Where he walks next: a dispenser for the order under way, the counter to serve it at, or an empty glass to
+    /// Where it walks next: a dispenser for the order under way, the counter to serve it at, or an empty glass to
     /// collect. Read-only: the next order waiting is started by <see cref="Update"/> and by the order itself.
     /// </summary>
     public bool Goal(EntityUid mob, out EntityCoordinates coordinates)
@@ -339,7 +340,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         return false;
     }
 
-    /// <summary>The bartender, when he is tending the bar and at this step.</summary>
+    /// <summary>The bartender, when it is tending the bar and at this step.</summary>
     private Entity<WGCrewBartenderComponent>? Ready(EntityUid mob, WGCrewBartenderStage stage)
     {
         if (!TryComp<WGCrewBartenderComponent>(mob, out var comp) || !CanWork(mob))
@@ -349,7 +350,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         return StageOf(ent) == stage ? ent : null;
     }
 
-    /// <summary>The glass of the order was taken from him, or dropped when he went down: the drink is gone.</summary>
+    /// <summary>The glass of the order was taken from it, or dropped when it went down: the drink is gone.</summary>
     private bool GlassLost(Entity<WGCrewBartenderComponent> ent)
     {
         if (ent.Comp.Glass is not { } held || !TerminatingOrDeleted(held) && _hands.IsHolding(ent.Owner, held, out _))
@@ -362,7 +363,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
 
     /// <summary>
     /// At a dispenser: takes a glass from the rack for a new order and pours what this dispenser has for it. False
-    /// while he is pouring.
+    /// while it is pouring.
     /// </summary>
     public bool Mix(EntityUid mob)
     {
@@ -422,7 +423,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         Serve(ent, order, drink);
     }
 
-    /// <summary>Takes the empty glass he walked to off the bar and puts it on his rack.</summary>
+    /// <summary>Takes the empty glass it walked to off the bar and puts it on its rack.</summary>
     public void Collect(EntityUid mob)
     {
         if (Ready(mob, WGCrewBartenderStage.Collect) is not { } ent || ent.Comp.Collect is not { } glass)
@@ -449,7 +450,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         return drink.Pour.Where(pour => !comp.Poured.Contains(pour.Key.Id));
     }
 
-    /// <summary>The dispensers behind his bar: on his home grid, within <see cref="WGCrewBartenderComponent.SourceRange"/> of his post.</summary>
+    /// <summary>The dispensers behind its bar: on its home grid, within <see cref="WGCrewBartenderComponent.SourceRange"/> of its post.</summary>
     private List<Entity<ReagentDispenserComponent>> Dispensers(Entity<WGCrewBartenderComponent> ent)
     {
         var found = new List<Entity<ReagentDispenserComponent>>();
@@ -527,7 +528,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         return best;
     }
 
-    /// <summary>Takes a clean glass from his rack into his hand.</summary>
+    /// <summary>Takes a clean glass from its rack into its hand.</summary>
     private bool TakeGlass(Entity<WGCrewBartenderComponent> ent, WGCrewDrinkPrototype drink)
     {
         if (ent.Comp.Glasses <= 0)
@@ -572,7 +573,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
 
     private void OnPoured(Entity<WGCrewBartenderComponent> ent, ref WGCrewBartenderDoAfterEvent args)
     {
-        // Only the pour under way is his to finish; a do-after left from one he dropped changes nothing.
+        // Only the pour under way is its to finish; a do-after left from one it dropped changes nothing.
         if (ent.Comp.Pouring != args.DoAfter.Id)
             return;
 
@@ -582,7 +583,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         if (args.Cancelled || args.Handled || source is not { } dispenser || TerminatingOrDeleted(dispenser))
             return;
 
-        // Relieved, or the glass knocked out of his hand while he poured: nothing goes in.
+        // Relieved, or the glass knocked out of its hand while it poured: nothing goes in.
         if (!CanWork(ent.Owner))
         {
             Reset(ent);
@@ -685,7 +686,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         return best;
     }
 
-    /// <summary>Sets the drink down on the counter, or hands it over; with nowhere to put it, at his feet.</summary>
+    /// <summary>Sets the drink down on the counter, or hands it over; with nowhere to put it, at its feet.</summary>
     private void Serve(Entity<WGCrewBartenderComponent> ent, WGCrewDrinkOrder order, WGCrewDrinkPrototype drink)
     {
         var mob = ent.Owner;
@@ -765,7 +766,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         _jobs.Invalidate(ent);
     }
 
-    /// <summary>The glass prototypes his menu serves in: the only empties he takes back.</summary>
+    /// <summary>The glass prototypes its menu serves in: the only empties it takes back.</summary>
     private HashSet<string> GlassKinds(WGCrewBartenderComponent comp)
     {
         var kinds = new HashSet<string>();
@@ -778,7 +779,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         return kinds;
     }
 
-    /// <summary>Whether a glass is an empty left lying on a counter of his bar.</summary>
+    /// <summary>Whether a glass is an empty left lying on a counter of its bar.</summary>
     private bool Collectable(Entity<WGCrewBartenderComponent> ent, EntityUid glass)
     {
         if (TerminatingOrDeleted(glass) || _containers.IsEntityInContainer(glass))
@@ -811,7 +812,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         _lookup.GetEntitiesInRange(around.MapId, around.Position, range, into, flags);
     }
 
-    /// <summary>The empty glass on his bar nearest him, if any.</summary>
+    /// <summary>The empty glass on its bar nearest it, if any.</summary>
     private EntityUid? FindEmptyGlass(Entity<WGCrewBartenderComponent> ent)
     {
         if (ent.Comp.Glasses >= ent.Comp.MaxGlasses)
@@ -839,7 +840,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         return best;
     }
 
-    /// <summary>Picks the glass up and puts it on his rack to wash.</summary>
+    /// <summary>Picks the glass up and puts it on its rack to wash.</summary>
     private void CollectGlass(Entity<WGCrewBartenderComponent> ent, EntityUid glass)
     {
         // Hands full: the glass stays on the bar, and the next scan may try it again.

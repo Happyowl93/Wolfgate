@@ -14,6 +14,13 @@ public abstract partial class MobFindOperator : MobReservationOperator
 {
     protected SharedTransformSystem Xform = default!;
     protected EntityLookupSystem Lookup = default!;
+    private NumobSystem _numob = default!;
+
+    /// <summary>
+    /// How far round the origin this plan's lookup reaches: <see cref="Range"/>, or the whole ship the mob stands on.
+    /// Planning runs one find at a time, so it is set per plan.
+    /// </summary>
+    protected float SearchRadius;
 
     /// <summary>How far away, in tiles, the thing may be.</summary>
     [DataField]
@@ -70,6 +77,7 @@ public abstract partial class MobFindOperator : MobReservationOperator
         Xform = sysManager.GetEntitySystem<SharedTransformSystem>();
         Lookup = sysManager.GetEntitySystem<EntityLookupSystem>();
         _places = sysManager.GetEntitySystem<MobPlacesSystem>();
+        _numob = sysManager.GetEntitySystem<NumobSystem>();
     }
 
     /// <summary>Lookup flags that find things with the placement and skip what can't have it.</summary>
@@ -83,12 +91,12 @@ public abstract partial class MobFindOperator : MobReservationOperator
         };
     }
 
-    /// <summary>The entities with <typeparamref name="T"/> within <see cref="Range"/> of the origin.</summary>
+    /// <summary>The entities with <typeparamref name="T"/> within <see cref="SearchRadius"/> of the origin.</summary>
     protected IEnumerable<EntityUid> InRange<T>(MapCoordinates origin, MobFindPlacement placement = MobFindPlacement.Any)
         where T : IComponent
     {
         var found = new HashSet<Entity<T>>();
-        Lookup.GetEntitiesInRange(origin, Range, found, FlagsFor(placement));
+        Lookup.GetEntitiesInRange(origin, SearchRadius, found, FlagsFor(placement));
         foreach (var (uid, _) in found)
         {
             yield return uid;
@@ -115,25 +123,38 @@ public abstract partial class MobFindOperator : MobReservationOperator
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var xform = EntManager.GetComponent<TransformComponent>(owner);
         var origin = Xform.GetMapCoordinates(owner, xform);
+        var lookFrom = origin;
+        SearchRadius = Range;
+        EntityUid? ship = null;
         if (NearKey != null && blackboard.TryGetValue<EntityCoordinates>(NearKey, out var near, EntManager)
             && near.IsValid(EntManager))
+        {
             origin = Xform.ToMapCoordinates(near);
+            lookFrom = origin;
+        }
+        // Aboard a ship the whole ship is searched, nearest first.
+        else if (_numob.TryGetShipReach(owner, out var onShip, out var centre, out var radius))
+        {
+            ship = onShip;
+            lookFrom = centre;
+            SearchRadius = radius;
+        }
 
         EntityUid? best = null;
-        var distance = Range * Range;
+        var distance = ship != null ? float.MaxValue : Range * Range;
 
         // The thing a running plan is already going for stays the pick while it will still do.
         if (blackboard.TryGetValue<EntityUid>(Key, out var current, EntManager)
-            && Usable(owner, current, xform, origin, distance, out _))
+            && Usable(owner, current, xform, origin, distance, ship, out _))
         {
             best = current;
         }
         else
         {
-            var candidates = Place is { } place ? _places.PlacesFor(owner, place) : Candidates(owner, xform, origin);
+            var candidates = Place is { } place ? _places.PlacesFor(owner, place) : Candidates(owner, xform, lookFrom);
             foreach (var candidate in candidates)
             {
-                if (!Usable(owner, candidate, xform, origin, distance, out var squared))
+                if (!Usable(owner, candidate, xform, origin, distance, ship, out var squared))
                     continue;
 
                 best = candidate;
@@ -157,14 +178,14 @@ public abstract partial class MobFindOperator : MobReservationOperator
     }
 
     private bool Usable(EntityUid owner, EntityUid candidate, TransformComponent ownerXform, MapCoordinates origin,
-        float within, out float squared)
+        float within, EntityUid? ship, out float squared)
     {
         squared = 0f;
         if (candidate == owner || !EntManager.TryGetComponent<TransformComponent>(candidate, out var xform)
             || EntManager.Deleted(candidate))
             return false;
 
-        if (SameGrid && (ownerXform.GridUid == null || xform.GridUid != ownerXform.GridUid))
+        if ((SameGrid || ship != null) && (ownerXform.GridUid == null || xform.GridUid != ownerXform.GridUid))
             return false;
 
         var at = Xform.GetMapCoordinates(candidate, xform);

@@ -197,11 +197,13 @@ public sealed partial class NPCSteeringSystem
             return false;
         }
 
-        // WOLFGATE(Numob) START: hazard-aware mobs out of a fight hold short of a tile that would hurt them
-        if (!directMove && IsMobHazardAhead(uid, targetCoordinates))
+        // WOLFGATE(Numob) START: hazard-aware mobs out of a fight hold short of a tile that would hurt them, or arrive there
+        if (!directMove && IsMobHazardAhead(uid, targetCoordinates, out var wgArrived))
         {
-            steering.Status = SteeringStatus.NoPath;
-            return false;
+            steering.Status = wgArrived ? SteeringStatus.InRange : SteeringStatus.NoPath;
+            if (wgArrived)
+                ResetStuck(steering, ourCoordinates);
+            return wgArrived;
         }
         // WOLFGATE END
 
@@ -362,6 +364,7 @@ public sealed partial class NPCSteeringSystem
         // <Monolith> - early port of wizden#38846
         // whether we should want to brake right now
         var haveToBrake = finalInRange && velocityHigh;
+        haveToBrake |= velocityHigh && MobBrakesEarly(uid, steering, ourCoordinates, velLen, acceleration * moveSpeed); // WOLFGATE(Numob): a flying mob starts braking once its stop would carry it to the destination
 
         // If we don't have a path yet then do nothing; this is to avoid stutter-stepping if it turns out there's no path
         // available but we assume there was. Brake if we have to, though.

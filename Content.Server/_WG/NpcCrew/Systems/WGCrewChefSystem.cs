@@ -35,12 +35,12 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>
-/// The chef's work: each dish on his menu that is short on the serving counter is cooked again in one of the galley's
+/// The chef's work: each dish on its menu that is short on the serving counter is cooked again in one of the galley's
 /// own appliances: a machine that cooks like a microwave (the food-o-mat), or a hearth's oven (the microwave and the
-/// range cook by hand now), where he lays the ingredients out, puts them together and bakes the dish. He takes the recipe's ingredients from the stores in reach (a crate, a locker or the smart fridge,
+/// range cook by hand now), where it lays the ingredients out, puts them together and bakes the dish. It takes the recipe's ingredients from the stores in reach (a crate, a locker or the smart fridge,
 /// or lying loose), puts them in a free appliance that cooks that kind of recipe, starts it with its real recipe
-/// timer, takes out what comes of it and puts it on the counter. Nothing is made from nothing: without ingredients he
-/// waits, and the only new ones are a pantry's slow restock while he is alive and at work.
+/// timer, takes out what comes of it and puts it on the counter. Nothing is made from nothing: without ingredients it
+/// waits, and the only new ones are a pantry's slow restock while it is alive and at work.
 /// </summary>
 public sealed class WGCrewChefSystem : EntitySystem, IMobJob
 {
@@ -89,6 +89,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         return HTNOperatorStatus.Finished;
     }
 
+    [Dependency] private NumobSystem _numob = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private IRobustRandom _random = default!;
@@ -111,16 +112,16 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
     /// <summary>How often an idle chef looks over the counter.</summary>
     private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(2);
 
-    /// <summary>How long a step of a dish (a fetch, the load, the serve) may take while he is awake before it is given up.</summary>
+    /// <summary>How long a step of a dish (a fetch, the load, the serve) may take while it is awake before it is given up.</summary>
     private static readonly TimeSpan StepTime = TimeSpan.FromSeconds(60);
 
-    /// <summary>How long past an appliance's own cook time he waits on it.</summary>
+    /// <summary>How long past an appliance's own cook time it waits on it.</summary>
     private static readonly TimeSpan CookGrace = TimeSpan.FromSeconds(30);
 
-    /// <summary>How long a chef whose dish went wrong waits before he tries again.</summary>
+    /// <summary>How long a chef whose dish went wrong waits before it tries again.</summary>
     private static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(30);
 
-    /// <summary>The HTN walks him to within the interaction range; a little slack for where he stops.</summary>
+    /// <summary>The HTN walks it to within the interaction range; a little slack for where it stops.</summary>
     private const float Reach = SharedInteractionSystem.InteractionRange + 0.1f;
 
     /// <summary>How close to a serving spot, or to an appliance, a dish lies to count as on it.</summary>
@@ -181,7 +182,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
             // A dish whose step has fallen through (an ingredient gone, the appliance lost) is given up here, not in planning.
             else if (Target(uid, job) == null)
                 Abort(uid, job, true);
-            // An NPC asleep for want of a player nearby has not given up; his time stands still with him.
+            // An NPC asleep for want of a player nearby has not given up; its time stands still with it.
             else if (!_crew.IsAwake(uid))
                 job.Deadline += elapsed;
             else if (now > job.Deadline)
@@ -209,12 +210,12 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
             if (_jobs.ContainsKey(uid) || now < chef.NextCook || !_crew.IsAwake(uid))
                 continue;
 
-            chef.NextCook = now + CheckInterval;
+            chef.NextCook = now + _numob.Pace(uid, CheckInterval);
             TryStart((uid, chef), post, grid);
         }
     }
 
-    /// <summary>Alive, nobody's puppet, on duty in the galley of his own ship, and with no fight or alarm on.</summary>
+    /// <summary>Alive, nobody's puppet, on duty in the galley of its own ship, and with no fight or alarm on.</summary>
     private bool CanWork(EntityUid uid, WGCrewComponent crew, TransformComponent xform)
     {
         return crew.Duty == WGCrewDuties.Chef && _mobs.IsAlive(uid) && !HasComp<ActorComponent>(uid)
@@ -222,7 +223,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
                && !_weapons.HasLiveThreat(uid) && !_mobJobs.Unsettled(uid);
     }
 
-    /// <summary>Gives a chef the dish most short on the counter that he has an appliance and the ingredients for.</summary>
+    /// <summary>Gives a chef the dish most short on the counter that it has an appliance and the ingredients for.</summary>
     private void TryStart(Entity<WGCrewChefComponent> chef, EntityCoordinates post, EntityUid grid)
     {
         var kitchen = Kitchen(post, chef.Comp.KitchenRange, grid);
@@ -230,7 +231,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         if (spots.Count == 0)
             return;
 
-        // A bake he was called off went on without him: once it is done he lifts it out, and it goes to the counter
+        // A bake it was called off went on without it: once it is done it lifts it out, and it goes to the counter
         // below as any dish left by an appliance does.
         foreach (var uid in kitchen)
         {
@@ -240,7 +241,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
 
         var stock = Stock(chef.Comp, kitchen, spots, out var stocked);
 
-        // A dish of his left by an appliance, say when a fight took him off it, goes out before anything new is cooked.
+        // A dish of its left by an appliance, say when a fight took it off it, goes out before anything new is cooked.
         if (StrayDish(chef.Comp, kitchen, stocked) is { } stray)
         {
             Begin(chef, new Job(grid, stray.Recipe, stray.Appliance, new List<EntityUid>())
@@ -291,7 +292,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         _mobJobs.Invalidate(chef);
     }
 
-    /// <summary>A menu recipe he can cook: one with solid ingredients only.</summary>
+    /// <summary>A menu recipe it can cook: one with solid ingredients only.</summary>
     private FoodRecipePrototype? Recipe(WGCrewChefDish dish)
     {
         if (!_prototypes.TryIndex(dish.Recipe, out var recipe))
@@ -305,7 +306,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         return null;
     }
 
-    /// <summary>Everything within reach of the galley on his ship, stowed things included.</summary>
+    /// <summary>Everything within reach of the galley on its ship, stowed things included.</summary>
     private HashSet<EntityUid> Kitchen(EntityCoordinates post, float range, EntityUid grid)
     {
         var found = _lookup.GetEntitiesInRange(_transform.ToMapCoordinates(post), range);
@@ -315,7 +316,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
 
     /// <summary>
     /// Where dishes go out: the serving spot markers in the galley, or with none, the tables within
-    /// <see cref="WGCrewChefComponent.CounterRange"/> of his post that no machine stands on.
+    /// <see cref="WGCrewChefComponent.CounterRange"/> of its post that no machine stands on.
     /// </summary>
     private List<Spot> ServeSpots(WGCrewChefComponent chef, EntityCoordinates post, HashSet<EntityUid> kitchen)
     {
@@ -582,7 +583,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
     }
 
     /// <summary>
-    /// Where the chef walks for the step his dish is at. Read-only: a dish that can no longer be made is given up by
+    /// Where the chef walks for the step its dish is at. Read-only: a dish that can no longer be made is given up by
     /// <see cref="Update"/>.
     /// </summary>
     public bool Goal(EntityUid mob, out EntityCoordinates coordinates)
@@ -629,7 +630,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         return null;
     }
 
-    /// <summary>The chef's dish, when it is at this step and he stands where the step is done.</summary>
+    /// <summary>The chef's dish, when it is at this step and it stands where the step is done.</summary>
     private Job? Ready(EntityUid mob, WGCrewChefStage stage)
     {
         if (!_jobs.TryGetValue(mob, out var job) || job.Stage != stage || !Goal(mob, out var at))
@@ -643,7 +644,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         return job;
     }
 
-    /// <summary>Takes the next ingredient out of the stores; with his hands full or nothing left to fetch, on to the appliance.</summary>
+    /// <summary>Takes the next ingredient out of the stores; with its hands full or nothing left to fetch, on to the appliance.</summary>
     public void Fetch(EntityUid mob)
     {
         if (Ready(mob, WGCrewChefStage.Fetch) is not { } job)
@@ -666,7 +667,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         job.Deadline = now + StepTime;
     }
 
-    /// <summary>Puts what he carries in the appliance; with every ingredient in, sets its recipe's time and starts it.</summary>
+    /// <summary>Puts what it carries in the appliance; with every ingredient in, sets its recipe's time and starts it.</summary>
     public void Load(EntityUid mob)
     {
         if (Ready(mob, WGCrewChefStage.Load) is not { } job)
@@ -678,7 +679,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
             return;
         }
 
-        // Power can go while he fetches: then the dish is given up and what he holds is dropped where he stands, not
+        // Power can go while it fetches: then the dish is given up and what it holds is dropped where it stands, not
         // put into a dead oven.
         if (!TryComp<MicrowaveComponent>(job.Appliance, out var oven) || oven.Broken || HasComp<ActiveMicrowaveComponent>(job.Appliance)
             || !(TryComp<ApcPowerReceiverComponent>(job.Appliance, out var power) && power.Powered))
@@ -724,12 +725,12 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
     }
 
     /// <summary>
-    /// At a hearth: lays what he carries out beside it; with every ingredient there, puts them together and slides the
+    /// At a hearth: lays what it carries out beside it; with every ingredient there, puts them together and slides the
     /// unbaked dish into the oven.
     /// </summary>
     private void LoadHearth(EntityUid mob, Job job, TimeSpan now)
     {
-        // The fire can go out, or someone can fill the oven, while he fetches: then the dish is given up.
+        // The fire can go out, or someone can fill the oven, while it fetches: then the dish is given up.
         if (!_cooking.OvenReady(job.Appliance, job.Recipe))
         {
             Abort(mob, job, true);
@@ -810,13 +811,13 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         if (HasComp<ActiveMicrowaveComponent>(job.Appliance))
             return false;
 
-        // A hearth's oven keeps what it baked, and burns it if it stays: he lifts it out the moment it is done.
+        // A hearth's oven keeps what it baked, and burns it if it stays: it lifts it out the moment it is done.
         if (job.Baking is { } unbaked)
         {
             if (!TerminatingOrDeleted(unbaked))
                 return false;
 
-            // Only his own dish: what a player slid in beside it stays in.
+            // Only its own dish: what a player slid in beside it stays in.
             job.Baking = null;
             _cooking.TakeFromOven(job.Appliance, mob);
         }
@@ -870,7 +871,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         return null;
     }
 
-    /// <summary>Picks the serving spot with the fewest dishes on it, the nearest his post on a tie.</summary>
+    /// <summary>Picks the serving spot with the fewest dishes on it, the nearest its post on a tie.</summary>
     private bool PickSpot(EntityUid mob, Job job)
     {
         if (!TryComp<WGCrewChefComponent>(mob, out var chef) || !TryComp<WGCrewComponent>(mob, out var crew))
@@ -924,7 +925,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         End(mob, job);
     }
 
-    /// <summary>The single exit for a dish: whatever of it he still holds is put down where he stands.</summary>
+    /// <summary>The single exit for a dish: whatever of it the chef still holds is put down where the chef stands.</summary>
     private void End(EntityUid mob, Job job)
     {
         if (!_jobs.TryGetValue(mob, out var current) || job != current)
@@ -946,7 +947,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
     }
 
     /// <summary>
-    /// Gives a dish up: what he holds goes down, and what he had put in an appliance that never started comes back
+    /// Gives a dish up: what it holds goes down, and what it had put in an appliance that never started comes back
     /// out, so the ingredients stay in the galley for the next try. A dish already baking in a hearth bakes on.
     /// </summary>
     private void Abort(EntityUid mob, Job job, bool failed)
@@ -967,7 +968,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         }
 
         // A dish left baking stays in: its ingredients are already used, it keeps once baked, and TryStart lifts it
-        // out and serves it when he is back at work.
+        // out and serves it when it is back at work.
 
         if (failed && TryComp<WGCrewChefComponent>(mob, out var chef))
             chef.NextCook = _timing.CurTime + RetryAfter;
@@ -1055,7 +1056,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         return stored;
     }
 
-    /// <summary>Calls out what's on to a player who comes up to him, now and then.</summary>
+    /// <summary>Calls out what's on to a player who comes up to it, now and then.</summary>
     private void Greet(Entity<WGCrewChefComponent> chef, EntityCoordinates post, EntityUid grid, TimeSpan now)
     {
         if (now < chef.Comp.NextGreeting)
@@ -1108,7 +1109,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         /// <summary>Ingredients still to take from the stores, in order.</summary>
         public readonly List<EntityUid> Fetch = fetch;
 
-        /// <summary>Ingredients in his hands on the way to the appliance.</summary>
+        /// <summary>Ingredients in its hands on the way to the appliance.</summary>
         public readonly List<EntityUid> Held = new();
 
         /// <summary>Ingredients laid out beside a hearth, waiting for the rest before they are put together.</summary>
@@ -1126,7 +1127,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         public EntityCoordinates ServeAt;
         public EntityUid? Surface;
 
-        /// <summary>When the current step is given up, counted only while he is awake.</summary>
+        /// <summary>When the current step is given up, counted only while it is awake.</summary>
         public TimeSpan Deadline;
     }
 }
@@ -1137,7 +1138,7 @@ public enum WGCrewChefStage : byte
     /// <summary>No dish under way.</summary>
     None,
 
-    /// <summary>Taking ingredients from the stores, as many as his hands hold.</summary>
+    /// <summary>Taking ingredients from the stores, as many as its hands hold.</summary>
     Fetch,
 
     /// <summary>Putting them in the appliance, and starting it once they are all in.</summary>

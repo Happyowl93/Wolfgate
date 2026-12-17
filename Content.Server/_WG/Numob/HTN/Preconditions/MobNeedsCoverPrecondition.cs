@@ -39,6 +39,10 @@ public sealed partial class MobNeedsCoverPrecondition : HTNPrecondition
         if (!_combat.HasGun(owner) && (_timing.CurTime < cover.NoCoverUntil || !ChargeHopeless(owner, cover)))
             return false;
 
+        // It left cover because it had a shot: it takes that shot before cover is weighed again.
+        if (_timing.CurTime < cover.FireUntil && _senses.Sense(owner) is not { Blinded: true })
+            return false;
+
         if (_morale.GetState(owner) >= MobMoraleState.Cover)
             return true;
 

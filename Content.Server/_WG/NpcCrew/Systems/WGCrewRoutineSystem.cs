@@ -20,10 +20,11 @@ namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>
 /// Keeps console operators facing their stations and gets the mended out of bed. A guard's round is numob's patrol
-/// (<see cref="MobPatrolPointsEvent"/>): this answers it with his route or a free deck post when his next leg is due.
+/// (<see cref="MobPatrolPointsEvent"/>): this answers it with its route or a free deck post when its next leg is due.
 /// </summary>
 public sealed partial class WGCrewRoutineSystem : EntitySystem
 {
+    [Dependency] private NumobSystem _numob = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private MobErrandSystem _errands = default!;
@@ -51,14 +52,18 @@ public sealed partial class WGCrewRoutineSystem : EntitySystem
     }
 
     /// <summary>
-    /// A guard deckhand or marine at home with nothing else on is due his next leg every 45 to 90 seconds; any other
+    /// A guard deckhand or marine at home with nothing else on is due its next leg every 45 to 90 seconds; any other
     /// crewman never patrols. <see cref="WGCrewComponent.NextPatrol"/> of <see cref="TimeSpan.MaxValue"/> holds the
     /// round, as an encounter does.
     /// </summary>
+    /// <summary>
+    /// Gives a guard due a leg of its round its point. Otherwise the event is left unanswered, so it walks the ship's
+    /// rooms as the shared patrol picks them.
+    /// </summary>
     private void OnPatrolPoints(Entity<WGCrewComponent> ent, ref MobPatrolPointsEvent args)
     {
-        args.Handled = true;
         var (uid, crew) = ent;
+        crew.OfferedPatrol = null;
         var now = _timing.CurTime;
         var xform = Transform(uid);
         if (crew.NextPatrol == TimeSpan.Zero || now < crew.NextPatrol || crew.Duty != WGCrewDuties.Guard
@@ -69,13 +74,24 @@ public sealed partial class WGCrewRoutineSystem : EntitySystem
             || EntityManager.System<WGCrewDowntimeSystem>().OnBreak(uid))
             return;
 
-        if (NextPatrolPoint(uid, grid, xform) is { } point)
-            args.Points.Add(point);
+        if (NextPatrolPoint(uid, grid, xform) is not { } point)
+            return;
+
+        args.Points.Add(point);
+        args.Handled = true;
+        crew.OfferedPatrol = point;
     }
 
-    /// <summary>The leg he set out on becomes the point he walks to and stands at until the next.</summary>
+    /// <summary>
+    /// The round leg it set out on becomes the point it walks to and stands at until the next. A room the shared
+    /// patrol picked is its to walk as it is.
+    /// </summary>
     private void OnPatrolPicked(Entity<WGCrewComponent> ent, ref MobPatrolPickedEvent args)
     {
+        if (ent.Comp.OfferedPatrol is not { } offered || !offered.Equals(args.Point))
+            return;
+
+        ent.Comp.OfferedPatrol = null;
         if (Transform(ent).GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map)
             || !args.Point.IsValid(EntityManager) || _transform.GetGrid(args.Point) != grid)
         {
@@ -87,6 +103,8 @@ public sealed partial class WGCrewRoutineSystem : EntitySystem
         var index = orders?.Route.IndexOf(args.Point);
         if (index is -1 || !_errands.TryClaimTile(ent, grid, _map.TileIndicesFor(grid, map, args.Point), PatrolHold))
         {
+            // A post a mate holds is tried again a little later, not at every plan.
+            ent.Comp.NextPatrol = _timing.CurTime + ent.Comp.PatrolRetryGap;
             args.Cancelled = true;
             return;
         }
@@ -106,7 +124,7 @@ public sealed partial class WGCrewRoutineSystem : EntitySystem
         var query = EntityQueryEnumerator<ActiveNPCComponent, WGCrewComponent, HTNComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out _, out var crew, out var htn, out var xform))
         {
-            if (!WGTickSpread.Due(uid, tick, UpdateTicks))
+            if (!WGTickSpread.Due(uid, tick, UpdateTicks) || _numob.Dozing(uid))
                 continue;
             if (!htn.Enabled || !_mobs.IsAlive(uid) || HasComp<ActorComponent>(uid) || !_dormancy.IsActive(uid, xform))
                 continue;
@@ -123,7 +141,7 @@ public sealed partial class WGCrewRoutineSystem : EntitySystem
     }
 
     /// <summary>
-    /// Where a guard walks next: along his standing route, staying put with none, or else a deck post away from here.
+    /// Where a guard walks next: along its standing route, staying put with none, or else a deck post away from here.
     /// A point another crewman stands on or is heading for is passed over while a free one is left, so guards don't
     /// crowd one spot.
     /// </summary>
@@ -153,7 +171,7 @@ public sealed partial class WGCrewRoutineSystem : EntitySystem
         return posts.Count == 0 ? null : _random.Pick(posts).Coordinates;
     }
 
-    /// <summary>How long a guard holds the patrol point he picked, walking there and standing at it.</summary>
+    /// <summary>How long a guard holds the patrol point it picked, walking there and standing at it.</summary>
     private static readonly TimeSpan PatrolHold = TimeSpan.FromSeconds(60);
 
     private readonly List<Vector2> _nearClaims = new();
@@ -169,20 +187,20 @@ public sealed partial class WGCrewRoutineSystem : EntitySystem
     /// <summary>When each crewman found lying in a bed was first seen there.</summary>
     private readonly Dictionary<EntityUid, TimeSpan> _inBed = new();
 
-    /// <summary>How long a crewman back on his feet stays in a bed that heals before he gets up anyway.</summary>
+    /// <summary>How long a crewman back on its feet stays in a bed that heals before it gets up anyway.</summary>
     private static readonly TimeSpan BedRest = TimeSpan.FromMinutes(2);
 
-    /// <summary>Below this much damage he gets up from a bed at once.</summary>
+    /// <summary>Below this much damage it gets up from a bed at once.</summary>
     private const float WellEnough = 40f;
 
     /// <summary>
-    /// Gets a crewman out of a bed or off a table once he is up again and no medic is seeing to him: well enough, or
-    /// after a short rest. A medic leaves a patient buckled in, and an NPC had nothing to get him up, so a revived
-    /// crewman lay there for good. A chair he sat in for a break is the break's to leave.
+    /// Gets a crewman out of a bed or off a table once it is up again and no medic is seeing to it: well enough, or
+    /// after a short rest. A medic leaves a patient buckled in, and an NPC had nothing to get it up, so a revived
+    /// crewman lay there for good. A chair it sat in for a break is the break's to leave.
     /// </summary>
     public void GetUp(EntityUid uid)
     {
-        // Beds and tables only, where he lies: a vehicle's or a gun's seat is where he is meant to be.
+        // Beds and tables only, where it lies: a vehicle's or a gun's seat is where it is meant to be.
         if (CompOrNull<Content.Shared.Buckle.Components.BuckleComponent>(uid)?.BuckledTo is not { } strap
             || CompOrNull<Content.Shared.Buckle.Components.StrapComponent>(strap)?.Position != Content.Shared.Buckle.Components.StrapPosition.Down
             || EntityManager.System<WGCrewDowntimeSystem>().OnBreak(uid))

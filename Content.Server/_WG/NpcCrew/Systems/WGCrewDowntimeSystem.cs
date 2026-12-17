@@ -10,7 +10,7 @@ namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>
 /// Breaks for roster crew between duties. When a break comes up is numob's one break scheduler
-/// (<see cref="MobWorkBoardSystem"/>, through the <see cref="MobWorkerComponent"/> a staffed crewman gets) and what he does
+/// (<see cref="MobWorkBoardSystem"/>, through the <see cref="MobWorkerComponent"/> a staffed crewman gets) and what it does
 /// on one is numob's needs tree (<c>WGNumobNeedsCompound</c>). This system only adds the crew's own vetoes: Code Green,
 /// nothing else on, at home, and one of each role away at a time.
 /// </summary>
@@ -38,7 +38,7 @@ public sealed class WGCrewDowntimeSystem : EntitySystem
         SubscribeLocalEvent<WGCrewComponent, MobBreakStartedEvent>(OnBreakStarted);
     }
 
-    /// <summary>Roster crew take breaks, except at the helm and the guns. Crew make no civilian rounds.</summary>
+    /// <summary>Roster crew take breaks, except at the shuttle console and the guns. Crew make no civilian rounds.</summary>
     private void OnStaffed(ref WGShipPostStaffedEvent ev)
     {
         if (!TryComp<WGCrewComponent>(ev.Mob, out var crew) || crew.Duty is WGCrewDuties.Pilot or WGCrewDuties.Gunnery)
@@ -72,7 +72,7 @@ public sealed class WGCrewDowntimeSystem : EntitySystem
         _barks.Bark(ent.Owner, WGCrewBark.Break);
     }
 
-    /// <summary>Whether he has nothing better to do than a break: Code Green, no fight, no job, no patient, no pest.</summary>
+    /// <summary>Whether it has nothing better to do than a break: Code Green, no fight, no job, no patient, no pest.</summary>
     private bool Free(EntityUid uid, WGCrewComponent crew, TransformComponent xform)
     {
         return _mobs.IsAlive(uid) && !HasComp<ActorComponent>(uid)
@@ -84,7 +84,7 @@ public sealed class WGCrewDowntimeSystem : EntitySystem
             && !_mobJobs.Unsettled(uid);
     }
 
-    /// <summary>Whether another crewman of his role on his ship is already on a break: one away at a time.</summary>
+    /// <summary>Whether another crewman of its role on its ship is already on a break: one away at a time.</summary>
     private bool RoleAway(EntityUid uid, WGCrewComponent crew, EntityUid? home)
     {
         var others = EntityQueryEnumerator<MobWorkerComponent, WGCrewComponent>();

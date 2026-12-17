@@ -15,7 +15,6 @@ public sealed partial class MobPickInvestigateOperator : MobPointOperator
     protected override Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
-        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         return Task.FromResult(PickAlert(owner));
     }

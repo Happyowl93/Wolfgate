@@ -147,8 +147,8 @@ any other. NpcCrew's rally on a ship's tamperer and a holding squad's rally use 
 real position only for its `intuition` after sensing it itself, so a reported place stays put.
 
 `numob <uid>` in the console shows a live mob's family, traits, root task, sleep, running plan path and job, state
-lines and a count of recent decisions. `numob <uid> why` also explains its branch choices and records how its next
-plans are chosen and end, until `numob <uid> why off`.
+lines and, with `wg.npc.numob_decision_log` on, a count of recent decisions. `numob <uid> why` also explains its
+branch choices and records how its next plans are chosen and end, until `numob <uid> why off`.
 
 ## Families that exist
 
@@ -179,6 +179,7 @@ Each family in `mob_families.yml` has a short `desc`.
 | Risen | Undead | none | no | yes |
 | Silicons | Construct | none | no | yes |
 | Constructs | Construct | none | no | yes |
+| WildXenonids | Animal | Hive | no | yes |
 | Xenos | Animal | Hive | no | yes |
 | Argocytes | Animal | Pack | no | yes |
 | DinosaurBosses | Animal | none | no | yes |
@@ -201,6 +202,7 @@ Each family in `mob_families.yml` has a short `desc`.
 | Neutrals | Animal | none | no | no |
 | AnyUndead | Undead | none | no | yes |
 | AnyConstruct | Construct | none | no | yes |
+| Remade | Animal | Predator | no | yes |
 | AnyMonster | Animal | Predator | no | yes |
 | AnyPrey | Animal | Prey | no | yes |
 | AnyHumanoid | Humanoid | Soldier + SoldierMorale | no | yes |
@@ -241,25 +243,37 @@ What each Ability and Tuning trait adds:
 - **Aims** - `MobAim`, the gun aim model. **OpensDoors** - `MobDoorUse`.
 - **HeavyMelee** - `MobHeavyAttack`, and the guard, parry and dodge of `WGMeleeCombatant`.
 - **UsesItems** - `MobItemUse` and `MobEngageRange`.
-- **Searches** - `MobSearch`, and 90 seconds on guard after a fight.
-- **IdleLife** - `MobHaunt`, `MobPatrol` and `MobRoutine`. **Patrols** - `MobPatrol` alone.
+- **Searches** - `MobSearch` for 60 to 90 seconds, and 90 seconds on guard after a fight.
+- **IdleLife** - `MobHaunt`, `MobPatrol` and an idling `MobRoutine` (spots and rest). **Patrols** - `MobPatrol`
+  with `wholeGrid` and a routine that patrols most of the time: the military families walk the rooms of their whole
+  home grid. List it after IdleLife.
 - **Remembers** - `MobMemory`. Hivemind includes it too.
-- **Eva** - `MobEva` and `MobEvaGear`: internals, pressure gear, magboots and jetpack.
+- **Eva** - `MobEva` and `MobEvaGear`: internals, and fetching pressure gear. Any numob switches the magboots and
+  jetpack it wears, with or without this trait.
 - **Talks** - `Speech` and the spoken bark events. **AnimalNoises** - growls, screams and whimpers as barks.
 - **Dormant** - `MobDormant`. **MeleeCrowd** - `MobSquad` as melee attack slots only.
 - **HelpsAllies** - `MobAid`. **TakesCover** - `MobCover`. **Flanks** - `MobFlank`, with TakesCover.
 - **FightsAsSquad** - `MobSquad` with orders and an elected leader. **KeepsDistance** - `MobKeepDistance`.
 - **CirclesInMelee**, **LungesInMelee** - `MobMeleeFootwork` in each style.
-- **Humanoid** also carries `MobStatusEffects`. Its `allow` adds Flashed, Stun and KnockedDown to the effects the
-  mob's prototype allows.
+- **Humanoid** also carries `MobStatusEffects` and `MobLights`. Its `allow` adds Flashed, Stun and KnockedDown to
+  the effects the mob's prototype allows.
+- **SeesInDark** - darkness and standing still don't hide a hostile from it (`darkSightRange` 100, `darkFactor` and
+  `stillFactor` 1). On Remade.
+- **TakesHosts** - `MobTakesHosts`: drags a downed host to the nearest grown egg and never fights a nested host. On
+  Xenos and WildXenonids.
+- **XenoPlay** - `MobPlayerActions`: uses its caste's own player actions in a fight (leap, lunge, spit, fortify and
+  others), each with a range and a gap. On WildXenonids.
+- **XenoHiveWork** - `MobHiveWork`: while calm it repairs hive structures, plants weeds within `weedRange` (12) of
+  home, keeps up to `wallCap` (10) resin walls `wallMin` to `wallMax` (4 to 6) tiles out, rests on weeds when hurt
+  and gives plasma. On WildXenonids.
 - **ReadsWeapons** - `readsWeapons` on `MobSenses`. The mob tells an empty hand, a melee weapon and a gun apart and
   fights each differently. Humanoid and Hive include it. Without it every hostile counts as armed.
 - **Lurks** - `MobLurk`. **HuntsInPack** - `MobPack` and `MobHerd`.
 - **Ambusher** - Lurks as a group that attacks together and blocks the way out.
-- **Cunning** - a smarter animal, on Xenos: Searches, OpensDoors and Ambusher. It lets the first of several hostiles
-  pass, and with one known and close waits `letPassWait` (4 s, on `MobLurk`) for a second. It goes for the most hurt
-  or most isolated hostile (`hurtWeight`, `isolatedWeight` on `MobSenses`). With a hivemind its hive hunts again
-  after an ambush (**HiveRegroups**).
+- **Cunning** - a smarter animal, on Xenos and WildXenonids: Searches, OpensDoors and Ambusher. It lets the first of
+  several hostiles pass, and with one known and close waits `letPassWait` (4 s, on `MobLurk`) for a second. It goes
+  for the most hurt or most isolated hostile (`hurtWeight`, `isolatedWeight` on `MobSenses`). With a hivemind its
+  hive hunts again after an ambush (**HiveRegroups**).
 - **RealWeapons**, **RealWeaponsMercenary**, **RealWeaponsSyndicate**, **RealWeaponsPunk**, **RealWeaponsNoBundle**,
   **RealWeaponsExplorer**, **RealWeaponsCult** - `MobInventory`: a kit in place of the built-in gun. They differ in
   bags, loot slots and supplies.
@@ -269,7 +283,8 @@ What each Ability and Tuning trait adds:
 - **ElectedLeader** - a weaker `MobLeader` for an elected squad leader: `range` 10 against 14, `steady` 0.1 against
   0.2, `deathPenalty` 0.3 against 0.8.
 - **KnowsExplosives** - the mob gets out of reach of a primed explosive.
-- **Looter**, **Scavenger** - `MobLoot`.
+- **LootBodies**, **LootArea** - `MobLoot`: bodies, or the floor and home storage. A mob doing both takes both. Both
+  include **LootWants**, the list of what they go for.
 - **SoldierBarks**, **PunkBarks** - the bark sets, with Talks. **OwnVoice** - a voice pitch for a mob with
   `SpeechVoice`.
 - **Warn** - `MobWary` that warns: the mob tells a player to leave before it attacks. Punks and Explorers have it.
@@ -444,9 +459,19 @@ all replan in one tick. `Reveal(target, until)` makes a stealthed body visible t
 flare), and `IsStealthed` honours it. Sight is checked once per pass for the 6 nearest candidates and cached for
 100 ms (`SeenThisPass`).
 
-- `darkSight` (0.5) - share of its sight range at which the mob sees an unlit hostile. A lit tile or a working light
-  on the hostile gives full range. Lights count within `lightRange` (12) of the hostile, not inside a bag. 1 sees in
-  the dark. Wary mobs use it too.
+- `darkSightRange` (1.5), `wellLit` (0.25) - light decides how far the mob sees. A hostile no light falls on is seen
+  within `darkSightRange` tiles. The range grows with the light level on the hostile, up to the full sight range at
+  `wellLit`, which is about 3 tiles from an ordinary wall light. The level is the map's ambient light plus every
+  working light within `lightRange` (12) whose light reaches the hostile with no wall between. The sum is the engine's
+  light shader formula (`LightLevelSystem`, MIT), so light fades towards a light's edge, and a flashlight or helmet
+  light (`lightMask` cones) lights only what is in front of it. A hostile holding or wearing a working light is fully
+  lit, so it is seen from far off even when its own light points away. A shot that isn't suppressed lights the
+  shooter for the watching mob's `muzzleReveal` (1 s). The level is worked out once a second per target. Lights in the open
+  come from a lookup that skips containers, and carried lights come from the people in range, each person's light
+  cached for a second. The sum stops once the hostile is well lit, and a hostile within `darkSightRange` is never
+  looked up. The hostile the mob already watches stays in sight out to `trackFactor` (1.25) times the range its light
+  allows, up to the full sight range, so one at the edge of the dark isn't lost and found with every step. A
+  `darkSightRange` at or above the sight range sees in the dark (`SeesInDark`). Wary mobs use the same light level.
 - `blindable` (true) - a flashed or blinded mob sees nothing while it lasts. Known hostiles go hidden, a mob that
   takes cover takes cover, and the decision is `Blinded`.
 - `resumesOnRecovered` (true) - a mob with `WGNpcIntent` fights a target it downed again as soon as it stands
@@ -484,7 +509,7 @@ flare), and `IsStealthed` honours it. Sight is checked once per pass for the 6 n
 - `tenseTime` (120), `tenseNotice` (0.6) - after a search finds nothing, it finds a body or it loses its hostile, the
   mob is tense this long. Its time to notice is multiplied by `tenseNotice`.
 - `darkFactor` (0.5), `stillFactor` (0.7), `sprintFactor` (1.3), `downFactor` (0.6) - notice speed for a hostile in
-  the dark, standing still, sprinting or lying down.
+  pitch dark (rising to full at `wellLit`), standing still, sprinting or lying down.
 - `senseInterval` (0.5), `contactSenseInterval` (0.2) - seconds between looks when calm and with a hostile or alert.
   Preconditions and operators read the last look (`Sense` changes nothing). A new target or a hit forces a look and
   a replan.
@@ -562,16 +587,21 @@ with the default numbers.
   back firing while the other half cover them, then they swap. It stops at `recoverAbove`, or once no member has
   seen a hostile for `retreatLinger` (8).
 - `routeBelow` (0.35), `surrenderShare` (0.5) - in contact and below `routeBelow`, or with that share fleeing, the
-  whole squad flees until confidence reaches `recoverAbove` or contact is lost for `retreatLinger`. Once that share
-  has surrendered, or the leader has, every member that can surrender does. Surrendered members count as fleeing.
+  whole squad flees until confidence reaches `recoverAbove` or contact is lost for `retreatLinger`. Surrendered
+  members count as fleeing.
+- `groupSurrenderShare` (0.75) - once that share of the squad has surrendered, every member that can surrender and
+  is hurt past its `surrenderHurt` does. The leader giving up doesn't make the rest.
+- `breakShare` (0.5) - until more than this share of the squad at its largest is crit or dead, it holds together. No
+  member flees on its own morale or surrenders, and the squad doesn't rout. A lone mob, or one in a squad of one,
+  goes by its own morale.
 - `aliveWeight` (0.5), `healthWeight` (0.3), `gunWeight` (0.2), `leaderBonus` (0.1), `fleePenalty` (0.15) - the
   parts of squad confidence.
 - `electLeader` (Soldier and Raider), `leaderSteady` (0.15), `leaderDeathPenalty` (0.5) - a squad with no member
   holding its own `MobLeader` elects its healthiest member, the longest in the squad on a tie. The leader stays until
   it falls or leaves. It gets a `MobLeader` from `leaderTrait`, or with these numbers when that is unset. It steadies
-  the squad and adds `leaderBonus`. Its death shakes those who see it (bark `leader-down`), and its surrender
-  surrenders the squad. One member that elects is enough. SoldierMorale and Raider set `electMinSize: 2`,
-  `succession: 20` (the wait to replace a lost leader) and `leaderTrait: ElectedLeader`.
+  the squad and adds `leaderBonus`. Its death shakes those who see it (bark `leader-down`). One member that elects
+  is enough. SoldierMorale and Raider set `electMinSize: 2`, `succession: 20` (the wait to replace a lost leader)
+  and `leaderTrait: ElectedLeader`.
 - `retreatMode` (Waves, Rally on CrewBody) - Waves is the retreat above. Rally (`MobSquadSystem.Rally.cs`) starts
   when `rallyLosses` (2) members went down within `rallyLossMemory` (120), or confidence drops below `retreatBelow`
   in contact. It needs `rallyMembers` (3) standing and a living member with `rallies` (true) to lead, the squad's
@@ -586,8 +616,9 @@ with the default numbers.
   The crew's muster is this mode, its point from `WGCrewMusterSystem`.
 - Squad behaviour combines its members' numbers, whoever joined first. Retreat, rout and surrender follow the most
   cautious member (highest `retreatBelow`, `routeBelow` and `recoverAbove`, longest `retreatLinger`, lowest
-  `surrenderShare`). `swapTime`, `flankers`, `suppressors`, `laneSpacing` and the confidence weights are averaged.
-  What one member does alone, such as turns, rest and `advanceAbove`, uses its own numbers.
+  `surrenderShare`, `groupSurrenderShare` and `breakShare`). `swapTime`, `flankers`, `suppressors`, `laneSpacing`
+  and the confidence weights are averaged. What one member does alone, such as turns, rest and `advanceAbove`, uses
+  its own numbers.
 - `followGap` (1.2) - a walking member keeps this far from the squad mate ahead. Cover picking avoids squad mates'
   routes.
 
@@ -635,6 +666,9 @@ with the default numbers.
 - `regroupBelow` (0.4) - below it the mob falls back to allies.
 - `fleeBelow` (0.2), `fleeMax` (15), `rallyTime` (20) - below it the mob runs for up to `fleeMax`, then can't flee
   again for `rallyTime`.
+- `fleeHurt` (0.25), `surrenderHurt` (0.85) - how close to going down a mob must be before low morale makes it flee,
+  and before it surrenders at all, its squad's surrender included. Suppression and an ally's death alone don't break
+  it.
 - Morale can go below zero, so a `regroupBelow` or `fleeBelow` of 0 or less turns that state off. Most doctrines
   set `regroupBelow: 0`. The crew (Soldier without SoldierMorale), Prey and Herd also set `fleeBelow: 0`, and
   Hivemind sets both to -10. A rout, a hive pulling a body back or a wary mob's flight still makes it flee, because
@@ -826,7 +860,7 @@ needs no air. On CrewBody and the Eva trait. Walking out of bad air is `MobHazar
 **MobOverwatch** - covers a held hostile with its weapon drawn, standing still and facing the way the hostile would
 come (`MobOverwatchOperator`). It stops when it may fight the hostile, numob no longer holds it, or it has covered it
 unseen for `limit` (90). `enabled` (true) turns it on or off (the crew's skill traits, from Regular).
-`MobOverwatchAttemptEvent` lets a module forbid it, as the crew do for the helm, the guns and a crewman not provoked.
+`MobOverwatchAttemptEvent` lets a module forbid it, as the crew do for the shuttle console, the guns and a crewman not provoked.
 On CrewBody. `MobSensesSystem.Brace` is separate and only sharpens a mob's senses after a report.
 
 **MobRules** - `engagement` (OnSight, or WhenAttacked, Never) says when the mob may start a fight. A module adds it
@@ -850,11 +884,12 @@ every `groupCooldown` (20) seconds. The group is the mob's `MobGroupKey`. These 
 `MobGrenade` overrides `minUnseen` and `groupCooldown` per trait. Families change who throws, at whom and whom it
 spares through `MobGrenadeAttemptEvent`, `MobGrenadeTargetsEvent` and `MobGrenadeSpareEvent`, as the crew do.
 
-**Supply points** (`MobSupplySystem`) - the storage a mob takes healing items, ammo, guns and grenades from when it
-needs them and is out of a fight (no hostile known, no alert, no hit within `threatMemory`).
+**Supply points** (`MobSupplySystem`) - the storage a mob takes healing items, ammo, guns, grenades and
+extinguishers from when it needs them and is out of a fight (no hostile known, no alert, no hit within
+`threatMemory`).
 
-- Every locker, crate and anchored storage on a grid counts. A grid's list is made when one of its mobs first needs
-  something, and made again once it is 30 seconds old.
+- Every locker, crate, anchored storage and anchored wall cabinet on a grid counts. A grid's list is made when one
+  of its mobs first needs something, and made again once it is 30 seconds old.
 - A mob uses only the ones on its home grid, or on the grid it stands on when it has no home.
 - It walks to the storage and opens it, which puts a locker's or crate's contents on the floor. It takes the item
   and leaves the storage open.
@@ -898,9 +933,10 @@ rules apply.
   mob's sight, when the ally or the way to it is in a hostile's sight. The mob keeps its items once it has lost
   `throwOwnHurt` (0.2) of its own health. `throwCooldown` (20) - the wait between throws. The ally picks the item up
   from the floor like any other.
-- `maxTries` (12), `retryDelay` (1), `giveUpTime` (60) - after that many uses on one ally, or visits that find it out
-  of reach, the mob leaves it alone for `giveUpTime`. The same after `seekTries` (3) starts in a row that never reach
-  the ally. Starts closer together than `seekGap` (3) count as one.
+- `maxTries` (12), `retryDelay` (1), `giveUpTime` (60) - after that many uses on one ally the mob leaves it alone
+  for `giveUpTime`. The same after more than `seekTries` (3) starts in a row that never reach the ally, or more than
+  `seekTries` walks to it that fail or find it out of reach. Starts closer together than `seekGap` (3) count as one.
+  An ally another mob is treating, or one inside a container (carried or in a pod), is left alone.
 - `revive` (true) - whether the mob uses a defibrillator at all. `revivable` (true) - the mob does not turn
   unrevivable when it dies, so allies and players can shock it. It stays uncloneable.
 
@@ -936,14 +972,15 @@ fresh hit.
 **MobArmoury** - a marker for mappers. Put it on a locker, crate or anchored storage that should take the weapons
 merciful mobs bring in. A gun rack holds guns in item slots, not storage, and takes none.
 
-**MobLoot** - once no hostile is sensed, the mob gathers items into its bags and keeps them. Two traits add it, and
-no family has either. `Looter` takes from bodies only. `Scavenger` takes from bodies, the floor and storage, with a
-limit per kind of item.
+**MobLoot** - once no hostile is sensed, the mob gathers items into its bags and keeps them. `LootBodies` turns on
+`bodies`, `LootArea` turns on `floor` and `storage`, and both share `LootWants`, which has a limit per kind of item.
+Mercenaries, Explorers (with their bosses and medics) and Punks have both.
 
-- `wants` - what it takes, most wanted first. Each entry has a `whitelist` and a `max`, the number the mob carries
-  before it stops wanting that kind. A stack counts as one. With no room left, the mob drops the bagged item it wants
+- `wants` - what it takes, most wanted first. Each entry has a `whitelist`, `tables` (spawn tables whose items count,
+  such as the salvage treasure tables) or both, and a `max`, the number the mob carries before it stops wanting that
+  kind. A stack counts as one. With no room left, the mob drops the bagged item it wants
   least, if it wants it less than the new one. It never drops weapons or ammo.
-- `bodies` (true) - a dead, downed or surrendered body in sight that is not an ally, searched hands first.
+- `bodies` (false) - a dead, downed or surrendered body in sight that is not an ally, searched hands first.
   `interval` (1.5) is the least time per item and `maxItems` (6) the most it takes from one body. With `stripTime`
   (true) an item the body wears or holds takes as long as stripping it, and the body's owner gets the strip warning.
 - `floor` (false) - loose items in sight.
@@ -978,9 +1015,10 @@ The component has:
 - `reloadAnyway` (2.5) - a mob with no cover to reload in reloads in the open after this long.
 - `drawSlots` (CrewBody: back, suit storage, belt, pockets) - slots it draws its weapon from at a fight
   (`MobDrawWeaponOperator`) and holsters it to after (`MobHolsterWeaponOperator`), a gun in the first slot over any
-  other. A weapon it picked up is drawn where it is held and holstered in the first free slot that takes it. A dry
-  drawn gun goes back to its slot and the next best weapon comes out (numob's stow). `MobWeaponDrawnEvent` tells
-  modules of a draw, and the crew call it aloud.
+  other. The draw is a plan of its own, so the fight is planned with the weapon in hand. A weapon it picked up is
+  drawn where it is held and holstered in the first free slot that takes it. A dry drawn gun goes back to its slot
+  and the next best weapon comes out (numob's stow). `MobWeaponDrawnEvent` tells modules of a draw, and the crew
+  call it aloud.
 - `prefersGuns` (false, CrewBody true) - an unarmed mob looks for a gun before a melee weapon, even one that never
   had a gun.
 - `bottomless` (false) - never runs dry. An empty gun with no ammo found refills where it stands after the usual
@@ -1128,6 +1166,11 @@ other. Under attack (`suppression` above 0.05) it fires through one, and so does
 - `alignment` (1) - how strongly a wandering member walks the way its herd moves.
 - `followShare` (0.4) - when this share of the herd is moving, a standing member sets off too.
 
+**MobLights** (on `Humanoid`) - switches the lights the mob wears or holds (head, belt, suit, hands) through the
+player's toggle action. Off while it lurks or holds an ambush. On when it has no hostile, is searching or lost its
+hostile in the last `lostLight` (20) seconds, has no light on, and its spot is darker than `wellLit` without them.
+Otherwise they stay as they are. `checkInterval` (2), slowed in low energy. A mob with no light does nothing.
+
 **MobLurk** - a member with few allies beside it hides out of the target's sight and waits.
 
 - `maxAllies` (0) - the most allies it may have beside it.
@@ -1136,7 +1179,7 @@ other. Under attack (`suppression` above 0.05) it fires through one, and so does
 - `letPass` (false, Cunning true) - with more than one hostile known, it lets the first come within `range` and
   attacks when a second one does.
 - `group` (off, on through the Ambusher trait) - the mob lurks together with allies within `groupRange` (15) that
-  also have it. Allies beside it no longer make it attack. The group attacks together when the target stands within
+  also have it. Allies beside it don't make it attack. The group attacks together when the target stands within
   `zone` (6) of `minInReach` (2) of them, when one of them is hit, or when `patience` runs out. Alone, a mob follows
   the rules above.
 - `blockShare` (0, Ambusher 0.34) - this share of the group, the members nearest where the target was first
@@ -1177,7 +1220,9 @@ its mobs looks for one.
 at a random point in the cycle. A mob without a free bed falls back to its idle spots.
 
 **MobPatrol** - with `roam: true` it visits the areas of its grid that have gone longest without a visit, and patrols
-share visit times. A `route` of tile offsets from the spawn point, which moves with its grid, or a module's patrol
+share visit times. With `wholeGrid` it picks among the rooms of its whole home grid (`MobRoomsSystem`), the least
+lately walked first less the walk there, skips rooms with bad air, and its leash stretches to the grid. A `route` of
+tile offsets from the spawn point, which moves with its grid, or a module's patrol
 points (`MobPatrolPointsEvent`, `MobPatrolPickedEvent`) take precedence. `mode` (Loop) is `Ordered` to stop at the
 end, `Loop` to wrap, `Random` to pick another stop or `PingPong` to reverse at each end. A stop has an `offset` and a
 `wait` in seconds. A failed move skips the stop after a short backoff, and an interrupted visit keeps its index.
@@ -1195,7 +1240,7 @@ Animals, undead and constructs keep a distance leash. To search where it lost a 
 
 ## Cvars and commands
 
-- `wg.npc.numob` (default true, server only) - read as each mob spawns. Off, a new mob is neither converted nor run
+- `wg.npc.numob` (default false, server only) - read as each mob spawns. Off, a new mob is neither converted nor run
   by numob and keeps its original root task, except in `always: true` families (crew, traders, cavern raiders). A mob
   keeps the state it spawned with through death, rising and faction changes.
 - `wg.npc.numob_difficulty` (default 1, server only) - the difficulty of mobs with no `MobDifficulty` on them, their
@@ -1219,12 +1264,18 @@ Animals, undead and constructs keep a distance leash. To search where it lost a 
     (`FaunaMaulCompound`, `ChimeraHostileCompound`, `PolarisHooliganCrabCompound`), attack through walls
     (`FaunaXrayHostileCompound`), kite with no gun (`FaunaKiteCompound`), the fugu, slimes, the Remade spitter,
     lurker and infector, the spider queen, the gingerbroodmother and rat servants.
-- `wg.npc.numob_low_power` (default true, server only) - on, a numob with no living player in its sleep range never
-  sleeps. It goes into low energy: it keeps its plan and its walk, and steps its plan and senses once per
-  `lowEnergyThink` (0.5 s, on `MobSenses`). Each step is given the time since the last, so waits and cooldowns keep
-  real time. A numob with a hostile, an alert, a fresh hit, broken morale or away from home runs at full rate while
-  that lasts, and a hit or an alert ends low energy at once. `wg.npc.numob_low_power_budget` (40) caps how many
-  low-energy thinks start in one tick, and the rest wait for a later tick. Off, a numob with no player near sleeps.
+- `wg.npc.numob_idle_mode` (default `lowpower`, server only) - `lowpower`: a numob with no living player in its sleep
+  range never sleeps. It goes into low energy: it keeps its plan and its walk, and steps its plan once per
+  `lowEnergyThink` (0.5 s, on `MobSenses`). Every other numob check on it, senses included, runs `lowEnergySlowdown`
+  (3) times less often. Each step is given the time since the last, so waits and cooldowns keep real time. A numob
+  with a hostile, an alert, a fresh hit, broken morale or away from home runs at full rate while that lasts, and a hit
+  or an alert ends low energy at once. Any harm, fire, a blast or a fall with no attacker included, keeps it out of
+  low energy for `harmAwake` (10 s, on `MobSenses`). A replan it is asked for comes once its next sense pass is in,
+  and a walk that has arrived ends at once (at most every 0.25 s), both leaving it in low energy.
+  `wg.npc.numob_low_power_budget` (40) caps how many low-energy thinks start in one tick, and the rest wait for a later
+  tick. `sleep`: a numob with no player near sleeps, except one in a fight, which stays awake until the fight is over.
+  `fullpower`: no numob sleeps or goes into low energy, so every numob runs at full rate with or without a player
+  near, which costs the most CPU. Other NPCs still sleep as usual. Any other value is read as `lowpower`.
   A ghost does not count as a player.
 - `wg.npc.numob_overlay` (default false, client only, needs the Debug admin flag) - on, every living `Numob` mob
   within 20 tiles gets a box above its head: its family, states (asleep, wary, morale with suppression, last stand,
@@ -1259,11 +1310,14 @@ the enum.
 The trace writes a server log line on the sawmill `numob.trace` each time a mob does something. Off, it costs
 nothing.
 
-`wg.npc.numob_trace` (default false, server only) turns it on for every mob with `Numob`. The line kinds:
+`wg.npc.numob_trace` (default false, server only) turns it on for every mob with `Numob`.
+`wg.npc.numob_decision_log` (default false, server only) keeps each mob's recent decisions and their counts for
+`numob <uid>` and the overlay. The line kinds:
 
 - `decision` - each decision as it is recorded, with its place and score.
 - `plan` - the plan's root branch in brackets (its number and first task), then `start`, `step` with every step
-  passed since the last line, `replaced` by another plan, `ended` or `stopped early`. Steps count from 1.
+  passed since the last line, `replaced` by another plan, `failed` (with `melee` and the NPC melee status when it
+  has one), `ended` or `stopped early`. Steps count from 1.
 - `senses` - the target, seen or hidden, and the alert kind, when either changes.
 - `hurt` - damage taken by type, then who dealt it, with `ally` when an ally dealt it.
 - `state` - which of asleep, dormant, tense and fleeing apply, when that changes.
@@ -1275,8 +1329,8 @@ A line holds the time in seconds, the mob's net entity id, its prototype, its fa
 812.9 4312 MobMercenary Mercenaries plan [46 MobFindRestock] stopped early at step 2/4 MoveTo
 ```
 
-A plan that stopped early failed a step or lost its place to nothing better. One that ended reached its last step,
-which may still have failed.
+A plan that failed had a step's operator fail. One that stopped early failed a step's check or lost its place to
+nothing better. One that ended reached its last step.
 
 `-` means none: no family, plan, target, alert or state. Turning the trace on writes each mob's current plan, senses
 and state once.
@@ -1292,6 +1346,10 @@ The arena is `/Maps/_WG/Numob/numob_arena.yml`, loaded with `loadmap` and `mapin
   Wizards, VoidShades, Squatters and the experimentation victims. Each has beds, seats, a fire, lockers and crates
   with guns, ammo and healing items, airlocks on their own power, and items on the floor.
 - The livestock, then the alien, construct and animal rooms.
+- Two rows north of the rest, one room for each family with no room above: prey and timid animals, other animals
+  and vermin, kiters, lurkers (mimics among real closets, crates and an airlock), Remade, wild xenonids, any
+  humanoid, ship crew (bar, kitchen, medbay, janitor's corner), cavern raiders, traders and civilians, the pattern
+  bosses and the rogue silicons. A family with few mobs elsewhere has more of them in its own room.
 
 ## The demo base
 
@@ -1572,7 +1630,8 @@ no case in `NPCUtilitySystem`. Examples: the crew's `WGTargetOnHomeGridCon` and 
 between them and no layer copied: `WGNumobOpeningCompound` (or `WGNumobWorkOpeningCompound`), survival, combat,
 `WGNumobDutyCompound` (a command's move or hold, a squad's rally, overwatch), the family's work,
 `WGNumobHolsterCompound`, `WGNumobJobCompound` and `WGNumobQuietCompound`. `WGNumobHolsterCompound` puts a drawn
-weapon back. It sits below anything that draws on purpose, so no work branch starts by holstering.
+weapon back once the mob has no hostile or threat and has lost or let go of none in the last 15 s. It sits below
+anything that draws on purpose, so no work branch starts by holstering.
 `WGNumobClosingCompound` runs ally aid, mercy and the last four for a root with no work of its own. A layer added to
 a shared compound reaches every root that lists it.
 

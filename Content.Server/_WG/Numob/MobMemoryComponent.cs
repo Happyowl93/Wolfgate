@@ -8,9 +8,9 @@ public sealed partial class MobMemoryComponent : Component
     [DataField]
     public TimeSpan WaryTime = TimeSpan.FromMinutes(5);
 
-    /// <summary>How long the group stays hunted after a hostile it fought got away.</summary>
+    /// <summary>How long after its last fight the group stays hunted, however often it loses a hostile since.</summary>
     [DataField]
-    public TimeSpan HuntedTime = TimeSpan.FromMinutes(10);
+    public TimeSpan HuntedTime = TimeSpan.FromMinutes(3);
 
     /// <summary>Scales the time to notice a hostile while the group is wary.</summary>
     [DataField]

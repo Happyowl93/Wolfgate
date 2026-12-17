@@ -1,6 +1,5 @@
 using Content.Server.NPC.HTN;
 using Content.Shared.Mobs.Components;
-using Content.Shared.NPC;
 using Content.Shared.Projectiles;
 using Prometheus;
 using Robust.Shared.Physics.Components;
@@ -93,28 +92,26 @@ public sealed partial class NumobSystem
         _statsSince = _timing.CurTime;
     }
 
-    /// <summary>Counts awake mobs and how each finished planning job ended, then sends the totals on.</summary>
-    private void UpdateStats(TimeSpan now)
+    /// <summary>Counts how an awake mob's finished planning job ended and whether a new one started.</summary>
+    private void TallyPlans(NumobComponent ai, HTNComponent htn)
     {
-        var awake = 0;
-        var query = EntityQueryEnumerator<ActiveNPCComponent, NumobComponent, HTNComponent>();
-        while (query.MoveNext(out _, out _, out var ai, out var htn))
-        {
-            awake++;
-            var job = htn.PlanningJob;
-            if (job == ai.SeenJob)
-                continue;
+        var job = htn.PlanningJob;
+        if (job == ai.SeenJob)
+            return;
 
-            // A finished job's plan either replaced the one that ran when it was asked for, or was thrown away.
-            if (ai.SeenJob != null)
-                Tally(htn.Plan != null && htn.Plan != ai.SeenPlan ? NumobStat.PlansKept : NumobStat.PlansDropped);
+        // A finished job's plan either replaced the one that ran when it was asked for, or was thrown away.
+        if (ai.SeenJob != null)
+            Tally(htn.Plan != null && htn.Plan != ai.SeenPlan ? NumobStat.PlansKept : NumobStat.PlansDropped);
 
-            ai.SeenJob = job;
-            ai.SeenPlan = htn.Plan;
-            if (job != null)
-                Tally(NumobStat.PlansRequested);
-        }
+        ai.SeenJob = job;
+        ai.SeenPlan = htn.Plan;
+        if (job != null)
+            Tally(NumobStat.PlansRequested);
+    }
 
+    /// <summary>Stores the awake count, then sends the totals on.</summary>
+    private void FlushStats(TimeSpan now, int awake)
+    {
         Awake = awake;
         if (now < _nextStatFlush)
             return;

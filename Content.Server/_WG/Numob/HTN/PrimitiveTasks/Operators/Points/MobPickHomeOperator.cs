@@ -23,12 +23,14 @@ public sealed partial class MobPickHomeOperator : MobPointOperator, INumobRequir
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
-        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (OffGrid)
         {
             var leash = EntManager.GetComponent<MobLeashComponent>(owner);
-            if (leash.HomeGrid is not { } homeGrid || EntManager.GetComponent<TransformComponent>(owner).GridUid == homeGrid)
+            // Over no tile of its own grid counts as off it: floating beside the hull.
+            if (leash.HomeGrid is not { } homeGrid
+                || EntManager.GetComponent<TransformComponent>(owner).GridUid == homeGrid && !Ai.IsAdrift(owner)
+                && !Ai.InVacuum(owner))
                 return (false, null);
         }
         else if (!Returning)

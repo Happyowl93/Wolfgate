@@ -49,7 +49,7 @@ public sealed partial class WGCrewSystem
         }
     }
 
-    /// <summary>Startles one crewman who never fights at the threat, so he runs from it and then cowers.</summary>
+    /// <summary>Startles one crewman who never fights at the threat, so it runs from it and then cowers.</summary>
     public void Panic(EntityUid uid, EntityUid threat)
     {
         if (uid == threat || TerminatingOrDeleted(threat) || HasComp<ActorComponent>(uid) || !_mobs.IsAlive(uid)

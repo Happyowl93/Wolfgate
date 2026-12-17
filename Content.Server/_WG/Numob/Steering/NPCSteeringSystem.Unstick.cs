@@ -167,7 +167,7 @@ public sealed partial class NPCSteeringSystem
 
     /// <summary>
     /// Whether a mob is still on its way to the tile it stepped aside to: until it reaches it, no new path is
-    /// asked for, as one from where he stands would run back into the body he stepped round.
+    /// asked for, as one from where it stands would run back into the body it stepped round.
     /// </summary>
     private bool IsMobSidestepping(EntityUid uid, NPCSteeringComponent steering)
     {

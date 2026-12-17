@@ -1,3 +1,4 @@
+using Content.Server._WG.Wolfmed.Life;
 using Content.Server.Atmos.Rotting;
 using Content.Server.Medical.Components;
 using Content.Shared._WG.Wolfmed.Consciousness;
@@ -13,6 +14,8 @@ using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Systems;
 using Content.Shared.Traits.Assorted;
 using Content.Shared.Whitelist;
+using Content.Shared._Onyx.Medical.Tourniquet;
+using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 
@@ -22,6 +25,7 @@ namespace Content.Server._WG.Numob;
 public sealed partial class MobAidSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private WolfmedRevivalSystem _revival = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private ItemToggleSystem _toggle = default!;
     [Dependency] private MobCommsSystem _comms = default!;
@@ -37,12 +41,18 @@ public sealed partial class MobAidSystem : EntitySystem
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedContainerSystem _container = default!;
+    [Dependency] private MobErrandSystem _errands = default!;
+    [Dependency] private MobEvaGearSystem _gear = default!;
+    [Dependency] private MobHazardSystem _hazard = default!;
+    [Dependency] private WolfmedLifeSystem _life = default!;
 
     private const int SeenLimit = 16;
     private const int ClaimLimit = 64;
     private const int SeenGapChecks = 3;
 
     private readonly EntityWhitelist _healing = new() { Components = new[] { "Healing" } };
+    private readonly EntityWhitelist _bleedStop = new() { Components = new[] { "Healing", "Tourniquet" } };
     private readonly EntityWhitelist _defib = new() { Components = new[] { "Defibrillator" } };
     private readonly EntityWhitelist _hypo = new() { Components = new[] { "Hypospray" } };
     private readonly Dictionary<EntityUid, (EntityUid Helper, TimeSpan Until)> _claims = new();
@@ -54,6 +64,9 @@ public sealed partial class MobAidSystem : EntitySystem
 
     /// <summary>Allies already called for, or found past help, and until when no one calls for them.</summary>
     private readonly Dictionary<EntityUid, TimeSpan> _noCall = new();
+
+    /// <summary>The last mob whose walk to each ally failed, and when.</summary>
+    private readonly Dictionary<EntityUid, (EntityUid Mob, TimeSpan At)> _missed = new();
     private readonly HashSet<Entity<MobStateComponent>> _found = new();
     private readonly HashSet<Entity<MobStateComponent>> _fallen = new();
     private readonly List<EntityUid> _died = new();
@@ -72,6 +85,7 @@ public sealed partial class MobAidSystem : EntitySystem
         _noCall.Clear();
         _medicAsked.Clear();
         _died.Clear();
+        _missed.Clear();
     }
 
     private void OnMobStateChanged(Entity<MobAidComponent> ent, ref MobStateChangedEvent args)
@@ -105,6 +119,10 @@ public sealed partial class MobAidSystem : EntitySystem
         if (!TryComp<MobAidComponent>(uid, out var comp))
             return false;
 
+        // A helper choking in bad air helps nobody: its own suit or escape comes first.
+        if (HasComp<MobEvaGearComponent>(uid) && _hazard.InHazard(uid) && !_gear.IsSealed(uid))
+            return false;
+
         var now = _timing.CurTime;
         if (now < comp.NextCheck)
             return comp.Patient != null;
@@ -114,7 +132,7 @@ public sealed partial class MobAidSystem : EntitySystem
             && _claims.TryGetValue(patient, out var claim)
             && claim.Helper == uid
             && TryComp<MobStateComponent>(patient, out var state)
-            && NeedsAid((patient, state), comp, out _)
+            && NeedsAid((patient, state), comp, out _, uid)
             // A foe is only treated while the mob stays calm.
             && (_faction.IsEntityFriendly(uid, patient) || _mercy.IsPatient(uid, patient)))
         {
@@ -150,24 +168,19 @@ public sealed partial class MobAidSystem : EntitySystem
 
         var best = float.MaxValue;
         _found.Clear();
-        _lookup.GetEntitiesInRange(own, comp.Range, _found);
+        var centre = _ai.SearchCircle(uid, comp.Range, out var radius, out var ship);
+        _lookup.GetEntitiesInRange(centre, radius, _found);
         // The ally the mob is already helping stays its ally on a trip out of range to fetch an item.
         if (kept is { } helped && TryComp<MobStateComponent>(helped, out var keptState))
             _found.Add((helped, keptState));
 
         // So does an ally another mob called it to.
-        _expired.Clear();
         foreach (var (called, until) in comp.Called)
         {
             if (now >= until || !TryComp<MobStateComponent>(called, out var calledState))
-                _expired.Add(called);
+                comp.Called.Remove(called);
             else
                 _found.Add((called, calledState));
-        }
-
-        foreach (var called in _expired)
-        {
-            comp.Called.Remove(called);
         }
 
         EntityUid? unhelped = null;
@@ -175,17 +188,27 @@ public sealed partial class MobAidSystem : EntitySystem
 
         foreach (var other in _found)
         {
-            if (other.Owner == uid || !NeedsAid(other, comp, out var dead))
+            if (other.Owner == uid
+                || other.Owner != kept && ship != null && Transform(other).GridUid != ship
+                || !NeedsAid(other, comp, out var dead, uid))
                 continue;
 
             // A merciful mob treats a downed foe too, once every ally is seen to.
             var ally = HasComp<NumobComponent>(other) && _faction.IsEntityFriendly(uid, other.Owner);
             if (!ally && (bestAlly || !_mercy.IsPatient(uid, other))
                 || comp.GaveUp.TryGetValue(other, out var until) && now < until
-                || _claims.TryGetValue(other, out var claim)
-                    && claim.Helper != uid
-                    && now < claim.Until
-                    && _mobState.IsAlive(claim.Helper))
+                || TreatedByOther(uid, other)
+                // One a medic is treating, or that is carried or shut in a pod, is no walk for anyone else.
+                || _errands.Claimant(other, MobClaimPurpose.Treatment) is { } medic && medic != uid
+                // So is one a mate is moving to a bed or off dangerous ground.
+                || _errands.Claimant(other, MobClaimPurpose.Transport) is { } mover && mover != uid
+                // So is one every mob is leaving, as nobody found a way to it.
+                || _errands.Rejected(uid, other)
+                || _container.IsEntityInContainer(other))
+                continue;
+
+            // An ally lying where the mob itself would be hurt, or under fire, is moved first, not treated there.
+            if (_hazard.IsHazard(uid, Transform(other).Coordinates))
                 continue;
 
             if (!comp.Medic)
@@ -258,6 +281,15 @@ public sealed partial class MobAidSystem : EntitySystem
         return true;
     }
 
+    /// <summary>Whether another living mob has the ally reserved to treat it now.</summary>
+    public bool TreatedByOther(EntityUid mob, EntityUid ally)
+    {
+        return _claims.TryGetValue(ally, out var claim)
+            && claim.Helper != mob
+            && _timing.CurTime < claim.Until
+            && _mobState.IsAlive(claim.Helper);
+    }
+
     /// <summary>Whether the mob has an item to throw to a hurt ally it can't safely walk to. Rate limited.</summary>
     public bool CanThrowAid(EntityUid uid)
     {
@@ -307,10 +339,7 @@ public sealed partial class MobAidSystem : EntitySystem
                 || !TryComp<MobItemUseComponent>(other, out var theirs)
                 || !_faction.IsEntityFriendly(uid, other.Owner)
                 || _ai.Hurt(other) < comp.ThrowHurt
-                || _claims.TryGetValue(other, out var claim)
-                    && claim.Helper != uid
-                    && now < claim.Until
-                    && _mobState.IsAlive(claim.Helper))
+                || TreatedByOther(uid, other))
                 continue;
 
             var position = _transform.GetMapCoordinates(other);
@@ -356,51 +385,52 @@ public sealed partial class MobAidSystem : EntitySystem
     }
 
     /// <summary>
-    /// Drops what has run out: allies the mob gave up on, first sights and, past a limit, reservations.
+    /// Drops what has run out: allies the mob gave up on, and past a limit, first sights, misses and reservations.
     /// </summary>
     private void Prune(MobAidComponent comp, TimeSpan now)
     {
         if (comp.Seen.Count > SeenLimit)
             comp.Seen.Clear();
+        if (comp.Misses.Count > SeenLimit)
+            comp.Misses.Clear();
 
-        _expired.Clear();
         foreach (var (ally, until) in comp.GaveUp)
         {
             if (now >= until)
-                _expired.Add(ally);
-        }
-
-        foreach (var ally in _expired)
-        {
-            comp.GaveUp.Remove(ally);
+                comp.GaveUp.Remove(ally);
         }
 
         if (_claims.Count <= ClaimLimit)
             return;
 
-        _expired.Clear();
         foreach (var (ally, claim) in _claims)
         {
             if (now >= claim.Until)
-                _expired.Add(ally);
-        }
-
-        foreach (var ally in _expired)
-        {
-            _claims.Remove(ally);
+                _claims.Remove(ally);
         }
     }
 
-    /// <summary>Whether the ally is down or dead, and if dead whether it can still be brought back.</summary>
-    private bool NeedsAid(Entity<MobStateComponent> ent, MobAidComponent comp, out bool dead)
+    /// <summary>
+    /// Whether the ally is down or dead, and if dead whether it can still be brought back. With a
+    /// <paramref name="helper"/>, also an ally of the helper's on its feet that can't help itself: hurt past
+    /// <see cref="MobAidComponent.ConsciousHurt"/>, with its own treatment failing (<see cref="MobItemUseSystem.SelfCareFailing"/>).
+    /// </summary>
+    private bool NeedsAid(Entity<MobStateComponent> ent, MobAidComponent comp, out bool dead, EntityUid? helper = null)
     {
         dead = ent.Comp.CurrentState == MobState.Dead;
         if (dead)
             return comp.Revive && !HasComp<UnrevivableComponent>(ent) && !_rotting.IsRotten(ent);
 
-        return ent.Comp.CurrentState == MobState.Critical
+        if (ent.Comp.CurrentState == MobState.Critical
             || TryComp<WolfmedConsciousnessComponent>(ent, out var consciousness)
-                && consciousness.State != WolfmedConsciousness.Up;
+            && consciousness.State != WolfmedConsciousness.Up)
+            return true;
+
+        return helper is { } by
+            && ent.Comp.CurrentState == MobState.Alive
+            && _items.SelfCareFailing(ent)
+            && _ai.Hurt(ent) >= comp.ConsciousHurt
+            && _faction.IsEntityFriendly(by, ent.Owner);
     }
 
     private bool Seen(MobSensesComponent senses, MapCoordinates position)
@@ -415,11 +445,13 @@ public sealed partial class MobAidSystem : EntitySystem
     }
 
     /// <summary>
-    /// Whether the body's damage is under its death threshold by the margin, so a defibrillator works.
+    /// Whether the body's damage is under its death threshold by the margin and Wolfmed has no reason the shock
+    /// won't hold (no blood, no heart), so a defibrillator works.
     /// </summary>
     private bool CanShock(EntityUid patient, float margin)
     {
-        return TryComp<DamageableComponent>(patient, out var damageable)
+        return (!_revival.OwnsRevival(patient) || _revival.GetRefusal(patient) == null)
+            && TryComp<DamageableComponent>(patient, out var damageable)
             && _threshold.TryGetThresholdForState(patient, MobState.Dead, out var threshold)
             && _threshold.CheckVitalDamage(patient, damageable) < threshold.Value - margin;
     }
@@ -489,24 +521,26 @@ public sealed partial class MobAidSystem : EntitySystem
     }
 
     /// <summary>
-    /// The defibrillator for a dead ally whose damage allows it, else a healing item that treats the ally. A dead
-    /// ally is only healed when a defibrillator is there for afterwards. Items are fetched only out of a fight.
+    /// The defibrillator for a dead ally or one in cardiac arrest whose damage allows it, else a healing item that
+    /// treats the ally. A dead ally is only healed when a defibrillator is there for afterwards. Items are fetched
+    /// only out of a fight.
     /// </summary>
     private bool TryPickItem(Entity<MobItemUseComponent> ent, EntityUid patient, bool dead, MobAidComponent comp,
         bool calm, out EntityUid item, out bool hopeless)
     {
         item = default;
         hopeless = false;
-        if (dead)
+        // A heart in arrest is shocked as a dead one is; without a defibrillator its other wounds are still treated.
+        if (dead || _life.InArrest(patient))
         {
-            if (!_items.TryFindItem(ent, _defib, calm, out var defib)
-                && !(calm && !WaitsForMedic(ent, patient, comp) && TryFetch(ent, comp, true, out defib)))
-                return false;
-
-            if (IsFar(ent, defib) && WaitsForMedic(ent, patient, comp))
-                return false;
-
-            if (CanShock(patient, comp.ReviveMargin))
+            var found = _items.TryFindItem(ent, _defib, calm, out var defib)
+                || calm && !WaitsForMedic(ent, patient, comp) && TryFetch(ent, comp, true, patient, out defib);
+            if (!found || IsFar(ent, defib) && WaitsForMedic(ent, patient, comp))
+            {
+                if (dead)
+                    return false;
+            }
+            else if (CanShock(patient, comp.ReviveMargin))
             {
                 item = defib;
                 return true;
@@ -518,13 +552,13 @@ public sealed partial class MobAidSystem : EntitySystem
         // A bleeding ally first gets what stops the bleeding, when the mob has it at hand.
         if (!dead
             && _items.IsBleeding(patient)
-            && _items.TryFindItem(ent, new MobItemQuery(_healing, sources, Patient: patient, BleedOnly: true), out item,
+            && _items.TryFindItem(ent, new MobItemQuery(_bleedStop, sources, Patient: patient, BleedOnly: true), out item,
                 false)
             && !IsFar(ent, item))
             return true;
 
         if (!_items.TryFindItem(ent, new MobItemQuery(_healing, sources, Patient: patient), out item, false)
-            && !(calm && !WaitsForMedic(ent, patient, comp) && TryFetch(ent, comp, false, out item)))
+            && !(calm && !WaitsForMedic(ent, patient, comp) && TryFetch(ent, comp, false, patient, out item)))
             return false;
 
         if (IsFar(ent, item) && WaitsForMedic(ent, patient, comp))
@@ -540,7 +574,8 @@ public sealed partial class MobAidSystem : EntitySystem
     /// <see cref="MobAidComponent.FetchRange"/>, then in a fallen ally's kit. Between two looks the last find is kept
     /// while it can still be taken.
     /// </summary>
-    private bool TryFetch(Entity<MobItemUseComponent> ent, MobAidComponent comp, bool defib, out EntityUid item)
+    private bool TryFetch(Entity<MobItemUseComponent> ent, MobAidComponent comp, bool defib, EntityUid patient,
+        out EntityUid item)
     {
         item = default;
         if (!comp.Fetches)
@@ -558,7 +593,9 @@ public sealed partial class MobAidSystem : EntitySystem
         }
 
         comp.NextFetch = now + comp.FetchInterval;
-        var found = _items.TryFindLoose(ent, new MobItemQuery(whitelist, Range: comp.FetchRange), out item);
+        // Judged against the ally it is for: the helper itself may need nothing it treats.
+        var found = _items.TryFindLoose(ent, new MobItemQuery(whitelist, Range: comp.FetchRange, Patient: patient),
+            out item);
         if (!found && comp.TakesFromFallen)
         {
             _fallen.Clear();
@@ -582,7 +619,7 @@ public sealed partial class MobAidSystem : EntitySystem
                     || _senses.IsFighting(other, false)
                     || !HasComp<NumobComponent>(other)
                     || !_faction.IsEntityFriendly(ent.Owner, other.Owner)
-                    || !_items.TryFindOn(ent, whitelist, other, out item))
+                    || !_items.TryFindOn(ent, whitelist, other, out item, patient))
                     continue;
 
                 found = true;
@@ -604,13 +641,16 @@ public sealed partial class MobAidSystem : EntitySystem
         if (!Exists(item)
             || !TryComp<MobAidComponent>(uid, out var comp)
             || !TryComp<MobStateComponent>(patient, out var state)
-            || !NeedsAid((patient, state), comp, out var dead)
+            || !NeedsAid((patient, state), comp, out var dead, uid)
             // A foe is treated only while the mob stays calm, so a fight that starts ends the treatment.
             || !_faction.IsEntityFriendly(uid, patient) && !_mercy.IsPatient(uid, patient))
             return false;
 
         if (HasComp<DefibrillatorComponent>(item))
-            return dead && CanShock(patient, comp.ReviveMargin);
+            return (dead || _life.InArrest(patient)) && CanShock(patient, comp.ReviveMargin);
+
+        if (HasComp<TourniquetComponent>(item))
+            return !dead && _items.NeedsTourniquet(patient);
 
         return TryComp<HealingComponent>(item, out var healing)
             && _items.Treats(healing, patient)
@@ -621,8 +661,9 @@ public sealed partial class MobAidSystem : EntitySystem
     /// Uses the held item on the ally the way a player does: a defibrillator is switched on in the hand first, then
     /// the item is clicked on the ally. False once the mob has tried too often.
     /// </summary>
-    public bool Treat(EntityUid uid, EntityUid patient, EntityUid item)
+    public bool Treat(EntityUid uid, EntityUid patient, EntityUid item, out bool tried)
     {
+        tried = false;
         if (!TryComp<MobAidComponent>(uid, out var comp))
             return false;
 
@@ -635,21 +676,119 @@ public sealed partial class MobAidSystem : EntitySystem
             return false;
 
         _hands.TrySetActiveHand(uid, hand.Name);
+        tried = true;
         if (HasComp<DefibrillatorComponent>(item) && !_toggle.IsActivated(item))
         {
             _interaction.UseInHandInteraction(uid, item, checkUseDelay: false);
             return true;
         }
 
+        if (_ai.Tracing)
+        {
+            var damage = CompOrNull<DamageableComponent>(patient)?.TotalDamage.Float() ?? 0f;
+            _ai.TraceNote(uid, "aid", $"treats {GetNetEntity(patient).Id} with {MetaData(item).EntityPrototype?.ID ?? "?"} "
+                + $"{GetNetEntity(item).Id}, damage {damage:0}, state {CompOrNull<MobStateComponent>(patient)?.CurrentState}");
+        }
+
         _interaction.InteractUsing(uid, item, patient, Transform(patient).Coordinates);
         return true;
     }
 
-    /// <summary>Counts a visit that found the ally out of reach, so the mob gives up on one it can't get to.</summary>
-    public void Miss(EntityUid uid, EntityUid patient)
+    /// <summary>A use of the item that started its treatment: the count of uses that started nothing starts again.</summary>
+    public void TreatStarted(EntityUid uid)
     {
         if (TryComp<MobAidComponent>(uid, out var comp))
-            CountTry(comp, patient, _timing.CurTime);
+            comp.NoEffectCount = 0;
+    }
+
+    /// <summary>
+    /// Counts a use of the item that started nothing. True once <see cref="MobAidComponent.NoEffectTries"/> in a row
+    /// did, and the mob then sets the item aside for a while.
+    /// </summary>
+    public bool NoEffect(EntityUid uid, EntityUid item)
+    {
+        if (!TryComp<MobAidComponent>(uid, out var comp))
+            return false;
+
+        if (comp.NoEffectItem != item)
+        {
+            comp.NoEffectItem = item;
+            comp.NoEffectCount = 0;
+        }
+
+        if (++comp.NoEffectCount < comp.NoEffectTries)
+            return false;
+
+        comp.NoEffectCount = 0;
+        _items.Reject(uid, item);
+        if (_ai.Tracing)
+            _ai.TraceNote(uid, "aid", $"sets {GetNetEntity(item).Id} aside, {comp.NoEffectTries} uses started nothing");
+        return true;
+    }
+
+    /// <summary>
+    /// Whether a healing item has been used on the ally for <see cref="MobAidComponent.FutileTime"/> since the ally
+    /// last got better. The mob then sets the item aside for a while.
+    /// </summary>
+    public bool Futile(EntityUid uid, EntityUid item, MobTreatProgress since)
+    {
+        if (!TryComp<MobAidComponent>(uid, out var comp)
+            || !HasComp<HealingComponent>(item)
+            || _timing.CurTime - since.Since < comp.FutileTime)
+            return false;
+
+        _items.Reject(uid, item);
+        if (_ai.Tracing)
+            _ai.TraceNote(uid, "aid", $"sets {GetNetEntity(item).Id} aside, no better in {comp.FutileTime.TotalSeconds:0} s");
+        return true;
+    }
+
+    /// <summary>
+    /// Counts a failed walk or a visit that found the ally out of reach, and gives up on the ally past
+    /// <see cref="MobAidComponent.SeekTries"/> of them.
+    /// </summary>
+    public void Miss(EntityUid uid, EntityUid patient)
+    {
+        if (!TryComp<MobAidComponent>(uid, out var comp))
+            return;
+
+        // A second mob that can't reach the ally either means nobody can: every mob leaves it a while.
+        var now = _timing.CurTime;
+        if (_missed.TryGetValue(patient, out var last) && last.Mob != uid && now - last.At < comp.GiveUpTime)
+        {
+            _errands.Reject(patient, comp.GiveUpTime);
+            _missed.Remove(patient);
+            _ai.TraceNote(uid, "aid", $"walk to {GetNetEntity(patient).Id} failed for two mobs, left by all");
+        }
+        else
+        {
+            if (_missed.Count > 256)
+                _missed.Clear();
+            _missed[patient] = (uid, now);
+        }
+
+        // A walk that fails at once, as into vacuum, would be planned again every tick: a few and the ally is left.
+        var misses = comp.Misses.GetValueOrDefault(patient) + 1;
+        _ai.TraceNote(uid, "aid", $"walk to {GetNetEntity(patient).Id} failed, miss {misses} of {comp.SeekTries + 1}");
+        if (misses <= comp.SeekTries)
+        {
+            comp.Misses[patient] = misses;
+            return;
+        }
+
+        comp.Misses.Remove(patient);
+        if (comp.Patient == patient)
+            comp.Patient = null;
+        if (comp.Seeking == patient)
+            comp.Seeking = null;
+        // Given up on again with no treatment between: still out of reach, so left longer each time.
+        if (comp.GiveUps.Count > SeenLimit)
+            comp.GiveUps.Clear();
+        var giveUps = comp.GiveUps.GetValueOrDefault(patient);
+        comp.GiveUps[patient] = giveUps + 1;
+        var wait = comp.GiveUpTime * Math.Pow(2, Math.Min(giveUps, 4));
+        comp.GaveUp[patient] = now + wait;
+        _ai.TraceNote(uid, "aid", $"gives up on {GetNetEntity(patient).Id} for {wait.TotalSeconds:0} s");
     }
 
     /// <summary>
@@ -718,14 +857,33 @@ public sealed partial class MobAidSystem : EntitySystem
         return true;
     }
 
+    /// <summary>How long a patient holds still after each moment of an ally's treatment.</summary>
+    private static readonly TimeSpan PatientHold = TimeSpan.FromSeconds(4);
+
+    /// <summary>Keeps the patient still a while: an ally is treating it.</summary>
+    public void HoldPatient(EntityUid patient)
+    {
+        if (TryComp<NumobComponent>(patient, out var numob))
+            numob.TreatedUntil = _timing.CurTime + PatientHold;
+    }
+
+    /// <summary>Whether an ally is treating the mob, so it waits for the treatment.</summary>
+    public bool BeingTreated(EntityUid uid)
+    {
+        return TryComp<NumobComponent>(uid, out var numob) && _timing.CurTime < numob.TreatedUntil;
+    }
+
     /// <summary>Starts treating an ally in reach and reserves it for the mob.</summary>
     public void Begin(EntityUid uid, EntityUid patient)
     {
+        HoldPatient(patient);
         if (!TryComp<MobAidComponent>(uid, out var comp))
             return;
 
         comp.Seeking = null;
         comp.NextTry = TimeSpan.Zero;
+        comp.Misses.Remove(patient);
+        comp.GiveUps.Remove(patient);
         _claims[patient] = (uid, _timing.CurTime + comp.ClaimTime);
         _mercy.Give(uid, patient);
     }

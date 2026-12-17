@@ -1,5 +1,6 @@
 using System.Numerics;
 using Robust.Shared.Map;
+using Robust.Shared.Physics.Components;
 
 namespace Content.Server._WG.Numob;
 
@@ -70,7 +71,7 @@ public sealed partial class MobSensesSystem
             senses.ThreatUntil = TimeSpan.Zero;
 
         if (senses.Hostile == target)
-            ClearHostile(uid, senses, Vision(uid));
+            ClearHostile(uid, senses, Vision(uid), "forgot");
     }
 
     /// <summary>
@@ -130,6 +131,40 @@ public sealed partial class MobSensesSystem
 
         centre /= count;
         cohesion = herd.Cohesion;
+        return true;
+    }
+
+    /// <summary>Gets the average heading of friendly moving mobs in herd range, and the share of them that move.</summary>
+    public bool TryGetHerdHeading(EntityUid uid, out Vector2 heading, out float movingShare)
+    {
+        heading = default;
+        movingShare = 0f;
+        if (!TryComp<MobHerdComponent>(uid, out var herd))
+            return false;
+
+        var count = 0;
+        var moving = 0;
+        _herd.Clear();
+        _lookup.GetEntitiesInRange(_transform.GetMapCoordinates(uid), herd.Range, _herd);
+        foreach (var other in _herd)
+        {
+            if (other.Owner == uid || !_mobState.IsAlive(other) || !_faction.IsEntityFriendly(uid, other.Owner))
+                continue;
+
+            count++;
+            if (!TryComp<PhysicsComponent>(other, out var body)
+                || body.LinearVelocity.LengthSquared() < MovingSpeed * MovingSpeed)
+                continue;
+
+            moving++;
+            heading += Vector2.Normalize(body.LinearVelocity);
+        }
+
+        if (moving == 0)
+            return false;
+
+        movingShare = (float) moving / count;
+        heading = heading.LengthSquared() > 0.01f ? Vector2.Normalize(heading) : Vector2.Zero;
         return true;
     }
 
@@ -198,7 +233,8 @@ public sealed partial class MobSensesSystem
         senses.GlanceAt = now;
         senses.GlancePosition = _ai.Anchor(point);
         _listeners.Clear();
-        _lookup.GetEntitiesInRange(_transform.GetMapCoordinates(uid), senses.AllyRange, _listeners);
+        _lookup.GetEntitiesInRange(_transform.GetMapCoordinates(uid), senses.AllyRange, _listeners,
+            LookupFlags.Uncontained);
         foreach (var ally in _listeners)
         {
             if (ally.Owner == uid || ally.Comp.GlanceMax <= 0f || !_ai.IsAlly(uid, ally.Owner))
