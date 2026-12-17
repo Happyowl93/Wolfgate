@@ -189,3 +189,80 @@ server process and outbound bytes combine all traffic for both clients, includin
 grid creation and transfer. Only the snapshot count is specific to liquid replication.
 It counts each recipient, including updates that clear a chunk. This single local run
 does not establish a production player limit.
+
+## Regression probes after the pump review
+
+The same local DebugOpt probe ran before and after the fixes. Each split moved
+a square of half-filled recessed floor into a second grid and left one bed
+behind. Timing and allocation cover the synchronous split event on the server
+thread, excluding tile placement and the next simulation update.
+
+| Detached area | Before ms | After ms | Before bytes | After bytes |
+|---|---:|---:|---:|---:|
+| 4 by 4 | 3.77 | 0.26 | 55,576 | 15,680 |
+| 8 by 8 | 3.12 | 0.46 | 201,112 | 38,432 |
+| 16 by 16 | 42.95 | 1.41 | 805,696 | 146,280 |
+| 32 by 32 | 635.05 | 14.84 | 3,243,280 | 599,680 |
+
+These are single observations. The committed mixed-liquid split test also checks
+that fractional shares and the original reagent totals survive a split. Its
+final standard build run took 10.05 ms. The two-hull test with 120 steps and 60 draws
+took 14.08 ms and allocated 804,384 bytes, compared with 14.81 ms and 774,864 bytes
+in the earlier run. The new implementation tracks paths from individual breaches.
+
+- With one interior seal cycling every four steps on an open 32 by 32 deck,
+  1,024 tiles became wet in 160 steps, up from 256.
+- With reflooding paused and 33 high-capacity drain origins in one corner, the first
+  round cleared the deck. Previously 749 cells were still wet after 12 rounds.
+  The first round allocated 201,552 bytes, down from 571,624. These checks use
+  artificial throughput to test reachability.
+- Eight adjacent 25-unit spills each moved one tile, leaving 15 units per tile
+  after dilution. Previously 120 units piled up at the last tile. Replacing the
+  last spill with a 400-unit pool allowed the entire 400 units to be drawn.
+
+## Four-client flood test
+
+Local DebugOpt server, 30 Hz, radius 256 Neris, four muted clients together
+on the seabed at the harbour. The first client used the build before the planet
+viewport correction. The other three used the corrected client. This measures
+server behaviour only. Each window covers 300 wall-clock tick intervals.
+
+A temporary server command created four open 16 by 16 grids with lower-left
+corners at offsets of -19 or +3 on each axis from the harbour. Each contained a
+half-full 8 by 8 pool and two anchored bilge pumps at (1, 1) and (14, 14).
+The fixture bypassed the power requirement to avoid adding a power network.
+All eight pumps reported active during flooding. In each filling window, nine
+times about one second apart, each pool received eight 50-unit pours together.
+
+| Window | p95 ms | p99 ms | Server bytes sent | Managed bytes allocated | Liquid snapshots sent |
+|---|---:|---:|---:|---:|---:|
+| Before loading | 33.93 | 34.29 | 275,650 | 27,413,416 | 0 |
+| Load, flood and fill | 33.91 | 34.32 | 3,922,286 | 45,617,664 | 432 |
+| Continue flooding and filling | 33.73 | 33.97 | 5,415,395 | 41,340,120 | 416 |
+| Flooding with no new pours | 33.85 | 34.04 | 4,833,575 | 36,189,840 | 368 |
+
+The first load includes grid creation. All windows include unrelated server activity
+and the tick interval includes waiting. All clients shared the same host and received
+nearby updates. The byte counts combine all network messages. Each liquid snapshot
+replaces a whole changed chunk for one recipient. This stresses simultaneous updates
+to dense chunks and does not establish a player limit.
+
+### Repeat with compact liquid snapshots
+
+The same four-client fixture used a table of distinct columns per snapshot. All
+four clients used the corrected planet viewport. Each wet cell takes two bytes
+plus its share of the column table and message overhead.
+
+| Window | p95 ms | p99 ms | Server bytes sent | Managed bytes allocated | Liquid snapshots sent |
+|---|---:|---:|---:|---:|---:|
+| Before loading | 33.86 | 34.07 | 304,666 | 23,495,200 | 0 |
+| Load, flood and fill | 33.91 | 34.33 | 713,683 | 31,242,472 | 368 |
+| Continue flooding and filling | 33.84 | 34.10 | 659,581 | 21,512,224 | 448 |
+| Flooding with no new pours | 33.78 | 34.02 | 576,201 | 21,250,744 | 352 |
+
+Across the three active windows, aggregate outbound traffic fell from 14,171,256 to
+1,949,465 bytes (86.2% lower). This comparison includes all traffic. The runs
+differ in background activity, timing of pours and the number of messages sent.
+The greatest savings come from many cells sharing one colour and depth. Distinct
+columns are preserved at full precision. A separate replication test checked all
+256 palette indices, repeated entries and removal of cells.

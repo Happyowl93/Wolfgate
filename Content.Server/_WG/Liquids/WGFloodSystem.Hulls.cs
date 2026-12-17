@@ -103,6 +103,32 @@ public sealed partial class WGFloodSystem
         return _map.WorldToTile(layer, layer.Comp, Vector2.Transform(centre, matrix));
     }
 
+    /// <summary>Sample the first breach once per fill, even for a base beneath a streamed-out surface.</summary>
+    private void SampleSource(Entity<MapGridComponent> hull, WGFloodComponent state, Vector2i cell)
+    {
+        state.Reagent = "Water";
+        state.Tint = FloodTint;
+        if (Transform(hull).MapUid is not { } map || !TryComp<WGOceanLayerComponent>(map, out var sea))
+            return;
+        var source = sea.Submerged ? sea.Other : map;
+        if (!TryComp<MapGridComponent>(source, out var grid))
+            return;
+        var at = TileBelow((source, grid), _transform.GetWorldMatrix(hull), hull.Comp.TileSize, cell);
+        if (!_map.TryGetTile(grid, at, out var tile) || tile.IsEmpty)
+        {
+            if (!TryComp<BiomeComponent>(source, out var biome) ||
+                !_biome.TryGetBiomeTile(at, biome.Layers, biome.Seed, (Entity<MapGridComponent>?) null, out var natural))
+                return;
+            tile = natural.Value;
+        }
+
+        var def = _turf.GetContentTileDefinition(tile);
+        if (def.WGLiquidDepth <= 0 || def.Reagent is not { } reagent || reagent.Id == "Water")
+            return;
+        state.Reagent = reagent.Id;
+        state.Tint = def.WGWaterColor;
+    }
+
     /// <summary>Probe at most eight rows and columns per move. A grounded quarter of the deck supports the ship.</summary>
     private bool OverWater(Entity<MapGridComponent> hull)
     {

@@ -76,7 +76,7 @@ public sealed partial class WGOceanSystem
     {
         if (args.User != ent.Owner || !args.CanInteract || !args.CanAccess ||
             !TryComp<WGOceanLayerComponent>(Transform(ent).GridUid, out var layer) ||
-            !layer.Submerged && _water.Contact(ent).Depth < WGSwimming.MinimumDepth)
+            !layer.Submerged && !CanDive(ent.Owner))
             return;
 
         var uid = ent.Owner;

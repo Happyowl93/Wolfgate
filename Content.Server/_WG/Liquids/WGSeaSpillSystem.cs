@@ -4,6 +4,7 @@ using Content.Shared._WG.Liquids;
 using Content.Shared.Chemistry;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.FixedPoint;
+using Content.Shared.Damage.Components;
 using Content.Shared.Maps;
 using Content.Shared.Movement.Components;
 using Robust.Shared.Map;
@@ -32,7 +33,8 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
 
     private readonly record struct Cell(EntityUid Grid, Vector2i At);
     private readonly Dictionary<Cell, Solution> _patches = new();
-    private readonly Queue<Cell> _pending = new();
+    private readonly Queue<(Cell Key, Solution Patch)> _pending = new();
+    private readonly List<(Cell Key, Solution Patch)> _moving = new(64);
     private readonly HashSet<EntityUid> _swimmers = new();
     private readonly List<EntityUid> _left = new();
     private TimeSpan _next;
@@ -47,6 +49,9 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
     {
         base.Initialize();
         SubscribeLocalEvent<InputMoverComponent, WGLiquidContactEvent>(OnWet);
+        SubscribeLocalEvent<StaminaComponent, MoveEvent>(OnLayerChange);
+        SubscribeLocalEvent<StaminaComponent, MapInitEvent>(OnSwimmerInit);
+        SubscribeLocalEvent<WGLiquidSurfaceComponent, TileChangedEvent>(OnTerrainChanged);
         SubscribeLocalEvent<WGLiquidSurfaceComponent, EntityTerminatingEvent>(OnShutdown);
     }
 
@@ -56,6 +61,22 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         if (depth < 1f)
             return Vector2i.Zero;
         return ((at.Y >> 5) & 1) == 0 ? Vector2i.Right : Vector2i.Left;
+    }
+
+    /// <summary>Retire contamination before a new floor can reuse its column.</summary>
+    private void OnTerrainChanged(Entity<WGLiquidSurfaceComponent> ent, ref TileChangedEvent ev)
+    {
+        if (_patches.Count == 0)
+            return;
+        foreach (var change in ev.Changes)
+        {
+            var key = new Cell(ent.Owner, change.GridIndices);
+            if (change.OldTile.TypeId == change.NewTile.TypeId || !_patches.Remove(key, out var patch))
+                continue;
+            Diluted += patch.Volume.Float();
+            if (ent.Comp.Columns.TryGetValue(key.At, out var column) && column.Infinite)
+                _water.SetColumn(ev.Entity, key.At, default);
+        }
     }
 
     private void OnShutdown(Entity<WGLiquidSurfaceComponent> ent, ref EntityTerminatingEvent args)
@@ -98,7 +119,7 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
                 return;
             }
             _patches[key] = patch = new Solution();
-            _pending.Enqueue(key);
+            _pending.Enqueue((key, patch));
         }
 
         patch.AddSolution(input, _proto);
@@ -111,9 +132,38 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         _water.SetColumn((key.Grid, grid), key.At, new WGLiquidColumn(def.WGLiquidDepth, 0, tint, true));
     }
 
+    private void OnSwimmerInit(Entity<StaminaComponent> ent, ref MapInitEvent args)
+    {
+        if (HasComp<WGSwimBelowComponent>(Transform(ent).ParentUid))
+            TrackDiver(ent);
+    }
+
+    private void OnLayerChange(Entity<StaminaComponent> ent, ref MoveEvent args)
+    {
+        if (args.OldPosition.EntityId != args.NewPosition.EntityId &&
+            HasComp<WGSwimBelowComponent>(args.NewPosition.EntityId))
+            TrackDiver(ent);
+    }
+
+    /// <summary>Divers can stop treading but must reach a dry deck or shallow water to rest.</summary>
+    private void TrackDiver(Entity<StaminaComponent> ent)
+    {
+        _swimmers.Add(ent.Owner);
+        HoldRecovery(ent.Owner, ent.Comp);
+    }
+
+    private void HoldRecovery(EntityUid uid, StaminaComponent stamina)
+    {
+        if (stamina.Critical || stamina.StaminaDamage <= 0f || stamina.NextUpdate >= _time.CurTime + TimeSpan.FromSeconds(1.5))
+            return;
+        stamina.NextUpdate = _time.CurTime + TimeSpan.FromSeconds(3);
+        Dirty(uid, stamina);
+    }
+
     private void OnWet(Entity<InputMoverComponent> ent, ref WGLiquidContactEvent args)
     {
-        if (!args.Column.Flood && args.Column.Depth >= WGSwimming.MinimumDepth)
+        if (!args.Column.Flood && args.Column.Depth >= WGSwimming.MinimumDepth ||
+            HasComp<WGSwimBelowComponent>(Transform(ent).ParentUid))
             _swimmers.Add(ent);
         else
             _swimmers.Remove(ent);
@@ -123,6 +173,11 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
             return;
 
         var at = _map.TileIndicesFor(uid, grid, xform.Coordinates);
+        if (args.Column.Flood && TryComp<WGFloodComponent>(uid, out var hull) && hull.Reagent != "Water")
+        {
+            _reactive.DoEntityReaction(ent, new Solution(hull.Reagent, 1), ReactionMethod.Touch);
+            return;
+        }
         var mix = At(uid, at) ?? _pools.Contents(uid, at);
         if (mix == null || mix.Volume <= 0 || mix.GetTotalPrototypeQuantity("Water") == mix.Volume)
             return;
@@ -140,6 +195,12 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         Step();
         foreach (var uid in _swimmers)
         {
+            if (TryComp<StaminaComponent>(uid, out var diver) && !TerminatingOrDeleted(uid) &&
+                HasComp<WGSwimBelowComponent>(Transform(uid).ParentUid))
+            {
+                HoldRecovery(uid, diver);
+                continue;
+            }
             if (TerminatingOrDeleted(uid) || !TryComp<PhysicsComponent>(uid, out var body) ||
                 _water.Contact(uid) is not { Flood: false, Depth: >= WGSwimming.MinimumDepth } column)
             {
@@ -168,24 +229,34 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         if (reserve > 0f)
             _stamina.TakeStaminaDamage(uid, Math.Min(reserve, WGSwimming.EffortPerSecond), stamina,
                 visual: false, immediate: false);
-        else if (stamina.NextUpdate < _time.CurTime + TimeSpan.FromSeconds(1.5))
-        {
-            stamina.NextUpdate = _time.CurTime + TimeSpan.FromSeconds(3);
-            Dirty(uid, stamina);
-        }
+        else
+            HoldRecovery(uid, stamina);
     }
 
     /// <summary>Advance at most 64 patches. At most 20 steps survive the local dilution rate.</summary>
     public void Step()
     {
+        // Detach the entire batch so a downstream neighbour cannot carry the same sample twice.
+        _moving.Clear();
         var count = Math.Min(64, _pending.Count);
         for (var i = 0; i < count; i++)
         {
-            var key = _pending.Dequeue();
-            var uid = key.Grid;
-            if (!_patches.Remove(key, out var patch) || !TryComp<MapGridComponent>(uid, out var grid))
+            var (key, patch) = _pending.Dequeue();
+            if (_patches.GetValueOrDefault(key) != patch)
                 continue;
-            _water.SetColumn((uid, grid), key.At, default);
+            _patches.Remove(key);
+            _moving.Add((key, patch));
+            if (TryComp<WGLiquidSurfaceComponent>(key.Grid, out var surface) &&
+                surface.Columns.TryGetValue(key.At, out var column) && column.Infinite &&
+                TryComp<MapGridComponent>(key.Grid, out var grid))
+                _water.SetColumn((key.Grid, grid), key.At, default);
+        }
+
+        foreach (var (key, patch) in _moving)
+        {
+            var uid = key.Grid;
+            if (!TryComp<MapGridComponent>(uid, out var grid))
+                continue;
             if (!_map.TryGetTile(grid, key.At, out var tile) || _turf.GetContentTileDefinition(tile).WGLiquidDepth <= 0)
             {
                 Diluted += patch.Volume.Float();
@@ -206,5 +277,6 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
             else
                 Deposit(key, grid, def, patch);
         }
+        _moving.Clear();
     }
 }

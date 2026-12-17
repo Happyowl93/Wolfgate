@@ -84,6 +84,12 @@ entities disappear before the next sample. An idle ocean must have no recurring 
 - [x] Share the flood budget between ships and resume large compartment searches between strokes.
 - [x] Build powered bilge pumps at a machine frame. Test power loss and closed bulkheads.
 - [x] Match the waterline to breathing rules and charge stamina in full pools.
+- [x] Keep flooding through unrelated seal changes and share pump searches across a compartment.
+- [x] Batch detached beds, skip full pools during rain and coalesce repeated level updates.
+- [x] Advance neighbouring spills once and leave replacement floors intact.
+- [x] Skip dry chunks in the surface overlay and invalidate cached terrain on repaint.
+- [x] Share repeated liquid columns in each network chunk and exercise all 256 indices.
+- [x] Keep diving from restoring stamina, align dive verbs and sample the first flood source.
 - [ ] Playtest ship splash effects and the three-second sinking threshold with several crews.
   Check docked ships, multi-level grids, an orbital crash and a rescue over an occupied base.
 
@@ -124,6 +130,14 @@ entities disappear before the next sample. An idle ocean must have no recurring 
   results, media, compatibility notes and a `:cl:` changelog.
 
 ## Local results
+
+The [four-client run](BENCHMARKS.md#four-client-flood-test) exercised four open decks,
+eight pumps on simulated power and four 8 by 8 pools. All 28 Liquids cases passed
+with compact snapshots, including a 256-entry round trip.
+
+The flood path, spill and pool changes passed 114 wider regression cases. All
+28 focused cases passed after adding tests for a different flood reagent on refill
+and repainting dry chunks. See the [split and pump probes](BENCHMARKS.md#regression-probes-after-the-pump-review).
 
 The bilge pump and flooding changes passed 112 integration cases. After adding
 the measurement counters and pool preservation fix, the 21 focused cases passed

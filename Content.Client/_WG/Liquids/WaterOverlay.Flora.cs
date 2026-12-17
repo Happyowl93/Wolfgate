@@ -1,4 +1,7 @@
 using System.Numerics;
+using Content.Client._WG.Liquids;
+using Content.Shared._WG.GroundCover;
+using Robust.Shared.Map.Components;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Shared.Map;
@@ -8,6 +11,35 @@ namespace Content.Client._Mono.Water;
 
 public sealed partial class WaterOverlay
 {
+    private WGLiquidNetworkSystem? _wgSurfaces;
+    private readonly List<Box2> _wgWetBounds = new();
+
+    /// <summary>Clip wet chunks to the local viewport so dry stations skip the per-tile water pass.</summary>
+    private List<Box2> WgVisibleWater(Entity<MapGridComponent> grid, Box2Rotated world)
+    {
+        _wgWetBounds.Clear();
+        _wgSurfaces ??= _entManager.System<WGLiquidNetworkSystem>();
+        var local = _xformSystem.GetInvWorldMatrix(grid.Owner).TransformBox(world);
+        // Planet maps have no grid fixtures, so their collision bounds can be empty.
+        var bounds = _entManager.HasComponent<MapComponent>(grid.Owner) ? local : local.Intersect(grid.Comp.LocalAABB);
+        var min = bounds.BottomLeft;
+        var max = bounds.TopRight;
+        if (min.X >= max.X || min.Y >= max.Y)
+            return _wgWetBounds;
+        var first = WGSnowCover.ChunkOf(min.Floored());
+        var last = WGSnowCover.ChunkOf(max.Floored());
+        for (var x = first.X; x <= last.X; x++)
+        for (var y = first.Y; y <= last.Y; y++)
+        {
+            var index = new Vector2i(x, y);
+            var point = (Vector2) index * WGSnowCover.ChunkSize;
+            if (point.X >= max.X || point.Y >= max.Y || !_wgSurfaces.HasSurface(grid, index))
+                continue;
+            _wgWetBounds.Add(new Box2(Vector2.Max(point, min), Vector2.Min(point + new Vector2(WGSnowCover.ChunkSize), max)));
+        }
+        return _wgWetBounds;
+    }
+
     private static readonly ResPath Flora = new("/Textures/_WG/DecorImport/Objects/Decoration/Flora/flora_water_plants.rsi");
     private readonly List<(Box2 Bounds, Texture Sprite, Color Tint)> _wgFlora = new();
     private Texture? _wgCoral;

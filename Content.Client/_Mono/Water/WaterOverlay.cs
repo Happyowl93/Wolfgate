@@ -71,14 +71,19 @@ public sealed partial class WaterOverlay : GridOverlay
         var handle = args.WorldHandle;
         var tileSize = grid.Comp.TileSize;
 
-        var enumerator = _mapSystem.GetTilesEnumerator(grid.Owner, grid.Comp, args.WorldBounds);
+        // WOLFGATE(Liquids): enumerate only visible chunks with water
+        // var enumerator = _mapSystem.GetTilesEnumerator(grid.Owner, grid.Comp, args.WorldBounds);
         var drew = false;
 
         _vertices.Clear();
         _indices.Clear();
         _wgNeighbours.Clear(); // WOLFGATE(Liquids): share overlapping samples within this draw only
 
-        while (enumerator.MoveNext(out var tileRef))
+        // WOLFGATE(Liquids) START: clip the existing batch to the wet parts of this grid
+        // while (enumerator.MoveNext(out var tileRef))
+        foreach (var bounds in WgVisibleWater(grid, args.WorldBounds))
+        foreach (var tileRef in _mapSystem.GetLocalTilesIntersecting(grid.Owner, grid.Comp, bounds))
+        // WOLFGATE END
         {
             // WOLFGATE(Liquids) START: draw the actual column in the existing water batch
             // if (tileRef.Tile.TypeId != _waterTileId.Value)

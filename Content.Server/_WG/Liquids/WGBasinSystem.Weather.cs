@@ -77,16 +77,19 @@ public sealed partial class WGBasinSystem
         var wet = new Dictionary<WGBasin, int>();
         foreach (var cell in state.Beds.ToArray())
         {
-            if (Bed(grid.Comp, cell) <= 0 || !_weather.IsOpen(grid, cell))
+            state.Cells.TryGetValue(cell, out var basin);
+            if (basin != null && basin.Mix.Volume >= basin.Capacity ||
+                Bed(grid.Comp, cell) <= 0 || !_weather.IsOpen(grid, cell))
                 continue;
-            if (!state.Cells.TryGetValue(cell, out var basin))
-                basin = Discover(grid, state, cell);
+            basin ??= Discover(grid, state, cell);
             wet[basin] = wet.GetValueOrDefault(basin) + 1;
         }
 
         foreach (var (basin, area) in wet)
         {
             var volume = FixedPoint2.Min(basin.Capacity - basin.Mix.Volume, FixedPoint2.New(area * intensity * 5f));
+            if (volume <= 0 && basin.Mix.Volume > 0)
+                continue;
             if (volume > 0)
                 _solutions.ForceAddSolution(basin.Holder, new Solution("Water", volume));
             Settle(grid, state, basin);
@@ -111,24 +114,46 @@ public sealed partial class WGBasinSystem
             cells.Add(cell);
         }
 
+        if (moved.Count == 0)
+            return;
+
+        var target = EnsureComp<WGBasinGridComponent>(args.Grid);
+        var changed = new HashSet<WGBasin>();
+        TryComp<MapGridComponent>(args.OldGrid, out var grid);
         foreach (var (basin, cells) in moved)
         {
             var level = WGBasinLevel.Surface(basin.Beds.Values, basin.Mix.Volume);
+            var shares = new Dictionary<WGBasin, double>();
             foreach (var cell in cells)
             {
                 var oldCell = cell + origin;
                 var depth = basin.Beds[oldCell];
-                var amount = FixedPoint2.Min(basin.Mix.Volume, FixedPoint2.New(Math.Max(0, depth + 1000f * level)));
-                if (basin.Beds.Count == 1)
-                    amount = basin.Mix.Volume;
-                if (amount > 0)
-                    TryPour(_map.GetTileRef(args.Grid, part, cell), basin.Mix.SplitSolution(amount));
+                if (!target.Cells.TryGetValue(cell, out var dest))
+                    dest = Discover((args.Grid, part), target, cell);
+                changed.Add(dest);
+                shares[dest] = shares.GetValueOrDefault(dest) + Math.Max(0, depth + 1000d * level);
                 basin.Beds.Remove(oldCell);
                 old.Beds.Remove(oldCell);
-                if (TryComp<MapGridComponent>(args.OldGrid, out var grid))
+                if (grid != null)
                     _liquids.SetColumn((args.OldGrid, grid), oldCell, default);
             }
+
+            // Round once per destination, preserving the last fraction when the entire bed moves.
+            var left = shares.Count;
+            foreach (var (dest, share) in shares)
+            {
+                var amount = --left == 0 && basin.Beds.Count == 0
+                    ? basin.Mix.Volume
+                    : FixedPoint2.Min(basin.Mix.Volume, FixedPoint2.FromCents((int) Math.Round(100d * share)));
+                if (amount > 0)
+                    dest.Mix.AddSolution(basin.Mix.SplitSolution(amount), _proto);
+            }
             _rebuild.Add(args.OldGrid);
+        }
+        foreach (var dest in changed)
+        {
+            _solutions.UpdateChemicals(dest.Holder);
+            Settle((args.Grid, part), target, dest);
         }
     }
 }

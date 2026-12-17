@@ -8,7 +8,11 @@ public sealed class WGLiquidChunkMessage : EntityEventArgs
 {
     public NetEntity Grid;
     public Vector2i Chunk;
-    public Dictionary<byte, WGLiquidColumn> Cells = new();
+    /// <summary>Pairs of local tile index and palette index, both in the range 0 to 255.</summary>
+    public byte[] Cells = Array.Empty<byte>();
+
+    /// <summary>Each distinct depth, surface, tint and source occurs once.</summary>
+    public WGLiquidColumn[] Palette = Array.Empty<WGLiquidColumn>();
 }
 
 /// <summary>Request a new snapshot when a grid re-enters client visibility.</summary>

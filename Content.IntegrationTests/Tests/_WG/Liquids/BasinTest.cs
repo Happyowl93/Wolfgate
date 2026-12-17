@@ -99,6 +99,90 @@ public sealed class BasinTest
         await pair.CleanReturnAsync();
     }
 
+    [Test]
+    public async Task CurrentMovesOnceAndLeavesReplacementPoolAlone()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var scene = await pair.CreateTestMap();
+        var grid = scene.Grid;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var sea = server.System<WGSeaSpillSystem>();
+        var pools = server.System<WGBasinSystem>();
+        await server.WaitAssertion(() =>
+        {
+            for (var x = 0; x <= 8; x++)
+            {
+                var cell = new Vector2i(x, 0);
+                maps.SetTile(grid, cell, new Tile(tiles["WGSea"].TileId));
+                if (x != 8)
+                    sea.Absorb(maps.GetTileRef(grid, grid.Comp, cell), new Solution("Blood", 25));
+            }
+
+            sea.Step();
+            Assert.That(sea.At(grid, Vector2i.Zero), Is.Null);
+            for (var x = 1; x <= 8; x++)
+                Assert.That(sea.At(grid, new Vector2i(x, 0))?.Volume.Float(), Is.EqualTo(15f));
+
+            var at = new Vector2i(8, 0);
+            maps.SetTile(grid, at, new Tile(tiles["WGBasin"].TileId));
+            pools.TryPour(maps.GetTileRef(grid, grid.Comp, at), new Solution("Water", 400));
+            sea.Step();
+            Assert.That(sea.At(grid, at), Is.Null);
+            Assert.That(pools.Draw(grid, at, 400)?.Volume.Float(), Is.EqualTo(400));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task LargeSplitBatchesLevelChangesAndPreservesFractions()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var scene = await pair.CreateTestMap();
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var pools = server.System<WGBasinSystem>();
+        await server.WaitAssertion(() =>
+        {
+            var parent = scene.Grid;
+            var part = maps.CreateGridEntity(scene.MapId);
+            var cells = new List<(Vector2i, Tile)>();
+            var removed = new List<(Vector2i, Tile)>();
+            var bed = new Tile(tiles["WGBasin"].TileId);
+            for (var x = 0; x < 32; x++)
+            for (var y = 0; y < 32; y++)
+            {
+                cells.Add((new Vector2i(x, y), bed));
+                removed.Add((new Vector2i(x, y), Tile.Empty));
+            }
+            maps.SetTiles(part.Owner, part.Comp, cells);
+            cells.Add((Vector2i.Left, bed));
+            maps.SetTiles(parent.Owner, parent.Comp, cells);
+            var source = maps.GetTileRef(parent, parent.Comp, Vector2i.Zero);
+            pools.TryPour(source, new Solution("Water", 512500));
+            pools.TryPour(source, new Solution("Blood", 1));
+            var water = server.System<WGLiquidSystem>();
+            Assert.That(water.At(parent, Vector2i.Zero, bed).Depth, Is.EqualTo(0.5f));
+            pools.Update(0f);
+            Assert.That(water.At(parent, Vector2i.Zero, bed).Depth, Is.GreaterThan(0.5f));
+
+            maps.SetTiles(parent.Owner, parent.Comp, removed);
+            var split = new PostGridSplitEvent(parent, part);
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            server.EntMan.EventBus.RaiseEvent(EventSource.Local, ref split);
+            TestContext.Out.WriteLine($"32x32 pool split {System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds:F2} ms");
+            pools.Update(0f);
+            var moved = pools.Contents(part, Vector2i.Zero)!;
+            var kept = pools.Contents(parent, Vector2i.Left)!;
+            Assert.That(moved.Volume.Float(), Is.EqualTo(512001f).Within(0.05f));
+            Assert.That((moved.Volume + kept.Volume).Float(), Is.EqualTo(512501f));
+            Assert.That((moved.GetTotalPrototypeQuantity("Blood") + kept.GetTotalPrototypeQuantity("Blood")).Float(), Is.EqualTo(1f));
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [TestCase("SpaceGlue")]
     [TestCase("SpaceLube")]
     public async Task RetainedSpillTransfersOnce(string reagent)

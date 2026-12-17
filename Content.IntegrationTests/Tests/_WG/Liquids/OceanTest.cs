@@ -236,6 +236,41 @@ public sealed class OceanTest
     }
 
     [Test]
+    public async Task FloodSamplesAgainAfterPumpingDry()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var scene = await pair.CreateTestMap();
+        var em = server.EntMan;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var flood = server.System<WGFloodSystem>();
+        await server.WaitAssertion(() =>
+        {
+            var surface = scene.Grid;
+            var sea = em.EnsureComponent<WGOceanLayerComponent>(scene.MapUid);
+            sea.Submerged = true;
+            sea.Other = surface.Owner;
+            var deck = maps.CreateGridEntity(scene.MapId);
+            var cell = new Vector2i(12, 12);
+            server.System<SharedTransformSystem>().SetLocalPosition(deck.Owner, cell);
+            maps.SetTile(surface, cell, new Tile(tiles["WGBloodLakeWater"].TileId));
+            maps.SetTile(deck, Vector2i.Zero, new Tile(tiles["FloorSteel"].TileId));
+            flood.Wake(deck.Owner);
+            flood.Step();
+            var first = flood.Pump(deck.Owner, Vector2i.Zero, 50)!;
+            Assert.That(first.GetTotalPrototypeQuantity("Blood").Float(), Is.EqualTo(50));
+            maps.SetTile(surface, cell, new Tile(tiles["WGSea"].TileId));
+            var rest = flood.Pump(deck.Owner, Vector2i.Zero, 1000)!;
+            Assert.That(rest.GetTotalPrototypeQuantity("Blood").Float(), Is.EqualTo(200));
+            flood.Step();
+            var next = flood.Pump(deck.Owner, Vector2i.Zero, 1000)!;
+            Assert.That(next.GetTotalPrototypeQuantity("Water").Float(), Is.EqualTo(250));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task DrainsShareFloodBudgetAndReachDistantCells()
     {
         await using var pair = await PoolManager.GetServerClient();
@@ -277,6 +312,24 @@ public sealed class OceanTest
             TestContext.Out.WriteLine($"120 flood steps and 60 draws, {elapsed.TotalMilliseconds:F2} ms, {bytes} B on server thread.");
             Assert.That(Wet(large), Is.EqualTo(1024));
             Assert.That(Wet(small), Is.EqualTo(25));
+            // More than 32 pump positions must still reach the opposite corner.
+            for (var j = 0; j < 33; j++)
+                flood.Pump(large, new Vector2i(j % 6, j / 6), 1500000);
+            Assert.That(Wet(large), Is.Zero);
+            var grid = em.GetComponent<MapGridComponent>(large);
+            var wall = em.SpawnAttachedTo("WallReinforced", maps.GridTileToLocal(large, grid, new Vector2i(12, 12)));
+            var block = em.GetComponent<Content.Server.Atmos.Components.AirtightComponent>(wall);
+            var airtight = server.System<Content.Server.Atmos.EntitySystems.AirtightSystem>();
+            for (var n = 0; n < 160; n++)
+            {
+                if (n % 4 == 0)
+                    airtight.SetAirblocked((wall, block), n % 8 != 0);
+                flood.Step();
+            }
+            Assert.That(Wet(large), Is.GreaterThanOrEqualTo(1023));
+            airtight.SetAirblocked((wall, block), false);
+            for (var n = 0; n < 12; n++)
+                flood.Step();
             var center = new Vector2i(16, 16);
             for (var n = 0; n < 8; n++)
                 flood.Pump(large, center, 1500000);
@@ -557,8 +610,12 @@ public sealed class OceanTest
                 var timing = server.ResolveDependency<IGameTiming>();
                 Assert.That(swim.AttachedEntity, Is.EqualTo(diver));
                 Assert.That(swim.Toggled, Is.False);
+                var stamina = em.GetComponent<StaminaComponent>(diver);
+                stamina.StaminaDamage = 30f;
+                stamina.NextUpdate = timing.CurTime;
                 actions.PerformAction(diver, null, action, swim, swim.BaseEvent, timing.CurTime, false);
                 Assert.That(swim.Toggled, Is.True);
+                Assert.That(stamina.NextUpdate, Is.GreaterThan(timing.CurTime));
                 Assert.That(em.GetComponent<TransformComponent>(diver).MapUid, Is.EqualTo(below));
                 var breath = new InhaleLocationEvent();
                 em.EventBus.RaiseLocalEvent(diver, ref breath);

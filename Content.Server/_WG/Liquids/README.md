@@ -52,7 +52,10 @@ Pumping a sunken ship dry leaves it on the bottom.
 
 Print the bilge pump board on a circuit imprinter and assemble it in a machine frame.
 The pump needs 1 kW of grid power and removes up to 500 units of floodwater per second.
-It discharges overboard without spawning a puddle. Examine it to check its status.
+It discards the discharge without spawning a puddle. Examine it to check its status.
+The first inlet sets one reagent and tint for the hull until it drains completely.
+A submerged base samples the surface above it. Missing sources default to freshwater.
+Currents and transient spill contamination do not alter that inventory.
 Floor drains also remove floodwater. Use a drain or a container for pools.
 
 For a base, load a separate grid on the seabed map with `ForceAnchor` on the grid.
@@ -68,21 +71,32 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
 - `WGBasinSystem` discovers four-way connected recessed tiles on first fill. One active pool owns one
   solution entity. One unit covers one tile to a depth of one millimetre. The waterline solver uses
   integer millimetres plus a fractional remainder. A split assigns volume by wet depth and gives the
-  last portion the rounding remainder. Ordinary puddles retain their mopping and evaporation systems.
+  last portion the rounding remainder. Detached beds transfer once per destination. Flat pools
+  larger than 16 tiles combine repeated updates to their level and tint until the next system
+  update. First fill, emptying, overflow and chemical transfers remain immediate.
+  Ordinary puddles retain their mopping and evaporation systems.
 - `WGSeaSpillSystem` tracks at most 512 local patches, with a 200-unit limit per patch. It processes
-  up to 64 per second. Each step blends 10 units into the sea and carries the rest one cell in deep
+  up to 64 per second. The batch detaches before moving so adjacent spills travel once.
+  Replacing a contaminated tile retires its spill. Each step blends 10 units into the sea and carries the rest one cell in deep
   water. The inspection counter includes both dilution and amounts over either limit. The background
   source remains effectively infinite. Local tint and touch exposure last until dilution.
 - `WGFloodSystem` tracks deck tiles and exposed edges per floating or submerged grid.
   A seal change updates its cell. A floor change also updates the four neighbours.
   Each half second, active grids share 1,024 indexing operations and 64 flood steps in
   rotating order. Initial footprint collection and the final clearance check still scan a hull.
-  Each drain searches up to 256 positions per stroke and resumes on the next stroke.
+  Each exposed cell remembers its route to a breach. Closing a seal revokes dependent
+  paths and checks their borders for another route. Pumps share searches as they meet.
+  A stroke visits up to 256 positions. A dry room sleeps until water returns or topology
+  changes. Joining searches also relabels the smaller explored region.
   `WGBilgePumpSystem` draws directly from the same water inventory as floor drains.
   `WGFloodSystem.Hulls` checks buoyancy and `CEZLevelsSystem.Sinking` moves the ship.
 - `WGLiquidNetworkSystem` publishes 16 by 16 replacement snapshots for changed chunks within three
   chunks of the viewer, at most four times a second. Nearby viewers share a snapshot per
-  chunk version. Clients compare previous and incoming wet cells. Ordinary water uses tile replication.
+  chunk version. Each snapshot stores each distinct liquid column once. A wet cell uses one
+  byte for its tile index and one for its column index. A client clears missing cells on
+  replacement. Ordinary water uses tile replication.
+  The client caches which terrain chunks need the overlay, invalidates a chunk when its tiles
+  change and includes replicated pools and floods even on previously dry terrain.
 - `WGOceanSystem` pairs the CE levels and places the island refuge, pontoon and wreck.
   Wildlife encounters use the planet manager's visitor and retirement rules. Site selection only
   probes local footprints. Neris has no road network.
@@ -115,7 +129,8 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   of drips and up to eight fading prints visible only to the local player.
 - Treading deep open water costs three
   stamina per second. Exhaustion lets water reach unprotected lungs. The respirator handles oxygen
-  loss and WGOceanSystem plays bubbles on asphyxiation damage. Wading restores normal recovery.
+  loss and WGOceanSystem plays bubbles on asphyxiation damage. Diving pauses passive stamina
+  recovery. Reach a dry deck or wade to rest.
 
 See the [checklist](../../../Docs/_WG/Liquids/TASKS.md) and [measurements](../../../Docs/_WG/Liquids/BENCHMARKS.md).
 All maps were built in this checkout using existing Wolfgate prototypes and art.
@@ -224,7 +239,9 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
   - negative depths draw light on the seabed
   - reuse the eight shoreline samples for smooth depth transitions
   - identify submerged terrain
+  - enumerate only visible chunks with water
   - share overlapping samples within this draw only
+  - clip the existing batch to the wet parts of this grid
   - draw the actual column in the existing water batch
   - draw plants on this grid before decks and characters
   - light on the bottom has no shoreline foam

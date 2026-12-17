@@ -30,6 +30,7 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
     private readonly List<(EntityUid Grid, Vector2i Index)> _stale = new();
     private readonly HashSet<(EntityUid Grid, Vector2i Index)> _near = new();
     private List<Entity<MapGridComponent>> _nearbyGrids = new();
+    private readonly Dictionary<WGLiquidColumn, byte> _palette = new();
     private ulong _version;
     private TimeSpan _next;
 
@@ -94,6 +95,29 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
             chunks.Remove(index);
         if (chunks.Count == 0)
             _grids.Remove(ent);
+    }
+
+    /// <summary>Build one self-contained replacement per chunk version, shared by every nearby viewer.</summary>
+    private WGLiquidChunkMessage Snapshot(EntityUid grid, Vector2i index, Chunk chunk)
+    {
+        _palette.Clear();
+        var cells = new byte[chunk.Cells.Count * 2];
+        var i = 0;
+        foreach (var (position, column) in chunk.Cells)
+        {
+            if (!_palette.TryGetValue(column, out var slot))
+            {
+                slot = (byte) _palette.Count;
+                _palette.Add(column, slot);
+            }
+            cells[i++] = position;
+            cells[i++] = slot;
+        }
+
+        var palette = new WGLiquidColumn[_palette.Count];
+        foreach (var (column, slot) in _palette)
+            palette[slot] = column;
+        return new WGLiquidChunkMessage { Grid = GetNetEntity(grid), Chunk = index, Cells = cells, Palette = palette };
     }
 
     private readonly double[] _intervals = new double[300];
@@ -167,12 +191,7 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
                         _sent[session] = sent = new Dictionary<(EntityUid, Vector2i), ulong>();
                     if (sent.GetValueOrDefault(key) == chunk.Version)
                         continue;
-                    chunk.Snapshot ??= new WGLiquidChunkMessage
-                    {
-                        Grid = GetNetEntity(grid),
-                        Chunk = index,
-                        Cells = new Dictionary<byte, WGLiquidColumn>(chunk.Cells),
-                    };
+                    chunk.Snapshot ??= Snapshot(grid, index, chunk);
                     RaiseNetworkEvent(chunk.Snapshot, session);
                     if (_sample >= 0)
                         _snapshots++;

@@ -57,6 +57,10 @@ public sealed class LiquidReplicationTest
         void Check(float depth, bool beach = false, bool dry = false)
         {
             var view = client.System<WGLiquidImmersionSystem>().Sample(viewer);
+            var visuals = client.System<Content.Client._WG.Liquids.WGLiquidNetworkSystem>();
+            var owner = client.EntMan.GetComponent<TransformComponent>(viewer).GridUid!.Value;
+            var localGrid = client.EntMan.GetComponent<Robust.Shared.Map.Components.MapGridComponent>(owner);
+            Assert.That(visuals.HasSurface((owner, localGrid), Vector2i.Zero), Is.EqualTo(!dry));
             Assert.That(view.Beach, Is.EqualTo(beach));
             Assert.That(view.Submerged, Is.EqualTo(depth));
             Assert.That(view.Darkness, Is.EqualTo(depth / 8f));
@@ -95,6 +99,10 @@ public sealed class LiquidReplicationTest
         });
         await pair.RunTicksSync(pair.SecondsToTicks(2));
         await client.WaitAssertion(() => Check(0f, dry: true));
+        loop = null;
+        await server.WaitPost(() => Lay("WGSeaShallows"));
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        await client.WaitAssertion(() => Check(0f));
         await client.WaitPost(() => cfg.SetCVar(CCVars.AmbienceVolume, volume));
         await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, null));
         await pair.CleanReturnAsync();
@@ -141,6 +149,9 @@ public sealed class LiquidReplicationTest
         await client.WaitAssertion(() =>
         {
             var water = client.System<WGLiquidSystem>();
+            var visuals = client.System<Content.Client._WG.Liquids.WGLiquidNetworkSystem>();
+            var mapGrid = client.EntMan.GetComponent<Robust.Shared.Map.Components.MapGridComponent>(local);
+            Assert.That(visuals.HasSurface((local, mapGrid), Content.Shared._WG.GroundCover.WGSnowCover.ChunkOf(cell)), Is.True);
             Assert.That(water.At(local, cell, basin).Depth, Is.EqualTo(0.75f));
             var transform = client.EntMan.GetComponent<TransformComponent>(swimmer);
             Assert.That(transform.ParentUid, Is.EqualTo(local));
@@ -158,7 +169,44 @@ public sealed class LiquidReplicationTest
             Assert.That(net.ActiveChunks, Is.Zero);
         });
         await pair.RunTicksSync(pair.SecondsToTicks(1));
-        await client.WaitAssertion(() => Assert.That(client.System<WGLiquidSystem>().Contact(swimmer).Depth, Is.Zero));
+        await client.WaitAssertion(() =>
+        {
+            Assert.That(client.System<WGLiquidSystem>().Contact(swimmer).Depth, Is.Zero);
+            var visuals = client.System<Content.Client._WG.Liquids.WGLiquidNetworkSystem>();
+            var mapGrid = client.EntMan.GetComponent<Robust.Shared.Map.Components.MapGridComponent>(local);
+            Assert.That(visuals.HasSurface((local, mapGrid), Content.Shared._WG.GroundCover.WGSnowCover.ChunkOf(cell)), Is.False);
+        });
+        // Use every possible byte index, then replace the chunk with two equal columns.
+        var chunk = new Vector2i(-1, 0);
+        Vector2i Position(int i) => Content.Shared._WG.GroundCover.WGSnowCover.TileAt(chunk, (byte) i);
+        WGLiquidColumn Column(int i) => new((i + 1) / 256f, 0, Color.Blue, false);
+        await server.WaitPost(() =>
+        {
+            var water = server.System<WGLiquidSystem>();
+            for (var i = 0; i < 256; i++)
+                water.SetColumn(map.Grid, Position(i), Column(i));
+        });
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        await client.WaitAssertion(() =>
+        {
+            var water = client.System<WGLiquidSystem>();
+            for (var i = 0; i < 256; i++)
+                Assert.That(water.At(local, Position(i), basin), Is.EqualTo(Column(i)));
+        });
+        await server.WaitPost(() =>
+        {
+            var water = server.System<WGLiquidSystem>();
+            for (var i = 0; i < 256; i++)
+                water.SetColumn(map.Grid, Position(i), i is 0 or 255 ? Column(7) : default);
+        });
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        await client.WaitAssertion(() =>
+        {
+            var water = client.System<WGLiquidSystem>();
+            Assert.That(water.At(local, Position(0), basin), Is.EqualTo(Column(7)));
+            Assert.That(water.At(local, Position(255), basin), Is.EqualTo(Column(7)));
+            Assert.That(water.HasColumn(local, Position(7)), Is.False);
+        });
         await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, null));
         await pair.CleanReturnAsync();
     }

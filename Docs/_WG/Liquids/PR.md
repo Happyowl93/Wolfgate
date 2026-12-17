@@ -20,7 +20,9 @@ Deep water lets a sealed ship float and cushions vertical impact by up to 30%. O
 let water in. A ship that stays half full for roughly three seconds sinks when the bottom is
 clear. A shut bulkhead protects the next room. Anchored grids on the seabed use the same
 flooding rules. A drained wreck stays on the bottom. A bilge pump draws 1 kW and empties
-one fully flooded tile in two seconds. Full pools cost stamina and stay separate from the sea.
+one fully flooded tile in two seconds. The first breach determines the liquid until the hull
+is pumped dry. Full pools cost stamina and stay separate from the sea. Divers need to
+reach shallow water or a dry deck to recover stamina.
 
 ## Media
 

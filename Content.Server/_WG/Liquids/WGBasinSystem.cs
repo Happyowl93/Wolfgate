@@ -28,6 +28,7 @@ internal sealed class WGBasin
     public readonly Dictionary<Vector2i, int> Beds = new();
     public Entity<SolutionComponent> Holder;
     public FixedPoint2 Capacity;
+    public bool Uniform = true;
     public Solution Mix => Holder.Comp.Solution;
 }
 
@@ -46,6 +47,8 @@ public sealed partial class WGBasinSystem : EntitySystem
 
     private static readonly Vector2i[] Neighbours = { Vector2i.Up, Vector2i.Right, Vector2i.Down, Vector2i.Left };
     private readonly HashSet<EntityUid> _rebuild = new();
+    private readonly List<(EntityUid Grid, WGBasin Basin)> _updates = new();
+    private readonly HashSet<(EntityUid Grid, WGBasin Basin)> _levels = new();
 
     /// <summary>Grids waiting for bed changes to settle.</summary>
     public int Pending => _rebuild.Count;
@@ -75,6 +78,7 @@ public sealed partial class WGBasinSystem : EntitySystem
     {
         var pending = new Queue<Vector2i>();
         var basin = new WGBasin();
+        var firstDepth = Bed(grid.Comp, start);
         pending.Enqueue(start);
         while (pending.TryDequeue(out var at))
         {
@@ -87,6 +91,7 @@ public sealed partial class WGBasinSystem : EntitySystem
             state.Cells.Add(at, basin);
             state.Beds.Add(at);
             basin.Beds.Add(at, depth);
+            basin.Uniform &= depth == firstDepth;
             basin.Capacity += FixedPoint2.New(depth);
             foreach (var dir in Neighbours)
                 pending.Enqueue(at + dir);
@@ -112,8 +117,9 @@ public sealed partial class WGBasinSystem : EntitySystem
         if (!state.Cells.TryGetValue(tile.GridIndices, out var basin))
             basin = Discover(grid, state, tile.GridIndices);
 
+        var filled = basin.Mix.Volume > 0;
         _solutions.ForceAddSolution(basin.Holder, input);
-        Settle(grid, state, basin);
+        Settle(grid, state, basin, batch: filled);
         return true;
     }
 
@@ -131,7 +137,7 @@ public sealed partial class WGBasinSystem : EntitySystem
             return null;
 
         var portion = _solutions.SplitSolution(basin.Holder, FixedPoint2.Min(amount, basin.Mix.Volume));
-        Settle((uid, grid), state, basin);
+        Settle((uid, grid), state, basin, batch: true);
         return portion;
     }
 
@@ -178,7 +184,7 @@ public sealed partial class WGBasinSystem : EntitySystem
     }
 
     /// <summary>Update visible columns after reactions. A completely empty basin owns no entities.</summary>
-    private void Settle(Entity<MapGridComponent> grid, WGBasinGridComponent state, WGBasin basin)
+    private void Settle(Entity<MapGridComponent> grid, WGBasinGridComponent state, WGBasin basin, bool batch = false)
     {
         if (basin.Mix.Volume > basin.Capacity)
         {
@@ -186,6 +192,13 @@ public sealed partial class WGBasinSystem : EntitySystem
             Dirty(basin.Holder);
             SpillAtRim(grid, basin, overflow);
         }
+        // Large flat pools remain wet everywhere until empty. Transfers always touch the live solution.
+        if (batch && basin.Uniform && basin.Beds.Count > 16 && basin.Mix.Volume > 0)
+        {
+            _levels.Add((grid.Owner, basin));
+            return;
+        }
+        _levels.Remove((grid.Owner, basin));
         var level = WGBasinLevel.Surface(basin.Beds.Values, basin.Mix.Volume);
         var tint = basin.Mix.Volume > 0 ? basin.Mix.GetColor(_proto).WithAlpha(1f) : Color.Transparent;
         foreach (var (cell, bed) in basin.Beds)
@@ -258,6 +271,15 @@ public sealed partial class WGBasinSystem : EntitySystem
     {
         base.Update(frameTime);
         UpdateRain();
+        _updates.AddRange(_levels);
+        _levels.Clear();
+        foreach (var (owner, basin) in _updates)
+        {
+            if (!_rebuild.Contains(owner) && !TerminatingOrDeleted(owner) &&
+                TryComp<WGBasinGridComponent>(owner, out var current) && TryComp<MapGridComponent>(owner, out var map))
+                Settle((owner, map), current, basin);
+        }
+        _updates.Clear();
         if (_rebuild.Count == 0)
             return;
         foreach (var uid in _rebuild.ToArray())
@@ -277,6 +299,7 @@ public sealed partial class WGBasinSystem : EntitySystem
         var next = new HashSet<WGBasin>();
         foreach (var source in old)
         {
+            _levels.Remove((grid.Owner, source));
             var shares = new Dictionary<WGBasin, double>();
             var level = WGBasinLevel.Surface(source.Beds.Values, source.Mix.Volume);
             double total = 0;
