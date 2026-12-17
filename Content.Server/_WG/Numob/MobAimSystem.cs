@@ -165,7 +165,12 @@ public sealed partial class MobAimSystem : EntitySystem
 
         var from = _transform.GetMapCoordinates(ent);
         var to = _transform.ToMapCoordinates(coordinates);
-        if (!_senses.AllyInFireLine(ent, from, to, aim, gun.ProjectileSpeedModified, (float) cone)
+        // Give the shooter time to find another angle before relying on friendly fire protection.
+        var checkPassThrough = IsBlocked(ent, aim)
+            && gun.Target is { } target
+            && _senses.Sense(ent) is { HostileVisible: true } senses && senses.Hostile == target
+            && _combat.GetGunClass(args.Used) != MobGunClass.Explosive;
+        if (!_senses.AllyInFireLine(ent, from, to, aim, gun.ProjectileSpeedModified, (float) cone, checkPassThrough)
             && !(_windowCare.Cares(ent) && _windowCare.VentingWindowOnLine(ent, from, to, (float) cone)))
         {
             aim.FireLineClearUntil = now + ClearHold;

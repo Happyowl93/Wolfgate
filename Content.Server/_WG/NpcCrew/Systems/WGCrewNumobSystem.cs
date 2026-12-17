@@ -41,6 +41,7 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
         SubscribeLocalEvent<WGCrewComponent, ComponentStartup>(OnStartup);
         SubscribeLocalEvent<WGCrewComponent, MobSenseHostilesEvent>(OnSenseHostiles);
         SubscribeLocalEvent<WGCrewComponent, MobAllyCheckEvent>(OnAllyCheck);
+        SubscribeLocalEvent<WGCrewComponent, MobShotPassesAllyEvent>(OnShotPassesAlly);
         SubscribeLocalEvent<WGCrewComponent, MobGroupKeyEvent>(OnGroupKey);
         SubscribeLocalEvent<WGCrewComponent, MobCollectTraitsEvent>(OnCollectTraits);
         SubscribeLocalEvent<WGCrewComponent, MobTraitsAppliedEvent>(OnTraitsApplied);
@@ -158,6 +159,13 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
     {
         EnsureComp<NumobComponent>(ent);
         EnsureComp<MobRulesComponent>(ent);
+    }
+
+    /// <summary>Friendly fire protection lets an autonomous crewman's rounds pass through its own crew.</summary>
+    private void OnShotPassesAlly(Entity<WGCrewComponent> ent, ref MobShotPassesAllyEvent args)
+    {
+        if (!HasComp<ActorComponent>(ent) && _crew.SameCrew(ent, args.Ally))
+            args.Passes = true;
     }
 
     /// <summary>A crewman run by the AI counts as allies exactly those its own weapons would spare.</summary>

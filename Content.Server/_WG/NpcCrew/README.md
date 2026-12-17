@@ -143,7 +143,10 @@ the current pilot without restarting the queue. A cruise, follow, attack or near
 on its `BaseMaxLinearVelocity`. See `Docs/_WG/NpcCrew/navigation.md` for scenario configuration.
 
 Autonomous crew projectiles pass through allies; allied damage is also stopped before wound routing, armor or
-retaliation. Crews holster when no living hostile remains. Forward travel faces the destination, and pilots face
+retaliation. When a crewmate blocks a shot, the shooter first tries to reposition. After the configured
+`fireLineMoveAfter` delay (1.5 seconds by default), it can fire a non-explosive gun past its own protected crew
+at a visible hostile. Other allies and surrendered characters still block the shot.
+Crews holster when no living hostile remains. Forward travel faces the destination, and pilots face
 their console when taking the shuttle console. Spawned crew register ordinary, revocable ID credentials even on map-loaded
 ships that do not yet have ship access management.
 A gunner's guns hold fire while any ship its crew does not count as hostile lies between them and the aim point

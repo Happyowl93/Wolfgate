@@ -134,6 +134,89 @@ public sealed partial class WGCrewTest
         });
     }
 
+    /// <summary>A Reaver keeps firing at a visible boarder when a protected crewmate closes to melee range.</summary>
+    [Test]
+    public async Task ReaverResumesFireNearCrewmate()
+    {
+        await AddAtmosphere();
+        var deck = await CreateDeck(new Vector2(180, 0), 15, gravity: true);
+        await StayAwake(async () =>
+        {
+            EntityUid shooter = default, target = default, mate = default;
+            var factions = Server.System<NpcFactionSystem>();
+            await Server.WaitAssertion(() =>
+            {
+                FillCrewTestAir(deck);
+                target = SEntMan.SpawnAtPosition("MobHuman", new EntityCoordinates(deck, new Vector2(10.5f, 6.5f)));
+                Server.System<GodmodeSystem>().EnableGodmode(target);
+                shooter = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Deckhand,
+                    new EntityCoordinates(deck, new Vector2(4.5f, 6.5f)), "reavers",
+                    "WGCrewPirateHand", "WGMobCrewBodyHuman", profile: "WGCrewProfilePirate")!.Value;
+                // Count aimed shots only. Deliberate misses can land outside the melee safety radius.
+                var aim = SEntMan.GetComponent<MobAimComponent>(shooter);
+                aim.HitGap = 0f;
+                aim.PressureRounds = 0;
+                factions.ClearFactions(shooter);
+                factions.AddFaction(shooter, "WGAshfallReavers");
+                var hit = new DamageSpecifier { DamageDict = { ["Blunt"] = 1 } };
+                Server.System<DamageableSystem>().TryChangeDamage(shooter, hit, ignoreResistances: true, origin: target);
+            });
+
+            int Shots() => SEntMan.GetComponent<MobAimComponent>(shooter).Shots;
+            await WaitUntil(() => Shots() >= 2, Ticks(6), () => Describe(shooter));
+            await Server.WaitAssertion(() =>
+            {
+                mate = ConvoyCrew(deck, WGCrewRoles.Deckhand, "reavers", new Vector2(10.5f, 7.1f));
+                factions.ClearFactions(mate);
+                factions.AddFaction(mate, "WGAshfallReavers");
+                Assert.That(Server.System<WGCrewFriendlyFireSystem>().Protected(shooter, mate), Is.True);
+            });
+            await WaitUntil(() => SEntMan.GetComponent<MobAimComponent>(shooter).BlockedAt != TimeSpan.Zero,
+                Ticks(6), () => Describe(shooter));
+            var before = 0;
+            await Server.WaitAssertion(() =>
+            {
+                before = Shots();
+                Assert.That(SEntMan.GetComponent<MobSensesComponent>(shooter).HostileVisible, Is.True);
+                var gun = SEntMan.GetComponent<MobInventoryComponent>(shooter).Drawn;
+                Assert.That(gun, Is.Not.Null);
+                Assert.That(Server.System<MobInventorySystem>().GetAmmo(gun!.Value), Is.Positive);
+            });
+            await WaitUntil(() => Shots() >= before + 2, Ticks(10),
+                () => $"Shots went from {before} to {Shots()} with a protected crewmate beside the target. {Describe(shooter)}");
+            await Server.WaitAssertion(() =>
+                Assert.That(SEntMan.GetComponent<DamageableComponent>(mate).TotalDamage.Float(), Is.Zero));
+        });
+    }
+
+    /// <summary>A blocked shooter can only rely on projectile protection for its own active crew.</summary>
+    [Test]
+    public async Task ReaverStillSparesOtherAllies()
+    {
+        var deck = await CreateDeck(new Vector2(180, 0), 15, gravity: true);
+        await Server.WaitAssertion(() =>
+        {
+            var shooter = ConvoyCrew(deck, WGCrewRoles.Deckhand, "reavers", new Vector2(2.5f, 6.5f));
+            var mate = ConvoyCrew(deck, WGCrewRoles.Deckhand, "reavers", new Vector2(10.5f, 7.5f));
+            var senses = Server.System<MobSensesSystem>();
+            var transform = Server.System<SharedTransformSystem>();
+            var from = transform.GetMapCoordinates(shooter);
+            var to = transform.ToMapCoordinates(new EntityCoordinates(deck, new Vector2(10.5f, 6.5f)));
+            var aim = SEntMan.GetComponent<MobAimComponent>(shooter);
+            bool Blocked(bool retry) => senses.AllyInFireLine(shooter, from, to, aim, 20f, checkPassThrough: retry);
+
+            Assert.That(Blocked(false), Is.True, "Give the shooter time to reposition first.");
+            Assert.That(Blocked(true), Is.False, "Its own crew is protected.");
+            var morale = SEntMan.GetComponent<MobMoraleComponent>(mate);
+            morale.State = MobMoraleState.Surrender;
+            Assert.That(Blocked(true), Is.True, "Surrendered allies still block shots.");
+            morale.State = MobMoraleState.Steady;
+            var ally = ConvoyCrew(deck, WGCrewRoles.Deckhand, "visitors", new Vector2(6.5f, 6.5f));
+            Assert.That(Server.System<WGCrewSystem>().SameCrew(shooter, ally), Is.False);
+            Assert.That(Blocked(true), Is.True, "Another crew in the line of fire still blocks the shot.");
+        });
+    }
+
     /// <summary>A cover wait ends when the boarder steps into view, and is respected while hidden.</summary>
     [Test]
     public async Task CrewCoverWaitEndsOnClearShot()

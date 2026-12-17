@@ -134,7 +134,7 @@ public sealed partial class MobSensesSystem
     private int _fireLineRays = -1;
 
     /// <summary>Whether an ally blocks a shot, with the mob's aim settings, or the defaults when it has none.</summary>
-    public bool AllyInFireLine(EntityUid uid, MapCoordinates from, MapCoordinates to, MobAimComponent? aim, float bulletSpeed, float minSpread = 0f)
+    public bool AllyInFireLine(EntityUid uid, MapCoordinates from, MapCoordinates to, MobAimComponent? aim, float bulletSpeed, float minSpread = 0f, bool checkPassThrough = false)
     {
         var range = aim?.FireLineRange ?? MobAimComponent.DefaultFireLineRange;
         var spread = aim?.FireLineSpread ?? MobAimComponent.DefaultFireLineSpread;
@@ -142,11 +142,11 @@ public sealed partial class MobSensesSystem
         var lead = aim?.FireLineLead ?? MobAimComponent.DefaultFireLineLead;
         var contact = aim?.FireLineContact ?? MobAimComponent.DefaultFireLineContact;
         var melee = aim?.FireLineMelee ?? MobAimComponent.DefaultFireLineMelee;
-        return AllyInFireLine(uid, from, to, range, MathF.Max(spread, minSpread), body, lead, contact, bulletSpeed, melee);
+        return AllyInFireLine(uid, from, to, range, MathF.Max(spread, minSpread), body, lead, contact, bulletSpeed, melee, checkPassThrough);
     }
 
     /// <summary>Whether a living ally stands in or moves into the line of fire, and no wall shields it.</summary>
-    public bool AllyInFireLine(EntityUid uid, MapCoordinates from, MapCoordinates to, float range = 0f, float spread = 0f, float body = 0f, float lead = 0f, float contact = 0f, float bulletSpeed = 0f, float melee = 0f)
+    public bool AllyInFireLine(EntityUid uid, MapCoordinates from, MapCoordinates to, float range = 0f, float spread = 0f, float body = 0f, float lead = 0f, float contact = 0f, float bulletSpeed = 0f, float melee = 0f, bool checkPassThrough = false)
     {
         var delta = to.Position - from.Position;
         var length = delta.Length();
@@ -171,11 +171,21 @@ public sealed partial class MobSensesSystem
         foreach (var ally in _fireLine)
         {
             // A surrendered mob the shooter spares blocks the shot like an ally, so stray rounds don't hit it.
-            if (ally.Owner == uid || !_mobState.IsAlive(ally.Owner, ally.Comp)
-                || !IsAllyCached(uid, ally.Owner)
-                && !(spare && TryComp<MobMoraleComponent>(ally.Owner, out var yielded)
-                    && yielded.State == MobMoraleState.Surrender))
+            if (ally.Owner == uid || !_mobState.IsAlive(ally.Owner, ally.Comp))
                 continue;
+
+            var surrendered = spare && TryComp<MobMoraleComponent>(ally.Owner, out var yielded)
+                && yielded.State == MobMoraleState.Surrender;
+            if (!surrendered && !IsAllyCached(uid, ally.Owner))
+                continue;
+
+            if (checkPassThrough && !surrendered)
+            {
+                var ev = new MobShotPassesAllyEvent(ally.Owner);
+                RaiseLocalEvent(uid, ref ev);
+                if (ev.Passes)
+                    continue;
+            }
 
             var position = _transform.GetMapCoordinates(ally.Owner).Position;
             var offset = position - from.Position;

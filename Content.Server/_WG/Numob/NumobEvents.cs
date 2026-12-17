@@ -11,6 +11,10 @@ public readonly record struct MobNearMissEvent(EntityUid Shooter);
 [ByRefEvent]
 public readonly record struct MobFiredEvent;
 
+/// <summary>Raised on a blocked shooter to check whether its rounds pass harmlessly through an ally.</summary>
+[ByRefEvent]
+public record struct MobShotPassesAllyEvent(EntityUid Ally, bool Passes = false);
+
 /// <summary>Raised before local bark checks. A custom voice sets Result to whether it spoke, including false on cooldown.</summary>
 [ByRefEvent]
 public record struct MobBarkAttemptEvent(MobBarkKind Kind, bool? Result = null);
