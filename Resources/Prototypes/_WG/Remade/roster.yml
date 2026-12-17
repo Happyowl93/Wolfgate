@@ -1435,10 +1435,15 @@
   - tasks:
     - !type:HTNCompoundTask
       task: WGRemadeSkirmishCompound
-  # What the Director has it doing, when it has no one to fight (WGRemadeOrdersCompound).
-  - tasks:
-    - !type:HTNCompoundTask
-      task: WGRemadeOrdersCompound
+  - preconditions:
+    - !type:KeyExistsPrecondition
+      key: WGRemadeHunt
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        pathfindInPlanning: false
+        targetKey: WGRemadeHunt
+        shutdownState: PlanFinished
   - tasks:
     - !type:HTNCompoundTask
       task: IdleCompound
