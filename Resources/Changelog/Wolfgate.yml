@@ -12666,3 +12666,80 @@ Entries:
   id: 100772
   time: '2026-12-16T19:10:20.0000000+00:00'
   url: https://github.com/VanguardControl/Wolfgate/pull/1159
+- author: Rayforx
+  changes:
+    - type: Tweak
+      message: Tether prices
+  id: 100773
+  time: '2026-12-16T21:07:18.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1165
+- author: Happyowl93
+  changes:
+    - type: Fix
+      message: Rain now extinguishes exposed fires and burning mobs on planets.
+    - type: Fix
+      message: Fixed fires persisting indefinitely under certain conditions.
+    - type: Fix
+      message: Standing in fire now continuously builds fire stacks.
+    - type: Tweak
+      message: Increased damage from lower fire stacks.
+  id: 100774
+  time: '2026-12-16T21:11:01.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1164
+- author: Stalkeros2
+  changes:
+    - type: Add
+      message: >-
+        ND, whoever that might be, has began its rollout of X/F-11 Strike Wyvern
+        fighter-interceptor platforms across the Federation space force.
+  id: 100775
+  time: '2026-12-16T22:17:03.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1082
+- author: Happyowl93
+  changes:
+    - type: Add
+      message: >-
+        Character size now affects movement, stamina, physical mass, resource
+        consumption, carrying capacity and other physical characteristics.
+    - type: Add
+      message: >-
+        Very tall characters now experience indoor clearance restrictions and
+        can stoop to avoid bumping their heads.
+    - type: Add
+      message: >-
+        Added consensual piggyback and shoulder rides between characters of
+        sufficiently different sizes.
+    - type: Add
+      message: Added assisted carrying for particularly heavy patients.
+    - type: Add
+      message: >-
+        Added reinforced furniture, oversized beds and lockers, weighing
+        platforms and a large crew accommodation kit through Supply.
+    - type: Add
+      message: >-
+        Added relative height descriptions, expanded Body Stats, physical
+        measurements on health analyzers and a Character Size guidebook entry.
+    - type: Tweak
+      message: >-
+        Increased character scaling limits to allow standard sprites to reach
+        200% size, with a maximum final frame of 64×64 pixels.
+    - type: Tweak
+      message: Character width is now limited relative to height.
+    - type: Tweak
+      message: Footsteps, landing sounds and footprints now reflect character size.
+  id: 100776
+  time: '2026-12-17T17:30:53.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1118
+- author: antanananat
+  changes:
+    - type: Add
+      message: TSF Corpsman Locker (Filled) with a few things.
+    - type: Fix
+      message: >-
+        Z-Pinch on the Cauterizer has the proper starting power level, and the
+        radiation locker is moved a little down
+    - type: Fix
+      message: empty lockers on the Cauterizer no longer empty
+  id: 100777
+  time: '2026-12-17T18:05:13.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1173
