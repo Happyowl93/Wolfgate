@@ -41,9 +41,10 @@ public sealed partial class WGEncounterTest
         await Server.WaitPost(() =>
         {
             var group = Ship(encounter).Group;
-            // Beside a hand: the helm, guns and captain answer only their own attackers, whoever they see.
+            // Engineers can also be off station but only fight back once attacked.
             var crewman = SEntMan.EntityQuery<WGCrewComponent>(true).First(member => member.Group == group
                 && SEntMan.GetComponent<TransformComponent>(member.Uid()).GridUid == Ship(encounter).Grid
+                && Server.System<WGCrewSystem>().GetEngagement(member.Uid()) == MobEngagement.OnSight
                 && !Server.System<WGCrewWeaponSystem>().IsStationCrew(member.Uid())
                 && !Server.System<Robust.Shared.Containers.SharedContainerSystem>().IsEntityInContainer(member.Uid())).Uid();
             boarder = SEntMan.SpawnEntity("MobHuman", SEntMan.GetComponent<TransformComponent>(crewman).Coordinates);

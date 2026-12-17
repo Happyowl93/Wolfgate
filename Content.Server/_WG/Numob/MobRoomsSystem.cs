@@ -43,7 +43,8 @@ public sealed partial class MobRoomsSystem : EntitySystem
     {
         if (!TryComp<MobRoomSenseComponent>(mob, out var sense)
             || !TryComp<MobLeashComponent>(mob, out var leash) || leash.HomeGrid is not { } home
-            || from.MapId != to.MapId || !TryComp<MapGridComponent>(home, out var grid))
+            || from.MapId != to.MapId || !TryComp<MapGridComponent>(home, out var grid)
+            || Transform(home).MapID != from.MapId)
             return 0f;
 
         var a = _maps.TileIndicesFor(home, grid, from);
@@ -65,6 +66,7 @@ public sealed partial class MobRoomsSystem : EntitySystem
         return HasComp<MobRoomSenseComponent>(mob)
                && TryComp<MobLeashComponent>(mob, out var leash) && leash.HomeGrid is { } home
                && from.MapId == to.MapId && TryComp<MapGridComponent>(home, out var grid)
+               && Transform(home).MapID == from.MapId
                && DoorsBetween(home, _maps.TileIndicesFor(home, grid, from), _maps.TileIndicesFor(home, grid, to))
                    == int.MaxValue;
     }
@@ -77,7 +79,7 @@ public sealed partial class MobRoomsSystem : EntitySystem
     {
         var doorXform = Transform(door);
         if (!HasComp<MobRoomSenseComponent>(mob) || doorXform.GridUid is not { } grid
-            || from.MapId != to.MapId || !TryComp<MapGridComponent>(grid, out var comp)
+            || from.MapId != to.MapId || from.MapId != doorXform.MapID || !TryComp<MapGridComponent>(grid, out var comp)
             || grid != Transform(mob).GridUid && grid != CompOrNull<MobLeashComponent>(mob)?.HomeGrid
             || Ask(grid) is not { } rooms
             || !rooms.Room.TryGetValue(_maps.TileIndicesFor(grid, comp, doorXform.Coordinates), out var shut)

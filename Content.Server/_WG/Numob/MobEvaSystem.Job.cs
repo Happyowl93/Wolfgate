@@ -399,6 +399,7 @@ public sealed partial class MobEvaSystem : IMobJob
         xform ??= Transform(mob);
         var grid = xform.GridUid ?? CompOrNull<MobLeashComponent>(mob)?.HomeGrid;
         return grid is { } uid && !TerminatingOrDeleted(uid) && TryComp<MapGridComponent>(uid, out var comp)
+            && xform.MapUid is { } map && Transform(uid).MapUid == map
             ? new Entity<MapGridComponent>(uid, comp)
             : null;
     }

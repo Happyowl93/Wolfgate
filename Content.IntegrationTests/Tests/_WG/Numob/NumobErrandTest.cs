@@ -1,3 +1,4 @@
+#nullable enable
 using System.Collections.Generic;
 using Content.Server._WG.Numob.HTN;
 using Content.Server._WG.Numob;
@@ -62,31 +63,50 @@ public sealed class NumobErrandTest
     {
         await using var pair = await PoolManager.GetServerClient();
         var map = await pair.CreateTestMap();
-        var em = pair.Server.EntMan;
-        await pair.Server.WaitAssertion(() =>
+        var server = pair.Server;
+        var em = server.EntMan;
+        var boards = new List<NPCBlackboard>();
+        var plans = new List<Task<(bool Valid, Dictionary<string, object>? Effects)>>();
+        MobFindItemOperator find = default!;
+        EntityUid item = default;
+        await server.WaitPost(() => NumobTestKit.Floor(pair, map, 6, 3, gravity: true));
+        await server.WaitRunTicks(90);
+        await server.WaitAssertion(() =>
         {
-            var find = new MobFindItemOperator
+            find = new MobFindItemOperator
             {
                 Whitelist = new EntityWhitelist { Components = new[] { "Stack" } },
                 Sources = MobItemSources.Ground,
             };
             IoCManager.InjectDependencies(find);
             find.Initialize(em.EntitySysManager);
-            var item = em.SpawnEntity("SheetSteel1", map.GridCoords);
-            NPCBlackboard Plan()
+            item = em.SpawnAttachedTo("SheetSteel1", NumobTestKit.Tile(map, 4, 1));
+            for (var i = 0; i < 2; i++)
             {
-                var mob = em.SpawnEntity("WGMobCivilian", map.GridCoords);
-                em.EnsureComponent<MobItemUseComponent>(mob);
-                var blackboard = em.GetComponent<HTNComponent>(mob).Blackboard;
-                var (valid, effects) = find.Plan(blackboard, default).GetAwaiter().GetResult();
-                Assert.That(valid);
-                Assert.That(effects![find.Key], Is.EqualTo(item));
-                blackboard.SetValue(find.Key, item);
-                return blackboard;
+                var mob = NumobTestKit.Mob(em, "WGMobCivilian", NumobTestKit.Tile(map, 1, i));
+                var board = em.GetComponent<HTNComponent>(mob).Blackboard;
+                boards.Add(board);
+                plans.Add(find.Plan(board, default));
+            }
+        });
+
+        // Both workers plan before either claims the item. Pathfinding completes on subsequent server ticks.
+        var pending = Task.WhenAll(plans);
+        for (var tick = 0; tick < 120 && !pending.IsCompleted; tick++)
+            await server.WaitRunTicks(1);
+        Assert.That(pending.IsCompleted, "The workers never finished checking their paths.");
+        var results = await pending;
+        await server.WaitAssertion(() =>
+        {
+            for (var i = 0; i < boards.Count; i++)
+            {
+                Assert.That(results[i].Valid);
+                Assert.That(results[i].Effects![find.Key], Is.EqualTo(item));
+                boards[i].SetValue(find.Key, item);
             }
 
-            var a = Plan();
-            var b = Plan();
+            var a = boards[0];
+            var b = boards[1];
             find.Startup(a);
             find.Startup(b);
             Assert.That(find.Update(a, 0), Is.EqualTo(HTNOperatorStatus.Finished));

@@ -88,7 +88,8 @@ public sealed class NumobWorkTest
         await NumobTestKit.StayAwake(pair, async () =>
         {
             await server.WaitPost(() => NumobTestKit.Floor(pair, map, 8, 5, gravity: true));
-            await server.WaitRunTicks(2);
+            // Let the new floor register with pathfinding and atmos before the clerk's first round.
+            await server.WaitRunTicks(90);
             EntityUid desk = default, clerk = default;
             await server.WaitAssertion(() =>
             {

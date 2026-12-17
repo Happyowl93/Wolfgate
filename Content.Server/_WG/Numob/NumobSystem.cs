@@ -1396,7 +1396,10 @@ public sealed partial class NumobSystem : EntitySystem
             return false;
         }
 
-        centre = BoxCircle(grid!.Value, box, out radius);
+        if (Transform(grid!.Value).MapID != Transform(uid).MapID)
+            return false;
+
+        centre = BoxCircle(grid.Value, box, out radius);
         return true;
     }
 

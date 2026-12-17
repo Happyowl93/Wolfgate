@@ -471,6 +471,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobLifecycleTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLifecycleTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobLiveEditTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLiveEditTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobLoadProfileTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLoadProfileTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Numob/NumobMapTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobMapTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobMoraleTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobMoraleTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobPatternTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobPatternTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobReachTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobReachTest.cs)
@@ -632,6 +633,7 @@ source commit or PR. Code AGPL-3.0, no assets.
   - an anchored hazard such as lava stands here; it costs more only for paths that ask to avoid it.
   - a closed door nobody opens by hand, bump or pry stands here.
 - [`Content.Shared/NPC/Systems/NpcFactionSystem.cs`](../../../Content.Shared/NPC/Systems/NpcFactionSystem.cs): lets numob pick a mob's family again when its factions change
+- [`Content.Shared/Projectiles/SharedProjectileSystem.cs`](../../../Content.Shared/Projectiles/SharedProjectileSystem.cs): Embedded weapons go away with a terminating map.
 - [`Resources/Prototypes/Entities/Structures/Machines/vending_machines.yml`](../../../Resources/Prototypes/Entities/Structures/Machines/vending_machines.yml): a medical store hurt NPCs fetch healing items from
 - [`Resources/Prototypes/Entities/Structures/Storage/Closets/Lockers/lockers.yml`](../../../Resources/Prototypes/Entities/Structures/Storage/Closets/Lockers/lockers.yml): an armory NPCs know on their grid
 

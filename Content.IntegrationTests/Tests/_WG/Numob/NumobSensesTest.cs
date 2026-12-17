@@ -62,9 +62,10 @@ public sealed class NumobSensesTest
 
         await server.WaitPost(() =>
         {
-            lead = Spawn(server.EntMan, Mob, map.GridCoords, Vector2.Zero);
-            // Both on the test map's one tile: a mob off it has no grid and so another home grid.
-            stray = Spawn(server.EntMan, Mob, map.GridCoords, new Vector2(0.2f, 0f));
+            // Keep both members on the same grid, with no autonomous walk back to the squad.
+            NumobTestKit.Floor(pair, map, 64, 3, gravity: true);
+            lead = NumobTestKit.Mob(server.EntMan, Mob, NumobTestKit.Tile(map, 1, 1), awake: true);
+            stray = NumobTestKit.Mob(server.EntMan, Mob, NumobTestKit.Tile(map, 2, 1), awake: true);
         });
 
         await pair.RunSeconds(3);
@@ -78,10 +79,18 @@ public sealed class NumobSensesTest
             var range = server.EntMan.GetComponent<MobSquadComponent>(lead).SquadRange;
             var far = group.Members[0] == lead ? stray : lead;
             server.EntMan.System<SharedTransformSystem>()
-                .SetCoordinates(far, map.GridCoords.Offset(new Vector2(range * 2f + 10f, 0f)));
+                .SetCoordinates(far, NumobTestKit.Tile(map, (int) (range * 2f) + 10, 1));
         });
 
-        await pair.RunSeconds(3);
+        // A low-energy squad can skip a split pass. The stray joins on the pass after the split.
+        var registry = server.System<MobSquadSystem>();
+        for (var second = 0; second < 8; second++)
+        {
+            await pair.RunSeconds(1);
+            if (registry.TryGetGroup(lead, out var first) && registry.TryGetGroup(stray, out var secondGroup)
+                && first != secondGroup)
+                break;
+        }
         await server.WaitAssertion(() =>
         {
             var squads = server.EntMan.System<MobSquadSystem>();
