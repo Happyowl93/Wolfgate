@@ -2,6 +2,9 @@ using System.Numerics;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared.Damage.Components;
+using Content.Shared.Examine;
+using Content.Shared.Hands.Components;
+using Content.Shared._Crescent.ShipShields;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Physics;
 using Content.Shared.Stealth.Components;
@@ -39,6 +42,15 @@ public sealed partial class MobSensesSystem
         }
     }
 
+    /// <summary>
+    /// Whether the mob's hostile was moving away from it a moment ago and nobody has just hit the mob.
+    /// </summary>
+    public bool IsLeaving(EntityUid uid)
+    {
+        var now = _timing.CurTime;
+        return Sense(uid) is { Hostile: not null } senses && now < senses.LeavingUntil && now >= senses.ThreatUntil;
+    }
+
     /// <summary>Whether a hostile charged the mob recently, by its last sense pass.</summary>
     public bool IsRushed(EntityUid uid)
     {
@@ -51,9 +63,15 @@ public sealed partial class MobSensesSystem
         if (HasComp<GunComponent>(uid))
             return MobThreatWeapon.Gun;
 
+        if (!TryComp<HandsComponent>(uid, out var hands))
+            return MobThreatWeapon.None;
+
         var weapon = MobThreatWeapon.None;
-        foreach (var held in _hands.EnumerateHeld(uid))
+        foreach (var hand in hands.Hands.Values)
         {
+            if (hand.HeldEntity is not { } held)
+                continue;
+
             if (HasComp<GunComponent>(held))
                 return MobThreatWeapon.Gun;
 
@@ -118,27 +136,13 @@ public sealed partial class MobSensesSystem
     /// <summary>Whether an ally blocks a shot, with the mob's aim settings, or the defaults when it has none.</summary>
     public bool AllyInFireLine(EntityUid uid, MapCoordinates from, MapCoordinates to, MobAimComponent? aim, float bulletSpeed, float minSpread = 0f)
     {
-        return aim == null
-            ? AllyInFireLine(uid,
-                from,
-                to,
-                MobAimComponent.DefaultFireLineRange,
-                MathF.Max(MobAimComponent.DefaultFireLineSpread, minSpread),
-                MobAimComponent.DefaultFireLineBody,
-                MobAimComponent.DefaultFireLineLead,
-                MobAimComponent.DefaultFireLineContact,
-                bulletSpeed,
-                MobAimComponent.DefaultFireLineMelee)
-            : AllyInFireLine(uid,
-                from,
-                to,
-                aim.FireLineRange,
-                MathF.Max(aim.FireLineSpread, minSpread),
-                aim.FireLineBody,
-                aim.FireLineLead,
-                aim.FireLineContact,
-                bulletSpeed,
-                aim.FireLineMelee);
+        var range = aim?.FireLineRange ?? MobAimComponent.DefaultFireLineRange;
+        var spread = aim?.FireLineSpread ?? MobAimComponent.DefaultFireLineSpread;
+        var body = aim?.FireLineBody ?? MobAimComponent.DefaultFireLineBody;
+        var lead = aim?.FireLineLead ?? MobAimComponent.DefaultFireLineLead;
+        var contact = aim?.FireLineContact ?? MobAimComponent.DefaultFireLineContact;
+        var melee = aim?.FireLineMelee ?? MobAimComponent.DefaultFireLineMelee;
+        return AllyInFireLine(uid, from, to, range, MathF.Max(spread, minSpread), body, lead, contact, bulletSpeed, melee);
     }
 
     /// <summary>Whether a living ally stands in or moves into the line of fire, and no wall shields it.</summary>
@@ -160,10 +164,17 @@ public sealed partial class MobSensesSystem
         var margin = MathF.Min(length, MathF.Max(body + slope * length + reach, MathF.Max(contact, melee)));
         var end = from.Position + direction * length;
         _fireLine.Clear();
-        _lookup.GetEntitiesIntersecting(from.MapId, Box2.FromTwoPoints(from.Position, end).Enlarged(margin), _fireLine);
+        // A mob inside a container can't stand in the line, and walking every inventory is most of the cost.
+        _lookup.GetEntitiesIntersecting(from.MapId, Box2.FromTwoPoints(from.Position, end).Enlarged(margin), _fireLine,
+            LookupFlags.Uncontained);
+        var spare = SparesSurrendered(uid);
         foreach (var ally in _fireLine)
         {
-            if (ally.Owner == uid || !_mobState.IsAlive(ally.Owner, ally.Comp) || !IsAllyCached(uid, ally.Owner))
+            // A surrendered mob the shooter spares blocks the shot like an ally, so stray rounds don't hit it.
+            if (ally.Owner == uid || !_mobState.IsAlive(ally.Owner, ally.Comp)
+                || !IsAllyCached(uid, ally.Owner)
+                && !(spare && TryComp<MobMoraleComponent>(ally.Owner, out var yielded)
+                    && yielded.State == MobMoraleState.Surrender))
                 continue;
 
             var position = _transform.GetMapCoordinates(ally.Owner).Position;
@@ -201,21 +212,6 @@ public sealed partial class MobSensesSystem
         return false;
     }
 
-    /// <summary>Whether the mob itself or a living ally stands within the radius of a point, such as a blast.</summary>
-    public bool FriendlyNear(EntityUid uid, MapCoordinates point, float radius)
-    {
-        _fireLine.Clear();
-        _lookup.GetEntitiesInRange(point, radius, _fireLine);
-        foreach (var mob in _fireLine)
-        {
-            if (mob.Owner == uid
-                || _mobState.IsAlive(mob.Owner, mob.Comp) && IsAllyCached(uid, mob.Owner))
-                return true;
-        }
-
-        return false;
-    }
-
     /// <summary>Whether a wall blocks both edges of the line to the offset.</summary>
     private bool WallBefore(EntityUid uid, MapCoordinates from, Vector2 offset)
     {
@@ -239,11 +235,15 @@ public sealed partial class MobSensesSystem
         if (_fireLineRays > 0)
             _fireLineRays--;
 
+        _ai.Tally(NumobStat.Rays);
         var distance = offset.Length();
         var ray = new CollisionRay(from.Position, offset / distance, (int) CollisionGroup.BulletImpassable);
         foreach (var hit in _physics.IntersectRay(from.MapId, ray, distance, uid, false))
         {
-            if (!HasComp<MobStateComponent>(hit.HitEntity) && !(TryComp<RequireProjectileTargetComponent>(hit.HitEntity, out var low) && low.Active))
+            // A ship's shield only stops ship weapons.
+            if (!HasComp<MobStateComponent>(hit.HitEntity)
+                && !(TryComp<RequireProjectileTargetComponent>(hit.HitEntity, out var low) && low.Active)
+                && !HasComp<ShipShieldComponent>(hit.HitEntity))
                 return true;
         }
 
@@ -253,13 +253,13 @@ public sealed partial class MobSensesSystem
     /// <summary>Whether the ray hits a living ally before any wall.</summary>
     private bool AllyOnRay(EntityUid uid, MapId map, Vector2 origin, Vector2 direction, float length)
     {
+        _ai.Tally(NumobStat.Rays);
         var ray = new CollisionRay(origin, direction, (int) CollisionGroup.BulletImpassable);
-        _rayHits.Clear();
-        _rayHits.AddRange(_physics.IntersectRay(map, ray, length, uid, false));
-        _rayHits.Sort(static (a, b) => a.Distance.CompareTo(b.Distance));
-        foreach (var hit in _rayHits)
+        // Nearest hit first.
+        foreach (var hit in _physics.IntersectRay(map, ray, length, uid, false))
         {
-            if (TryComp<RequireProjectileTargetComponent>(hit.HitEntity, out var low) && low.Active)
+            if (TryComp<RequireProjectileTargetComponent>(hit.HitEntity, out var low) && low.Active
+                || HasComp<ShipShieldComponent>(hit.HitEntity))
                 continue;
 
             if (!HasComp<MobStateComponent>(hit.HitEntity))
@@ -278,7 +278,26 @@ public sealed partial class MobSensesSystem
         if (from.MapId != to.MapId)
             return false;
 
-        var range = (to.Position - from.Position).Length() + 1f;
-        return _examine.InRangeUnOccluded(from, to, range, null);
+        var delta = to.Position - from.Position;
+        var length = delta.Length();
+        if (length < 0.0001f)
+            return true;
+
+        _ai.Tally(NumobStat.Rays);
+        var reach = Math.Min(length, ExamineSystemShared.MaxRaycastRange);
+        _occluder.IntersectRay(_wallHits, from.MapId, new Ray(from.Position, delta / length), reach);
+
+        // An occluder standing on either end does not block, as in ExamineSystemShared.InRangeUnOccluded.
+        foreach (var hit in _wallHits)
+        {
+            if (!TryComp<OccluderComponent>(hit.HitEntity, out var occluder))
+                continue;
+
+            var box = occluder.LocalBounds.Translated(_transform.GetWorldPosition(hit.HitEntity));
+            if (!box.Contains(from.Position) && !box.Contains(to.Position))
+                return false;
+        }
+
+        return true;
     }
 }

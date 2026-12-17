@@ -13,6 +13,17 @@ public sealed partial class NumobComponent : Component
     [DataField]
     public List<ProtoId<MobTraitPrototype>> Traits = new();
 
+    /// <summary>Next check of worn magboots and jetpack, for a mob without EVA gear handling of its own.</summary>
+    [ViewVariables]
+    public TimeSpan NextEvaToggle;
+
+    /// <summary>The last empty planning result traced, and when, so a repeat is written only now and then.</summary>
+    [ViewVariables]
+    public string? EmptyPlanTrace;
+
+    [ViewVariables]
+    public TimeSpan EmptyPlanTraceAt;
+
     /// <summary>The mob's family. Null picks the highest-priority family that matches the mob.</summary>
     [DataField]
     public ProtoId<MobFamilyPrototype>? Family;
@@ -78,9 +89,25 @@ public sealed partial class NumobComponent : Component
     [ViewVariables]
     public bool? OriginalNavInteract;
 
+    /// <summary>Whether numob set NavAccess because the mob stands on its own grid, whose doors it opens.</summary>
+    [ViewVariables]
+    public bool HomeAccessSet;
+
+    /// <summary>Until when an ally is treating the mob, so it holds still instead of starting a calm walk.</summary>
+    [ViewVariables]
+    public TimeSpan TreatedUntil;
+
     /// <summary>Set when a mob without senses should replan at once (<c>MobSensesSystem.Rethink</c>); a mob with senses keeps its own.</summary>
     [ViewVariables]
     public bool Rethink;
+
+    /// <summary>The root task the mob ran before numob took it over.</summary>
+    [ViewVariables]
+    public string? OriginalRoot;
+
+    /// <summary>Whether the mob's family left it on its own root task, so there is none to restore.</summary>
+    [ViewVariables]
+    public bool KeptRoot;
 
     /// <summary>Beyond this distance from every living player on its map the mob plans and senses less often. Zero or less turns it off.</summary>
     [DataField]
@@ -183,4 +210,26 @@ public enum MobDecisionKind : byte
     PullBackReturn,
     LeaderElected,
     Aid,
+    CoverExit,
+    Block,
+    KnownAgain,
+    MeleeItemPunish,
+    MeleeGuardBreak,
+    MeleeBackstab,
+    CoverExitNoRoute,
+    Blinded,
+    AidCall,
+    BlockHold,
+    BlastDrop,
+    Mercy,
+    MercyBroken,
+    Disarm,
+    Cuff,
+    Stash,
+
+    /// <summary>
+    /// A flight found nowhere to go. The position is the threat, the score is points tried times 100 plus those
+    /// with a path.
+    /// </summary>
+    NoBolt,
 }

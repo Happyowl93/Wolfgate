@@ -1,5 +1,6 @@
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
+using Content.Shared._WG.NpcCrew;
 using Content.Shared.NPC.Systems;
 using Robust.Shared.Player;
 
@@ -8,13 +9,13 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// <summary>
 /// Crew are numob mobs (the Crew mob family) that keep their own rules of engagement. Numob's senses notice, see,
 /// track, share and report the hostiles; <see cref="WGCrewWeaponSystem.Assess"/> only judges them, once a pass through
-/// numob's <see cref="MobJudgeHostileEvent"/>, into those a crewman may engage, those he keeps track of but only covers
-/// (numob's held hostiles) and those he leaves be. The crew's marked hostiles add to the pass. His skill is a numob trait (<see cref="WGCrewSkills.Profile.Trait"/>) and his kit sets numob's values as
+/// numob's <see cref="MobJudgeHostileEvent"/>, into those a crewman may engage, those it keeps track of but only covers
+/// (numob's held hostiles) and those it leaves be. The crew's marked hostiles add to the pass. Its skill is a numob trait (<see cref="WGCrewSkills.Profile.Trait"/>) and its kit sets numob's values as
 /// the traits go on; a spawner that changes either calls <see cref="NumobSystem.ReapplyTraits"/>.
-/// What his crewmates saw reaches him through numob's squad memory and radio reports; anything else that names a
-/// hostile tells his senses through <see cref="MobSensesSystem.Report"/>. A crewman's allies are those his own weapons
-/// spare (<see cref="WGCrewFriendlyFireSystem.IsCrewAlly"/>). His numob group (<see cref="MobGroupKey"/>) is his crew
-/// on his post's grid. Their tree stays <c>WGCrewCompound</c>, which fights through numob's combat subtree and takes
+/// What its crewmates saw reaches it through numob's squad memory and radio reports; anything else that names a
+/// hostile tells its senses through <see cref="MobSensesSystem.Report"/>. A crewman's allies are those its own weapons
+/// spare (<see cref="WGCrewFriendlyFireSystem.IsCrewAlly"/>). Its numob group (<see cref="MobGroupKey"/>) is its crew
+/// on its post's grid. Their tree stays <c>WGCrewCompound</c>, which fights through numob's combat subtree and takes
 /// commands.
 /// </summary>
 public sealed partial class WGCrewNumobSystem : EntitySystem
@@ -22,7 +23,11 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
     [Dependency] private NpcFactionSystem _factions = default!;
     [Dependency] private WGCrewFriendlyFireSystem _friendlyFire = default!;
     [Dependency] private WGCrewSystem _crew = default!;
+    [Dependency] private WGCrewTaskBoardSystem _board = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
+    [Dependency] private WGPilotDutySystem _pilots = default!;
+    [Dependency] private NumobSystem _numob = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
 
     private EntityQuery<WGCrewComponent> _crewQuery;
 
@@ -40,6 +45,70 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
         SubscribeLocalEvent<WGCrewComponent, MobCollectTraitsEvent>(OnCollectTraits);
         SubscribeLocalEvent<WGCrewComponent, MobTraitsAppliedEvent>(OnTraitsApplied);
         SubscribeLocalEvent<MobJudgeHostileEvent>(OnJudgeHostile);
+        SubscribeLocalEvent<WGCrewComponent, MobBravesGunfireEvent>(OnBravesGunfire);
+        SubscribeLocalEvent<WGCrewComponent, MobRescueVetoEvent>(OnRescueVeto);
+        SubscribeLocalEvent<WGCrewComponent, MobGearAwayVetoEvent>(OnGearAwayVeto);
+    }
+
+    /// <summary>A fit pilot or gunner fights the other ship from its console, not in a suit it walks off to fetch.</summary>
+    private void OnGearAwayVeto(Entity<WGCrewComponent> ent, ref MobGearAwayVetoEvent args)
+    {
+        args.Cancelled |= ent.Comp.Duty is WGCrewDuties.Pilot or WGCrewDuties.Gunnery && !Relieved(ent);
+    }
+
+    /// <summary>
+    /// A fit pilot or gunner keeps to its console under another ship's fire, and walks back to it through that fire,
+    /// so a hit that breaks its hold on it or an errand away from it doesn't leave the console empty.
+    /// </summary>
+    private void OnBravesGunfire(Entity<WGCrewComponent> ent, ref MobBravesGunfireEvent args)
+    {
+        args.Braves |= ent.Comp.Duty is WGCrewDuties.Pilot or WGCrewDuties.Gunnery && !Relieved(ent);
+    }
+
+    /// <summary>
+    /// A pilot or gunner keeps to its console and leaves the fallen to the others, and the task board puts breaches
+    /// and fires before bodies.
+    /// </summary>
+    private void OnRescueVeto(Entity<WGCrewComponent> ent, ref MobRescueVetoEvent args)
+    {
+        args.Cancelled |= ent.Comp.Duty is WGCrewDuties.Pilot or WGCrewDuties.Gunnery && !Relieved(ent)
+                          || !_board.MayRescue(ent);
+    }
+
+    /// <summary>Most distance from its duty console at which a pilot or gunner still counts as at it.</summary>
+    private const float ConsoleReach = 3f;
+
+    /// <summary>Whether the crewman mans its duty console, or stands within reach of it.</summary>
+    public bool NearConsole(Entity<WGCrewComponent> ent)
+    {
+        if (HoldsConsole(ent))
+            return true;
+
+        EntityUid? console = ent.Comp.Duty switch
+        {
+            WGCrewDuties.Pilot => CompOrNull<WGPilotDutyComponent>(ent)?.Console,
+            WGCrewDuties.Gunnery => CompOrNull<WGGunnerDutyComponent>(ent)?.Console,
+            _ => null,
+        };
+        return console is { } at && !TerminatingOrDeleted(at)
+               && _transform.InRange(Transform(ent).Coordinates, Transform(at).Coordinates, ConsoleReach);
+    }
+
+    /// <summary>Whether the crewman mans the console of its duty now.</summary>
+    public bool HoldsConsole(Entity<WGCrewComponent> ent)
+    {
+        return ent.Comp.Duty switch
+        {
+            WGCrewDuties.Pilot => _pilots.IsAtHelm(ent),
+            WGCrewDuties.Gunnery => TryComp<WGGunnerDutyComponent>(ent, out var gunner) && gunner.AtConsole,
+            _ => false,
+        };
+    }
+
+    /// <summary>Whether it is hurt past the point where it gives up a console (<see cref="WGCrewComponent.RelieveAt"/>).</summary>
+    public bool Relieved(Entity<WGCrewComponent> ent)
+    {
+        return _numob.Hurt(ent) >= ent.Comp.RelieveAt;
     }
 
     /// <summary>
@@ -57,8 +126,8 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
     }
 
     /// <summary>
-    /// Ammunition that never runs out (<see cref="WGCrewComponent.InfiniteAmmo"/>) is his kit, not a trait. His post is
-    /// his leash home again, as new traits may have replaced the leash.
+    /// Ammunition that never runs out (<see cref="WGCrewComponent.InfiniteAmmo"/>) is its kit, not a trait. Its post is
+    /// its leash home again, as new traits may have replaced the leash.
     /// </summary>
     private void OnTraitsApplied(Entity<WGCrewComponent> ent, ref MobTraitsAppliedEvent args)
     {
@@ -70,7 +139,7 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
     /// <summary>Prefix that keeps a crew's group name apart from the faction names other mobs group by.</summary>
     public const string GroupPrefix = "crew:";
 
-    /// <summary>A crewman's numob group is his crew, on his post's grid when he has a post.</summary>
+    /// <summary>A crewman's numob group is its crew, on its post's grid when it has a post.</summary>
     private void OnGroupKey(Entity<WGCrewComponent> ent, ref MobGroupKeyEvent args)
     {
         if (string.IsNullOrEmpty(ent.Comp.Group))
@@ -91,7 +160,7 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
         EnsureComp<MobRulesComponent>(ent);
     }
 
-    /// <summary>A crewman run by the AI counts as allies exactly those his own weapons would spare.</summary>
+    /// <summary>A crewman run by the AI counts as allies exactly those its own weapons would spare.</summary>
     private void OnAllyCheck(Entity<WGCrewComponent> ent, ref MobAllyCheckEvent args)
     {
         if (!HasComp<ActorComponent>(ent))
@@ -99,7 +168,7 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
     }
 
     /// <summary>
-    /// Adds his marked hostiles to the pass, wherever they are. An attack command's target is among them: numob's
+    /// Adds its marked hostiles to the pass, wherever they are. An attack command's target is among them: numob's
     /// command claims it hostile under <see cref="MobCommandSystem.CommandAggro"/>.
     /// </summary>
     private void OnSenseHostiles(Entity<WGCrewComponent> ent, ref MobSenseHostilesEvent args)

@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared.Access.Systems;
@@ -11,6 +12,7 @@ public sealed partial class NPCSteeringSystem
 {
     [Dependency] private AccessReaderSystem _mobAccessReader = default!;
     [Dependency] private SharedDoorSystem _mobDoors = default!;
+    [Dependency] private MobDoorSystem _mobDoorUse = default!;
 
     /// <summary>Checks both bodies' hard fixtures without the engine helper's duplicated first-body lookup.</summary>
     private bool IsObstacleCollidable(EntityUid uid, EntityUid obstacle)
@@ -24,7 +26,10 @@ public sealed partial class NPCSteeringSystem
         return (layer & otherMask) != 0 || (otherLayer & mask) != 0;
     }
 
-    /// <summary>Opens a permitted door normally, respecting power, bolts, and interaction range.</summary>
+    /// <summary>
+    /// Opens a permitted door normally, respecting power, bolts, and interaction range. A door of the mob's own grid
+    /// needs no access.
+    /// </summary>
     private bool TryOpenAccessDoor(EntityUid uid, NPCSteeringComponent steering, List<EntityUid> obstacles)
     {
         if ((steering.Flags & (PathFlags.Access | PathFlags.Interact)) != (PathFlags.Access | PathFlags.Interact))
@@ -36,10 +41,15 @@ public sealed partial class NPCSteeringSystem
                 continue;
             if (door.State == DoorState.Opening)
                 return true;
-            if (!_mobAccessReader.IsAllowed(uid, obstacle) || !_mobDoors.CanOpen(obstacle, door, uid))
+            var home = _mobDoorUse.IsHomeDoor(uid, obstacle);
+            if (!home && !_mobAccessReader.IsAllowed(uid, obstacle)
+                || !_mobDoors.CanOpen(obstacle, door, home ? null : uid))
                 continue;
 
-            _interaction.InteractionActivate(uid, obstacle);
+            if (home)
+                _mobDoors.StartOpening(obstacle, door);
+            else
+                _interaction.InteractionActivate(uid, obstacle);
             if (door.State is DoorState.Opening or DoorState.Open)
                 return true;
         }

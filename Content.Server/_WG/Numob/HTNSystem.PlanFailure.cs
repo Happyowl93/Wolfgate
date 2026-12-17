@@ -5,6 +5,8 @@ namespace Content.Server.NPC.HTN;
 /// <summary>Keeps an NPC whose planner throws: the error is logged once and planning backs off.</summary>
 public sealed partial class HTNSystem
 {
+    [Dependency] private NumobSystem _wgNumob = default!;
+
     /// <summary>Seconds a failed NPC waits before it plans again.</summary>
     private const float WgPlanFailBackoff = 10f;
 

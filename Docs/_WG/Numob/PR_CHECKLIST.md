@@ -71,7 +71,7 @@ section 5 show that an animal, a multi-phase boss and a service bot can use the 
 - [x] **11 · Simplify crew job selection.** Use the shared routine job path for eligible chefs and bartenders.
   Reuse common steps for Grab and redressing wherever their stage, range and cleanup requirements permit. Replace
   per-system break checks with shared busy state while preserving queued orders, role cover, pest hunts and ship
-  readiness. Test simultaneous jobs and a forced return to stations. Keep helm, gunnery and mission decisions local.
+  readiness. Test simultaneous jobs and a forced return to stations. Keep shuttle console, gunnery and mission decisions local.
 
 - [x] **12 · Unify interruption and recovery.** Share plan cancellation and progress tracking across commands, jobs
   and medic walks. Preserve deferred cancellation during operator execution, moving goals and legitimate waiting.

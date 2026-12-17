@@ -83,7 +83,7 @@ public sealed partial class MobMoraleSystem : EntitySystem
             if (!ai.Live || now < morale.NextAssess)
                 continue;
 
-            morale.NextAssess = now + AssessInterval;
+            morale.NextAssess = now + _ai.Pace(uid, AssessInterval);
             Reassess(uid, morale);
         }
     }
@@ -375,8 +375,10 @@ public sealed partial class MobMoraleSystem : EntitySystem
         if (state >= MobMoraleState.Flee && _senses.TryGetThreatPosition(uid, out var threat))
             morale.FleeFrom = _ai.Anchor(threat);
 
-        // A new state is planned on at once, as a sensed hostile is.
-        if (state != previous && HasComp<MobSensesComponent>(uid))
+        // A move into or out of falling back is planned on at once, as a sensed hostile is. A flicker between steady
+        // and cover waits for the next plan, or the running fight plan restarts every time.
+        if (state != previous && (state >= MobMoraleState.Regroup || previous >= MobMoraleState.Regroup)
+            && HasComp<MobSensesComponent>(uid))
             _senses.Rethink(uid);
 
         return state;
@@ -414,10 +416,24 @@ public sealed partial class MobMoraleSystem : EntitySystem
 
         if (morale.State == MobMoraleState.Surrender)
         {
-            if (_senses.Sense(uid) is { HostileVisible: true })
+            var sensed = _senses.Sense(uid);
+            if (sensed is { HostileVisible: true })
                 _bark.TryBark(uid, MobBarkKind.Surrendered);
 
-            return MobMoraleState.Surrender;
+            // Danger gone for a while, it gets up: nothing would take it back to a fight it gave up.
+            var at = _timing.CurTime;
+            if (sensed == null || sensed.HostileVisible || sensed.Hostile != null || at < sensed.ThreatUntil
+                || morale.SurrenderDanger < morale.StateSince)
+                morale.SurrenderDanger = at;
+
+            if (at - morale.SurrenderDanger < morale.SurrenderRelease)
+                return MobMoraleState.Surrender;
+
+            _ai.Log(uid, MobDecisionKind.Morale, null, (float) MobMoraleState.Steady);
+            morale.State = MobMoraleState.Steady;
+            morale.StateSince = at;
+            SetSignal(uid, MobMoraleState.Steady);
+            return MobMoraleState.Steady;
         }
 
         var now = _timing.CurTime;
@@ -455,14 +471,20 @@ public sealed partial class MobMoraleSystem : EntitySystem
         // A mob gives up only to a hostile it sees, and breaks only with a danger to run from.
         var seesHostile = senses is { HostileVisible: true };
         var threatened = fleeing || senses != null && (senses.Hostile != null || now < senses.ThreatUntil);
+        // Fear alone doesn't break it: it must be hurt before it runs on its own morale and near crit to give up, and a
+        // squad holds together until more than its break share is down.
+        var mayBreak = _squad.MayBreak(uid);
         if (morale.CanSurrender
             && seesHostile
+            && mayBreak
+            && damage >= morale.SurrenderHurt
             && (morale.Morale < morale.SurrenderBelow
                 || _squad.IsSurrendered(uid)
                 || fleeing && now - morale.StateSince >= morale.MinHold && IsCaught(morale, senses)))
             desired = MobMoraleState.Surrender;
         else if (now >= morale.RallyUntil
-            && (threatened && morale.FleeBelow > 0f && morale.Morale < morale.FleeBelow + (fleeing ? morale.RecoverMargin : 0f)
+            && (threatened && morale.FleeBelow > 0f && damage >= morale.FleeHurt && mayBreak
+                && morale.Morale < morale.FleeBelow + (fleeing ? morale.RecoverMargin : 0f)
                 || _squad.IsRouting(uid)
                 || _hive.WantsWithdraw(uid)
                 || _wary.IsFleeing(uid)))
@@ -494,7 +516,11 @@ public sealed partial class MobMoraleSystem : EntitySystem
             return previous;
 
         if (desired == MobMoraleState.Surrender)
+        {
+            // Hits taken while it ran don't count towards the last stand of a mob that has given up since.
+            morale.FleeHits = 0;
             Surrender(uid, morale);
+        }
         else if (desired == MobMoraleState.Flee)
             _bark.TryBark(uid, MobBarkKind.Flee);
         else if (desired == MobMoraleState.Regroup)

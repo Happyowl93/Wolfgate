@@ -1,6 +1,5 @@
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
-using Content.Server.NPC.HTN;
 using Content.Shared.NPC.Components;
 
 namespace Content.Server._WG.NpcCrew.Systems;
@@ -14,14 +13,14 @@ public enum WGCrewEngage : byte
     /// <summary>Fight it: shoot it in sight, or go after it.</summary>
     Engage,
 
-    /// <summary>Stay drawn where he is and cover the approach to it, unseen.</summary>
+    /// <summary>Stay drawn where it is and cover the approach to it, unseen.</summary>
     Brace,
 }
 
 /// <summary>
 /// Bracing: a crewman who knows of a hostile aboard but may not go after it holds it (<see cref="Assess"/>), and
-/// numob's overwatch (<see cref="MobOverwatchSystem"/>) has him cover the way it would come. Whether his skill braces
-/// is <c>MobOverwatchComponent.Enabled</c>; the crew only keep the helm, the guns and the unprovoked out of it.
+/// numob's overwatch (<see cref="MobOverwatchSystem"/>) has it cover the way it would come. Whether its skill braces
+/// is <c>MobOverwatchComponent.Enabled</c>; the crew only keep the shuttle console, the guns and the unprovoked out of it.
 /// </summary>
 public sealed partial class WGCrewWeaponSystem
 {
@@ -30,26 +29,23 @@ public sealed partial class WGCrewWeaponSystem
     [Dependency] private WGCrewSystem _crew = default!;
 
     /// <summary>
-    /// Whether this crewman braces for a hostile instead of letting it be: he is provoked, holds no station, and
-    /// numob's overwatch lets him cover it. An unprovoked when-attacked crewman keeps working instead.
+    /// Whether this crewman braces for a hostile instead of letting it be: it is provoked, holds no station, and
+    /// numob's overwatch lets it cover it. An unprovoked when-attacked crewman keeps working instead.
     /// </summary>
     private bool MayBrace(EntityUid uid, EntityUid target)
     {
         return Provoked(uid) && !IsStationCrew(uid) && _overwatch.MayCover(uid, target);
     }
 
-    /// <summary>The helm, the guns and a crewman not provoked never cover a hostile.</summary>
+    /// <summary>The shuttle console, the guns, a crewman not provoked and a hand on a repair never cover a hostile.</summary>
     private void OnOverwatchAttempt(Entity<WGCrewComponent> ent, ref MobOverwatchAttemptEvent args)
     {
-        if (!Provoked(ent) || IsStationCrew(ent))
+        if (!Provoked(ent) || IsStationCrew(ent) || _work.RepairsThrough(ent))
             args.Cancelled = true;
     }
 
-    /// <summary>The hostile this crewman braces for: numob's overwatch pick, which the attempt handler above vets.</summary>
-    public EntityUid? BraceTarget(EntityUid uid) => _overwatch.PickTarget(uid);
-
     /// <summary>
-    /// Whether the crewman's engagement rule lets him take part in a fight now: never for Never, always for on-sight
+    /// Whether the crewman's engagement rule lets it take part in a fight now: never for Never, always for on-sight
     /// crew, and for when-attacked crew only while they hold a grudge (<see cref="MobAggroSystem.HasAnyGrudge"/>).
     /// </summary>
     public bool Provoked(EntityUid uid)
@@ -65,27 +61,9 @@ public sealed partial class WGCrewWeaponSystem
         };
     }
 
-    /// <summary>Whether a mob is this crewman's enemy: hostile to his faction, or someone who struck him himself.</summary>
+    /// <summary>Whether a mob is this crewman's enemy: hostile to its faction, or someone who struck it itself.</summary>
     public bool IsEnemy(EntityUid uid, EntityUid target)
     {
         return IsHostile(uid, CompOrNull<NpcFactionMemberComponent>(uid), target) || _crew.StruckBy(uid, target);
-    }
-
-    /// <summary>How long the crewman has known of a hostile without seeing it, by numob's memory of it.</summary>
-    public TimeSpan UnseenFor(EntityUid uid, EntityUid target)
-    {
-        if (_senses.GetKnown(uid, target) is not { } known)
-            return TimeSpan.Zero;
-
-        var since = known.LastSeen > known.NoticedAt ? known.LastSeen : known.NoticedAt;
-        return _timing.CurTime - since;
-    }
-
-    /// <summary>The hostile the crewman is after or covering, if any.</summary>
-    public EntityUid? Focus(EntityUid ent, HTNComponent? plan)
-    {
-        if (plan != null && plan.Blackboard.TryGetValue<EntityUid>("Target", out var target, EntityManager))
-            return target;
-        return _overwatch.Covering(ent);
     }
 }

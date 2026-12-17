@@ -1,7 +1,9 @@
 using Content.Server.Weapons.Melee;
-using Content.Shared._WG.MeleeCombat;
 using Content.Shared.Damage.Components;
+using Content.Shared.DoAfter;
+using Content.Shared.NPC;
 using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared._WG.MeleeCombat;
 using Robust.Shared.Map;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
@@ -28,10 +30,10 @@ public sealed partial class MobMeleeReactSystem : EntitySystem
         SubscribeLocalEvent<MobMeleeReactComponent, WGNpcGuardAttemptEvent>(OnGuardAttempt);
     }
 
-    /// <summary>Takes over the answer to a heavy windup from the reflex guard.</summary>
+    /// <summary>Takes over the answer to a heavy windup from the reflex guard while the mob is awake.</summary>
     private void OnGuardAttempt(Entity<MobMeleeReactComponent> ent, ref WGNpcGuardAttemptEvent args)
     {
-        if (args.Heavy && _ai.Running && !HoldsGun(ent))
+        if (args.Heavy && _ai.Running && HasComp<ActiveNPCComponent>(ent) && !HoldsGun(ent))
             args.Cancelled = true;
     }
 
@@ -41,13 +43,14 @@ public sealed partial class MobMeleeReactSystem : EntitySystem
             return;
 
         var now = _timing.CurTime;
-        var query = EntityQueryEnumerator<MobMeleeReactComponent, MobSensesComponent, WGMeleeCombatantComponent>();
-        while (query.MoveNext(out var uid, out var react, out var senses, out var combatant))
+        var query = EntityQueryEnumerator<ActiveNPCComponent, MobMeleeReactComponent, MobSensesComponent,
+            WGMeleeCombatantComponent>();
+        while (query.MoveNext(out var uid, out _, out var react, out var senses, out var combatant))
         {
             if (now < react.NextCheck)
                 continue;
 
-            react.NextCheck = now + TimeSpan.FromSeconds(react.Interval);
+            react.NextCheck = now + TimeSpan.FromSeconds(_ai.Pace(uid, react.Interval));
             if (senses.Hostile is not { } target
                 || !Exists(target)
                 || !senses.HostileVisible
@@ -55,16 +58,25 @@ public sealed partial class MobMeleeReactSystem : EntitySystem
                 || !_combat.CanFight(uid)
                 || HoldsGun(uid))
             {
-                react.Pending = MobMeleeAnswer.None;
-                react.DodgeNext = false;
-                react.TargetWinding = false;
-                react.WasOpen = false;
-                react.Resting = false;
+                Reset(react);
                 continue;
             }
 
-            Look((uid, react), combatant, target, now);
+            Look((uid, react), combatant, senses, target, now);
         }
+    }
+
+    /// <summary>Forgets what the mob read of its target, as when no target is in reach.</summary>
+    private static void Reset(MobMeleeReactComponent react)
+    {
+        react.Pending = MobMeleeAnswer.None;
+        react.DodgeNext = false;
+        react.TargetWinding = false;
+        react.WasOpen = false;
+        react.WasBusy = false;
+        react.WasGuarding = false;
+        react.WasBehind = false;
+        react.Resting = false;
     }
 
     private bool HoldsGun(EntityUid uid)
@@ -73,8 +85,8 @@ public sealed partial class MobMeleeReactSystem : EntitySystem
     }
 
     /// <summary>One look at the target: rest, answer a windup, press an opening.</summary>
-    private void Look(Entity<MobMeleeReactComponent> ent, WGMeleeCombatantComponent combatant, EntityUid target,
-        TimeSpan now)
+    private void Look(Entity<MobMeleeReactComponent> ent, WGMeleeCombatantComponent combatant,
+        MobSensesComponent senses, EntityUid target, TimeSpan now)
     {
         var (uid, react) = ent;
         var at = _transform.GetMapCoordinates(target);
@@ -108,7 +120,10 @@ public sealed partial class MobMeleeReactSystem : EntitySystem
             _combat.TryDodge(uid);
         }
 
+        // A mob that sees its target has no weapon fights it plainly, with no defence.
+        var plain = senses.ReadsWeapons && senses.HostileWeapon == MobThreatWeapon.None && !react.CautionUnarmed;
         if (foe.WindupWeapon != null
+            && !plain
             && foe.WindupStart != react.SeenWindup
             && distance <= reach + react.StepMargin
             && _combat.Faces(uid, target, react.SeeArc))
@@ -148,6 +163,55 @@ public sealed partial class MobMeleeReactSystem : EntitySystem
         }
 
         react.WasOpen = open;
+        React(ent, combatant, target, foe, distance, at, now);
+    }
+
+    /// <summary>
+    /// Answers what the target has just begun: using an item, raising its guard, or turning its back. Each is
+    /// rolled once when it begins and starts a heavy attack.
+    /// </summary>
+    private void React(Entity<MobMeleeReactComponent> ent, WGMeleeCombatantComponent combatant, EntityUid target,
+        WGMeleeCombatantComponent foe, float distance, MapCoordinates at, TimeSpan now)
+    {
+        var (uid, react) = ent;
+        var busy = IsBusy(target);
+        var guarding = foe.Guarding;
+        var behind = _melee.TryGetWeapon(uid, out var weaponUid, out var weapon)
+            && distance <= _combat.SwingRange(uid, weaponUid, weapon.Range)
+            && !_combat.Faces(target, uid, react.BehindArc);
+
+        var free = !react.Resting && combatant.WindupWeapon == null;
+        var kind = (MobDecisionKind?) null;
+        if (free && busy && !react.WasBusy && _random.Prob(react.ItemPunishChance))
+            kind = MobDecisionKind.MeleeItemPunish;
+        else if (free && guarding && !react.WasGuarding && _random.Prob(react.GuardBreakChance))
+            kind = MobDecisionKind.MeleeGuardBreak;
+        else if (free && behind && !react.WasBehind && _random.Prob(react.BackstabChance))
+            kind = MobDecisionKind.MeleeBackstab;
+
+        react.WasBusy = busy;
+        react.WasGuarding = guarding;
+        react.WasBehind = behind;
+        if (kind == null)
+            return;
+
+        _heavy.Want(uid, target, now + TimeSpan.FromSeconds(react.PunishWindow));
+        _ai.Log(uid, kind.Value, at);
+    }
+
+    /// <summary>Whether the entity is in the middle of a timed action, such as healing or using an item.</summary>
+    private bool IsBusy(EntityUid uid)
+    {
+        if (!TryComp<DoAfterComponent>(uid, out var doAfter))
+            return false;
+
+        foreach (var running in doAfter.DoAfters.Values)
+        {
+            if (!running.Completed && !running.Cancelled)
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>Records an answer on the mob and counts it for its family.</summary>

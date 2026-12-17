@@ -1,3 +1,4 @@
+using Content.Shared.Doors.Components;
 using Content.Shared.GameTicking;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared.Mobs.Systems;
@@ -43,6 +44,17 @@ public sealed class MobSearchState
     /// <summary>Tiles some member has already looked at.</summary>
     public readonly HashSet<Vector2i> Searched = new();
     public readonly List<EntityUid> Members = new();
+
+    /// <summary>The step count of each tile in <see cref="Field"/>, with the origin at 0.</summary>
+    public readonly Dictionary<Vector2i, int> Steps = new();
+
+    /// <summary>Door tiles the search area reaches.</summary>
+    public readonly List<Vector2i> Exits = new();
+
+    /// <summary>Which holding member watches each door.</summary>
+    public readonly Dictionary<Vector2i, EntityUid> ExitClaims = new();
+    /// <summary>Doors a member found no route to. Nobody is sent to them again in this search.</summary>
+    public readonly HashSet<Vector2i> NoRoute = new();
 }
 
 /// <summary>Groups nearby mobs into shared searches, picks who searches or holds, and builds the area.</summary>
@@ -51,7 +63,11 @@ public sealed partial class MobSearchSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private NumobSystem _ai = default!;
+
+    private readonly List<Vector2i> _released = new();
+
     [Dependency] private MobBarkSystem _bark = default!;
+    [Dependency] private MobMemorySystem _memory = default!;
     [Dependency] private MobHazardSystem _hazard = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private MobSquadSystem _squad = default!;
@@ -64,7 +80,6 @@ public sealed partial class MobSearchSystem : EntitySystem
     private static readonly TimeSpan EndInterval = TimeSpan.FromSeconds(0.5);
 
     private readonly Dictionary<int, MobSearchState> _searches = new();
-    private readonly List<int> _expired = new();
     private readonly List<Entity<MobSearchComponent>> _ending = new();
     private int _nextId;
     private TimeSpan _nextEnd;
@@ -102,9 +117,10 @@ public sealed partial class MobSearchSystem : EntitySystem
     public void Join(Entity<MobSearchComponent> ent, MapCoordinates origin, bool loud)
     {
         var now = _timing.CurTime;
+        origin = _memory.SearchOrigin(ent, origin, out var longer);
         if (!_ai.CanReach(ent, origin)
             || !_map.TryFindGridAt(origin, out var gridUid, out var grid)
-            || !_ai.IsInsideLeash(ent, gridUid, origin))
+            || !_ai.IsInsideLeash(ent, gridUid, origin, true))
             return;
 
         MobSearchState? state = null;
@@ -135,7 +151,8 @@ public sealed partial class MobSearchSystem : EntitySystem
                 Grid = gridUid,
                 OriginTile = _map.WorldToTile(gridUid, grid, origin.Position),
                 Origin = _transform.ToCoordinates(gridUid, origin),
-                Until = now + TimeSpan.FromSeconds(_random.NextFloat(ent.Comp.DurationMin, ent.Comp.DurationMax)),
+                Until = now + TimeSpan.FromSeconds(
+                    longer * _random.NextFloat(ent.Comp.DurationMin, ent.Comp.DurationMax)),
             };
             state.Expires = state.Until;
             if (TryComp<MobSensesComponent>(ent, out var senses) && (now - senses.LostAt).TotalSeconds <= ent.Comp.HeadingMemory)
@@ -153,7 +170,6 @@ public sealed partial class MobSearchSystem : EntitySystem
         foreach (var member in state.Members)
         {
             if (member != ent.Owner
-                && _mobState.IsAlive(member)
                 && TryComp<MobSearchComponent>(member, out var other)
                 && other.Search == state.Id
                 && other.Role == MobSearchRole.Search
@@ -197,6 +213,7 @@ public sealed partial class MobSearchSystem : EntitySystem
         if (ent.Comp.Role == MobSearchRole.Search)
             _bark.TryBark(ent, MobBarkKind.Clear);
 
+        _memory.Lost(ent);
         _ai.Log(ent, MobDecisionKind.SearchEnd, null, ent.Comp.Search);
         if (_searches.TryGetValue(ent.Comp.Search, out var state))
             state.Members.Remove(ent);
@@ -215,6 +232,7 @@ public sealed partial class MobSearchSystem : EntitySystem
 
         var field = new List<(Vector2i Tile, int Step)>();
         state.Field = field;
+        state.Steps[state.OriginTile] = 0;
         if (!TryComp<MapGridComponent>(state.Grid, out var grid))
             return field;
 
@@ -222,32 +240,151 @@ public sealed partial class MobSearchSystem : EntitySystem
         var visited = new HashSet<Vector2i> { state.OriginTile };
         var frontier = new List<Vector2i> { state.OriginTile };
         var next = new List<Vector2i>();
+        var held = new List<Vector2i>();
         for (var step = 1; step <= ent.Comp.Steps && frontier.Count > 0; step++)
         {
             next.Clear();
+            held.Clear();
             foreach (var tile in frontier)
             {
+                // Tiles past the cap wait for the next step, so a wide hall is still reached on every side.
                 if (next.Count >= ent.Comp.TilesPerStep)
-                    break;
+                {
+                    held.Add(tile);
+                    continue;
+                }
 
                 foreach (var direction in Directions)
                 {
                     var neighbour = tile + direction;
                     if (!visited.Add(neighbour)
-                        || _pathfinding.GetPoly(_map.GridTileToLocal(state.Grid, grid, neighbour)) is not { } poly
-                        || !poly.Data.IsFreeSpace && (!doors || poly.Data.Flags != PathfindingBreadcrumbFlag.Door || !poly.Data.Damage.Equals(0f))
+                        || _pathfinding.GetPoly(_map.GridTileToLocal(state.Grid, grid, neighbour)) is not { } poly)
+                        continue;
+
+                    if ((poly.Data.Flags & PathfindingBreadcrumbFlag.Door) != 0
+                        || HasOpenDoor(state.Grid, grid, neighbour))
+                        state.Exits.Add(neighbour);
+
+                    if (!poly.Data.IsFreeSpace
+                            && (!doors || poly.Data.Flags != PathfindingBreadcrumbFlag.Door
+                                || !poly.Data.Damage.Equals(0f))
                         || _hazard.IsHazard(ent.Owner, state.Grid, neighbour))
                         continue;
 
                     next.Add(neighbour);
                     field.Add((neighbour, step));
+                    state.Steps[neighbour] = step;
                 }
             }
 
-            (frontier, next) = (next, frontier);
+            frontier.Clear();
+            frontier.AddRange(held);
+            frontier.AddRange(next);
         }
 
         return field;
+    }
+
+    /// <summary>Whether a door stands on the tile. An open one has no pathfinding door flag.</summary>
+    private bool HasOpenDoor(EntityUid gridUid, MapGridComponent grid, Vector2i tile)
+    {
+        var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, tile);
+        while (anchored.MoveNext(out var uid))
+        {
+            if (HasComp<DoorComponent>(uid))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Gives a holding member the nearest door of the search area that no other member watches, and a tile to
+    /// watch it from, a few tiles back on the side the search started.
+    /// </summary>
+    public bool TryCoverExit(MobSearchState state, Entity<MobSearchComponent> ent, Vector2i from, out Vector2i door,
+        out Vector2i stand)
+    {
+        door = default;
+        stand = default;
+        GetField(state, ent);
+        // The doors are those the search area reaches. A mob the area does not reach cannot get to them.
+        if (!state.Steps.ContainsKey(from))
+            return false;
+
+        var best = int.MaxValue;
+        var found = false;
+        foreach (var exit in state.Exits)
+        {
+            if (state.NoRoute.Contains(exit))
+                continue;
+
+            if (state.ExitClaims.TryGetValue(exit, out var holder)
+                && holder != ent.Owner
+                && _mobState.IsAlive(holder)
+                && TryComp<MobSearchComponent>(holder, out var other)
+                && other.Search == state.Id
+                && other.Role == MobSearchRole.Hold)
+                continue;
+
+            var offset = exit - from;
+            var distance = offset.X * offset.X + offset.Y * offset.Y;
+            if (distance >= best || !TryStandBy(state, exit, ent.Comp.HoldBack, out var spot))
+                continue;
+
+            best = distance;
+            door = exit;
+            stand = spot;
+            found = true;
+        }
+
+        if (!found)
+            return false;
+
+        _released.Clear();
+        foreach (var (exit, holder) in state.ExitClaims)
+        {
+            if (holder == ent.Owner && exit != door)
+                _released.Add(exit);
+        }
+
+        foreach (var exit in _released)
+        {
+            state.ExitClaims.Remove(exit);
+        }
+
+        state.ExitClaims[door] = ent;
+        return true;
+    }
+
+    /// <summary>
+    /// A tile of the search area up to <paramref name="back"/> tiles straight out from the door, on the side the
+    /// search reached the door from.
+    /// </summary>
+    private static bool TryStandBy(MobSearchState state, Vector2i door, int back, out Vector2i stand)
+    {
+        stand = default;
+        var side = Vector2i.Zero;
+        var fewest = int.MaxValue;
+        foreach (var direction in Directions)
+        {
+            if (!state.Steps.TryGetValue(door + direction, out var step) || step >= fewest)
+                continue;
+
+            fewest = step;
+            side = direction;
+        }
+
+        if (side == Vector2i.Zero)
+            return false;
+
+        stand = door + side;
+        for (var steps = 2; steps <= back && state.Steps.ContainsKey(door + side * steps); steps++)
+        {
+            stand = door + side * steps;
+        }
+
+        return true;
     }
 
     /// <summary>Marks the tile and its eight neighbours as searched.</summary>
@@ -265,16 +402,10 @@ public sealed partial class MobSearchSystem : EntitySystem
     /// <summary>Drops expired searches.</summary>
     private void Sweep(TimeSpan now)
     {
-        _expired.Clear();
         foreach (var (id, state) in _searches)
         {
             if (now >= state.Expires)
-                _expired.Add(id);
-        }
-
-        foreach (var id in _expired)
-        {
-            _searches.Remove(id);
+                _searches.Remove(id);
         }
     }
 

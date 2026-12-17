@@ -45,6 +45,6 @@ public sealed partial class MobOverwatchComponent : Component
     public TimeSpan NextCheck;
 }
 
-/// <summary>Raised on a mob before it covers a held hostile, so a module can forbid it, such as for a crewman at the helm.</summary>
+/// <summary>Raised on a mob before it covers a held hostile, so a module can forbid it, such as for a crewman at the shuttle console.</summary>
 [ByRefEvent]
 public record struct MobOverwatchAttemptEvent(EntityUid Target, bool Cancelled = false);

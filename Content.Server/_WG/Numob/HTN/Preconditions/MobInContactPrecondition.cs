@@ -1,18 +1,20 @@
 using Content.Server.NPC;
 using Content.Server.NPC.HTN.Preconditions;
-using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>Checks for a hostile or recent threat. Passes without senses.</summary>
 public sealed partial class MobInContactPrecondition : HTNPrecondition, INumobRequirements
 {
-    [Dependency] private IGameTiming _timing = default!;
     private MobSensesSystem _senses = default!;
 
     /// <summary>Ignores a recent threat and only counts a sensed hostile.</summary>
     [DataField]
     public bool SensedOnly;
+
+    /// <summary>Also counts a hostile lost or let go of within this long.</summary>
+    [DataField]
+    public TimeSpan LostWithin;
 
     /// <summary>Met when the mob is not in contact instead.</summary>
     [DataField]
@@ -26,9 +28,8 @@ public sealed partial class MobInContactPrecondition : HTNPrecondition, INumobRe
 
     public override bool IsMet(NPCBlackboard blackboard)
     {
-        var senses = _senses.Sense(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
-        var met = senses == null || senses.Hostile != null || !SensedOnly && _timing.CurTime < senses.ThreatUntil;
-        return met != Invert;
+        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        return _senses.InContact(owner, LostWithin, SensedOnly) != Invert;
     }
 
     public void GetRequirements(List<Type> required)

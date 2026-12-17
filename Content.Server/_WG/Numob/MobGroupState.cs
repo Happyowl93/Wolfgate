@@ -95,6 +95,9 @@ public sealed class MobGroupRoster<TGroup> where TGroup : MobGroupState, new()
     /// <summary>Mobs to place in a group on the next update.</summary>
     public readonly HashSet<EntityUid> Joining = new();
 
+    /// <summary>A group of each key, the first made while it lasts.</summary>
+    private readonly Dictionary<MobGroupKey, TGroup> _byKey = new();
+
     private readonly List<EntityUid> _taken = new();
     private readonly List<int> _empty = new();
     private int _nextId;
@@ -106,12 +109,38 @@ public sealed class MobGroupRoster<TGroup> where TGroup : MobGroupState, new()
         return id != 0 && Groups.TryGetValue(id, out group);
     }
 
+    /// <summary>Gets a group of the key.</summary>
+    public bool TryGetByKey(MobGroupKey key, [NotNullWhen(true)] out TGroup? group)
+    {
+        return _byKey.TryGetValue(key, out group);
+    }
+
     /// <summary>Starts an empty group of the key.</summary>
     public TGroup Create(MobGroupKey key)
     {
         var group = new TGroup { Id = ++_nextId, Key = key };
         Groups[group.Id] = group;
+        _byKey.TryAdd(key, group);
         return group;
+    }
+
+    /// <summary>Drops the group with the id, handing its key's index to another group of the key if there is one.</summary>
+    private void Drop(int id)
+    {
+        if (!Groups.Remove(id, out var group)
+            || !_byKey.TryGetValue(group.Key, out var indexed)
+            || indexed != group)
+            return;
+
+        _byKey.Remove(group.Key);
+        foreach (var other in Groups.Values)
+        {
+            if (other.Key != group.Key)
+                continue;
+
+            _byKey[group.Key] = other;
+            break;
+        }
     }
 
     /// <summary>Adds the mob to the group and keeps its peak size.</summary>
@@ -129,7 +158,7 @@ public sealed class MobGroupRoster<TGroup> where TGroup : MobGroupState, new()
 
         group.Members.Remove(uid);
         if (group.Members.Count == 0)
-            Groups.Remove(id);
+            Drop(id);
     }
 
     /// <summary>Takes the waiting mobs and clears the wait list, so placing them may queue others for next time.</summary>
@@ -152,7 +181,7 @@ public sealed class MobGroupRoster<TGroup> where TGroup : MobGroupState, new()
     {
         foreach (var id in _empty)
         {
-            Groups.Remove(id);
+            Drop(id);
         }
 
         _empty.Clear();
@@ -161,6 +190,7 @@ public sealed class MobGroupRoster<TGroup> where TGroup : MobGroupState, new()
     public void Clear()
     {
         Groups.Clear();
+        _byKey.Clear();
         Joining.Clear();
         _empty.Clear();
     }

@@ -104,12 +104,6 @@ public sealed partial class MobAreaSystem : EntitySystem
         return true;
     }
 
-    /// <summary>Whether the position lies in the mob's home area. False for a mob with none.</summary>
-    public bool IsInArea(EntityUid uid, MapCoordinates position)
-    {
-        return TryGetArea(uid, out var box, out var grid) && IsInBox(grid, box, position);
-    }
-
     /// <summary>Whether the position lies in the box, which is in the grid's local coordinates.</summary>
     public bool IsInBox(EntityUid grid, Box2 box, MapCoordinates position)
     {

@@ -640,6 +640,12 @@ public sealed partial class PathfindingSystem
                                 flags |= PathfindingBreadcrumbFlag.Door;
                             }
 
+                            // WOLFGATE(Numob) START: a blast door shut is no way through for anyone
+                            if (_doorQuery.TryGetComponent(ent, out var wgDoor) && !wgDoor.BumpOpen && !wgDoor.ClickOpen
+                                && !wgDoor.CanPry)
+                                flags |= PathfindingBreadcrumbFlag.Sealed;
+                            // WOLFGATE END
+
                             if (_climbableQuery.HasComponent(ent))
                             {
                                 flags |= PathfindingBreadcrumbFlag.Climb;

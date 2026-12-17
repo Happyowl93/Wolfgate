@@ -1,5 +1,7 @@
 using System.Numerics;
 using Content.Server._WG.Numob;
+using Content.Server._WG.Numob.HTN;
+using Content.Server.NPC.HTN;
 using Content.Server.NPC.Components;
 using Content.Shared.Movement.Components;
 using Content.Shared.Slippery;
@@ -22,20 +24,53 @@ public sealed partial class NPCSteeringSystem
     private readonly Dictionary<EntityUid, (TimeSpan Until, bool Near)> _mobSlipNear = new();
     private readonly HashSet<Entity<SlipperyComponent>> _mobSlippery = new();
 
-    /// <summary>Turns a mob's run into a walk on a quiet search or near a puddle, while it isn't fighting.</summary>
+    /// <summary>
+    /// Turns a mob's run into a walk on a quiet search, an unhurried walk such as a patrol or near a puddle, while it
+    /// isn't fighting.
+    /// </summary>
     private void MobWalk(EntityUid uid, InputMoverComponent mover)
     {
         // Cleared before any return, so turning numob off or ending a walk leaves no walk input behind.
         mover.CurTickWalkMovement = Vector2.Zero;
-        if (!_numob.Running
-            || mover.CurTickSprintMovement == Vector2.Zero
-            || HasComp<NPCRangedCombatComponent>(uid)
+        if (!_numob.Running || mover.CurTickSprintMovement == Vector2.Zero)
+            return;
+
+        // A mob whose footwork says so walks the last tiles to its hostile.
+        if (TryComp<MobMeleeFootworkComponent>(uid, out var footwork)
+            && footwork.WalkRange > 0f
+            && TryComp<MobSensesComponent>(uid, out var senses)
+            && senses.Hostile != null
+            && senses.HostileDistance <= footwork.WalkRange)
+        {
+            mover.CurTickWalkMovement = mover.CurTickSprintMovement;
+            mover.CurTickSprintMovement = Vector2.Zero;
+            return;
+        }
+
+        if (HasComp<NPCRangedCombatComponent>(uid)
             || HasComp<NPCMeleeCombatComponent>(uid)
-            || !SearchWalks(uid) && !(HasComp<MobHazardComponent>(uid) && IsSlipNear(uid)))
+            || !SearchWalks(uid) && !Strolls(uid) && !(HasComp<MobHazardComponent>(uid) && IsSlipNear(uid)))
             return;
 
         mover.CurTickWalkMovement = mover.CurTickSprintMovement;
         mover.CurTickSprintMovement = Vector2.Zero;
+    }
+
+    /// <summary>Whether the mob's plan is an unhurried walk (<see cref="IMobStroll"/>) and it senses no hostile or threat.</summary>
+    private bool Strolls(EntityUid uid)
+    {
+        if (!TryComp<HTNComponent>(uid, out var htn) || htn.Plan is not { } plan
+            || !TryComp<MobSensesComponent>(uid, out var senses) || senses.Hostile != null
+            || _timing.CurTime < senses.ThreatUntil)
+            return false;
+
+        foreach (var task in plan.Tasks)
+        {
+            if (task.Operator is IMobStroll)
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>Whether the mob is on a walking search and senses no hostile.</summary>

@@ -50,7 +50,7 @@ public readonly record struct WGRadioTransmission(
 /// <summary>
 /// Radio officers report what happens to their ship: routine traffic on the local channel, attacks and losses on the
 /// alert channel. Driven by ship and crew events plus a once-a-second look for boarders, so it works while the
-/// officer's HTN sleeps. He transmits as himself and only while he is up, so downing him ends the broadcasts.
+/// officer's HTN sleeps. It transmits as itself and only while it is up, so downing it ends the broadcasts.
 /// </summary>
 public sealed partial class WGRadioOperatorSystem : EntitySystem
 {
@@ -64,7 +64,6 @@ public sealed partial class WGRadioOperatorSystem : EntitySystem
     [Dependency] private WGNpcRadioSystem _npcRadio = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private WGCrewSecuritySystem _security = default!;
-    [Dependency] private MobSensesSystem _senses = default!;
 
     /// <summary>How many transmissions <see cref="WGRadioOperatorComponent.Sent"/> keeps.</summary>
     private const int SentKept = 20;
@@ -199,7 +198,7 @@ public sealed partial class WGRadioOperatorSystem : EntitySystem
             return;
 
         // A ship's gun, or its shot, is nobody aboard: the fire is from the vessel it stands on, and anything of
-        // the crew's own ship that hurts him is an accident and no attack.
+        // the crew's own ship that hurts it is an accident and no attack.
         if (!HasComp<Content.Shared.Mobs.Components.MobStateComponent>(origin))
         {
             if (Transform(origin).GridUid is not { } vessel || vessel == home
@@ -384,7 +383,7 @@ public sealed partial class WGRadioOperatorSystem : EntitySystem
                 && !EntityManager.System<WGCrewWeaponSystem>().CanSee(op, args.Visitor)
                 && !Knows(op, args.Visitor))
                 continue;
-            // One warning a visitor: the crew turning on him later is not said again on the air.
+            // One warning a visitor: the crew turning on it later is not said again on the air.
             var warned = op.Comp.Warned;
             if ((!warned.TryGetValue(args.Visitor, out var until) || _timing.CurTime >= until)
                 && TrySend(op, args.Docking ? WGRadioLine.DockWarning : WGRadioLine.BoardWarning,
@@ -428,6 +427,10 @@ public sealed partial class WGRadioOperatorSystem : EntitySystem
         {
             vessel = _loc.GetString("wg-crew-radio-mayday-vessel", ("hostile", hostileName));
         }
+
+        // The battlegroup's other ships hear of the attacker on their own intercoms.
+        if (TryComp<WGCrewComponent>(ent, out var crew))
+            EntityManager.System<WGCrewCommsSystem>().RelayToBattlegroup((ent, crew), hostile);
 
         var position = _transform.GetWorldPosition(grid);
         ent.Comp.MaydaySent = TrySend(ent,
@@ -549,8 +552,8 @@ public sealed partial class WGRadioOperatorSystem : EntitySystem
     /// <summary>
     /// Whether the entity belongs to the crew of this home grid and group.
     /// </summary>
-    /// <summary>Whether the officer's numob senses know the hostile, from a crewmate, the radio or his own sighting.</summary>
-    private bool Knows(EntityUid op, EntityUid hostile) => _senses.GetKnown(op, hostile) != null;
+    /// <summary>Whether a recent report on the crew radio told the officer of the hostile, as before numob.</summary>
+    private bool Knows(EntityUid op, EntityUid hostile) => EntityManager.System<WGCrewCommsSystem>().Knows(op, hostile);
 
     private bool InCrew(EntityUid uid, string group, EntityUid? homeGrid)
     {
@@ -559,7 +562,7 @@ public sealed partial class WGRadioOperatorSystem : EntitySystem
                && (crew.Post?.EntityId ?? Transform(uid).GridUid) == homeGrid;
     }
 
-    /// <summary>The grid a crewman belongs to: the one his post is on, else the one he stands on.</summary>
+    /// <summary>The grid a crewman belongs to: the one its post is on, else the one it stands on.</summary>
     private EntityUid? HomeGridOf(EntityUid uid)
     {
         return TryComp<WGCrewComponent>(uid, out var crew) && crew.Post is { } post

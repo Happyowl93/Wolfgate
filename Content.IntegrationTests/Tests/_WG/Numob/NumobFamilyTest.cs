@@ -244,9 +244,9 @@ public sealed class NumobFamilyTest
 
             var factions = entMan.System<NpcFactionSystem>();
             factions.ClearFactions(mob);
-            factions.AddFaction(mob, "Passive");
+            // Passive matches AnyPrey, so leave the carp factionless to exercise the catch-all.
             Assert.That(entMan.System<MobFamilySystem>().Find(mob)?.ID, Is.EqualTo("AnyAnimal"),
-                "Precondition: only the catch-all takes the new faction.");
+                "Precondition: only the catch-all takes the factionless carp.");
         });
 
         // The family system picks again at its next update.
@@ -343,10 +343,9 @@ public sealed class NumobFamilyTest
                 }
                 else if (expected == "Punks")
                 {
-                    Assert.That(em.HasComponent<MobLootComponent>(uid), Is.False);
-                    em.GetComponent<NumobComponent>(uid).Traits.Add("Looter");
-                    em.System<NumobSystem>().ReapplyTraits(uid);
-                    Assert.That(em.HasComponent<MobLootComponent>(uid), Is.True);
+                    var loot = em.GetComponent<MobLootComponent>(uid);
+                    Assert.That(loot.Bodies && loot.Floor && loot.Storage, Is.True);
+                    Assert.That(loot.Wants, Is.Not.Empty);
                     Assert.That(em.GetComponent<MobWaryComponent>(uid).Warns, Is.True);
                 }
                 else

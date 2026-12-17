@@ -8,6 +8,7 @@ namespace Content.Server._WG.Numob.HTN.Preconditions;
 public sealed partial class MobRoutinePrecondition : HTNPrecondition
 {
     private MobRoutineSystem _routine = default!;
+    private MobMemorySystem _memory = default!;
 
     /// <summary>The activities that meet it.</summary>
     [DataField(required: true)]
@@ -21,11 +22,15 @@ public sealed partial class MobRoutinePrecondition : HTNPrecondition
     {
         base.Initialize(sysManager);
         _routine = sysManager.GetEntitySystem<MobRoutineSystem>();
+        _memory = sysManager.GetEntitySystem<MobMemorySystem>();
     }
 
     public override bool IsMet(NPCBlackboard blackboard)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        if (_memory.TryGetRestless(owner, out var restless))
+            return Activities.Contains(restless);
+
         return _routine.TryGetActivity(owner, out var activity) ? Activities.Contains(activity) : NoRoutine;
     }
 }

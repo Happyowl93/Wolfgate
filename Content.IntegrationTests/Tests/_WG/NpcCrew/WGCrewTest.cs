@@ -145,7 +145,7 @@ public sealed partial class WGCrewTest : InteractionTest
 
         bool Holstered(EntityUid uid)
         {
-            return inventory.TryGetSlotEntity(uid, "pocket1", out var pocket) && SEntMan.HasComponent<GunComponent>(pocket.Value);
+            return inventory.TryGetSlotEntity(uid, "pocket2", out var pocket) && SEntMan.HasComponent<GunComponent>(pocket.Value);
         }
     }
 
@@ -769,6 +769,8 @@ public sealed partial class WGCrewTest : InteractionTest
         EntityUid grid = default;
         await Server.WaitPost(() =>
         {
+            // The test decks have no fixtures. Give them daylight so crew can see boarders.
+            map.SetAmbientLight(MapData.MapId, Color.White);
             var created = mapManager.CreateGridEntity(MapData.MapId);
             grid = created.Owner;
             var plating = new Tile(tileDefs["Plating"].TileId);

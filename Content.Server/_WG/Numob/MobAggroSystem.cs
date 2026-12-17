@@ -27,7 +27,6 @@ public sealed class MobAggroSystem : EntitySystem
 
     private readonly List<EntityUid> _targets = new();
     private readonly List<EntityUid> _releasing = new();
-    private readonly List<string> _expired = new();
     private readonly List<EntityUid> _empty = new();
 
     public override void Initialize()
@@ -65,7 +64,7 @@ public sealed class MobAggroSystem : EntitySystem
     }
 
     /// <summary>
-    /// Holds a grudge on the attacker until the time, or for good when null: the mob is hostile to him meanwhile. A
+    /// Holds a grudge on the attacker until the time, or for good when null: the mob is hostile to it meanwhile. A
     /// grudge already held keeps the later time. Expired grudges go with the mob's other claims.
     /// </summary>
     public void Grudge(EntityUid mob, EntityUid attacker, TimeSpan? until)
@@ -232,16 +231,10 @@ public sealed class MobAggroSystem : EntitySystem
                     continue;
                 }
 
-                _expired.Clear();
                 foreach (var (owner, until) in entry.Claims)
                 {
                     if (until != TimeSpan.Zero && now >= until)
-                        _expired.Add(owner);
-                }
-
-                foreach (var owner in _expired)
-                {
-                    entry.Claims.Remove(owner);
+                        entry.Claims.Remove(owner);
                 }
 
                 if (entry.Claims.Count == 0)

@@ -158,9 +158,10 @@ public sealed partial class WGCrewTest
                 SetSkill(member, skill);
                 Server.System<MobSensesSystem>().Report(member, hostile, keepUntil: STiming.CurTime + TimeSpan.FromSeconds(60));
                 NoticedEarlier(member, hostile);
-                inventory.TryUnequip(member, "pocket2", silent: true, force: true);
+                // Replace the air tank and leave the pistol in the second pocket.
+                inventory.TryUnequip(member, "pocket1", silent: true, force: true);
                 var grenade = SEntMan.SpawnAtPosition("ExGrenade", new EntityCoordinates(deck, at ?? thrower));
-                Assert.That(inventory.TryEquip(member, grenade, "pocket2", silent: true, force: true), Is.True);
+                Assert.That(inventory.TryEquip(member, grenade, "pocket1", silent: true, force: true), Is.True);
                 return member;
             }
 
@@ -230,9 +231,9 @@ public sealed partial class WGCrewTest
             var outsider = ConvoyCrew(deck, "WGCrewDeckhand", "other", behind);
             SetSkill(outsider, WGCrewSkill.Elite);
             Knows(outsider);
-            inventory.TryUnequip(outsider, "pocket2", silent: true, force: true);
+            inventory.TryUnequip(outsider, "pocket1", silent: true, force: true);
             Assert.That(inventory.TryEquip(outsider, SEntMan.SpawnAtPosition("ExGrenade", new EntityCoordinates(deck, behind)),
-                "pocket2", silent: true, force: true), Is.True);
+                "pocket1", silent: true, force: true), Is.True);
             Assert.That(grenades.TryPlan(outsider, GrenadeRules, out _, out _, out _, fresh), Is.True,
                 $"Control: without the cooldown the throw is on. {Describe(outsider)}");
         });
@@ -264,9 +265,10 @@ public sealed partial class WGCrewTest
                 SetSkill(member, WGCrewSkill.Elite);
                 Server.System<MobSensesSystem>().Report(member, hostile, keepUntil: STiming.CurTime + TimeSpan.FromSeconds(60));
                 NoticedEarlier(member, hostile);
-                inventory.TryUnequip(member, "pocket2", silent: true, force: true);
+                // Replace the air tank and leave the pistol in the second pocket.
+                inventory.TryUnequip(member, "pocket1", silent: true, force: true);
                 var grenade = SEntMan.SpawnAtPosition("ExGrenade", new EntityCoordinates(deck, at));
-                Assert.That(inventory.TryEquip(member, grenade, "pocket2", silent: true, force: true), Is.True);
+                Assert.That(inventory.TryEquip(member, grenade, "pocket1", silent: true, force: true), Is.True);
                 return member;
             }
 

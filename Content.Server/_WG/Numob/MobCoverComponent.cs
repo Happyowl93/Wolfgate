@@ -207,6 +207,17 @@ public sealed partial class MobCoverComponent : Component
     [ViewVariables]
     public TimeSpan DuckUntil;
 
+    /// <summary>
+    /// After a wait in cover ends on a clear shot, the mob takes that shot for this long before cover is asked for
+    /// again, so leaving cover to fire is a commitment and not a plan that restarts every tick.
+    /// </summary>
+    [DataField]
+    public TimeSpan FireWindow = TimeSpan.FromSeconds(3);
+
+    /// <summary>End of the current fire window (<see cref="FireWindow"/>).</summary>
+    [ViewVariables]
+    public TimeSpan FireUntil;
+
     /// <summary>The armed hostile the last duck was rolled for.</summary>
     [ViewVariables]
     public EntityUid? GunSeenOn;
@@ -214,4 +225,16 @@ public sealed partial class MobCoverComponent : Component
     /// <summary>The aim pause the last duck was rolled for, so each new pause rolls once.</summary>
     [ViewVariables]
     public TimeSpan LastPause;
+
+    /// <summary>How long a point the mob found no way to is left out of its picks.</summary>
+    [DataField]
+    public TimeSpan RefuseTime = TimeSpan.FromSeconds(20);
+
+    /// <summary>How many such points are kept before the list is emptied.</summary>
+    [DataField]
+    public int MaxRefused = 16;
+
+    /// <summary>Points the mob found no way to, and until when each is left out.</summary>
+    [ViewVariables]
+    public Dictionary<Vector2i, TimeSpan> Refused = new();
 }

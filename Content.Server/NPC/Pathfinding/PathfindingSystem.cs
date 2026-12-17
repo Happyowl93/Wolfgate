@@ -477,6 +477,16 @@ namespace Content.Server.NPC.Pathfinding
                 flags |= PathFlags.AvoidHazards;
             // WOLFGATE END
 
+            // WOLFGATE(Numob) START: opt-in NPCs that move in space path over open space.
+            if (blackboard.TryGetValue<bool>(WgSpaceKey, out var space, EntityManager) && space)
+                flags |= PathFlags.Space;
+            // WOLFGATE END
+
+            // WOLFGATE(Numob) START: opt-in NPCs treat a shut blast door as a wall.
+            if (blackboard.TryGetValue<bool>(WgSealedDoorsKey, out var sealedDoors, EntityManager) && sealedDoors)
+                flags |= PathFlags.SealedDoors;
+            // WOLFGATE END
+
             if (blackboard.TryGetValue<bool>(NPCBlackboard.NavPry, out var pry, EntityManager) && pry)
             {
                 flags |= PathFlags.Prying;

@@ -88,6 +88,15 @@ public interface IMobJob
     /// <summary>The tree slot the job runs in.</summary>
     MobJobCategory Category => MobJobCategory.Routine;
 
+    /// <summary>What the mob's body and gear have to let it do for the job (<see cref="MobSelfSystem"/>).</summary>
+    MobAbility Requires(EntityUid mob) => MobAbility.None;
+
+    /// <summary>
+    /// How pressing the job is for the mob now, 1 as a rule. A job with more at stake, such as a fire that spreads,
+    /// returns more and is taken ahead of others in its category by a mob that weighs its jobs.
+    /// </summary>
+    float Urgency(EntityUid mob) => 1f;
+
     /// <summary>Every step the job has, by name.</summary>
     IReadOnlyCollection<string> Stages { get; }
 
@@ -151,6 +160,8 @@ public sealed class MobJobSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private HTNSystem _htn = default!;
     [Dependency] private MobErrandSystem _errands = default!;
+    [Dependency] private MobSelfSystem _self = default!;
+    [Dependency] private NumobSystem _numob = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private MobWarySystem _wary = default!;
     [Dependency] private MobMoraleSystem _morale = default!;
@@ -182,8 +193,17 @@ public sealed class MobJobSystem : EntitySystem
 
     private readonly Dictionary<(EntityUid Mob, string Job), Progress> _progress = new();
     private readonly List<EntityUid> _staleMobs = new();
-    private readonly List<(EntityUid, string)> _staleProgress = new();
     private TimeSpan _nextWatch;
+
+    private const int FailureCap = 2048;
+    private readonly Dictionary<IMobJob, float> _scores = new();
+    private readonly Dictionary<(EntityUid Mob, string Job), (int Count, TimeSpan Until)> _failures = new();
+
+    /// <summary>Orders jobs by <see cref="_scores"/>, best first, then by name.</summary>
+    private Comparison<(IMobJob Job, string Stage)> _byScore = default!;
+
+    /// <summary>The job last on top for each mob, for the trace. Kept apart from the cache, which steps clear.</summary>
+    private readonly Dictionary<EntityUid, string> _tops = new();
 
     public override void Initialize()
     {
@@ -202,6 +222,12 @@ public sealed class MobJobSystem : EntitySystem
         _byPriority.Sort((a, b) => a.Priority != b.Priority
             ? b.Priority.CompareTo(a.Priority)
             : string.CompareOrdinal(a.JobName, b.JobName));
+
+        _byScore = (a, b) =>
+        {
+            var order = _scores[b.Job].CompareTo(_scores[a.Job]);
+            return order != 0 ? order : string.CompareOrdinal(a.Job.JobName, b.Job.JobName);
+        };
 
         var problems = new List<string>();
         EntityManager.System<NumobRequirementsSystem>().CheckJobs(problems);
@@ -272,14 +298,9 @@ public sealed class MobJobSystem : EntitySystem
             return false;
         }
 
-        stage = StageOf(mob, job);
+        // Asked of the job itself, not the cache, so a change earlier in the tick counts.
+        stage = job.Stage(mob);
         return true;
-    }
-
-    /// <summary>The step the mob is at in the job, asked of the job itself so a change earlier in the tick counts.</summary>
-    public string StageOf(EntityUid mob, IMobJob job)
-    {
-        return job.Stage(mob);
     }
 
     /// <summary>Forgets the mob's cached jobs, after a step that may have changed them.</summary>
@@ -315,7 +336,15 @@ public sealed class MobJobSystem : EntitySystem
         {
             if (effects != null && effects.TryGetValue(NumobBlackboard.JobGoal, out var name)
                 && name is string id && TryGet(id, out var next))
-                return next.Category == walk.Job.Category && next.Priority > walk.Job.Priority;
+            {
+                if (next.Category != walk.Job.Category)
+                    return false;
+
+                // A mob that weighs its jobs keeps the one it is on unless the other is clearly better.
+                return TryComp<MobDrivesComponent>(mob, out var drives)
+                    ? Score(mob, next, drives) > Score(mob, walk.Job, drives) * drives.SwitchMargin
+                    : next.Priority > walk.Job.Priority;
+            }
         }
 
         return false;
@@ -333,6 +362,7 @@ public sealed class MobJobSystem : EntitySystem
                 continue;
 
             _errands.HoldRetry(mob, failed.RetryKey, failed.Retry);
+            NoteFailure(mob, job);
             job.GoalUnreachable(mob, failed.Failure);
             Invalidate(mob);
         }
@@ -352,11 +382,77 @@ public sealed class MobJobSystem : EntitySystem
         foreach (var candidate in _byPriority)
         {
             var stage = candidate.Stage(mob);
-            if (stage != Idle)
+            // A job its body or gear can't do now is passed over, for its next job or another mob.
+            if (stage != Idle && _self.Can(mob, candidate.Requires(mob)))
                 active.Jobs.Add((candidate, stage));
         }
 
+        if (active.Jobs.Count > 1 && TryComp<MobDrivesComponent>(mob, out var drives))
+            Weigh(mob, active, drives);
+
         return active.Jobs;
+    }
+
+    /// <summary>
+    /// Orders a mob's jobs by score, best first. Trees still take a category at a time, so this only orders jobs
+    /// within one.
+    /// </summary>
+    private void Weigh(EntityUid mob, ActiveJobs active, MobDrivesComponent drives)
+    {
+        _scores.Clear();
+        foreach (var (job, _) in active.Jobs)
+        {
+            _scores[job] = Score(mob, job, drives);
+        }
+
+        active.Jobs.Sort(_byScore);
+        var top = active.Jobs[0].Job.JobName;
+        if (!_numob.Tracing || _tops.TryGetValue(mob, out var last) && last == top)
+            return;
+
+        _tops[mob] = top;
+        _numob.TraceNote(mob, "drive", $"takes {top} at {_scores[active.Jobs[0].Job]:0.0} over "
+            + $"{active.Jobs[1].Job.JobName} at {_scores[active.Jobs[1].Job]:0.0}");
+    }
+
+    /// <summary>
+    /// What a job is worth to the mob now: its priority, times how pressing it is, the mob's confidence in it and its
+    /// preference for it, less for a long walk. With nothing set it is the priority, as for a mob that doesn't weigh.
+    /// </summary>
+    private float Score(EntityUid mob, IMobJob job, MobDrivesComponent drives)
+    {
+        var score = job.Priority * MathF.Max(0f, job.Urgency(mob)) * drives.Drives.GetValueOrDefault(job.JobName, 1f);
+        if (_failures.TryGetValue((mob, job.JobName), out var failed))
+        {
+            if (_timing.CurTime >= failed.Until)
+                _failures.Remove((mob, job.JobName));
+            else
+                score /= 1f + drives.FailureWeight * failed.Count;
+        }
+
+        if (drives.CostScale > 0f && job.Goal(mob, out var goal, out _)
+            && Transform(mob).Coordinates.TryDistance(EntityManager, _transform, goal, out var walk))
+            score /= 1f + walk / drives.CostScale;
+
+        return score;
+    }
+
+    /// <summary>
+    /// Remembers a failed job goal, or work that made no progress, for a while, as the mob's lower confidence in that
+    /// job.
+    /// </summary>
+    public void NoteFailure(EntityUid mob, IMobJob job)
+    {
+        if (!TryComp<MobDrivesComponent>(mob, out var drives))
+            return;
+
+        if (_failures.Count >= FailureCap)
+            _failures.Clear();
+
+        var count = _failures.TryGetValue((mob, job.JobName), out var known) && _timing.CurTime < known.Until
+            ? known.Count + 1
+            : 1;
+        _failures[(mob, job.JobName)] = (count, _timing.CurTime + drives.FailureMemory);
     }
 
     /// <summary>The names of an enum's values, as a job's stages.</summary>
@@ -420,6 +516,9 @@ public sealed class MobJobSystem : EntitySystem
 
         if (htn.Blackboard.ContainsKey(NumobBlackboard.Watch))
             EntityManager.System<NumobDebugSystem>().Interrupted(mob, reason, claimant);
+
+        if (_numob.Tracing)
+            _numob.TraceNote(mob, "plan", $"dropped {reason}{(htn.PlanningJob != null ? ", planning cut off" : "")}");
 
         htn.PlanningToken?.Cancel();
         htn.PlanningToken = null;
@@ -552,28 +651,22 @@ public sealed class MobJobSystem : EntitySystem
             DropPlan(mob);
         }
 
-        _staleMobs.Clear();
         foreach (var mob in _active.Keys)
         {
             if (TerminatingOrDeleted(mob))
-                _staleMobs.Add(mob);
+                _active.Remove(mob);
         }
 
-        foreach (var mob in _staleMobs)
+        foreach (var mob in _tops.Keys)
         {
-            _active.Remove(mob);
+            if (TerminatingOrDeleted(mob))
+                _tops.Remove(mob);
         }
 
-        _staleProgress.Clear();
         foreach (var key in _progress.Keys)
         {
             if (TerminatingOrDeleted(key.Mob))
-                _staleProgress.Add(key);
-        }
-
-        foreach (var key in _staleProgress)
-        {
-            _progress.Remove(key);
+                _progress.Remove(key);
         }
     }
 

@@ -52,6 +52,32 @@ public sealed partial class MobSearchComponent : Component
     [DataField]
     public float MergeRange = 8f;
 
+    /// <summary>A member that holds goes to watch a door of the search area, one member per door.</summary>
+    [DataField]
+    public bool CoverExits;
+
+    /// <summary>How many tiles back from the door it stands.</summary>
+    [DataField]
+    public int HoldBack = 2;
+
+    /// <summary>How long it tries to reach its door before it gives the door up for this search.</summary>
+    [DataField]
+    public TimeSpan ExitGiveUp = TimeSpan.FromSeconds(15);
+
+    /// <summary>The door it went to watch, the search that was for and when it picked the door.</summary>
+    [ViewVariables]
+    public Vector2i ExitDoor;
+
+    [ViewVariables]
+    public int ExitSearch;
+
+    [ViewVariables]
+    public TimeSpan ExitSince;
+
+    /// <summary>The search it gave up watching a door in.</summary>
+    [ViewVariables]
+    public int ExitSkip;
+
     /// <summary>Tiles of distance a search point is worth for lying straight along the way the target ran.</summary>
     [DataField]
     public float HeadingWeight = 4f;

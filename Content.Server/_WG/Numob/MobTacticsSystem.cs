@@ -34,7 +34,8 @@ public sealed partial class MobTacticsSystem : EntitySystem
     /// <summary>Whether the point and path avoid new hazards and smashing a venting window.</summary>
     public bool Safe(EntityUid owner, PathResultEvent path, EntityCoordinates target)
     {
-        if (_windowCare.PathBreaksVentingWindow(owner, path))
+        // No walk through the blast of a primed grenade, whatever the walk is for.
+        if (_windowCare.PathBreaksVentingWindow(owner, path) || _hazard.PathInBlast(owner, path))
             return false;
 
         return !TryComp<MobHazardComponent>(owner, out var hazard)

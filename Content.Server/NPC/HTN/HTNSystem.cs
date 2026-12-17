@@ -282,6 +282,10 @@ public sealed partial class HTNSystem : EntitySystem
                         EntityManager.System<Content.Server._WG.Numob.MobJobSystem>().CommitFailures(uid, failures);
                     if (comp.PlanningJob.WgRejections is { } rejected)
                         EntityManager.System<Content.Server._WG.Numob.NumobDebugSystem>().Planned(uid, rejected);
+                    if (comp.Plan == null)
+                        WgTraceEmpty(uid, comp.PlanningJob);
+                    else
+                        _wgNumob.TracePlanAccepted(uid);
                     // WOLFGATE END
 
                     // Startup the first task and anything else we need to do.
@@ -322,10 +326,18 @@ public sealed partial class HTNSystem : EntitySystem
                 comp.PlanningToken = null;
             }
 
+            // WOLFGATE(Numob) START: a numob in low energy steps its plan less often
+            if (!_wgNumob.Thinks(uid, frameTime, out var wgStep))
+            {
+                count++;
+                continue;
+            }
+            // WOLFGATE END
+
             // WOLFGATE(Traders) START: one broken NPC must not take the whole update loop down with it.
             try
             {
-                Update(comp, frameTime);
+                Update(comp, wgStep); // WOLFGATE(Numob): the time since its last step
             }
             catch (Exception e)
             {
@@ -452,6 +464,7 @@ public sealed partial class HTNSystem : EntitySystem
                     ShutdownTask(currentOperator, blackboard, status);
                     // WOLFGATE(Numob) START: tells plan shutdown a step failed, as opposed to a better plan or a forced replan cutting it off
                     blackboard.SetValue(NumobBlackboard.PlanFailed, true);
+                    blackboard.SetValue(NumobBlackboard.FailedPlan, component.Plan!);
                     try
                     {
                         ShutdownPlan(component);
@@ -465,6 +478,10 @@ public sealed partial class HTNSystem : EntitySystem
                 // Operator completed so go to the next one.
                 case HTNOperatorStatus.Finished:
                     ShutdownTask(currentOperator, blackboard, status);
+                    // WOLFGATE(Numob) START: a task whose shutdown ended the plan has none to advance
+                    if (component.Plan == null)
+                        break;
+                    // WOLFGATE END
                     component.Plan.Index++;
 
                     // Plan finished!
@@ -567,6 +584,7 @@ public sealed partial class HTNSystem : EntitySystem
             _prototypeManager,
             component.RootTask,
             component.Blackboard.ShallowClone(), branchTraversal, cancelToken.Token);
+        WgTraceRequest(component, job); // WOLFGATE(Numob): collect turned-down branches for the numob trace
 
         _planQueue.EnqueueJob(job);
         component.PlanningJob = job;

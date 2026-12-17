@@ -1,6 +1,5 @@
 using System.Threading;
 using System.Threading.Tasks;
-using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.Pathfinding;
 using Robust.Shared.Map;
@@ -15,10 +14,13 @@ public sealed partial class MobPickAdvanceOperator : MobPointOperator
     [DataField]
     public string DirectMoveKey = NumobBlackboard.DirectMoveTarget;
 
+    /// <summary>How long the pick waits after it found no safe path to the hostile.</summary>
+    [DataField]
+    public TimeSpan NoPathHold = TimeSpan.FromSeconds(2);
+
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
-        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (Senses.Sense(owner) is not { Hostile: not null } senses)
             return (false, null);
@@ -36,6 +38,13 @@ public sealed partial class MobPickAdvanceOperator : MobPointOperator
 
         var target = senses.HostilePosition;
         var xform = EntManager.GetComponent<TransformComponent>(owner);
+        // Already where the hostile was last known: a move there ends at once and would be planned again and again.
+        var own = TransformSystem.GetMapCoordinates(owner, xform);
+        if (own.MapId == position.MapId
+            && (position.Position - own.Position).Length()
+            <= blackboard.GetValueOrDefault<float>(MoveRangeKey, EntManager))
+            return (false, null);
+
         if (Ai.CanMoveInSpace(owner) && (xform.GridUid is not { } ownGrid || TransformSystem.GetGrid(target) != ownGrid))
         {
             Senses.ReportAdvancePath(owner, hostile, target, senses.HostileVisible, true);
@@ -51,13 +60,19 @@ public sealed partial class MobPickAdvanceOperator : MobPointOperator
             return await DockLeg(owner, leg, crossing, blackboard, cancelToken);
 
         var start = xform.Coordinates;
-        Ai.Tally(NumobStat.Paths);
-        var path = await Pathfinding.GetPath(owner, start, target, 1.5f, cancelToken, Pathfinding.GetFlags(blackboard));
+        var path = await PathTo(owner, start, target, 1.5f, Pathfinding.GetFlags(blackboard), cancelToken);
         if (cancelToken.IsCancellationRequested)
             return (false, null);
 
-        var found = path.Result == PathResult.Path && Tactics.Safe(owner, path, target);
+        var pathed = path.Result == PathResult.Path;
+        var found = pathed && Tactics.Safe(owner, path, target);
         Senses.ReportAdvancePath(owner, hostile, target, senses.HostileVisible, found);
-        return found ? Result(path, target) : (false, null);
+        if (found)
+            return Result(path, target);
+
+        if (Ai.Tracing)
+            Ai.TraceNote(owner, "advance", pathed ? $"unsafe path to {target}" : $"no path to {target}: {path.Result}");
+        HoldRetry(owner, NoPathHold);
+        return (false, null);
     }
 }

@@ -1,4 +1,6 @@
+using Content.Shared.EntityTable;
 using Content.Shared.Whitelist;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.Numob;
 
@@ -9,13 +11,13 @@ namespace Content.Server._WG.Numob;
 [RegisterComponent]
 public sealed partial class MobLootComponent : Component
 {
-    /// <summary>What the mob takes, most wanted first.</summary>
-    [DataField(required: true)]
+    /// <summary>What the mob takes, most wanted first. LootBodies and LootArea get it from LootWants.</summary>
+    [DataField]
     public List<MobWant> Wants = new();
 
-    /// <summary>Whether the mob takes items off downed and dead hostiles.</summary>
+    /// <summary>Whether the mob takes items off downed and dead hostiles (the LootBodies trait).</summary>
     [DataField]
-    public bool Bodies = true;
+    public bool Bodies;
 
     /// <summary>Whether the mob picks up items lying on the floor.</summary>
     [DataField]
@@ -52,6 +54,19 @@ public sealed partial class MobLootComponent : Component
     /// <summary>Time between two looks through storage.</summary>
     [DataField]
     public TimeSpan StorageScanInterval = TimeSpan.FromSeconds(10);
+
+    /// <summary>Starts for one body or item that never reach it before the mob is done with it.</summary>
+    [DataField]
+    public int SeekTries = 3;
+
+    /// <summary>The shortest time between two starts for the same body or item.</summary>
+    [DataField]
+    public TimeSpan SeekGap = TimeSpan.FromSeconds(3);
+
+    /// <summary>The body or item the mob last set out for, how many times in a row, and when.</summary>
+    public EntityUid? Seeking;
+    public int SeekCount;
+    public TimeSpan LastSeek;
 
     /// <summary>The body the mob means to loot.</summary>
     [ViewVariables]
@@ -91,8 +106,12 @@ public sealed partial class MobLootComponent : Component
 public sealed partial class MobWant
 {
     /// <summary>The items this entry covers.</summary>
-    [DataField(required: true)]
-    public EntityWhitelist Whitelist = new();
+    [DataField]
+    public EntityWhitelist? Whitelist;
+
+    /// <summary>Spawn tables whose items this entry also covers, such as the salvage treasure tables.</summary>
+    [DataField]
+    public List<ProtoId<EntityTablePrototype>> Tables = new();
 
     /// <summary>How many the mob carries before it stops wanting more. A stack counts as one.</summary>
     [DataField]

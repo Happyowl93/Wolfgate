@@ -252,6 +252,8 @@ public sealed class NumobBehaviourTest
                 lurk.Notice = 12f;
                 lurk.Patience = TimeSpan.FromSeconds(20);
                 lurk.MaxAllies = 0;
+                lurk.LetPass = false;
+                lurk.Group = false;
                 NumobTestKit.Freeze(entMan, timing, mob, hostile);
                 Assert.That(lurks.Reassess(mob), Is.True, "a lone mob with a hostile in notice range did not lurk");
                 Assert.That(lurk.Aware, Is.True);

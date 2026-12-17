@@ -32,7 +32,7 @@ public sealed partial class MobBarkSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
 
-    private const string Again = "again";
+    public const string Again = "again";
     private const int ReplyPriority = 1;
     private static readonly TimeSpan IdleInterval = TimeSpan.FromSeconds(1);
 
@@ -178,7 +178,7 @@ public sealed partial class MobBarkSystem : EntitySystem
                 continue;
 
             var first = bark.NextIdle == TimeSpan.Zero;
-            bark.NextIdle = now + _random.Next(bark.IdleMin, bark.IdleMax > bark.IdleMin ? bark.IdleMax : bark.IdleMin);
+            bark.NextIdle = now + _ai.Pace(uid, _random.Next(bark.IdleMin, bark.IdleMax > bark.IdleMin ? bark.IdleMax : bark.IdleMin));
             if (!first)
                 TryBark(uid, MobBarkKind.Idle, variant: Activity(uid));
         }
@@ -245,6 +245,16 @@ public sealed partial class MobBarkSystem : EntitySystem
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Whether a player is near enough to hear or see the mob: within its bark's hearing range, or voice range for
+    /// a mob with no barks. What nobody would notice need not be sent or logged.
+    /// </summary>
+    public bool PlayerNear(EntityUid uid)
+    {
+        var range = CompOrNull<MobBarkComponent>(uid)?.HearRange ?? ChatSystem.VoiceRange;
+        return Heard(_transform.GetMapCoordinates(uid), range);
     }
 
     /// <summary>Whether a player is within range of a place. The player positions are read once a tick.</summary>

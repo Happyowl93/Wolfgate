@@ -155,48 +155,23 @@ public sealed partial class MobInventorySystem
             if (HasComp<VirtualItemComponent>(held))
                 continue;
 
-            if (CanStow(uid, held))
+            if (CanStowHeld(uid, held))
                 StowHeld(uid, held);
             else if (_hands.TryDrop(uid, held, checkActionBlocker: false))
                 _throwing.TryThrow(held, away * distance, 5f, uid, recoil: false);
         }
     }
 
-    /// <summary>Whether a held item fits in a bag or spare slot.</summary>
-    private bool CanStow(EntityUid uid, EntityUid item)
-    {
-        if (TryFindStow(uid, item, out _))
-            return true;
-
-        if (!TryComp<MobInventoryComponent>(uid, out var comp))
-            return false;
-
-        foreach (var slot in comp.SpareSlots)
-        {
-            if (_inventory.CanEquip(uid, item, slot, out _))
-                return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>Puts a held item in a bag or spare slot, else drops it at its feet. False if still held.</summary>
-    public bool StowHeld(EntityUid uid, EntityUid item)
+    /// <summary>
+    /// Puts a held item in a bag or spare slot, else drops it at its feet unless <paramref name="mayDrop"/> is false.
+    /// False if still held.
+    /// </summary>
+    public bool StowHeld(EntityUid uid, EntityUid item, bool mayDrop = true)
     {
         var stow = TryFindStow(uid, item, out var bag);
-        TryComp<MobInventoryComponent>(uid, out var comp);
-        string? spare = null;
-        if (!stow && comp != null)
-        {
-            foreach (var slot in comp.SpareSlots)
-            {
-                if (!_inventory.CanEquip(uid, item, slot, out _))
-                    continue;
-
-                spare = slot;
-                break;
-            }
-        }
+        var spare = stow ? null : FindSpareSlot(uid, item);
+        if (!stow && spare == null && !mayDrop)
+            return false;
 
         if (!_hands.TryDrop(uid, item, checkActionBlocker: false))
             return false;
@@ -208,6 +183,26 @@ public sealed partial class MobInventorySystem
             _inventory.TryEquip(uid, item, spare, true, true);
 
         return true;
+    }
+
+    /// <summary>Whether a held item has a bag or spare slot to go to, so stowing it keeps it on the mob.</summary>
+    public bool CanStowHeld(EntityUid uid, EntityUid item)
+    {
+        return TryFindStow(uid, item, out _) || FindSpareSlot(uid, item) != null;
+    }
+
+    private string? FindSpareSlot(EntityUid uid, EntityUid item)
+    {
+        if (!TryComp<MobInventoryComponent>(uid, out var comp))
+            return null;
+
+        foreach (var slot in comp.SpareSlots)
+        {
+            if (_inventory.CanEquip(uid, item, slot, out _))
+                return slot;
+        }
+
+        return null;
     }
 
     /// <summary>Takes the item out of whatever container holds it.</summary>

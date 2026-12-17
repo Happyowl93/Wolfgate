@@ -20,6 +20,35 @@ public sealed partial class MobAimComponent : Component
     [ViewVariables]
     public float? ReactionOffset;
 
+    /// <summary>
+    /// Seconds after any numob's bullet strikes the target in which this mob's aimed shots at it miss. 0 turns the
+    /// rule off.
+    /// </summary>
+    [DataField]
+    public float HitGap;
+
+    /// <summary>The gap is multiplied by this against a target within <see cref="CloseRange"/>.</summary>
+    [DataField]
+    public float HitGapClose = 0.5f;
+
+    /// <summary>
+    /// The gap is multiplied by this against a target that faces away from the mob by more than
+    /// <see cref="HitGapAwayAngle"/> degrees.
+    /// </summary>
+    [DataField]
+    public float HitGapAway = 2f;
+
+    [DataField]
+    public float HitGapAwayAngle = 120f;
+
+    /// <summary>The mob's first shot at a new target misses.</summary>
+    [DataField]
+    public bool FirstMiss;
+
+    /// <summary>The target the mob has already fired its first shot at.</summary>
+    [ViewVariables]
+    public EntityUid? FirstShotAt;
+
     /// <summary>Miss chance with no focus.</summary>
     [DataField]
     public float MissStart = 0.9f;

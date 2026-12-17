@@ -35,6 +35,7 @@
     "ActiveHandFree",
     "AggroVisionRadius",
     "AidDoAfter",
+    "AidProgress",
     "BufferRange",
     "CanMove",
     "ChaseRange",
@@ -61,6 +62,8 @@
     "Item",
     "ItemCoordinates",
     "ItemDoAfter",
+    "ItemTakeRange",
+    "ItemUseProgress",
     "ItemUseTimer",
     "JobDestination",
     "KiteApproachRange",
@@ -72,6 +75,9 @@
     "MedibotInjectRange",
     "MeleeMissChance",
     "MeleeRange",
+    "MercyCoordinates",
+    "MercyDoAfter",
+    "MercyTarget",
     "MinimumIdleTime",
     "MobJobFilter",
     "MobJobGoalJob",
@@ -111,6 +117,7 @@
     "TakeWait",
     "Target",
     "TargetCoordinates",
+    "ThrowAlly",
     "UtilityTarget",
     "VendItem",
     "Vendor",
@@ -119,6 +126,7 @@
     "WGCrewKit",
     "WGCrewKitCoordinates",
     "WGCrewKitSlot",
+    "WGFailedPlan",
     "WGHostile",
     "WGPlanFailed",
     "WGSquadMove",
@@ -283,6 +291,7 @@
     "WGCrewWorkCompound",
     "WGGrazeCompound",
     "WGIntentCompound",
+    "WGNumobAidCompound",
     "WGNumobAirErrandCompound",
     "WGNumobApproachCompound",
     "WGNumobBeforeMeleeCompound",
@@ -302,14 +311,17 @@
     "WGNumobDutyCompound",
     "WGNumobEscapeHazardCompound",
     "WGNumobFallBackCompound",
+    "WGNumobFetchGearCompound",
     "WGNumobFightCompound",
     "WGNumobFindGunCompound",
     "WGNumobFindMeleeCompound",
     "WGNumobFleeCompound",
+    "WGNumobGearCompound",
     "WGNumobGlanceCompound",
     "WGNumobGoHomeCompound",
     "WGNumobGrenadeCompound",
     "WGNumobGuardCompound",
+    "WGNumobHabitsCompound",
     "WGNumobHazardCompound",
     "WGNumobHealCompound",
     "WGNumobHideCompound",
@@ -330,7 +342,9 @@
     "WGNumobMeleeAttackCompound",
     "WGNumobMeleeCombatCompound",
     "WGNumobMeleeFootworkCompound",
+    "WGNumobMercyCompound",
     "WGNumobMoveNoFightCompound",
+    "WGNumobNeedCompound",
     "WGNumobNeedsCompound",
     "WGNumobOpeningCompound",
     "WGNumobPatternCompound",
@@ -361,6 +375,7 @@
     "WGNumobSurvivalCompound",
     "WGNumobSwingCompound",
     "WGNumobTakeFoundCompound",
+    "WGNumobThrowAidCompound",
     "WGNumobWaitCompound",
     "WGNumobWaryCompound",
     "WGNumobWaryWatchCompound",
@@ -1274,6 +1289,951 @@
         "MobPatrol"
       ]
     },
+    "MobBeingTreatedPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobBeingTreatedPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": []
+    },
+    "MobBlockPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobBlockPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobLurk"
+      ]
+    },
+    "MobCanPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobCanPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "can",
+          "member": "Can",
+          "type": "enum",
+          "values": [
+            "None",
+            "Hands",
+            "FreeHand",
+            "Walks",
+            "Sees",
+            "Breathes",
+            "Sealed",
+            "SpaceMoves",
+            "Armed",
+            "Burdened"
+          ],
+          "default": "None"
+        },
+        {
+          "name": "cannot",
+          "member": "Cannot",
+          "type": "enum",
+          "values": [
+            "None",
+            "Hands",
+            "FreeHand",
+            "Walks",
+            "Sees",
+            "Breathes",
+            "Sealed",
+            "SpaceMoves",
+            "Armed",
+            "Burdened"
+          ],
+          "default": "None"
+        }
+      ],
+      "keys": [],
+      "requires": [],
+      "requiresWhen": [
+        {
+          "when": {
+            "can": "None",
+            "cannot": "None"
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "can": "Hands",
+            "cannot": "None"
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "can": "FreeHand",
+            "cannot": "None"
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "can": "Walks",
+            "cannot": "None"
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "can": "Sees",
+            "cannot": "None"
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "can": "Breathes",
+            "cannot": "None"
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "can": "Sealed",
+            "cannot": "None"
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "can": "SpaceMoves",
+            "cannot": "None"
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "can": "Armed",
+            "cannot": "None"
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "can": "Burdened",
+            "cannot": "None"
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "can": "None",
+            "cannot": "Hands"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Hands",
+            "cannot": "Hands"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "FreeHand",
+            "cannot": "Hands"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Walks",
+            "cannot": "Hands"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Sees",
+            "cannot": "Hands"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Breathes",
+            "cannot": "Hands"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Sealed",
+            "cannot": "Hands"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "SpaceMoves",
+            "cannot": "Hands"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Armed",
+            "cannot": "Hands"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Burdened",
+            "cannot": "Hands"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "None",
+            "cannot": "FreeHand"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Hands",
+            "cannot": "FreeHand"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "FreeHand",
+            "cannot": "FreeHand"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Walks",
+            "cannot": "FreeHand"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Sees",
+            "cannot": "FreeHand"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Breathes",
+            "cannot": "FreeHand"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Sealed",
+            "cannot": "FreeHand"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "SpaceMoves",
+            "cannot": "FreeHand"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Armed",
+            "cannot": "FreeHand"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Burdened",
+            "cannot": "FreeHand"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "None",
+            "cannot": "Walks"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Hands",
+            "cannot": "Walks"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "FreeHand",
+            "cannot": "Walks"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Walks",
+            "cannot": "Walks"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Sees",
+            "cannot": "Walks"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Breathes",
+            "cannot": "Walks"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Sealed",
+            "cannot": "Walks"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "SpaceMoves",
+            "cannot": "Walks"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Armed",
+            "cannot": "Walks"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Burdened",
+            "cannot": "Walks"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "None",
+            "cannot": "Sees"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Hands",
+            "cannot": "Sees"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "FreeHand",
+            "cannot": "Sees"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Walks",
+            "cannot": "Sees"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Sees",
+            "cannot": "Sees"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Breathes",
+            "cannot": "Sees"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Sealed",
+            "cannot": "Sees"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "SpaceMoves",
+            "cannot": "Sees"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Armed",
+            "cannot": "Sees"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Burdened",
+            "cannot": "Sees"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "None",
+            "cannot": "Breathes"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Hands",
+            "cannot": "Breathes"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "FreeHand",
+            "cannot": "Breathes"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Walks",
+            "cannot": "Breathes"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Sees",
+            "cannot": "Breathes"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Breathes",
+            "cannot": "Breathes"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Sealed",
+            "cannot": "Breathes"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "SpaceMoves",
+            "cannot": "Breathes"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Armed",
+            "cannot": "Breathes"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Burdened",
+            "cannot": "Breathes"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "None",
+            "cannot": "Sealed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Hands",
+            "cannot": "Sealed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "FreeHand",
+            "cannot": "Sealed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Walks",
+            "cannot": "Sealed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Sees",
+            "cannot": "Sealed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Breathes",
+            "cannot": "Sealed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Sealed",
+            "cannot": "Sealed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "SpaceMoves",
+            "cannot": "Sealed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Armed",
+            "cannot": "Sealed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Burdened",
+            "cannot": "Sealed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "None",
+            "cannot": "SpaceMoves"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Hands",
+            "cannot": "SpaceMoves"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "FreeHand",
+            "cannot": "SpaceMoves"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Walks",
+            "cannot": "SpaceMoves"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Sees",
+            "cannot": "SpaceMoves"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Breathes",
+            "cannot": "SpaceMoves"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Sealed",
+            "cannot": "SpaceMoves"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "SpaceMoves",
+            "cannot": "SpaceMoves"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Armed",
+            "cannot": "SpaceMoves"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Burdened",
+            "cannot": "SpaceMoves"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "None",
+            "cannot": "Armed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Hands",
+            "cannot": "Armed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "FreeHand",
+            "cannot": "Armed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Walks",
+            "cannot": "Armed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Sees",
+            "cannot": "Armed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Breathes",
+            "cannot": "Armed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Sealed",
+            "cannot": "Armed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "SpaceMoves",
+            "cannot": "Armed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Armed",
+            "cannot": "Armed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Burdened",
+            "cannot": "Armed"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "None",
+            "cannot": "Burdened"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Hands",
+            "cannot": "Burdened"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "FreeHand",
+            "cannot": "Burdened"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Walks",
+            "cannot": "Burdened"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Sees",
+            "cannot": "Burdened"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Breathes",
+            "cannot": "Burdened"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Sealed",
+            "cannot": "Burdened"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "SpaceMoves",
+            "cannot": "Burdened"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Armed",
+            "cannot": "Burdened"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        },
+        {
+          "when": {
+            "can": "Burdened",
+            "cannot": "Burdened"
+          },
+          "requires": [
+            "MobSelf"
+          ]
+        }
+      ]
+    },
     "MobChancePrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobChancePrecondition",
@@ -1415,6 +2375,14 @@
         "MobWary"
       ]
     },
+    "MobCrewHuntsPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobCrewHuntsPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": []
+    },
     "MobDisposeMealOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands.MobDisposeMealOperator",
@@ -1457,6 +2425,18 @@
           "member": "Ready",
           "type": "bool",
           "default": false
+        },
+        {
+          "name": "require",
+          "member": "Require",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "contactWithin",
+          "member": "ContactWithin",
+          "type": "timespan",
+          "default": 0
         }
       ],
       "keys": [],
@@ -1470,6 +2450,18 @@
         {
           "name": "invert",
           "member": "Invert",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "drawable",
+          "member": "Drawable",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "holsterable",
+          "member": "Holsterable",
           "type": "bool",
           "default": false
         }
@@ -1486,6 +2478,231 @@
       "fields": [],
       "keys": [],
       "requires": []
+    },
+    "MobEquipOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobEquipOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "return",
+          "member": "Return",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobEvaGear"
+      ]
+    },
+    "MobEvaGearPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobEvaGearPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "return",
+          "member": "Return",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "away",
+          "member": "Away",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "air",
+          "member": "Air",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "adrift",
+          "member": "Adrift",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "MobEvaGear"
+      ],
+      "requiresWhen": [
+        {
+          "when": {
+            "return": false,
+            "away": false,
+            "air": false,
+            "adrift": false
+          },
+          "requires": [
+            "MobEvaGear"
+          ]
+        },
+        {
+          "when": {
+            "return": true,
+            "away": false,
+            "air": false,
+            "adrift": false
+          },
+          "requires": [
+            "MobEvaGear"
+          ]
+        },
+        {
+          "when": {
+            "return": false,
+            "away": true,
+            "air": false,
+            "adrift": false
+          },
+          "requires": [
+            "MobEvaGear"
+          ]
+        },
+        {
+          "when": {
+            "return": true,
+            "away": true,
+            "air": false,
+            "adrift": false
+          },
+          "requires": [
+            "MobEvaGear"
+          ]
+        },
+        {
+          "when": {
+            "return": false,
+            "away": false,
+            "air": true,
+            "adrift": false
+          },
+          "requires": [
+            "MobEvaGear"
+          ]
+        },
+        {
+          "when": {
+            "return": true,
+            "away": false,
+            "air": true,
+            "adrift": false
+          },
+          "requires": [
+            "MobEvaGear"
+          ]
+        },
+        {
+          "when": {
+            "return": false,
+            "away": true,
+            "air": true,
+            "adrift": false
+          },
+          "requires": [
+            "MobEvaGear"
+          ]
+        },
+        {
+          "when": {
+            "return": true,
+            "away": true,
+            "air": true,
+            "adrift": false
+          },
+          "requires": [
+            "MobEvaGear"
+          ]
+        },
+        {
+          "when": {
+            "return": false,
+            "away": false,
+            "air": false,
+            "adrift": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "return": true,
+            "away": false,
+            "air": false,
+            "adrift": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "return": false,
+            "away": true,
+            "air": false,
+            "adrift": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "return": true,
+            "away": true,
+            "air": false,
+            "adrift": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "return": false,
+            "away": false,
+            "air": true,
+            "adrift": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "return": true,
+            "away": false,
+            "air": true,
+            "adrift": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "return": false,
+            "away": true,
+            "air": true,
+            "adrift": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "return": true,
+            "away": true,
+            "air": true,
+            "adrift": true
+          },
+          "requires": []
+        }
+      ]
     },
     "MobFaceOperator": {
       "kind": "operator",
@@ -1779,6 +2996,12 @@
       "numob": true,
       "fields": [
         {
+          "name": "reachTries",
+          "member": "ReachTries",
+          "type": "int",
+          "default": 2
+        },
+        {
           "name": "rejectUntaken",
           "member": "RejectUntaken",
           "type": "bool",
@@ -1862,7 +3085,8 @@
             "Cooking",
             "Transport",
             "Occupancy",
-            "Hunt"
+            "Hunt",
+            "Host"
           ],
           "default": "None"
         },
@@ -1938,11 +3162,106 @@
       ],
       "requires": []
     },
+    "MobFindEvaOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindEvaOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "return",
+          "member": "Return",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "default": "ItemCoordinates"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        },
+        {
+          "field": "coordinatesKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobEvaGear"
+      ]
+    },
+    "MobFindForNeedOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindForNeedOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "reachTries",
+          "member": "ReachTries",
+          "type": "int",
+          "default": 2
+        },
+        {
+          "name": "rejectUntaken",
+          "member": "RejectUntaken",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "default": "ItemCoordinates"
+        },
+        {
+          "name": "tries",
+          "member": "Tries",
+          "type": "int",
+          "default": 3
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        },
+        {
+          "field": "coordinatesKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobItemUse",
+        "MobNeeds"
+      ]
+    },
     "MobFindItemOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindItemOperator",
       "numob": true,
       "fields": [
+        {
+          "name": "reachTries",
+          "member": "ReachTries",
+          "type": "int",
+          "default": 2
+        },
         {
           "name": "rejectUntaken",
           "member": "RejectUntaken",
@@ -1978,7 +3297,10 @@
             "Worn",
             "Carried",
             "Ground",
-            "All"
+            "All",
+            "Storage",
+            "Fallen",
+            "Anywhere"
           ],
           "default": "All"
         },
@@ -1993,6 +3315,12 @@
           "member": "CheckUse",
           "type": "bool",
           "default": true
+        },
+        {
+          "name": "selfCare",
+          "member": "SelfCare",
+          "type": "bool",
+          "default": false
         },
         {
           "name": "bark",
@@ -2032,7 +3360,9 @@
             "TargetFled",
             "Idle",
             "Missing",
-            "Warn"
+            "Warn",
+            "Fetch",
+            "GiveUp"
           ],
           "default": null
         }
@@ -2055,7 +3385,8 @@
           "when": {
             "rejectUntaken": false,
             "sources": "None",
-            "checkUse": false
+            "checkUse": false,
+            "selfCare": false
           },
           "requires": []
         },
@@ -2063,7 +3394,8 @@
           "when": {
             "rejectUntaken": true,
             "sources": "None",
-            "checkUse": false
+            "checkUse": false,
+            "selfCare": false
           },
           "requires": []
         },
@@ -2071,7 +3403,8 @@
           "when": {
             "rejectUntaken": false,
             "sources": "Held",
-            "checkUse": false
+            "checkUse": false,
+            "selfCare": false
           },
           "requires": []
         },
@@ -2079,7 +3412,8 @@
           "when": {
             "rejectUntaken": true,
             "sources": "Held",
-            "checkUse": false
+            "checkUse": false,
+            "selfCare": false
           },
           "requires": []
         },
@@ -2087,7 +3421,8 @@
           "when": {
             "rejectUntaken": false,
             "sources": "Worn",
-            "checkUse": false
+            "checkUse": false,
+            "selfCare": false
           },
           "requires": []
         },
@@ -2095,7 +3430,8 @@
           "when": {
             "rejectUntaken": true,
             "sources": "Worn",
-            "checkUse": false
+            "checkUse": false,
+            "selfCare": false
           },
           "requires": []
         },
@@ -2103,7 +3439,8 @@
           "when": {
             "rejectUntaken": false,
             "sources": "Carried",
-            "checkUse": false
+            "checkUse": false,
+            "selfCare": false
           },
           "requires": []
         },
@@ -2111,7 +3448,8 @@
           "when": {
             "rejectUntaken": true,
             "sources": "Carried",
-            "checkUse": false
+            "checkUse": false,
+            "selfCare": false
           },
           "requires": []
         },
@@ -2119,7 +3457,8 @@
           "when": {
             "rejectUntaken": false,
             "sources": "Ground",
-            "checkUse": false
+            "checkUse": false,
+            "selfCare": false
           },
           "requires": [
             "MobItemUse"
@@ -2129,7 +3468,8 @@
           "when": {
             "rejectUntaken": true,
             "sources": "Ground",
-            "checkUse": false
+            "checkUse": false,
+            "selfCare": false
           },
           "requires": [
             "MobItemUse"
@@ -2139,7 +3479,8 @@
           "when": {
             "rejectUntaken": false,
             "sources": "All",
-            "checkUse": false
+            "checkUse": false,
+            "selfCare": false
           },
           "requires": [
             "MobItemUse"
@@ -2149,7 +3490,66 @@
           "when": {
             "rejectUntaken": true,
             "sources": "All",
-            "checkUse": false
+            "checkUse": false,
+            "selfCare": false
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Storage",
+            "checkUse": false,
+            "selfCare": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Storage",
+            "checkUse": false,
+            "selfCare": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Fallen",
+            "checkUse": false,
+            "selfCare": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Fallen",
+            "checkUse": false,
+            "selfCare": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Anywhere",
+            "checkUse": false,
+            "selfCare": false
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Anywhere",
+            "checkUse": false,
+            "selfCare": false
           },
           "requires": [
             "MobItemUse"
@@ -2159,7 +3559,8 @@
           "when": {
             "rejectUntaken": false,
             "sources": "None",
-            "checkUse": true
+            "checkUse": true,
+            "selfCare": false
           },
           "requires": []
         },
@@ -2167,7 +3568,8 @@
           "when": {
             "rejectUntaken": true,
             "sources": "None",
-            "checkUse": true
+            "checkUse": true,
+            "selfCare": false
           },
           "requires": []
         },
@@ -2175,7 +3577,8 @@
           "when": {
             "rejectUntaken": false,
             "sources": "Held",
-            "checkUse": true
+            "checkUse": true,
+            "selfCare": false
           },
           "requires": []
         },
@@ -2183,7 +3586,8 @@
           "when": {
             "rejectUntaken": true,
             "sources": "Held",
-            "checkUse": true
+            "checkUse": true,
+            "selfCare": false
           },
           "requires": []
         },
@@ -2191,7 +3595,8 @@
           "when": {
             "rejectUntaken": false,
             "sources": "Worn",
-            "checkUse": true
+            "checkUse": true,
+            "selfCare": false
           },
           "requires": []
         },
@@ -2199,7 +3604,8 @@
           "when": {
             "rejectUntaken": true,
             "sources": "Worn",
-            "checkUse": true
+            "checkUse": true,
+            "selfCare": false
           },
           "requires": []
         },
@@ -2207,7 +3613,8 @@
           "when": {
             "rejectUntaken": false,
             "sources": "Carried",
-            "checkUse": true
+            "checkUse": true,
+            "selfCare": false
           },
           "requires": []
         },
@@ -2215,7 +3622,8 @@
           "when": {
             "rejectUntaken": true,
             "sources": "Carried",
-            "checkUse": true
+            "checkUse": true,
+            "selfCare": false
           },
           "requires": []
         },
@@ -2223,7 +3631,8 @@
           "when": {
             "rejectUntaken": false,
             "sources": "Ground",
-            "checkUse": true
+            "checkUse": true,
+            "selfCare": false
           },
           "requires": [
             "MobItemUse"
@@ -2233,7 +3642,8 @@
           "when": {
             "rejectUntaken": true,
             "sources": "Ground",
-            "checkUse": true
+            "checkUse": true,
+            "selfCare": false
           },
           "requires": [
             "MobItemUse"
@@ -2243,7 +3653,8 @@
           "when": {
             "rejectUntaken": false,
             "sources": "All",
-            "checkUse": true
+            "checkUse": true,
+            "selfCare": false
           },
           "requires": [
             "MobItemUse"
@@ -2253,7 +3664,414 @@
           "when": {
             "rejectUntaken": true,
             "sources": "All",
-            "checkUse": true
+            "checkUse": true,
+            "selfCare": false
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Storage",
+            "checkUse": true,
+            "selfCare": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Storage",
+            "checkUse": true,
+            "selfCare": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Fallen",
+            "checkUse": true,
+            "selfCare": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Fallen",
+            "checkUse": true,
+            "selfCare": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Anywhere",
+            "checkUse": true,
+            "selfCare": false
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Anywhere",
+            "checkUse": true,
+            "selfCare": false
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "None",
+            "checkUse": false,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "None",
+            "checkUse": false,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Held",
+            "checkUse": false,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Held",
+            "checkUse": false,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Worn",
+            "checkUse": false,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Worn",
+            "checkUse": false,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Carried",
+            "checkUse": false,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Carried",
+            "checkUse": false,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Ground",
+            "checkUse": false,
+            "selfCare": true
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Ground",
+            "checkUse": false,
+            "selfCare": true
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "All",
+            "checkUse": false,
+            "selfCare": true
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "All",
+            "checkUse": false,
+            "selfCare": true
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Storage",
+            "checkUse": false,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Storage",
+            "checkUse": false,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Fallen",
+            "checkUse": false,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Fallen",
+            "checkUse": false,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Anywhere",
+            "checkUse": false,
+            "selfCare": true
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Anywhere",
+            "checkUse": false,
+            "selfCare": true
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "None",
+            "checkUse": true,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "None",
+            "checkUse": true,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Held",
+            "checkUse": true,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Held",
+            "checkUse": true,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Worn",
+            "checkUse": true,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Worn",
+            "checkUse": true,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Carried",
+            "checkUse": true,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Carried",
+            "checkUse": true,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Ground",
+            "checkUse": true,
+            "selfCare": true
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Ground",
+            "checkUse": true,
+            "selfCare": true
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "All",
+            "checkUse": true,
+            "selfCare": true
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "All",
+            "checkUse": true,
+            "selfCare": true
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Storage",
+            "checkUse": true,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Storage",
+            "checkUse": true,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Fallen",
+            "checkUse": true,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Fallen",
+            "checkUse": true,
+            "selfCare": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
+            "sources": "Anywhere",
+            "checkUse": true,
+            "selfCare": true
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "Anywhere",
+            "checkUse": true,
+            "selfCare": true
           },
           "requires": [
             "MobItemUse"
@@ -2297,6 +4115,64 @@
       ],
       "requires": [
         "MobLoot"
+      ]
+    },
+    "MobFindMercyOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindMercyOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "stash",
+          "member": "Stash",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "default": "ItemCoordinates"
+        },
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "MercyTarget"
+        },
+        {
+          "name": "targetCoordinatesKey",
+          "member": "TargetCoordinatesKey",
+          "type": "string",
+          "default": "MercyCoordinates"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        },
+        {
+          "field": "coordinatesKey",
+          "role": "write"
+        },
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "targetCoordinatesKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobMercy"
       ]
     },
     "MobFindPlaceOperator": {
@@ -2353,7 +4229,8 @@
             "Cooking",
             "Transport",
             "Occupancy",
-            "Hunt"
+            "Hunt",
+            "Host"
           ],
           "default": "None"
         },
@@ -2455,7 +4332,8 @@
             "Cooking",
             "Transport",
             "Occupancy",
-            "Hunt"
+            "Hunt",
+            "Host"
           ],
           "default": "Sitting"
         },
@@ -2519,6 +4397,48 @@
       ],
       "requires": []
     },
+    "MobFindThrowAidOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindThrowAidOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "default": "ItemCoordinates"
+        },
+        {
+          "name": "allyKey",
+          "member": "AllyKey",
+          "type": "string",
+          "default": "ThrowAlly"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        },
+        {
+          "field": "coordinatesKey",
+          "role": "write"
+        },
+        {
+          "field": "allyKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobAid"
+      ]
+    },
     "MobFindVendorOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands.MobFindVendorOperator",
@@ -2566,7 +4486,8 @@
             "Cooking",
             "Transport",
             "Occupancy",
-            "Hunt"
+            "Hunt",
+            "Host"
           ],
           "default": "None"
         },
@@ -2761,7 +4682,24 @@
             "PullBackStay",
             "PullBackReturn",
             "LeaderElected",
-            "Aid"
+            "Aid",
+            "CoverExit",
+            "Block",
+            "KnownAgain",
+            "MeleeItemPunish",
+            "MeleeGuardBreak",
+            "MeleeBackstab",
+            "CoverExitNoRoute",
+            "Blinded",
+            "AidCall",
+            "BlockHold",
+            "BlastDrop",
+            "Mercy",
+            "MercyBroken",
+            "Disarm",
+            "Cuff",
+            "Stash",
+            "NoBolt"
           ],
           "default": "None"
         },
@@ -3044,6 +4982,28 @@
         "MobHaunt"
       ]
     },
+    "MobHoldOnFailOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobHoldOnFailOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "wait",
+          "member": "Wait",
+          "type": "timespan",
+          "default": 5
+        },
+        {
+          "name": "quickEnd",
+          "member": "QuickEnd",
+          "nullable": true,
+          "type": "timespan",
+          "default": null
+        }
+      ],
+      "keys": [],
+      "requires": []
+    },
     "MobHoldingPrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobHoldingPrecondition",
@@ -3170,6 +5130,12 @@
           "default": false
         },
         {
+          "name": "lostWithin",
+          "member": "LostWithin",
+          "type": "timespan",
+          "default": 0
+        },
+        {
           "name": "invert",
           "member": "Invert",
           "type": "bool",
@@ -3223,9 +5189,26 @@
           "member": "BurningOnSafe",
           "type": "bool",
           "default": false
+        },
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": null
+        },
+        {
+          "name": "invert",
+          "member": "Invert",
+          "type": "bool",
+          "default": false
         }
       ],
-      "keys": [],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ],
       "requires": [
         "MobHazard"
       ]
@@ -3240,6 +5223,12 @@
           "member": "Key",
           "type": "string",
           "default": "Item"
+        },
+        {
+          "name": "minDoseFraction",
+          "member": "MinDoseFraction",
+          "type": "float",
+          "default": 0.5
         }
       ],
       "keys": [
@@ -3443,6 +5432,29 @@
       "fields": [],
       "keys": [],
       "requires": []
+    },
+    "MobMercyPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobMercyPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "cuffs",
+          "member": "Cuffs",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "stash",
+          "member": "Stash",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "MobMercy"
+      ]
     },
     "MobMoralePrecondition": {
       "kind": "precondition",
@@ -3661,6 +5673,26 @@
         }
       ]
     },
+    "MobNeedMetOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobNeedMetOperator",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobNeeds"
+      ]
+    },
+    "MobNeedPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobNeedPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobNeeds"
+      ]
+    },
     "MobNeedsCoverPrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobNeedsCoverPrecondition",
@@ -3690,6 +5722,23 @@
       "requires": [
         "MobSenses"
       ]
+    },
+    "MobOriginalRootPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobOriginalRootPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "roots",
+          "member": "Roots",
+          "type": "list",
+          "item": "string",
+          "required": true,
+          "default": []
+        }
+      ],
+      "keys": [],
+      "requires": []
     },
     "MobOverwatchOperator": {
       "kind": "operator",
@@ -3740,10 +5789,28 @@
           "default": "MovementPathfind"
         },
         {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
+        },
+        {
           "name": "directMoveKey",
           "member": "DirectMoveKey",
           "type": "string",
           "default": "DirectMoveTarget"
+        },
+        {
+          "name": "noPathHold",
+          "member": "NoPathHold",
+          "type": "timespan",
+          "default": 2
         }
       ],
       "keys": [
@@ -3782,6 +5849,18 @@
           "default": "MovementPathfind"
         },
         {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
+        },
+        {
           "name": "sharedPathWeight",
           "member": "SharedPathWeight",
           "type": "float",
@@ -3804,6 +5883,50 @@
         "MobSenses"
       ]
     },
+    "MobPickBlockOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickBlockOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobLurk"
+      ]
+    },
     "MobPickBoltOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickBoltOperator",
@@ -3820,6 +5943,18 @@
           "member": "PathfindKey",
           "type": "string",
           "default": "MovementPathfind"
+        },
+        {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
         },
         {
           "name": "step",
@@ -3879,6 +6014,18 @@
           "default": "MovementPathfind"
         },
         {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
+        },
+        {
           "name": "sharedPathWeight",
           "member": "SharedPathWeight",
           "type": "float",
@@ -3919,6 +6066,18 @@
           "default": "MovementPathfind"
         },
         {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
+        },
+        {
           "name": "rangeKey",
           "member": "RangeKey",
           "type": "string",
@@ -3941,6 +6100,60 @@
       ],
       "requires": []
     },
+    "MobPickCoverExitOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickCoverExitOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
+        },
+        {
+          "name": "rotateKey",
+          "member": "RotateKey",
+          "type": "string",
+          "default": "RotateTarget"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        },
+        {
+          "field": "rotateKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobSearch"
+      ]
+    },
     "MobPickCoverOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickCoverOperator",
@@ -3957,6 +6170,18 @@
           "member": "PathfindKey",
           "type": "string",
           "default": "MovementPathfind"
+        },
+        {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
         },
         {
           "name": "sharedPathWeight",
@@ -3998,10 +6223,40 @@
           "default": "MovementPathfind"
         },
         {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
+        },
+        {
+          "name": "candidates",
+          "member": "Candidates",
+          "type": "int",
+          "default": 48
+        },
+        {
+          "name": "doorCost",
+          "member": "DoorCost",
+          "type": "float",
+          "default": 6
+        },
+        {
           "name": "samples",
           "member": "Samples",
           "type": "int",
           "default": 0
+        },
+        {
+          "name": "escapeMargin",
+          "member": "EscapeMargin",
+          "type": "float",
+          "default": 0.5
         }
       ],
       "keys": [
@@ -4034,6 +6289,18 @@
           "member": "PathfindKey",
           "type": "string",
           "default": "MovementPathfind"
+        },
+        {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
         },
         {
           "name": "sharedPathWeight",
@@ -4081,6 +6348,18 @@
           "default": "MovementPathfind"
         },
         {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
+        },
+        {
           "name": "sharedPathWeight",
           "member": "SharedPathWeight",
           "type": "float",
@@ -4125,6 +6404,18 @@
           "member": "PathfindKey",
           "type": "string",
           "default": "MovementPathfind"
+        },
+        {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
         },
         {
           "name": "rest",
@@ -4185,6 +6476,18 @@
           "member": "PathfindKey",
           "type": "string",
           "default": "MovementPathfind"
+        },
+        {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
         },
         {
           "name": "returning",
@@ -4267,6 +6570,18 @@
           "member": "PathfindKey",
           "type": "string",
           "default": "MovementPathfind"
+        },
+        {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
         }
       ],
       "keys": [
@@ -4299,6 +6614,24 @@
           "member": "PathfindKey",
           "type": "string",
           "default": "MovementPathfind"
+        },
+        {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
+        },
+        {
+          "name": "farRetry",
+          "member": "FarRetry",
+          "type": "timespan",
+          "default": 10
         },
         {
           "name": "job",
@@ -4389,6 +6722,18 @@
           "default": "MovementPathfind"
         },
         {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
+        },
+        {
           "name": "step",
           "member": "Step",
           "type": "float",
@@ -4434,6 +6779,18 @@
           "default": "MovementPathfind"
         },
         {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
+        },
+        {
           "name": "samples",
           "member": "Samples",
           "type": "int",
@@ -4444,6 +6801,18 @@
           "member": "Limit",
           "type": "int",
           "default": 200
+        },
+        {
+          "name": "roomPathChecks",
+          "member": "RoomPathChecks",
+          "type": "int",
+          "default": 3
+        },
+        {
+          "name": "unreachableTime",
+          "member": "UnreachableTime",
+          "type": "timespan",
+          "default": 120
         }
       ],
       "keys": [
@@ -4478,10 +6847,28 @@
           "default": "MovementPathfind"
         },
         {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
+        },
+        {
           "name": "rangeKey",
           "member": "RangeKey",
           "type": "string",
           "default": "RallyRange"
+        },
+        {
+          "name": "failRetry",
+          "member": "FailRetry",
+          "type": "timespan",
+          "default": 2
         }
       ],
       "keys": [
@@ -4520,6 +6907,18 @@
           "default": "MovementPathfind"
         },
         {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
+        },
+        {
           "name": "minGain",
           "member": "MinGain",
           "type": "float",
@@ -4556,6 +6955,18 @@
           "member": "PathfindKey",
           "type": "string",
           "default": "MovementPathfind"
+        },
+        {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
         }
       ],
       "keys": [
@@ -4588,6 +6999,18 @@
           "member": "PathfindKey",
           "type": "string",
           "default": "MovementPathfind"
+        },
+        {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
         },
         {
           "name": "step",
@@ -4656,6 +7079,18 @@
           "default": "MovementPathfind"
         },
         {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
+        },
+        {
           "name": "sharedPathWeight",
           "member": "SharedPathWeight",
           "type": "float",
@@ -4693,6 +7128,18 @@
           "member": "PathfindKey",
           "type": "string",
           "default": "MovementPathfind"
+        },
+        {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
         },
         {
           "name": "samples",
@@ -4915,6 +7362,18 @@
           "member": "PathfindKey",
           "type": "string",
           "default": "MovementPathfind"
+        },
+        {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
         }
       ],
       "keys": [
@@ -5234,6 +7693,28 @@
         "MobPullBack"
       ]
     },
+    "MobStashOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobStashOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "MercyTarget"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobMercy"
+      ]
+    },
     "MobStowGunOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobStowGunOperator",
@@ -5262,6 +7743,48 @@
       ],
       "requires": [
         "MobInventory"
+      ]
+    },
+    "MobSubdueOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobSubdueOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "MercyTarget"
+        },
+        {
+          "name": "doAfterKey",
+          "member": "DoAfterKey",
+          "type": "string",
+          "default": "MercyDoAfter"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        },
+        {
+          "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "doAfterKey",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobMercy"
       ]
     },
     "MobSuppressOperator": {
@@ -5498,6 +8021,36 @@
         "MobSenses"
       ]
     },
+    "MobTargetInReachPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobTargetInReachPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "Target"
+        },
+        {
+          "name": "rangeKey",
+          "member": "RangeKey",
+          "type": "string",
+          "default": "MeleeRange"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "rangeKey",
+          "role": "read"
+        }
+      ],
+      "requires": []
+    },
     "MobTargetVisiblePrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobTargetVisiblePrecondition",
@@ -5514,6 +8067,12 @@
           "member": "ClearShot",
           "type": "bool",
           "default": false
+        },
+        {
+          "name": "within",
+          "member": "Within",
+          "type": "float",
+          "default": 0
         }
       ],
       "keys": [],
@@ -5634,6 +8193,54 @@
         }
       ]
     },
+    "MobThrowAidOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobThrowAidOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "ThrowAlly"
+        },
+        {
+          "name": "minClear",
+          "member": "MinClear",
+          "type": "float",
+          "default": 1
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        },
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobAid"
+      ]
+    },
+    "MobThrowAidPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobThrowAidPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobAid"
+      ]
+    },
     "MobTraitPrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobTraitPrecondition",
@@ -5675,6 +8282,12 @@
           "member": "DoAfterKey",
           "type": "string",
           "default": "AidDoAfter"
+        },
+        {
+          "name": "progressKey",
+          "member": "ProgressKey",
+          "type": "string",
+          "default": "AidProgress"
         }
       ],
       "keys": [
@@ -5688,6 +8301,10 @@
         },
         {
           "field": "doAfterKey",
+          "role": "read"
+        },
+        {
+          "field": "progressKey",
           "role": "read"
         }
       ],
@@ -5767,6 +8384,12 @@
           "default": "ItemUseTimer"
         },
         {
+          "name": "progressKey",
+          "member": "ProgressKey",
+          "type": "string",
+          "default": "ItemUseProgress"
+        },
+        {
           "name": "timeout",
           "member": "Timeout",
           "type": "float",
@@ -5796,6 +8419,10 @@
         },
         {
           "field": "timerKey",
+          "role": "read"
+        },
+        {
+          "field": "progressKey",
           "role": "read"
         }
       ],
@@ -7037,11 +9664,21 @@
           "member": "AllowLineOfSight",
           "type": "bool",
           "default": false
+        },
+        {
+          "name": "touchRangeKey",
+          "member": "TouchRangeKey",
+          "type": "string",
+          "default": "MeleeRange"
         }
       ],
       "keys": [
         {
           "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "touchRangeKey",
           "role": "read"
         }
       ],
@@ -7177,6 +9814,37 @@
         {
           "name": "arms",
           "member": "Arms",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "WGCrew"
+      ]
+    },
+    "WGCrewDutyPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewDutyPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "duties",
+          "member": "Duties",
+          "type": "list",
+          "item": "string",
+          "required": true,
+          "default": []
+        },
+        {
+          "name": "invert",
+          "member": "Invert",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "needsConsole",
+          "member": "NeedsConsole",
           "type": "bool",
           "default": false
         }
@@ -7624,6 +10292,12 @@
           ],
           "required": true,
           "default": "Helm"
+        },
+        {
+          "name": "failedTakeWait",
+          "member": "FailedTakeWait",
+          "type": "timespan",
+          "default": 10
         }
       ],
       "keys": [],

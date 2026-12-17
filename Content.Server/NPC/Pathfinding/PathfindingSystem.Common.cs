@@ -49,6 +49,11 @@ public sealed partial class PathfindingSystem
         // TODO
         if ((end.Data.Flags & PathfindingBreadcrumbFlag.Space) != 0x0)
         {
+            // WOLFGATE(Numob) START: a mob that moves in space crosses open space, dearer than floor
+            if ((request.Flags & PathFlags.Space) != 0x0)
+                modifier += WgSpaceCost;
+            else
+            // WOLFGATE END
             return 0f;
         }
 
@@ -65,6 +70,11 @@ public sealed partial class PathfindingSystem
         if ((request.CollisionLayer & end.Data.CollisionMask) != 0x0 ||
             (request.CollisionMask & end.Data.CollisionLayer) != 0x0)
         {
+            // WOLFGATE(Numob) START: a shut blast door is a wall to paths that know it
+            if ((end.Data.Flags & PathfindingBreadcrumbFlag.Sealed) != 0x0 && (request.Flags & PathFlags.SealedDoors) != 0x0)
+                return 0f;
+            // WOLFGATE END
+
             var isDoor = (end.Data.Flags & PathfindingBreadcrumbFlag.Door) != 0x0;
             var isAccess = (end.Data.Flags & PathfindingBreadcrumbFlag.Access) != 0x0;
             var isClimb = (end.Data.Flags & PathfindingBreadcrumbFlag.Climb) != 0x0;

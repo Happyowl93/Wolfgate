@@ -525,8 +525,8 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
     }
 
     /// <summary>
-    /// Adds each hostile aboard a crewman newly knows to his crew's alert, and announces the ones the crew had not
-    /// announced yet. Only an on-sight crewman aboard his own ship, who shares alerts, alerts his crew.
+    /// Adds each hostile aboard a crewman newly knows to its crew's alert, and announces the ones the crew had not
+    /// announced yet. Only an on-sight crewman aboard its own ship, who shares alerts, alerts its crew.
     /// </summary>
     private void TakeContacts(TimeSpan now)
     {

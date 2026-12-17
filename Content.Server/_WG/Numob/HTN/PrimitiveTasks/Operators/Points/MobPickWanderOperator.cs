@@ -1,4 +1,3 @@
-using System.Linq;
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,9 +11,10 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 // TODO: incomplete, see the Todo section in Docs/_WG/Numob/README.md.
 /// <summary>Choose a route within the leash, considering direction and herd movement.</summary>
 [NumobRequires]
-public sealed partial class MobPickWanderOperator : MobPointOperator
+public sealed partial class MobPickWanderOperator : MobPointOperator, IMobStroll
 {
     [Dependency] private IRobustRandom _random = default!;
+    private MobEvaGearSystem _gear = default!;
 
     /// <summary>How many random paths to try.</summary>
     [DataField]
@@ -40,16 +40,26 @@ public sealed partial class MobPickWanderOperator : MobPointOperator
     [DataField]
     public string HeadingKey = "WanderHeading";
 
+    public override void Initialize(IEntitySystemManager sysManager)
+    {
+        base.Initialize(sysManager);
+        _gear = sysManager.GetEntitySystem<MobEvaGearSystem>();
+    }
+
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
-        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var xform = EntManager.GetComponent<TransformComponent>(owner);
         var own = TransformSystem.GetMapCoordinates(owner, xform);
 
         if (!Ai.IsInsideLeash(owner, xform.GridUid, own))
             return await GoHome(owner, blackboard, cancelToken);
+
+        // Weightless with no magboots, a stroll is a crawl on the pack that never arrives.
+        if (EntManager.TryGetComponent<MobEvaGearComponent>(owner, out var gear)
+            && _gear.Floats((owner, gear), xform))
+            return (false, null);
 
         var limit = _random.Prob(RoamChance) ? RoamLimit : Limit;
         var heading = blackboard.TryGetValue<Vector2>(HeadingKey, out var last, EntManager)
@@ -60,19 +70,12 @@ public sealed partial class MobPickWanderOperator : MobPointOperator
 
         for (var i = 0; i < Samples; i++)
         {
-            Ai.Tally(NumobStat.Paths);
-            var path = await Pathfinding.GetRandomPath(owner, 0f, cancelToken, limit, Pathfinding.GetFlags(blackboard) & ~PathFlags.Interact);
-            if (path.Result != PathResult.Path || path.Path.Count == 0)
+            var sample = await RandomPathEnd(owner, limit, Pathfinding.GetFlags(blackboard) & ~PathFlags.Interact,
+                cancelToken);
+            if (sample is not { } found)
                 continue;
 
-            var end = path.Path.Last().Coordinates;
-            if (!Tactics.Safe(owner, path, end))
-                continue;
-
-            var endMap = TransformSystem.ToMapCoordinates(end);
-            if (!Ai.IsInsideLeash(owner, TransformSystem.GetGrid(end), endMap))
-                continue;
-
+            var (path, end, endMap, _) = found;
             var delta = endMap.Position - own.Position;
             var distance = delta.Length();
             if (distance <= 0.01f)

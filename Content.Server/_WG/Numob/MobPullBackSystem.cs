@@ -1,6 +1,7 @@
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
 using Content.Shared.NPC.Systems;
+using Content.Shared.NPC;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
@@ -69,13 +70,14 @@ public sealed partial class MobPullBackSystem : EntitySystem
             return;
 
         var now = _timing.CurTime;
-        var query = EntityQueryEnumerator<MobPullBackComponent, MobSensesComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var pull, out var senses, out var xform))
+        var query = EntityQueryEnumerator<ActiveNPCComponent, MobPullBackComponent, MobSensesComponent,
+            TransformComponent>();
+        while (query.MoveNext(out var uid, out _, out var pull, out var senses, out var xform))
         {
             if (now < pull.NextCheck)
                 continue;
 
-            pull.NextCheck = now + TimeSpan.FromSeconds(pull.CheckInterval);
+            pull.NextCheck = now + TimeSpan.FromSeconds(_ai.Pace(uid, pull.CheckInterval));
             var pulling = now >= pull.StayUntil && IsPulling(uid);
             if (!pulling)
             {

@@ -201,7 +201,7 @@ public sealed partial class WGCrewTest
             if (gridRestricted)
                 SEntMan.EnsureComponent<ShipRepairRestrictComponent>(deck).ToolWhitelist = new EntityWhitelist { Components = ["Actor"] };
             else
-                SEntMan.GetComponent<ShipRepairToolComponent>(crew).EnableEntityRepair = false;
+                SEntMan.GetComponent<ShipRepairToolComponent>(CarriedSrd(SEntMan, crew)).EnableEntityRepair = false;
             var work = Server.System<WGCrewWorkSystem>();
             Assert.That(work.Advance(deck, "repair-modes", WGCrewObjectiveKind.Repair, default), Is.EqualTo("complete"));
             Assert.That(work.Goal(crew, out _), Is.False, "Do not queue an SRD interaction the normal tool will reject.");

@@ -31,11 +31,6 @@ public sealed partial class MobJobFilterOperator : MobOperator
             new Dictionary<string, object> { { FilterKey, new MobJobFilter(Jobs, Categories) } }));
     }
 
-    public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
-    {
-        return HTNOperatorStatus.Finished;
-    }
-
     public override void TaskShutdown(NPCBlackboard blackboard, HTNOperatorStatus status)
     {
         base.TaskShutdown(blackboard, status);

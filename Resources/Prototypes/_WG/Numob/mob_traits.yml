@@ -10,40 +10,77 @@
     alertMemory: 15
     visionAngle: 240
     calmPlanInterval: 1
-  - type: MobPullBack
   - type: MobLeash
     range: 15
-  - type: MobBark
-    events:
-      Contact:
-        priority: 2
-        emote: Growl
-      Hit:
-        priority: 2
-        emote: Scream
-      Flee:
-        priority: 3
-        emote: Whimper
-  - type: MobHazard
+  includes:
+  - PullsBack
+  - Leashed
+  - AnimalNoises
+  - AvoidsHazards
 
 - type: mobTrait
   id: Humanoid
   layer: Body
   components:
+  # Switches the lights it wears or holds: off to lurk, on to search in the dark. Does nothing without one.
+  - type: MobLights
+  - type: MobStatusEffects
+    allow:
+    - Flashed
+    - Stun
+    - KnockedDown
   - type: MobSenses
     safePursuit: true
-    guardTime: 90
     visionAngle: 200
     calmPlanInterval: 1
-  - type: MobPullBack
   - type: MobLeash
     range: 25
     area: true
     margin: 12
     stray: 8
+  includes:
+  - ReadsWeapons
+  - PullsBack
+  - Leashed
+  - KnowsExplosives
+  - SparesWindows
+  - Aims
+  - OpensDoors
+  - HeavyMelee
+  - UsesItems
+  - Searches
+  - IdleLife
+  - Talks
+  - Remembers
+
+- type: mobTrait
+  id: PullsBack
+  layer: Ability
+  components:
+  - type: MobPullBack
+
+- type: mobTrait
+  id: Leashed
+  layer: Ability
+  components:
+  - type: MobLeash
+
+- type: mobTrait
+  id: AvoidsHazards
+  layer: Ability
+  components:
   - type: MobHazard
-    explosives: true
+
+- type: mobTrait
+  id: SparesWindows
+  layer: Ability
+  components:
   - type: MobWindowCare
+
+- type: mobTrait
+  id: Aims
+  layer: Ability
+  components:
   - type: MobAim
     reactionMin: 0.2
     reactionMax: 0.3
@@ -51,13 +88,92 @@
     missStart: 0.5
     missEnd: 0.1
     rampTime: 2
+    hitGap: 0.2
+    firstMiss: true
+
+- type: mobTrait
+  id: OpensDoors
+  layer: Ability
+  components:
   - type: MobDoorUse
+
+# Fetches what meets a need it finds it has, such as a prying tool for a dead door, before going on (mob_needs.yml).
+- type: mobTrait
+  id: SolvesNeeds
+  layer: Ability
+  slots:
+    WGNumobSlotDuty: [ WGNumobNeedCompound ]
+  components:
+  - type: MobNeeds
+
+# Knows what its own body and gear let it do right now (MobSelfSystem): hands, legs, light, air, suit, weapon.
+- type: mobTrait
+  id: KnowsSelf
+  layer: Ability
+  components:
+  - type: MobSelf
+
+# Thinks in the rooms and doors of its home grid (MobRoomsSystem): near means near by the way it would walk.
+- type: mobTrait
+  id: KnowsPlaces
+  layer: Ability
+  components:
+  - type: MobRoomSense
+
+# Weighs the jobs it could do within a category (MobJobSystem): how pressing, how sure of it, how far, what it prefers.
+- type: mobTrait
+  id: HasDrives
+  layer: Ability
+  components:
+  - type: MobDrives
+    costScale: 80
+
+# The whole decision framework for a mob that thinks: each part can also be taken alone.
+- type: mobTrait
+  id: Intelligent
+  layer: Ability
+  # Eva: gear a body can't wear (no slot for it) or doesn't need (no lungs, no pressure damage) is never fetched.
+  includes:
+  - SolvesNeeds
+  - KnowsSelf
+  - KnowsPlaces
+  - HasDrives
+  - Eva
+
+- type: mobTrait
+  id: HeavyMelee
+  layer: Ability
+  components:
   - type: MobHeavyAttack
     cooldown: 2.5
-  - type: MobEngageRange
   - type: WGMeleeCombatant
+
+- type: mobTrait
+  id: UsesItems
+  layer: Ability
+  components:
+  - type: MobEngageRange
+  # At most one treatment of its own wounds every few seconds, as a player waits to see what the last one did.
   - type: MobItemUse
+    treatGap: 3
+
+- type: mobTrait
+  id: Searches
+  layer: Ability
+  components:
+  - type: MobSenses
+    guardTime: 90
+  # A lost hostile is searched for a minute or more, not given up at once.
   - type: MobSearch
+    coverExits: true
+    holdBack: 2
+    durationMin: 60
+    durationMax: 90
+
+- type: mobTrait
+  id: IdleLife
+  layer: Ability
+  components:
   - type: MobHaunt
     calmTime: 120
     uses:
@@ -81,16 +197,60 @@
       cooldown: 0
   - type: MobPatrol
     roam: true
+  # Idling only. Walking the grid is the Patrols trait, which replaces this cycle.
   - type: MobRoutine
     cycle:
     - activity: Spots
-      minutes: 6
-    - activity: Patrol
-      minutes: 4
-    - activity: Spots
-      minutes: 6
+      minutes: 12
     - activity: Rest
       minutes: 4
+
+- type: mobTrait
+  id: Dormant
+  layer: Ability
+  components:
+  - type: MobDormant
+    homeRange: 0.5
+
+- type: mobTrait
+  id: MeleeCrowd
+  layer: Ability
+  components:
+  - type: MobSquad
+    melee: true
+    attackSlots: 6
+    closeRange: 2.5
+    slotMin: 3
+    slotMax: 6
+    restMin: 0
+    restMax: 0
+
+- type: mobTrait
+  id: AnimalNoises
+  layer: Ability
+  components:
+  - type: MobBark
+    events:
+      Contact:
+        priority: 2
+        emote: Growl
+      Hit:
+        priority: 2
+        emote: Scream
+      Flee:
+        priority: 3
+        emote: Whimper
+
+- type: mobTrait
+  id: Remembers
+  layer: Ability
+  components:
+  - type: MobMemory
+
+- type: mobTrait
+  id: Talks
+  layer: Ability
+  components:
   - type: Speech
   - type: MobBark
     events:
@@ -155,9 +315,10 @@
   - type: MobLeash
     range: 12
     hard: true
-  - type: MobHazard
-    explosives: true
-  - type: MobDormant
+  includes:
+  - Leashed
+  - KnowsExplosives
+  - Dormant
 
 - type: mobTrait
   id: Undead
@@ -168,31 +329,49 @@
     alertRange: 0
     hearAllies: false
     calmPlanInterval: 1
-  - type: MobLeash
-  - type: MobDormant
-  - type: MobSquad
-    melee: true
-    attackSlots: 3
-    closeRange: 2.5
-    slotMin: 3
-    slotMax: 6
-    restMin: 1
-    restMax: 2
+  includes:
+  - Leashed
+  - Dormant
+  - MeleeCrowd
+  - PressesInMelee
 
-# Tactics: cover, squad turns, flanking, orders and suppression. Flee, regroup, surrender and rout are SoldierMorale,
-# which every Soldier family but Crew lists.
+# Treats, revives and fetches medicine for allies that need it.
 - type: mobTrait
-  id: Soldier
-  layer: Doctrine
+  id: HelpsAllies
+  layer: Ability
   components:
   - type: MobAid
-  - type: MobSenses
-    alertRange: 18
+  includes:
+  - UsesItems
+
+# Pulls allies that are down or dead off dangerous ground and to a free bed that heals (the Rescue job).
+- type: mobTrait
+  id: DragsAllies
+  layer: Ability
+  components:
+  - type: MobRescue
+
+- type: mobTrait
+  id: TakesCover
+  layer: Ability
+  components:
   - type: MobCover
     duckMin: 0.75
     duckMax: 1.5
     duckChance: 0.5
+
+- type: mobTrait
+  id: Flanks
+  layer: Ability
+  components:
   - type: MobFlank
+  includes:
+  - TakesCover
+
+- type: mobTrait
+  id: FightsAsSquad
+  layer: Ability
+  components:
   - type: MobSquad
     attackSlots: 3
     slotMin: 2
@@ -201,18 +380,6 @@
     restMax: 1.5
     orders: true
     electLeader: true
-  - type: MobKeepDistance
-  - type: MobMeleeFootwork
-  # Suppression and the pinned-down Cover state are tactics; flee, regroup and surrender come from SoldierMorale.
-  - type: MobMorale
-    base: 0.6
-    outnumberedPenalty: 0.1
-    damagePenalty: 0.7
-    allyDeathPenalty: 0.3
-    nearMissGain: 0.1
-    damageGain: 0.2
-    regroupBelow: 0
-    fleeBelow: 0
 
 # The Soldier doctrine's morale: it regroups, flees, surrenders, and its squad routs.
 - type: mobTrait
@@ -231,8 +398,142 @@
     electMinSize: 2
 
 - type: mobTrait
+  id: KeepsDistance
+  layer: Ability
+  components:
+  - type: MobKeepDistance
+    distance: 3
+
+- type: mobTrait
+  id: CirclesInMelee
+  layer: Ability
+  components:
+  - type: MobMeleeFootwork
+
+- type: mobTrait
+  id: ReadsWeapons
+  layer: Ability
+  components:
+  - type: MobSenses
+    readsWeapons: true
+
+- type: mobTrait
+  id: LungesInMelee
+  layer: Ability
+  components:
+  - type: MobMeleeFootwork
+    style: Lunge
+
+- type: mobTrait
+  id: PressesInMelee
+  layer: Ability
+  components:
+  - type: MobMeleeFootwork
+    style: Press
+    walkRange: 3
+
+- type: mobTrait
+  id: FlanksInMelee
+  layer: Tuning
+  components:
+  - type: MobMeleeFootwork
+    flankAllies: true
+
+# Darkness and stillness don't hide prey from it.
+- type: mobTrait
+  id: SeesInDark
+  layer: Tuning
+  components:
+  - type: MobSenses
+    darkSightRange: 100
+    darkFactor: 1
+    stillFactor: 1
+
+- type: mobTrait
+  id: Lurks
+  layer: Ability
+  components:
+  - type: MobLurk
+    range: 5
+    notice: 12
+    patience: 20
+    maxAllies: 0
+
+- type: mobTrait
+  id: Ambusher
+  layer: Ability
+  includes:
+  - Lurks
+  components:
+  - type: MobLurk
+    group: true
+    groupRange: 15
+    zone: 6
+    minInReach: 2
+    blockShare: 0.34
+    blockTime: 12
+
+- type: mobTrait
+  id: HiveRegroups
+  layer: Tuning
+  components:
+  - type: MobHive
+    ambushTime: 180
+
+- type: mobTrait
+  id: Cunning
+  layer: Ability
+  includes:
+  - Searches
+  - OpensDoors
+  - Ambusher
+  - HiveRegroups
+  components:
+  - type: MobSenses
+    hurtWeight: 0.3
+    isolatedWeight: 0.3
+  - type: MobLurk
+    letPass: true
+
+- type: mobTrait
+  id: HuntsInPack
+  layer: Ability
+  components:
+  - type: MobPack
+  - type: MobHerd
+
+# Tactics: cover, squad turns, flanking, orders and suppression. Flee, regroup, surrender and rout are SoldierMorale,
+# which every Soldier family but Crew lists.
+- type: mobTrait
+  id: Soldier
+  layer: Doctrine
+  includes:
+  - HelpsAllies
+  - Flanks
+  - FightsAsSquad
+  - KeepsDistance
+  - CirclesInMelee
+  components:
+  - type: MobAid
+    throws: true
+  - type: MobSenses
+    alertRange: 18
+  # Suppression and the pinned-down Cover state are tactics; flee, regroup and surrender come from SoldierMorale.
+  - type: MobMorale
+    base: 0.6
+    outnumberedPenalty: 0.1
+    damagePenalty: 0.7
+    allyDeathPenalty: 0.3
+    nearMissGain: 0.1
+    damageGain: 0.2
+    regroupBelow: 0
+    fleeBelow: 0
+
+- type: mobTrait
   id: Fanatic
   layer: Doctrine
+  includes:
+  - CirclesInMelee
   components:
   - type: MobSenses
     alertRange: 20
@@ -247,13 +548,17 @@
     burstMax: 8
     pauseMin: 0.2
     pauseMax: 0.6
-  - type: MobMeleeFootwork
 
 - type: mobTrait
   id: Raider
   layer: Doctrine
+  includes:
+  - HelpsAllies
+  - Flanks
+  - FightsAsSquad
+  - KeepsDistance
+  - CirclesInMelee
   components:
-  - type: MobAid
   - type: MobMorale
     base: 0.55
     allyBonus: 0.15
@@ -278,22 +583,17 @@
     cooldownMax: 6
   - type: MobSquad
     attackSlots: 4
-    slotMin: 2
-    slotMax: 4
-    restMin: 0.5
-    restMax: 1.5
-    orders: true
     advancers: 3
-    electLeader: true
     leaderTrait: ElectedLeader
     succession: 20
     electMinSize: 2
   - type: MobKeepDistance
     distance: 2
-  - type: MobMeleeFootwork
 
+# A lone hunter's morale, for traits to build on (parent): no help from allies, breaks only when badly hurt.
 - type: mobTrait
-  id: Predator
+  abstract: true
+  id: WGPredatorMorale
   layer: Doctrine
   components:
   - type: MobMorale
@@ -307,14 +607,27 @@
     recoverMargin: 0.24
     fleeMax: 60
     rallyTime: 10
+
+- type: mobTrait
+  parent: WGPredatorMorale
+  id: Predator
+  layer: Doctrine
+  includes:
+  - CirclesInMelee
+  components:
   - type: MobMeleeFootwork
-    style: Lunge
+    style: Circle
     lungeMin: 0.2
     lungeMax: 0.8
 
 - type: mobTrait
   id: Hive
   layer: Doctrine
+  includes:
+  - ReadsWeapons
+  - CirclesInMelee
+  - FlanksInMelee
+  - Lurks
   components:
   - type: MobSenses
     alertMode: Callout
@@ -330,13 +643,15 @@
     fleeMax: 5
     rallyTime: 10
   - type: MobMeleeFootwork
-    style: Lunge
+    style: Circle
     flinchChance: 0.3
-  - type: MobLurk
 
 - type: mobTrait
   id: Pack
   layer: Doctrine
+  includes:
+  - CirclesInMelee
+  - HuntsInPack
   components:
   - type: MobMorale
     base: 0.45
@@ -349,11 +664,9 @@
     fleeMax: 60
     rallyTime: 10
   - type: MobMeleeFootwork
-    style: Lunge
+    style: Circle
     lungeMin: 0.6
     lungeMax: 2
-  - type: MobPack
-  - type: MobHerd
 
 # What a wary mob fears, for traits to build on (parent). Monsters: hostile mobs, xenos, dragons, zombies and the like.
 - type: mobTrait
@@ -377,6 +690,7 @@
   layer: Doctrine
   components:
   - type: MobWary
+    fightsOnlyAttacker: true
     fears:
     - NanoTrasen
     - Syndicate
@@ -392,9 +706,23 @@
     - DinosaursNF
     - AberrantFleshExpeditionNF
 
+# A wary animal's morale, for traits to build on (parent). Flight is morale's flee state, which the wary bolt sends
+# it to; nothing else in its morale moves it.
 - type: mobTrait
+  abstract: true
+  id: WGPreyMorale
+  layer: Doctrine
+  components:
+  - type: MobMorale
+    coverAbove: 0
+    regroupBelow: 0
+    fleeBelow: 0
+    rallyTime: 0
+    lastStandHits: 0
+
+- type: mobTrait
+  parent: [ WGFearsEveryone, WGPreyMorale ]
   id: Prey
-  parent: WGFearsEveryone
   layer: Doctrine
   components:
   - type: MobWary
@@ -403,33 +731,20 @@
     panicRange: 2.5
     runDistance: 14
     holdTime: 25
-  # Flight is morale's flee state, which the wary bolt sends it to; nothing else in its morale moves it.
-  - type: MobMorale
-    coverAbove: 0
-    regroupBelow: 0
-    fleeBelow: 0
-    rallyTime: 0
-    lastStandHits: 0
 
 - type: mobTrait
+  parent: [ WGFearsMonsters, WGPreyMorale ]
   id: Herd
-  parent: WGFearsMonsters
   layer: Doctrine
   components:
-  - type: MobWary
-  # Flight is morale's flee state, which the wary bolt sends it to; nothing else in its morale moves it.
-  - type: MobMorale
-    coverAbove: 0
-    regroupBelow: 0
-    fleeBelow: 0
-    rallyTime: 0
-    lastStandHits: 0
   - type: MobHerd
 
 - type: mobTrait
+  parent: [ WGFearsEveryone, WGPredatorMorale ]
   id: Territorial
-  parent: WGFearsEveryone
   layer: Doctrine
+  includes:
+  - CirclesInMelee
   components:
   - type: MobWary
     reaction: Fight
@@ -438,26 +753,15 @@
     holdTime: 8
   - type: MobLeash
     range: 12
-  - type: MobMorale
-    base: 0.6
-    allyBonus: 0
-    suppressionPenalty: 0
-    allyDeathPenalty: 0
-    coverAbove: 0
-    regroupBelow: 0
-    fleeBelow: 0.15
-    recoverMargin: 0.24
-    fleeMax: 60
-    rallyTime: 10
   - type: MobMeleeFootwork
-    style: Lunge
+    style: Circle
     standoff: 1.2
     retreatTime: 0.4
     flinchChance: 0.2
 
 - type: mobTrait
   id: Suicidal
-  layer: Doctrine
+  layer: Ability
   components:
   - type: MobWindowCare
     enabled: false
@@ -475,8 +779,30 @@
       - Meat
 
 - type: mobTrait
+  id: Patrols
+  layer: Ability
+  # Walks the rooms of its whole home grid, the least lately walked first, between spells of idling. List it after
+  # IdleLife (Humanoid), whose routine this one replaces.
+  components:
+  - type: MobPatrol
+    roam: true
+    wholeGrid: true
+  - type: MobRoutine
+    cycle:
+    - activity: Patrol
+      minutes: 5
+    - activity: Spots
+      minutes: 4
+    - activity: Patrol
+      minutes: 5
+    - activity: Rest
+      minutes: 3
+
+- type: mobTrait
   id: KnowsExplosives
   layer: Ability
+  includes:
+  - AvoidsHazards
   components:
   - type: MobHazard
     explosives: true
@@ -498,34 +824,32 @@
     deathPenalty: 0.3
 
 - type: mobTrait
-  id: Looter
+  id: LootBodies
   layer: Ability
+  # Takes what it wants off downed and dead hostiles, and nothing else. LootArea adds the floor and storage.
+  includes:
+  - LootWants
   components:
   - type: MobLoot
-    wants:
-    - whitelist:
-        components:
-        - Healing
-        - Hypospray
-    - whitelist:
-        components:
-        - BallisticAmmoProvider
-        - CartridgeAmmo
-    - whitelist:
-        components:
-        - Gun
-        - ExplodeOnTrigger
-    - whitelist:
-        components:
-        - Cash
+    bodies: true
 
 - type: mobTrait
-  id: Scavenger
+  id: LootArea
   layer: Ability
+  # Picks what it wants off the floor and out of the storage on its home grid, and nothing else.
+  includes:
+  - LootWants
   components:
   - type: MobLoot
     floor: true
     storage: true
+
+# What LootBodies and LootArea go for, most wanted first. Not listed on a family by itself.
+- type: mobTrait
+  id: LootWants
+  layer: Ability
+  components:
+  - type: MobLoot
     wants:
     - whitelist:
         components:
@@ -545,6 +869,14 @@
     - whitelist:
         components:
         - Cash
+    # Treasure: what the salvage wrecks spawn as treasure, coins and rings included.
+    - tables:
+      - SalvageTreasureCommon
+      - SalvageTreasureUncommon
+      - SalvageTreasureRare
+      - SalvageTreasureLegendary
+      - TreasureCoinPile
+      - RingTableCommon
 
 # Real guns: the mob fights with the guns from its loot in place of its built-in one, and reloads early. Used as it is
 # where the loot needs no bags; each faction's variant adds the slots its loot is rolled from and the bags it goes in.
@@ -554,6 +886,8 @@
   components:
   - type: MobInventory
     earlyReload: 0.34
+    # Holstered on the shoulder between fights, as a player would, and drawn from there.
+    drawSlots: [ suitstorage ]
     remove:
     - Gun
     - BasicEntityAmmoProvider
@@ -666,6 +1000,9 @@
   layer: Ability
   components:
   - type: MobMeleeReact
+    itemPunishChance: 0.1
+    guardBreakChance: 0.25
+    backstabChance: 0.25
     reactMin: 0.45
     reactMax: 0.8
     guard: 3
@@ -677,8 +1014,13 @@
 - type: mobTrait
   id: MeleeTrained
   layer: Ability
+  includes:
+  - FlanksInMelee
   components:
   - type: MobMeleeReact
+    itemPunishChance: 0.3
+    guardBreakChance: 0.4
+    backstabChance: 0.5
     guard: 2
     parry: 0.5
     stepBack: 1.5
@@ -690,8 +1032,13 @@
 - type: mobTrait
   id: MeleeDuelist
   layer: Ability
+  includes:
+  - FlanksInMelee
   components:
   - type: MobMeleeReact
+    itemPunishChance: 0.3
+    guardBreakChance: 0.6
+    backstabChance: 0.7
     reactMin: 0.2
     reactMax: 0.4
     guard: 1
@@ -722,6 +1069,36 @@
     homeScale: 0
 
 - type: mobTrait
+  id: Merciful
+  layer: Ability
+  components:
+  - type: MobMercy
+  includes:
+  - HelpsAllies
+
+- type: mobTrait
+  id: Arrests
+  layer: Tuning
+  components:
+  - type: MobMercy
+    arrest: true
+  - type: MobInventory
+    extraSupplies:
+    - id: Handcuffs
+      amount: 2
+  includes:
+  - Merciful
+
+- type: mobTrait
+  id: Disarms
+  layer: Tuning
+  components:
+  - type: MobMercy
+    disarm: true
+  includes:
+  - Merciful
+
+- type: mobTrait
   id: Medic
   layer: Tuning
   components:
@@ -735,7 +1112,10 @@
 
 - type: mobTrait
   id: SoldierBarks
-  layer: Tuning
+  layer: Ability
+  includes:
+  - Talks
+  - OwnVoice
   components:
   - type: MobBark
     sets:
@@ -743,11 +1123,19 @@
     idleMax: 120
     voicePitchMin: 0.75
     voicePitchMax: 1.1
+
+- type: mobTrait
+  id: OwnVoice
+  layer: Tuning
+  components:
   - type: SpeechVoice
 
 - type: mobTrait
   id: PunkBarks
-  layer: Tuning
+  layer: Ability
+  includes:
+  - Talks
+  - OwnVoice
   components:
   - type: MobBark
     sets:
@@ -756,7 +1144,6 @@
     idleMax: 90
     voicePitchMin: 0.9
     voicePitchMax: 1.3
-  - type: SpeechVoice
 
 - type: mobTrait
   id: Radio
@@ -764,6 +1151,24 @@
   components:
   - type: MobComms
     kind: Radio
+
+- type: mobTrait
+  id: Eva
+  layer: Ability
+  components:
+  - type: MobEva
+  - type: MobEvaGear
+    dressOnBadAir: true
+    dressOnHostileAway: true
+    awayRange: 40
+    keeps: [ Magboots ]
+    afterSuit: [ Helmet, Tank, Magboots, Jetpack ]
+    searchCooldown: 5
+    gearRefresh: 20
+    claimTime: 30
+    toggleInterval: 1
+    returnGear: true
+    returnDelay: 60
 
 - type: mobTrait
   id: Hivemind
@@ -780,6 +1185,8 @@
     coverAbove: 0
     canSurrender: false
     fleeMax: 600
+  includes:
+  - Remembers
 
 - type: mobTrait
   id: HiveStrike
@@ -787,6 +1194,82 @@
   components:
   - type: MobPack
     tell: 0.6
+
+# Drags a downed host to the nearest grown egg and leaves it there, and never fights a nested host.
+- type: mobTrait
+  id: TakesHosts
+  layer: Ability
+  components:
+  - type: MobTakesHosts
+
+# Uses its caste's own player actions in a fight, through the player's action path. A xeno only finds the actions its
+# caste holds, so one list serves every caste.
+- type: mobTrait
+  id: XenoPlay
+  layer: Ability
+  components:
+  - type: MobPlayerActions
+    rules:
+    - action: ActionXenoFortify
+      when: Hurt
+      hurtAbove: 0.6
+      toggle: true
+      gap: 6
+    - action: ActionXenoLeap
+      minRange: 2.5
+      maxRange: 6
+      gap: 4
+    - action: ActionXenoLunge
+      minRange: 2
+      maxRange: 5
+    - action: ActionXenoDash
+      minRange: 3
+      maxRange: 7
+      gap: 4
+    - action: ActionXenoSpit
+      minRange: 2.5
+      maxRange: 8
+      gap: 1
+    - action: ActionXenoSpitPraetorian
+      minRange: 2.5
+      maxRange: 8
+      gap: 1
+    - action: ActionXenoSprayAcid
+      minRange: 2
+      maxRange: 5
+      gap: 6
+    - action: ActionXenoSprayAcidPraetorian
+      minRange: 2
+      maxRange: 5
+      gap: 6
+    - action: ActionXenoHeadbutt
+      maxRange: 3
+      gap: 3
+    - action: ActionXenoFling
+      maxRange: 1.5
+      gap: 4
+    - action: ActionXenoPunch
+      maxRange: 1.5
+      gap: 3
+    - action: ActionXenoTailSweep
+      maxRange: 1.5
+      gap: 6
+    - action: ActionXenoTailStab
+      minRange: 1.2
+      maxRange: 2.5
+      gap: 3
+    - action: ActionXenoTailStabCorrosive
+      minRange: 1.2
+      maxRange: 2.5
+      gap: 3
+
+# Keeps the hive round home with its own actions while calm: repairs hive structures, plants weeds within 12 tiles
+# of home, keeps up to 10 resin walls in the ring 4-6 tiles out, rests on weeds when hurt, gives plasma.
+- type: mobTrait
+  id: XenoHiveWork
+  layer: Ability
+  components:
+  - type: MobHiveWork
 
 - type: mobTrait
   id: HiveCall

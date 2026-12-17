@@ -59,6 +59,39 @@ public sealed class NumobLifecycleTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>Queued conversion still runs for traders when ordinary mobs keep their original AI.</summary>
+    [Test]
+    public async Task OnlyAlwaysFamiliesConvertWithNumobOff()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var cfg = server.ResolveDependency<IConfigurationManager>();
+        var enabled = cfg.GetCVar(NumobCVars.NumobEnabled);
+        EntityUid trader = default, cow = default;
+        try
+        {
+            await server.WaitPost(() =>
+            {
+                cfg.SetCVar(NumobCVars.NumobEnabled, false);
+                trader = server.EntMan.SpawnEntity("WGTraderWanderer", map.GridCoords);
+                cow = server.EntMan.SpawnEntity("MobCow", map.GridCoords);
+            });
+            await pair.RunTicksSync(3);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(server.EntMan.GetComponent<NumobComponent>(trader).ActiveFamily?.Id, Is.EqualTo("Traders"));
+                Assert.That(server.EntMan.HasComponent<NumobComponent>(cow), Is.False);
+            });
+        }
+        finally
+        {
+            await server.WaitPost(() => cfg.SetCVar(NumobCVars.NumobEnabled, enabled));
+        }
+
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task SwitchIsReadAtSpawnTest()
     {

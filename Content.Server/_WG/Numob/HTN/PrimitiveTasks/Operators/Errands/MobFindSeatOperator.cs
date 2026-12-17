@@ -14,7 +14,7 @@ public sealed partial class MobFindSeatOperator : MobFindOperator
     [DataField]
     public EntityWhitelist? Blacklist;
 
-    /// <summary>Seats with something that passes this close by are left out, such as a helm's or a gun's seat.</summary>
+    /// <summary>Seats with something that passes this close by are left out, such as a shuttle console's or a gun's seat.</summary>
     [DataField]
     public EntityWhitelist? AvoidNear;
 

@@ -5,6 +5,7 @@ using Content.Shared.NPC;
 using Content.Shared.Mobs;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
@@ -43,6 +44,9 @@ public sealed class MobSquadGroup : MobGroupState<MobSquadHostile>
 
     /// <summary>True once the squad has given up. It stays given up.</summary>
     public bool Surrendered;
+
+    /// <summary>Members that left the squad crit, dead or gone. Those back on their feet don't count as down.</summary>
+    public readonly HashSet<EntityUid> Down = new();
 
     /// <summary>Where the squad's rally stands (<see cref="MobSquadRetreatMode.Rally"/>).</summary>
     public MobSquadRallyPosture Rally;
@@ -87,7 +91,8 @@ public sealed class MobSquadHostile : MobGroupHostile
 /// The squad-wide settings, combined from every member's own each update. Retreat, rout and surrender go by the most
 /// cautious member: the highest <see cref="MobSquadComponent.RetreatBelow"/>, <see cref="MobSquadComponent.RouteBelow"/>
 /// and <see cref="MobSquadComponent.RecoverAbove"/>, the longest <see cref="MobSquadComponent.RetreatLinger"/> and
-/// <see cref="MobSquadComponent.Memory"/>, and the lowest <see cref="MobSquadComponent.SurrenderShare"/>. The rest
+/// <see cref="MobSquadComponent.Memory"/>, and the lowest <see cref="MobSquadComponent.SurrenderShare"/>,
+/// <see cref="MobSquadComponent.GroupSurrenderShare"/> and <see cref="MobSquadComponent.BreakShare"/>. The rest
 /// (confidence weights, swap time, flankers, suppressors, lane spacing) are the members' mean. What a member does alone
 /// (slots, rest, advancing) keeps its own.
 /// </summary>
@@ -97,6 +102,8 @@ public struct MobSquadSettings : IMobGroupSettings<MobSquadComponent>
     public float RouteBelow;
     public float RecoverAbove;
     public float SurrenderShare;
+    public float GroupSurrenderShare;
+    public float BreakShare;
     public TimeSpan RetreatLinger;
     public TimeSpan Memory;
     public TimeSpan SwapTime;
@@ -113,8 +120,13 @@ public struct MobSquadSettings : IMobGroupSettings<MobSquadComponent>
     private float _flankers;
     private float _suppressors;
 
-    /// <summary>The start of a fold: nothing yet, and no surrender share to undercut.</summary>
-    public static MobSquadSettings Seed => new() { SurrenderShare = float.MaxValue };
+    /// <summary>The start of a fold: nothing yet, and no share to undercut.</summary>
+    public static MobSquadSettings Seed => new()
+    {
+        SurrenderShare = float.MaxValue,
+        GroupSurrenderShare = float.MaxValue,
+        BreakShare = float.MaxValue,
+    };
 
     public void Fold(MobSquadComponent squad)
     {
@@ -122,6 +134,8 @@ public struct MobSquadSettings : IMobGroupSettings<MobSquadComponent>
         RouteBelow = MathF.Max(RouteBelow, squad.RouteBelow);
         RecoverAbove = MathF.Max(RecoverAbove, squad.RecoverAbove);
         SurrenderShare = MathF.Min(SurrenderShare, squad.SurrenderShare);
+        GroupSurrenderShare = MathF.Min(GroupSurrenderShare, squad.GroupSurrenderShare);
+        BreakShare = MathF.Min(BreakShare, squad.BreakShare);
         if (squad.RetreatLinger > RetreatLinger)
             RetreatLinger = squad.RetreatLinger;
         if (squad.Memory > Memory)
@@ -289,6 +303,31 @@ public sealed partial class MobSquadSystem
         return TryGetGroup(uid, out var group) && group.Routing;
     }
 
+    /// <summary>
+    /// Whether the mob may flee on its own morale or surrender: alone, in a squad of one, or in a squad that has lost
+    /// more than its <see cref="MobSquadComponent.BreakShare"/> to crit or death.
+    /// </summary>
+    public bool MayBreak(EntityUid uid)
+    {
+        if (!TryGetGroup(uid, out var group) || group.Start < 2)
+            return true;
+
+        return IsBroken(group, Comp<MobSquadComponent>(uid).BreakShare);
+    }
+
+    private bool IsBroken(MobSquadGroup group, float share)
+    {
+        var down = 0;
+        foreach (var member in group.Down)
+        {
+            if (TerminatingOrDeleted(member) || !_mobState.IsAlive(member))
+                down++;
+        }
+
+        // Against the peak size: a member who splits off alive must not make the losses look worse.
+        return down > share * Math.Max(group.Start, down + group.Members.Count);
+    }
+
     /// <summary>Whether the mob's squad has surrendered as a whole.</summary>
     public bool IsSurrendered(EntityUid uid)
     {
@@ -310,13 +349,7 @@ public sealed partial class MobSquadSystem
     public bool NeedsRest(EntityUid uid)
     {
         var limit = CompOrNull<MobSquadComponent>(uid)?.RestHurt ?? 0.5f;
-        return Hurt(uid) > limit || _inventory.IsDry(uid);
-    }
-
-    /// <summary>How close the mob is to being downed, from 0 to 1.</summary>
-    private float Hurt(EntityUid uid)
-    {
-        return _ai.Hurt(uid);
+        return _ai.Hurt(uid) > limit || _inventory.IsDry(uid);
     }
 
     /// <summary>Takes the mob out of its squad and drops the squad once empty.</summary>
@@ -345,7 +378,9 @@ public sealed partial class MobSquadSystem
         var cap = ent.Comp.MaxSize;
         foreach (var group in _roster.Groups.Values)
         {
+            // A squad that gave up takes nobody in, or a fresh arrival would give up with it at first sight.
             if (group.Key != key
+                || group.Surrendered
                 || cap > 0 && group.Members.Count >= cap
                 || !Near(group, position, ent.Comp.SquadRange))
                 continue;
@@ -406,20 +441,31 @@ public sealed partial class MobSquadSystem
                     squad.Role = MobSquadRole.None;
                 }
 
-                NoteFallen(group, member, now);
+                NoteFallen(group.Key, member, now);
+                group.Down.Add(member);
                 group.Members.RemoveAt(i);
             }
 
-            Split(group);
-            ElectLeader(group);
+            // A squad asleep skips its split, election and update, and one in low energy runs them less often.
+            var awake = group.AnyAwake(EntityManager);
+            var active = awake && !_ai.Dozing(group);
+            // A leader who fell is no leader while the squad dozes either.
+            if (group.Leader is { } led && !group.Members.Contains(led))
+                Depose(group);
+
+            if (active)
+            {
+                Split(group);
+                ElectLeader(group);
+            }
+
             if (group.Members.Count == 0)
             {
                 _roster.MarkEmpty(group);
                 continue;
             }
 
-            var awake = group.AnyAwake(EntityManager);
-            if (awake)
+            if (active)
                 UpdateGroup(group, now);
 
             if (group.Missing is not { } missing || now < group.MissingAt)
@@ -520,7 +566,7 @@ public sealed partial class MobSquadSystem
 
             var squad = Comp<MobSquadComponent>(member);
             elects |= squad.ElectLeader && group.Members.Count >= squad.ElectMinSize;
-            var hurt = Hurt(member);
+            var hurt = _ai.Hurt(member);
             if (hurt < best)
             {
                 best = hurt;
@@ -548,14 +594,19 @@ public sealed partial class MobSquadSystem
         group.Leader = null;
     }
 
-    /// <summary>Starts or ends a squad rout, and makes the squad surrender once enough members have.</summary>
+    /// <summary>
+    /// Starts or ends a squad rout once the squad is broken, and makes it surrender once
+    /// <see cref="MobSquadComponent.GroupSurrenderShare"/> of its members have and none of the rest can still fight.
+    /// The leader's surrender alone doesn't.
+    /// </summary>
     private void UpdateBreak(MobSquadGroup group, in MobSquadSettings lead, TimeSpan now, bool contact,
-        int fleeing, int surrendered, bool leaderSurrendered)
+        int fleeing, int surrendered)
     {
         var count = group.Members.Count;
         if (!group.Surrendered
             && surrendered > 0
-            && (leaderSurrendered || surrendered >= lead.SurrenderShare * count))
+            && surrendered >= lead.GroupSurrenderShare * count
+            && !AnyFighting(group))
         {
             group.Surrendered = true;
             group.Routing = false;
@@ -568,6 +619,7 @@ public sealed partial class MobSquadSystem
 
         if (!group.Routing
             && contact
+            && IsBroken(group, lead.BreakShare)
             && (group.Confidence < lead.RouteBelow || fleeing + surrendered >= lead.SurrenderShare * count))
         {
             group.Routing = true;
@@ -578,6 +630,18 @@ public sealed partial class MobSquadSystem
         {
             group.Routing = false;
         }
+    }
+
+    /// <summary>Whether a member is still up and has not given up.</summary>
+    private bool AnyFighting(MobSquadGroup group)
+    {
+        foreach (var member in group.Members)
+        {
+            if (_senses.IsFighting(member))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>Drops shared sightings older than the longest member memory, and hostiles no longer fighting.</summary>
@@ -604,14 +668,13 @@ public sealed partial class MobSquadSystem
         var hostileGuns = 0;
         var fleeing = 0;
         var surrendered = 0;
-        var leaderSurrendered = false;
         var leader = group.Leader != null;
         var axis = Vector2.Zero;
         var known = 0;
         _contact.Clear();
         foreach (var member in group.Members)
         {
-            hurt += Hurt(member);
+            hurt += _ai.Hurt(member);
             // A gun counts for less as its ammo runs down, so a squad short of ammo falls back sooner.
             if (_combat.HasGun(member) && !_combat.HasEmptyGun(member))
             {
@@ -628,10 +691,7 @@ public sealed partial class MobSquadSystem
                 if (morale.State == MobMoraleState.Flee)
                     fleeing++;
                 else if (morale.State == MobMoraleState.Surrender)
-                {
                     surrendered++;
-                    leaderSurrendered |= member == group.Leader;
-                }
             }
 
             if (!TryComp<MobSensesComponent>(member, out var senses))
@@ -661,17 +721,13 @@ public sealed partial class MobSquadSystem
         if (contact)
             group.LastContact = now;
 
-        UpdateBreak(group, lead, now, contact, fleeing, surrendered, leaderSurrendered);
+        UpdateBreak(group, lead, now, contact, fleeing, surrendered);
 
         // A squad that rallies never falls back in waves; while it holds, nobody takes a role that sends it off.
         if (UpdateRally(group, lead, now, contact, out var rallyMode) && group.Rally == MobSquadRallyPosture.Hold)
         {
             group.Retreating = false;
-            foreach (var member in group.Members)
-            {
-                Comp<MobSquadComponent>(member).Role = MobSquadRole.None;
-            }
-
+            ClearRoles(group);
             return;
         }
 
@@ -701,17 +757,22 @@ public sealed partial class MobSquadSystem
 
         if (!contact)
         {
-            foreach (var member in group.Members)
-            {
-                Comp<MobSquadComponent>(member).Role = MobSquadRole.None;
-            }
-
+            ClearRoles(group);
             return;
         }
 
         axis = axis.LengthSquared() > 0.01f ? Vector2.Normalize(axis) : Vector2.UnitX;
         _contact.Sort(static (a, b) => a.Distance.CompareTo(b.Distance));
         AssignRoles(group, lead, axis);
+    }
+
+    /// <summary>Takes every member's squad role away.</summary>
+    private void ClearRoles(MobSquadGroup group)
+    {
+        foreach (var member in group.Members)
+        {
+            Comp<MobSquadComponent>(member).Role = MobSquadRole.None;
+        }
     }
 
     /// <summary>Falls the squad back, with members in contact in two waves that take turns to move and cover.</summary>
@@ -754,7 +815,8 @@ public sealed partial class MobSquadSystem
     {
         var flankers = 0;
         var suppressors = 0;
-        var line = new List<MobSquadComponent>();
+        var line = _line;
+        line.Clear();
         var side = 1;
         foreach (var member in group.Members)
         {
@@ -799,14 +861,19 @@ public sealed partial class MobSquadSystem
         {
             line[i].LaneOffset = (i - (line.Count - 1) / 2f) * lead.LaneSpacing;
         }
+
+        line.Clear();
     }
+
+    /// <summary>The line members <see cref="AssignRoles"/> spaces, reused between calls.</summary>
+    private readonly List<MobSquadComponent> _line = new();
 
     /// <summary>Each squad's member positions this tick, so steering reads each member's position once a tick.</summary>
     private readonly Dictionary<MobSquadGroup, List<(EntityUid Uid, Vector2 Position)>> _steerPositions = new();
 
     private readonly Stack<List<(EntityUid Uid, Vector2 Position)>> _spareSteerPositions = new();
 
-    private Robust.Shared.Timing.GameTick _steerTick;
+    private GameTick _steerTick;
 
     /// <summary>Keeps a walking member from treading on the heels of a squad member ahead of it.</summary>
     private void OnSteering(Entity<MobSquadComponent> ent, ref NPCSteeringEvent args)

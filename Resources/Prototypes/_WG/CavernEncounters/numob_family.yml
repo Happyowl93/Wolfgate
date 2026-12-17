@@ -16,6 +16,7 @@
   expectedJobs: [ Intent ]
   traits:
   - Humanoid
+  - Intelligent
   - Raider
   - RealWeapons
   - WGCavernRaiderMorale

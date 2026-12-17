@@ -5,7 +5,7 @@ Module name `NpcCrew`. Folders `Content.{Shared,Server}/_WG/NpcCrew/`, `Resource
 `Content.*._WG.NpcCrew`, prototype IDs `WGCrew*`, blackboard keys `WGCrew*`, Fluent IDs `wg-crew-*`.
 
 Human-style NPCs that do a job and drop it to fight, then go back to the job. Place First Officer Jeff on any ship and
-he walks to the helm, takes it and flies his orders; place Radio Officer Jack and he narrates the ship on Shortband
+he walks to the shuttle console, takes it and flies his orders; place Radio Officer Jack and he narrates the ship on Shortband
 and Broadband. Crew carry real loadouts: the gun stays holstered until there is a fight, and a dead crewman's kit is
 what you loot. Nothing here knows about encounters, freighters or factions beyond what the mob's own
 `NpcFactionMember` says. RES (`Docs/_WG/Encounters/design.md`) consumes this module; it does not define it.
@@ -16,7 +16,7 @@ Every crew NPC runs one HTN root with three branches in priority order: **fight*
 planner already replans every half second and swaps to an earlier branch the moment it becomes valid, shutting the
 current task down with `BetterPlan`. So "Jeff pilots until someone shoots him, fights, then goes back to piloting" is
 not a state machine we write; it is the branch order plus one rule: every job task tidies up when shut down (Jeff
-releases the helm) and every fight starts by drawing and ends by holstering. Jobs are separate compounds selected by a
+releases the shuttle console) and every fight starts by drawing and ends by holstering. Jobs are separate compounds selected by a
 blackboard key, each with its own system, so a new job is a new compound and a new system, nothing else changes.
 
 ## What exists
@@ -29,7 +29,7 @@ blackboard key, each with its own system, so a new job is a new compound and a n
   upstream reason is that searching nested storage is painful. Frontier sidestepped it by building an infinite gun
   into the mob (`MobHumanoidHostileAISimpleRanged`), which is why their mercenaries never holster.
 - **Death**: `NPCSystem` puts an NPC to sleep when it goes critical or dies; nothing wakes a corpse.
-- **Piloting**: `ShuttleConsoleSystem.AddPilot(console, mob, comp)` attaches a mob with `PilotComponent` to a helm.
+- **Piloting**: `ShuttleConsoleSystem.AddPilot(console, mob, comp)` attaches a mob with `PilotComponent` to a shuttle console.
   Upstream already enforces most of "physically controls the console": a pilot cannot move, is dropped every tick it
   can't interact with the console (crit, dead, stunned, cuffed), and is cleared when the console is destroyed. Power
   loss does not clear pilots here (`OnConsolePowerChange` only refreshes the UI), so `WGPilotDutySystem` checks it
@@ -52,7 +52,7 @@ blackboard key, each with its own system, so a new job is a new compound and a n
 - **Ship events**: `DockEvent`/`UndockEvent`, `FTLStartedEvent`, `FTLCompletedEvent`, `ShipWeaponProjectile` on hull
   hits, `MobStateChangedEvent` on crew.
 - **Gaps**: no shared awareness between NPCs; pathfinding treats every door with an access reader as pry-only and
-  never asks whether the NPC is allowed through; an NPC cannot open a console UI, so it cannot take a helm the way a
+  never asks whether the NPC is allowed through; an NPC cannot open a console UI, so it cannot take a shuttle console the way a
   player does; NPC HTNs sleep when no player is within 32 tiles.
 
 ## The compartments
@@ -94,7 +94,7 @@ HTN root `WGCrewCompound`, in numob's layer order (see 2):
    `WGCrewDuty`), whose first task is `MobHolsterWeaponOperator` (a no-op when nothing is drawn).
 3. Idle at the post, from the duty compound.
 
-Rules every duty compound follows: its operators' `Shutdown` undoes whatever the operator holds (helm, a UI, an
+Rules every duty compound follows: its operators' `Shutdown` undoes whatever the operator holds (shuttle console, a UI, an
 anchor), it must be restartable from any state (Jeff might be anywhere when combat ends), and it never sets the
 `Target` key. The planner does the switching.
 
@@ -103,7 +103,7 @@ to be the body count on a ship, to prove the core (branch switching, draw and ho
 simplest possible job, and to be the thing boarders fight. Variants are only loadout: sidearm, melee, rifle (the
 `Marine`).
 
-**What happens when a crewman dies.** The engine side: his HTN goes to sleep, so he stops planning; if he held the helm
+**What happens when a crewman dies.** The engine side: his HTN goes to sleep, so he stops planning; if he held the shuttle console
 `WGTakeConsoleOperator`'s shutdown lets go of it and stops the steering, so the ship drifts; the alert system stops
 counting him. The body stays where it fell with its full loadout, holstered or in hand, and that kit is the loot (Mono's
 mob cleanup only removes mobs far from any grid and player, so bodies aboard are never tidied away).
@@ -146,9 +146,9 @@ steering (`WGCrewTest.CrewCodeLeavesCombatAndSteeringToNumob`).
   `MobInventory.Bottomless`. The crew only call the draw and the empty gun aloud.
 - **Skill.** A tuning trait per level (`Resources/Prototypes/_WG/NpcCrew/skills.yml`, added through
   `MobCollectTraitsEvent`): miss chances, morale base, treating wounds mid-fight, the hunt party, overwatch and
-  leading a rally. Gunnery, helm, damage and grenades stay in `WGCrewSkills`. A spawner that changes skill or
+  leading a rally. Gunnery, shuttle console, damage and grenades stay in `WGCrewSkills`. A spawner that changes skill or
   `InfiniteAmmo` reapplies the traits (`NumobSystem.ReapplyTraits`). `MobDifficulty` is the one scale over all of it.
-- **Brace and muster.** Bracing is numob's overwatch (`MobOverwatch`, from Regular; the crew keep the helm, the guns
+- **Brace and muster.** Bracing is numob's overwatch (`MobOverwatch`, from Regular; the crew keep the shuttle console, the guns
   and the unprovoked out of it). The muster is the squad's rally retreat (`CrewBody` sets `retreatMode: Rally`), with
   the rally point and who joins from `WGCrewMusterSystem`. `CrewBody` zeroes morale's flee and the squad's waves
   retreat and rout, so no crewman runs or gives up alone.
@@ -166,38 +166,38 @@ rosters should be written knowing that the loadout is the loot table.
 
 ### 3. Pilot duty (First Officer Jeff)
 
-`WGPilotDutyComponent`: `Console` (optional assigned helm, else the nearest powered `ShuttleConsoleComponent` on the
+`WGPilotDutyComponent`: `Console` (optional assigned shuttle console, else the nearest powered `ShuttleConsoleComponent` on the
 mob's grid), `Orders` and their parameters:
 
 | Order | Behaviour | Steering |
 |---|---|---|
-| `Hold` | Take the helm, stop the ship, keep station. | `GoToRange` to own position, `Range` 5 |
+| `Hold` | Take the shuttle console, stop the ship, keep station. | `GoToRange` to own position, `Range` 5 |
 | `GoTo` | Fly a list of waypoints, then `Hold` at the last; raise `WGPilotOrdersCompletedEvent`. | `GoToRange`, `InRangeMaxSpeed` = cruise speed |
 | `Loiter` | Circle a point or a grid at a radius. | `Orbit` |
 | `Follow` | Keep range on another grid (an escort). | `GoToRange` with coordinates relative to the target grid; `EntityCoordinates` follow for free |
 | `Dock` | Fly to the target grid and dock by hand (below). | three phases, then `DockingSystem.Dock` |
 | `Undock` | Undock and back off to a standoff point. | `DockingSystem.Undock`, then `GoToRange` |
 
-`WGCrewPilotCompound`: pick the helm (`WGPickConsoleOperator` with `console: Helm`, writes `WGCrewHelm` and
+`WGCrewPilotCompound`: pick the shuttle console (`WGPickConsoleOperator` with `console: Helm`, writes `WGCrewHelm` and
 `WGCrewHelmCoords`, and fails at planning when there is none), `MoveToOperator` to it, then `WGTakeConsoleOperator`:
 `EnsureComp<PilotComponent>`, `AddPilot`, `ShipSteeringSystem.Steer` to the current target, and stay in the operator
 while the pilot is attached. Gunnery uses the same pair with `console: Gunnery`; each console's system implements
-`IWGCrewConsoleDuty`. No helm: `IdleCompound`. If the helm attachment is lost (crit, power, destroyed console) the operator fails and the
-planner restarts the compound: Jeff gets up, finds a helm, takes it again when he can.
+`IWGCrewConsoleDuty`. No shuttle console: `IdleCompound`. If the shuttle console attachment is lost (crit, power, destroyed console) the operator fails and the
+planner restarts the compound: Jeff gets up, finds a shuttle console, takes it again when he can.
 
 Letting go: `WGTakeConsoleOperator`'s shutdown calls `Stop` and `RemovePilot` for every reason but one. A plain `Failed`
 is also how `NPCSystem` puts an NPC to sleep when no player is within 32 tiles (`npc.pause_when_no_players_in_range`,
-on by default), and releasing then would park every ship nobody is near, so on `Failed` the helm is kept while
+on by default), and releasing then would park every ship nobody is near, so on `Failed` the shuttle console is kept while
 `CanHoldHelm` holds: attached to an anchored, powered console on his grid, not crit or dead, not player-controlled.
-`WGPilotDutySystem.Update` releases the helm the moment any of that stops holding, and also when the HTN is running a
+`WGPilotDutySystem.Update` releases the shuttle console the moment any of that stops holding, and also when the HTN is running a
 plan without `WGTakeConsoleOperator` in it (an NPC that wakes straight into a fight has no old plan to shut down). A duty
-change isn't a better branch, so the planner would keep the helm plan forever; the operator itself lets go when
+change isn't a better branch, so the planner would keep the shuttle console plan forever; the operator itself lets go when
 `WGCrewDuty` is no longer `Pilot`.
 
 Waypoint advancing, orbit centre updates and docking phases live in `WGPilotDutySystem.Update`, not in the HTN
-operator, so a ship far from any player keeps flying while Jeff's HTN sleeps. The operator only owns the helm.
+operator, so a ship far from any player keeps flying while Jeff's HTN sleeps. The operator only owns the shuttle console.
 `Hold`, `GoTo(waypoints)`, `Loiter(center, radius)` and `Follow(grid, range)` are the public API; each raises
-`WGPilotOrdersChangedEvent` and re-steers if the pilot is at the helm. `WGHelmTakenEvent` and `WGHelmReleasedEvent`
+`WGPilotOrdersChangedEvent` and re-steers if the pilot is at the shuttle console. `WGHelmTakenEvent` and `WGHelmReleasedEvent`
 fire on attach and release, `WGPilotOrdersCompletedEvent` once when a `GoTo` reaches its last waypoint. `Hold` keeps
 station where the ship is when it is given, and counts as arrived below 0.5 m/s rather than at cruise speed, so it
 actually stops the ship. A `Follow` whose grid is deleted becomes `Hold`. `Dock(grid)` and `Undock()` follow the same
@@ -206,13 +206,13 @@ follow <grid|here> | dock <grid|here> | undock`, in map coordinates.
 
 What "can't pilot" means, and who enforces it:
 
-- dead or down: the operator's shutdown releases the helm (upstream also drops a pilot the tick he can't interact);
-- fighting: Jeff is `WhenAttacked`, so only being shot gets him off the helm; then the fight branch wins the replan,
-  `WGTakeConsoleOperator` shuts down and the helm is released. Boarders who leave him alone get a ship that keeps flying,
+- dead or down: the operator's shutdown releases the shuttle console (upstream also drops a pilot the tick he can't interact);
+- fighting: Jeff is `WhenAttacked`, so only being shot gets him off the shuttle console; then the fight branch wins the replan,
+  `WGTakeConsoleOperator` shuts down and the shuttle console is released. Boarders who leave him alone get a ship that keeps flying,
   which is the correct trade: shoot the pilot and you stop the ship, at the price of a pilot shooting back;
 - walking: impossible while attached, movement is blocked;
 - no console, no power, console gone: `WGPilotDutySystem` (power) or upstream (destroyed console) drops him, the
-  operator fails, Jeff waits at the wreck of his helm under `IdleCompound` and retries every replan.
+  operator fails, Jeff waits at the wreck of his shuttle console under `IdleCompound` and retries every replan.
 
 **Docking by hand.** The `Dock` order runs three phases in `WGPilotDutySystem`, reusing the FTL-dock maths:
 
@@ -252,7 +252,7 @@ As built (`WGPilotDutySystem.Docking.cs`), with these departures:
   next to the target undocked, which would hide the failure.
 - `WGPilotDockedEvent` and `WGPilotDockFailedEvent` are raised after the switch to `Hold`, like
   `WGPilotOrdersCompletedEvent`, so a handler can give new orders.
-- `Undock` waits for the pilot to be at the helm, releases every docked port, flies `DockStandoff` out along the reverse
+- `Undock` waits for the pilot to be at the shuttle console, releases every docked port, flies `DockStandoff` out along the reverse
   of their mean outward normal (away from what it left) at `DockApproachSpeed`, then holds and raises
   `WGPilotOrdersCompletedEvent`. Nothing docked completes at once.
 
@@ -277,7 +277,7 @@ sitreps:
 | First hostile hull hit (`ShipWeaponProjectile` from another grid) or crew alert raised | Alert | "Mayday, mayday, Freighter XX-121 under attack at 4120, -1870, hostile vessel Ratbag!" |
 | A non-crew hostile mob on the grid | Alert | "We are being boarded!" |
 | `WGCrewMemberDownEvent` for the captain | Alert | "Captain is down!" |
-| `WGCrewMemberDownEvent` for the pilot | Alert | "Helm is down, we're adrift!" |
+| `WGCrewMemberDownEvent` for the pilot | Alert | "Shuttle console is down, we're adrift!" |
 | No hostile on or firing at the grid for 2 min after an alert | Alert | "Freighter XX-121, hostiles gone, resuming course." |
 
 One mayday per attack episode (an episode runs until the all-clear), one line per crew role going down. All text is
@@ -367,8 +367,8 @@ RES all call.
 **Pick a ship**: a grid that exists (dropdown of named grids, with "the grid I'm on" first) or a vessel prototype to
 spawn first (the Spawn Vessel list). **Plan**: the server runs `WGCrewPlanner.Plan(grid)` and returns a roster, one
 row per post. Posts come from the grid itself, in this order: `WGCrewSpawnPoint` markers if the map has any (mapper
-intent wins), else helms (`ShuttleConsoleComponent` → Pilot), gunnery consoles (→ Gunner, once that duty exists), a
-radio post (a telecom or intercom entity, else the tile beside the helm → RadioOperator), the inside tile of each
+intent wins), else shuttle consoles (`ShuttleConsoleComponent` → Pilot), gunnery consoles (→ Gunner, once that duty exists), a
+radio post (a telecom or intercom entity, else the tile beside the shuttle console → RadioOperator), the inside tile of each
 external dock (→ Deckhand, guarding the airlock), and the centres of the largest rooms (→ Deckhands, found by a
 flood
 fill over the grid's tiles bounded by walls and doors). The plan is a list of `(post coordinates, role, loadout)`.
@@ -397,7 +397,7 @@ In build order; each one proves a compartment.
 1. **Deckhand** (`WGCrewDeckhand`, duty `Guard`, `OnSight`). Stands at a post, idles nearby, draws and fights what it
    sees, holsters and goes back. Proves the core compound, the shutdown discipline and draw/holster with the simplest
    job. Variants by loadout: sidearm, melee, rifle (`WGCrewMarine`, with armour).
-2. **First Officer** (`WGCrewPilot`, duty `Pilot`, `WhenAttacked`). Jeff. Proves helm attach and release, orders,
+2. **First Officer** (`WGCrewPilot`, duty `Pilot`, `WhenAttacked`). Jeff. Proves shuttle console attach and release, orders,
    waypoints, the pilot-and-steerer coexistence, "down means drifting", and then docking by hand.
 3. **Radio Officer** (`WGCrewRadioOperator`, duty `Hold` at the radio post, `WhenAttacked`). Jack. Proves event-driven
    speech and channel routing; also the first thing players will notice.
@@ -405,7 +405,7 @@ In build order; each one proves a compartment.
    `HeaveTo` flag is set, otherwise leave the pilot flying; on alert cleared, restore the previous orders. One
    component (`WGCaptainComponent`) with those two reactions; everything else is Jack's code. Gives a ship one entity
    whose death matters, and the "Captain is down!" line something to mean.
-5. **Gunner** (`WGCrewGunner`, duty `Gunnery`). Takes a gunnery console the way Jeff takes the helm and fires
+5. **Gunner** (`WGCrewGunner`, duty `Gunnery`). Takes a gunnery console the way Jeff takes the shuttle console and fires
    the ship's `FireControllable` guns at the crew's hostiles through the same `FireControlSystem.AttemptFire` path
    Mono's ship AI uses; no gunner at the console, no ship guns. Implemented with explicit vessel threats from hull
    impacts or encounter reports; friendly factions are excluded. The console must stay powered, unoccupied by a
@@ -436,7 +436,7 @@ project), anyone who needs to manage a bag.
 
 ## Tests
 
-`Content.IntegrationTests/Tests/_WG/NpcCrew/`: a test grid with a helm, a post, a dock and a door; a second grid with a
+`Content.IntegrationTests/Tests/_WG/NpcCrew/`: a test grid with a shuttle console, a post, a dock and a door; a second grid with a
 matching dock.
 
 - Core: a deckhand with a hostile spawned in view plans the fight branch with its sidearm in hand; with the hostile
@@ -444,14 +444,14 @@ matching dock.
 - Weapons: an empty gun with a magazine in a pocket is reloaded; with no ammo anywhere the NPC ends up in melee.
 - Pilot: Jeff spawned with `GoTo` acquires `PilotComponent` and `ShipSteererComponent` within a few seconds; the grid
   gains velocity toward the waypoint; killing Jeff removes both and the grid stops being driven; a hostile shooting
-  Jeff releases the helm, a hostile standing next to him does not.
+  Jeff releases the shuttle console, a hostile standing next to him does not.
 - Docking: a `Dock` order against the second grid ends with the two docks docked within 90 s on the test hull.
 - Radio: a `DockEvent` on Jack's grid produces one message on `Traffic` with the callsign and station name; a hull hit
   from another grid produces one mayday on `Common` and no second one; the captain's death produces one line; a dead
   Jack produces none.
 - Doors (with the access edit): a crew NPC with access paths through a reader door without prying it; one without
   access pries.
-- Planner: on a test grid with one helm, two docks and two rooms, `Plan` returns a Pilot at the helm, a RadioOperator
+- Planner: on a test grid with one shuttle console, two docks and two rooms, `Plan` returns a Pilot at the shuttle console, a RadioOperator
   beside it, a Deckhand inside each dock and the rest in the rooms; a grid with `WGCrewSpawnPoint` markers returns
   exactly the markers.
 
@@ -463,7 +463,7 @@ No `Destructive` pool settings.
   see through numob.
 - Real loadouts, holstered outside a fight, drawn for it, reloaded from pockets; the loadout is the loot.
 - Docking is done by hand, in three phases on top of the FTL-dock maths; the FTL hop is a cvar fallback, off.
-- The radio reports events only (docking, jumps, mayday, boarded, captain down, helm down, all clear). No sitreps.
+- The radio reports events only (docking, jumps, mayday, boarded, captain down, shuttle console down, all clear). No sitreps.
 
 ## Open questions
 

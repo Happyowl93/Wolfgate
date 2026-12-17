@@ -2,8 +2,6 @@ using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC;
-using Content.Server.NPC.Pathfinding;
-using Robust.Shared.Map;
 using Robust.Shared.Random;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
@@ -43,7 +41,6 @@ public sealed partial class MobPickBoltOperator : MobPointOperator
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
-        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var senses = EntManager.GetComponent<MobSensesComponent>(owner);
         if (Step <= 0f
@@ -88,31 +85,12 @@ public sealed partial class MobPickBoltOperator : MobPointOperator
             }
         }
 
-        var flags = Pathfinding.GetFlags(blackboard);
+        var sample = await SampleHeadings(owner, xform.Coordinates, own, direction, Angles, Step,
+            point => Senses.CanSee(own, point), threat, distance, Pathfinding.GetFlags(blackboard), cancelToken);
+        if (sample.Stopped)
+            return (sample.Valid, sample.Effects);
 
-        foreach (var degrees in Angles)
-        {
-            var heading = Angle.FromDegrees(degrees).RotateVec(direction);
-            for (var step = Step; step >= Step / 2f; step /= 2f)
-            {
-                var point = new MapCoordinates(own.Position + heading * step, own.MapId);
-                if (!Senses.CanSee(own, point))
-                    continue;
-
-                var target = Ai.ToGridCoordinates(point);
-                Ai.Tally(NumobStat.Paths);
-                var path = await Pathfinding.GetPath(owner, xform.Coordinates, target, 1f, cancelToken, flags);
-                if (cancelToken.IsCancellationRequested)
-                    return (false, null);
-
-                if (path.Result == PathResult.Path
-                    && path.Path.Count > 0
-                    && !Senses.PathApproaches(path, threat, distance - 1.5f)
-                    && Tactics.Safe(owner, path, target))
-                    return Result(path, target);
-            }
-        }
-
+        Ai.Log(owner, MobDecisionKind.NoBolt, threat, sample.Tried * 100 + sample.Pathed);
         HoldRetry(owner, FailCooldown);
         return (false, null);
     }

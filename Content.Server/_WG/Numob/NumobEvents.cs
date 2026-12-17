@@ -169,3 +169,7 @@ public record struct MobOfferEvent(EntityUid Mob, EntityUid Giver, EntityUid Ite
 {
     public bool Handled;
 }
+
+/// <summary>Raised when a bullet fired by a numob strikes a mob.</summary>
+[ByRefEvent]
+public readonly record struct MobShotHitEvent(EntityUid Shooter, EntityUid Target);

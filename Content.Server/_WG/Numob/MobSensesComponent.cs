@@ -1,4 +1,5 @@
 using Robust.Shared.Map;
+using Robust.Shared.Timing;
 using System.Numerics;
 
 namespace Content.Server._WG.Numob;
@@ -85,6 +86,38 @@ public sealed partial class MobSensesComponent : Component
     [ViewVariables]
     public TimeSpan PlayerNearAt;
 
+    /// <summary>
+    /// Low energy: how long a mob with no player near and nothing going on waits between two plan steps. It keeps its
+    /// plan and its walk meanwhile.
+    /// </summary>
+    [DataField]
+    public TimeSpan LowEnergyThink = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>Low energy: how many times slower the mob's other numob checks run, such as its sense passes.</summary>
+    [DataField]
+    public int LowEnergySlowdown = 3;
+
+    /// <summary>Whether the mob is in low energy, as the last sleep pass left it.</summary>
+    [ViewVariables]
+    public bool LowEnergy;
+
+    /// <summary>Low energy: when the mob last thought and when it may think next.</summary>
+    [ViewVariables]
+    public TimeSpan LastThink;
+
+    [ViewVariables]
+    public TimeSpan NextThink;
+
+    /// <summary>Low energy: the tick this was last decided on, whether it thought then, and its time.</summary>
+    [ViewVariables]
+    public GameTick ThinkTick;
+
+    [ViewVariables]
+    public bool ThinkGranted;
+
+    [ViewVariables]
+    public float ThinkElapsed;
+
     /// <summary>How loud a loud sound must be to get a resting mob up.</summary>
     [DataField]
     public float RestWakeLoudness = 1f;
@@ -151,6 +184,10 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public float StuckDistance = 0.75f;
 
+    /// <summary>A mob this close to where it walks to is not counted as stuck.</summary>
+    [DataField]
+    public float StuckNear = 1.5f;
+
     /// <summary>Seconds a mob that gave a walk up keeps its paths round breakable obstacles.</summary>
     [DataField]
     public float StuckDetour = 30f;
@@ -167,6 +204,10 @@ public sealed partial class MobSensesComponent : Component
     [ViewVariables]
     public TimeSpan StuckSince;
 
+    /// <summary>When the trace next notes the obstacle the mob breaks through.</summary>
+    [ViewVariables]
+    public TimeSpan NextBreakTrace;
+
     [ViewVariables]
     public TimeSpan NextStuckCheck;
 
@@ -177,6 +218,13 @@ public sealed partial class MobSensesComponent : Component
     /// <summary>Degrees of the cone around the mob's facing in which it notices hostiles. 0 is all round.</summary>
     [DataField]
     public float VisionAngle = 200f;
+
+    /// <summary>
+    /// Degrees the mob may be off the way it wants to face before it turns. Every turn is sent to each client in
+    /// view, so tracking a target tick by tick costs traffic. 0 turns it every time.
+    /// </summary>
+    [DataField]
+    public float FaceTolerance = 3f;
 
     /// <summary>A hostile this close is noticed whichever way the mob faces.</summary>
     [DataField]
@@ -202,6 +250,14 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public float TenseNotice = 0.6f;
 
+    /// <summary>How long any harm, with an attacker or none, counts the mob as busy and out of low energy.</summary>
+    [DataField]
+    public TimeSpan HarmAwake = TimeSpan.FromSeconds(10);
+
+    /// <summary>The mob counts as busy from harm until this time.</summary>
+    [ViewVariables]
+    public TimeSpan HarmedUntil;
+
     /// <summary>The mob is tense until this time.</summary>
     [ViewVariables]
     public TimeSpan TenseUntil;
@@ -210,9 +266,44 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public float AwarenessDecay = 0.4f;
 
-    /// <summary>Sight multiplier for a hostile in the dark.</summary>
+    /// <summary>
+    /// Sight score multiplier for a hostile in pitch dark, rising to 1 as the light on it reaches <see cref="WellLit"/>.
+    /// </summary>
     [DataField]
     public float DarkFactor = 0.5f;
+
+    /// <summary>
+    /// How far, in tiles, the mob sees a hostile no light falls on, growing to its full sight range at
+    /// <see cref="WellLit"/>. At or above the sight range, the mob sees in the dark.
+    /// </summary>
+    [DataField]
+    public float DarkSightRange = 1.5f;
+
+    /// <summary>How long a shot that isn't suppressed lights its shooter for the mob. Zero ignores muzzle flashes.</summary>
+    [DataField]
+    public TimeSpan MuzzleReveal = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// How many times further than its light allows the mob keeps sight of the hostile it already watches, up to its
+    /// full sight range, so one at the edge of the dark isn't lost and found again with every step.
+    /// </summary>
+    [DataField]
+    public float TrackFactor = 1.25f;
+
+    /// <summary>
+    /// The light level on a hostile, from 0 to 1 as the engine's light shader works it out, at which the mob sees it at
+    /// its full range. About 3 tiles from an ordinary wall light.
+    /// </summary>
+    [DataField]
+    public float WellLit = 0.25f;
+
+    /// <summary>Whether a flashed or blinded mob sees nothing for as long as the effect lasts.</summary>
+    [DataField]
+    public bool Blindable = true;
+
+    /// <summary>Whether the mob saw nothing at its last look because it was flashed or blinded.</summary>
+    [ViewVariables]
+    public bool Blinded;
 
     /// <summary>Sight multiplier for a hostile standing still.</summary>
     [DataField]
@@ -226,9 +317,26 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public float DownFactor = 0.6f;
 
+    /// <summary>
+    /// Whether the mob can tell what its hostile holds: a gun, a melee weapon or nothing. One that cannot treats
+    /// every hostile alike.
+    /// </summary>
+    [DataField]
+    public bool ReadsWeapons;
+
+    /// <summary>
+    /// Whether a target the mob spared while it was down is fought again once it is back on its feet.
+    /// </summary>
+    [DataField]
+    public bool ResumesOnRecovered = true;
+
+    /// <summary>Spared targets that were seen down.</summary>
+    [ViewVariables]
+    public HashSet<EntityUid> SparedDown = new();
+
     /// <summary>How far a light is looked for around a hostile.</summary>
     [DataField]
-    public float LightRange = 8f;
+    public float LightRange = 12f;
 
     /// <summary>Awareness a quiet sound adds for the one who made it.</summary>
     [DataField]
@@ -246,6 +354,13 @@ public sealed partial class MobSensesComponent : Component
     [ViewVariables]
     public Dictionary<EntityUid, float> Awareness = new();
 
+    /// <summary>
+    /// When the mob last let a hostile go, having seen its known spot empty or found no path to one it never saw, so
+    /// an ally's older report of it is not taken up again.
+    /// </summary>
+    [ViewVariables]
+    public Dictionary<EntityUid, TimeSpan> SeenEmpty = new();
+
     /// <summary>Where the mob lost the hostile.</summary>
     [ViewVariables]
     public EntityCoordinates LostPosition = EntityCoordinates.Invalid;
@@ -258,6 +373,10 @@ public sealed partial class MobSensesComponent : Component
     [ViewVariables]
     public TimeSpan LostAt;
 
+    /// <summary>When the senses last let go of a hostile for any reason, lost from sight or no longer scored.</summary>
+    [ViewVariables]
+    public TimeSpan HostileClearedAt;
+
     /// <summary>Time between sense passes while the mob has a hostile or an alert.</summary>
     [DataField]
     public TimeSpan ContactSenseInterval = TimeSpan.FromSeconds(0.2);
@@ -265,6 +384,12 @@ public sealed partial class MobSensesComponent : Component
     /// <summary>Set when the mob should replan at once. Cleared when its plan is next asked for.</summary>
     [ViewVariables]
     public bool Rethink;
+
+    /// <summary>
+    /// Set with <see cref="Rethink"/> when the running plan must end even if nothing better is found.
+    /// </summary>
+    [ViewVariables]
+    public bool DropPlan;
 
     /// <summary>When a rethink was last asked for from outside a sense pass; the replan waits for a pass at or after it.</summary>
     [ViewVariables]
@@ -312,6 +437,17 @@ public sealed partial class MobSensesComponent : Component
     /// <summary>How long after the hostile ran away before the mob can call it out again.</summary>
     [DataField]
     public TimeSpan FledHold = TimeSpan.FromSeconds(10);
+
+    /// <summary>Tiles a second away from the mob at which its hostile counts as leaving. 0 turns it off.</summary>
+    [DataField]
+    public float LeaveSpeed = 1f;
+
+    /// <summary>
+    /// How long the hostile counts as leaving after it was last seen moving away. A mob that is not under fire does
+    /// not duck into cover from a leaving hostile, so it keeps after it.
+    /// </summary>
+    [DataField]
+    public TimeSpan LeaveHold = TimeSpan.FromSeconds(4);
 
     /// <summary>How long the hostile must be out of sight before the mob calls it lost.</summary>
     [DataField]
@@ -365,6 +501,20 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public float ArmedWeight = 0.15f;
 
+    /// <summary>Added to a hostile's score by how close it is to going down, so the mob picks the weakest.</summary>
+    [DataField]
+    public float HurtWeight;
+
+    /// <summary>
+    /// Added to the score of a hostile with no other known hostile within <see cref="IsolatedRange"/>, so the mob
+    /// picks the one that stands alone. Only counts with more than one hostile known.
+    /// </summary>
+    [DataField]
+    public float IsolatedWeight;
+
+    [DataField]
+    public float IsolatedRange = 4f;
+
     /// <summary>Score bonus for the hostile the mob already focuses on.</summary>
     [DataField]
     public float StickWeight = 0.25f;
@@ -396,6 +546,10 @@ public sealed partial class MobSensesComponent : Component
     /// <summary>The mob does not call out its hostile running away again until this time.</summary>
     [ViewVariables]
     public TimeSpan FledUntil;
+
+    /// <summary>The hostile counts as leaving until this time.</summary>
+    [ViewVariables]
+    public TimeSpan LeavingUntil;
 
     /// <summary>When the mob alerts allies to the hostile it just saw.</summary>
     [ViewVariables]

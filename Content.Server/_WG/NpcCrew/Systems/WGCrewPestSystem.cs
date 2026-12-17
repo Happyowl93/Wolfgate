@@ -46,7 +46,7 @@ public sealed class WGCrewPestSystem : EntitySystem
             if (hunter.Target != null || now < hunter.NextLook)
                 continue;
             hunter.NextLook = now + hunter.Interval;
-            // A command from anyone else, a fight or a stray off his ship comes first. Asleep, he would only hold the pest
+            // A command from anyone else, a fight or a stray off its ship comes first. Asleep, it would only hold the pest
             // from janitors who are awake.
             if (!_mobs.IsAlive(uid) || HasComp<ActorComponent>(uid) || _weapons.HasLiveThreat(uid)
                 || _commands.Kind(uid) != MobCommandKind.None
@@ -68,14 +68,14 @@ public sealed class WGCrewPestSystem : EntitySystem
         }
     }
 
-    /// <summary>Whether a hunt is still worth going on with: the pest alive, on his ship, and time left.</summary>
+    /// <summary>Whether a hunt is still worth going on with: the pest alive, on its ship, and time left.</summary>
     private bool StillHunting(EntityUid hunter, WGCrewPestHunterComponent comp, EntityUid target)
     {
         return _timing.CurTime < comp.Until && !TerminatingOrDeleted(target) && _mobs.IsAlive(target)
             && _mobs.IsAlive(hunter) && Transform(target).GridUid == Transform(hunter).GridUid;
     }
 
-    /// <summary>Calls the hunt off: his attack command, if it is still the hunt's, and his claim on the pest.</summary>
+    /// <summary>Calls the hunt off: its attack command, if it is still the hunt's, and its claim on the pest.</summary>
     private void EndHunt(EntityUid uid, WGCrewPestHunterComponent hunter, EntityUid pest)
     {
         _commands.Clear(uid, Issuer);
@@ -83,7 +83,7 @@ public sealed class WGCrewPestSystem : EntitySystem
         hunter.Target = null;
     }
 
-    /// <summary>The nearest pest he can see within range that nobody else is already after.</summary>
+    /// <summary>The nearest pest it can see within range that nobody else is already after.</summary>
     private EntityUid? FindPest(EntityUid uid, WGCrewPestHunterComponent hunter, TransformComponent xform)
     {
         EntityUid? best = null;

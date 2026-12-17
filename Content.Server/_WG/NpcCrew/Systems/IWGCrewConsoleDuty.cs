@@ -1,9 +1,9 @@
 namespace Content.Server._WG.NpcCrew.Systems;
 
-/// <summary>The consoles a crewman mans as his duty.</summary>
+/// <summary>The consoles a crewman mans as its duty.</summary>
 public enum WGCrewConsole : byte
 {
-    /// <summary>The helm, flown by <see cref="WGPilotDutySystem"/>.</summary>
+    /// <summary>The shuttle console, flown by <see cref="WGPilotDutySystem"/>.</summary>
     Helm,
 
     /// <summary>A ship-gun console, fired by <see cref="WGGunnerDutySystem"/>.</summary>
@@ -25,13 +25,13 @@ public interface IWGCrewConsoleDuty
     /// <summary>The console the crewman should man, with <paramref name="any"/> the nearest however it is laid out.</summary>
     bool TryFindConsole(EntityUid mob, bool any, out EntityUid console);
 
-    /// <summary>Takes the console he stands at.</summary>
-    void TakeConsole(EntityUid mob, EntityUid console);
+    /// <summary>Takes the console it stands at, false when it can't.</summary>
+    bool TakeConsole(EntityUid mob, EntityUid console);
 
-    /// <summary>Whether he still mans it.</summary>
+    /// <summary>Whether it still mans it.</summary>
     bool AtConsole(EntityUid mob);
 
-    /// <summary>Whether a plan that failed (such as one ended by sleep) leaves him on the console.</summary>
+    /// <summary>Whether a plan that failed (such as one ended by sleep) leaves it on the console.</summary>
     bool KeepsOnFailure(EntityUid mob);
 
     /// <summary>Lets go of the console.</summary>

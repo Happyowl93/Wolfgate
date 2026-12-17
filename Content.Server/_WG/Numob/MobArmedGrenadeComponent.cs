@@ -2,7 +2,7 @@ using Robust.Shared.Map;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>On a mob holding an armed grenade: where it goes and when it leaves his hand. See <see cref="MobGrenadeSystem"/>.</summary>
+/// <summary>On a mob holding an armed grenade: where it goes and when it leaves its hand. See <see cref="MobGrenadeSystem"/>.</summary>
 [RegisterComponent]
 public sealed partial class MobArmedGrenadeComponent : Component
 {
@@ -25,15 +25,15 @@ public sealed partial class MobArmedGrenadeComponent : Component
     [ViewVariables]
     public MobGrenadeRules Rules;
 
-    /// <summary>When he lets go of it, once he has held it for his cook time.</summary>
+    /// <summary>When it lets go of it, once it has held it for its cook time.</summary>
     [ViewVariables]
     public TimeSpan ThrowTime;
 
-    /// <summary>The item he had ready before he took the grenade, back in his active hand after.</summary>
+    /// <summary>The item it had ready before it took the grenade, back in its active hand after.</summary>
     [ViewVariables]
     public EntityUid? Regrip;
 
-    /// <summary>Whether that item was wielded, so he takes it in both hands again.</summary>
+    /// <summary>Whether that item was wielded, so it takes it in both hands again.</summary>
     [ViewVariables]
     public bool Rewield;
 }

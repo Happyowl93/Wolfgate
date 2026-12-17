@@ -56,6 +56,7 @@ internal static class NumobTestKit
             }
         }
 
+        server.System<SharedMapSystem>().SetAmbientLight(map.MapId, Color.White);
         server.System<SharedMapSystem>().SetTiles(map.Grid, map.Grid.Comp, tiles);
         if (!gravity)
             return;

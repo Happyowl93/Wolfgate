@@ -49,8 +49,8 @@ public sealed class MobCombatSystem : EntitySystem
     }
 
     /// <summary>
-    /// Whether nothing solid lies between the mob and the target, the line the NPC gun check uses. Cached per pair for
-    /// the tick, as several preconditions and operators ask it of the same pair.
+    /// Whether nothing that stops a bullet lies between the mob and the target, by the same mask cover uses to judge
+    /// hiding. Cached per pair for the tick, as several preconditions and operators ask it of the same pair.
     /// </summary>
     public bool HasClearShot(EntityUid uid, EntityUid target)
     {
@@ -68,8 +68,7 @@ public sealed class MobCombatSystem : EntitySystem
             return clear;
 
         var distance = (_transform.GetWorldPosition(target) - _transform.GetWorldPosition(uid)).Length();
-        clear = _interaction.InRangeUnobstructed(uid, target, distance + 0.1f,
-            CollisionGroup.Impassable | CollisionGroup.InteractImpassable);
+        clear = _interaction.InRangeUnobstructed(uid, target, distance + 0.1f, MobCoverSystem.BulletMask);
         _clearShots[(uid, target)] = clear;
         return clear;
     }

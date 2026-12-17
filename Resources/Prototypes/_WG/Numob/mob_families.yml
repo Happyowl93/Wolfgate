@@ -13,6 +13,73 @@
   - RuminantHostileCompound
   - MouseCompound
 
+# Root tasks whose own behaviour numob's traits already cover.
+- type: mobConvertRoots
+  id: SpecialHostiles
+  roots:
+  - GoliathCompound
+  - CP14MonsterCompound
+  - ElderCompound
+  - GlockroachCompound
+  - N14RangedHostileCompound
+  - FaunaRangedKiteCompound
+  - FaunaLurkCompound
+  - FaunaHostileFleeWhenHurtCompound
+  - FaunaHostileFleeDyingCompound
+  - FaunaHostileFleeAnnounceCompound
+  - FaunaRangedFleeWhenHurtCompound
+  - PolarisKururakCompound
+  - FaunaFleeCompound
+  - FaunaTimidFleeCompound
+  - WGVerdaSkittishCompound
+
+# Root tasks with a habit of their own for quiet times. WGNumobIdleCompound keeps that habit for them.
+- type: mobConvertRoots
+  id: KeptHabits
+  roots:
+  - FaunaCorpseEaterCompound
+  - FaunaLurkCorpseEaterCompound
+  - FaunaDownedCorpseEaterCompound
+  - FaunaGourmongerCompound
+  - PolarisGrafadrekaCompound
+  - ShiptestWatcherCompound
+  - CitadelRPGoldgrubCompound
+  - MoproachCompound
+  - DragonCarpCompound
+  - KillerTomatoCompound
+  - FollowCompound
+  - WGRemadeHuntCompound
+  - WGRemadeHopperCompound
+  - WGRemadeLeaperCompound
+  - WGRemadeHeadCompound
+
+# Mobs no family converts: turrets, utility bots, ship crew, and people with a dialogue menu.
+- type: mobConvertRoots
+  id: Kept
+  keepRoots:
+  - TurretCompound
+  - LaserTurretCompound
+  - StunTurretCompound
+  - CleanbotCompound
+  - MedibotCompound
+  - FirebotCompound
+  - HonkbotCompound
+  - WGTraderCompound
+  - WGCrewCompound
+  - DebugCounterCompound
+  - DebugRandomCounterCompound
+  - DebugRandomLessCompound
+  - MoveToPathfindPointCompound
+  keepParents:
+  - WGCityResidentBase
+  - WGShipSquatter
+  - WGCavernPersonBase
+  keepWhitelist:
+    components:
+    - Trader
+    - WGStranger
+    - WGCrew
+
 - type: mobFamily
   id: Bosses
   desc: Never backs off. Left on its original root task until bosses get their own doctrine.
@@ -36,6 +103,7 @@
   convert: true
   traits:
   - Humanoid
+  - Intelligent
   - MeleeTrained
   - Soldier
   - SoldierMorale
@@ -43,6 +111,9 @@
   - Radio
   - SoldierBarks
   - Leader
+  - LootBodies
+  - LootArea
+  - Patrols
 
 - type: mobFamily
   id: ExplorerBosses
@@ -53,6 +124,7 @@
   convert: true
   traits:
   - Humanoid
+  - Intelligent
   - MeleeTrained
   - Soldier
   - SoldierMorale
@@ -60,6 +132,9 @@
   - Radio
   - SoldierBarks
   - Leader
+  - LootBodies
+  - LootArea
+  - Patrols
 
 - type: mobFamily
   id: MercenaryMedics
@@ -70,6 +145,7 @@
   convert: true
   traits:
   - Humanoid
+  - Intelligent
   - MeleeTrained
   - Soldier
   - SoldierMorale
@@ -77,6 +153,9 @@
   - Radio
   - SoldierBarks
   - Medic
+  - LootBodies
+  - LootArea
+  - Patrols
 
 - type: mobFamily
   id: SyndicateMedics
@@ -91,6 +170,7 @@
   convert: true
   traits:
   - Humanoid
+  - Intelligent
   - MeleeDuelist
   - Soldier
   - SoldierMorale
@@ -98,6 +178,7 @@
   - Radio
   - SoldierBarks
   - Medic
+  - Patrols
 
 - type: mobFamily
   id: Companions
@@ -185,6 +266,7 @@
   convert: true
   traits:
   - Humanoid
+  - Intelligent
   - MeleeTrained
   - Soldier
   - SoldierMorale
@@ -199,6 +281,7 @@
   convert: true
   traits:
   - Humanoid
+  - Intelligent
   - MeleeDuelist
   - Fanatic
   - SoldierBarks
@@ -212,12 +295,16 @@
   convert: true
   traits:
   - Humanoid
+  - Intelligent
   - MeleeTrained
   - Soldier
   - SoldierMorale
   - RealWeaponsMercenary
   - Radio
   - SoldierBarks
+  - LootBodies
+  - LootArea
+  - Patrols
 
 - type: mobFamily
   id: Explorers
@@ -228,6 +315,7 @@
   convert: true
   traits:
   - Humanoid
+  - Intelligent
   - MeleeTrained
   - Soldier
   - SoldierMorale
@@ -235,6 +323,9 @@
   - Radio
   - SoldierBarks
   - Warn
+  - LootBodies
+  - LootArea
+  - Patrols
 
 - type: mobFamily
   id: Syndicate
@@ -245,12 +336,14 @@
   convert: true
   traits:
   - Humanoid
+  - Intelligent
   - MeleeDuelist
   - Soldier
   - SoldierMorale
   - RealWeaponsSyndicate
   - Radio
   - SoldierBarks
+  - Patrols
 
 - type: mobFamily
   id: Pirates
@@ -261,12 +354,14 @@
   convert: true
   traits:
   - Humanoid
+  - Intelligent
   - MeleeTrained
   - Soldier
   - SoldierMorale
   - RealWeapons
   - Radio
   - SoldierBarks
+  - Patrols
 
 - type: mobFamily
   id: Marines
@@ -277,12 +372,15 @@
   convert: true
   traits:
   - Humanoid
+  - Intelligent
   - MeleeDuelist
   - Soldier
   - SoldierMorale
   - RealWeapons
   - Radio
   - SoldierBarks
+  - Eva
+  - Patrols
 
 - type: mobFamily
   id: Punks
@@ -293,11 +391,15 @@
   convert: true
   traits:
   - Humanoid
+  - Intelligent
   - MeleeBrawler
   - Raider
   - RealWeaponsPunk
   - PunkBarks
   - Warn
+  - LootBodies
+  - LootArea
+  - Patrols
 
 - type: mobFamily
   id: Squatters
@@ -309,6 +411,7 @@
   convert: true
   traits:
   - Humanoid
+  - Intelligent
   - MeleeBrawler
   - Raider
   - SoldierBarks
@@ -322,6 +425,7 @@
   convert: true
   traits:
   - Humanoid
+  - Intelligent
   - MeleeTrained
   - Fanatic
   - RealWeaponsCult
@@ -366,6 +470,25 @@
   - Suicidal
 
 - type: mobFamily
+  id: WildXenonids
+  desc: Aerumna's wild brood. Hunts as a hive, drags a downed host to an egg and spares nested ones.
+  priority: 55
+  parents:
+  - WGXenoWildBase
+  roots:
+  - WGXenoGuardCompound
+  convert: true
+  traits:
+  - Animal
+  - Hive
+  - Hivemind
+  - HiveStrike
+  - Cunning
+  - TakesHosts
+  - XenoPlay
+  - XenoHiveWork
+
+- type: mobFamily
   id: Xenos
   desc: A hive. One that sees a hostile calls a few others, a lone one waits in ambush, and a hurt one pulls back and returns.
   priority: 50
@@ -380,6 +503,8 @@
   - Hive
   - Hivemind
   - HiveStrike
+  - Cunning
+  - TakesHosts
 
 - type: mobFamily
   id: Flesh
@@ -466,6 +591,7 @@
   convert: true
   traits:
   - Humanoid
+  - Intelligent
   - MeleeBrawler
   - Raider
   - SoldierBarks
@@ -525,9 +651,47 @@
   - Prey
 
 - type: mobFamily
+  id: FaunaLurkers
+  desc: Creatures that wait in one place for prey to come to them.
+  priority: 59
+  parents:
+  - ShiptestMobGoliathWhitesandsAncient
+  - VirgoMobMimicCrate
+  - VirgoMobMimicCloset
+  - VirgoMobMimicAirlock
+  - ShiptestMobHierophant
+  - N14MobCazador
+  - N14MobSporeplant
+  convert: true
+  traits:
+  - Animal
+  - Predator
+  - Dormant
+  - Lurks
+
+- type: mobFamily
+  id: FaunaKiters
+  desc: Creatures that shoot and back away from whatever closes in.
+  priority: 59
+  parents:
+  - CitadelRPMobSkallaxWorker
+  - CitadelRPMobChameleon
+  - CitadelRPMobGeist
+  - CitadelRPMobVortex
+  - OnyxBayMobHoverhead
+  - ShiptestMobIceDemon
+  - VoidcrewMobCrystalHivelord
+  convert: true
+  traits:
+  - Animal
+  - Predator
+  - KeepsDistance
+
+- type: mobFamily
   id: AnyUndead
   desc: Fallback for an undead mob with no family of its own.
   priority: 30
+  convert: true
   whitelist:
     components:
     - Zombie
@@ -539,6 +703,7 @@
   id: AnyConstruct
   desc: Fallback for a machine with no family of its own.
   priority: 20
+  convert: true
   whitelist:
     components:
     - Silicon
@@ -548,14 +713,55 @@
   - Suicidal
 
 - type: mobFamily
+  id: Remade
+  desc: The Remade. Hunts as AnyMonster does, but sees its prey in the dark and standing still, as its own tree did.
+  priority: 17
+  factions:
+  - WGRemade
+  convert: true
+  traits:
+  - Animal
+  - Predator
+  - Suicidal
+  - SeesInDark
+
+- type: mobFamily
+  id: AnyMonster
+  desc: Fallback for an unnatural creature with no family of its own. Hunts alone and never backs off.
+  priority: 16
+  factions:
+  - Chimera
+  - WGRemade
+  convert: true
+  traits:
+  - Animal
+  - Predator
+  - Suicidal
+
+- type: mobFamily
+  id: AnyPrey
+  desc: Fallback for a peaceful animal with no family of its own. Freezes when someone comes near, then runs.
+  priority: 15
+  factions:
+  - Passive
+  roots:
+  - IdleCompound
+  convert: true
+  traits:
+  - Animal
+  - Prey
+
+- type: mobFamily
   id: AnyHumanoid
   desc: Fallback for a human-shaped mob with no family of its own.
   priority: 10
+  convert: true
   whitelist:
     components:
     - HumanoidAppearance
   traits:
   - Humanoid
+  - Intelligent
   - MeleeTrained
   - Soldier
   - SoldierMorale
@@ -565,6 +771,7 @@
   id: AnyAnimal
   desc: Fallback for everything else.
   priority: 0
+  convert: true
   traits:
   - Animal
   - Predator

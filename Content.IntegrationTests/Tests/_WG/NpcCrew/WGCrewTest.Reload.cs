@@ -126,7 +126,7 @@ public sealed partial class WGCrewTest
             if (!spare)
             {
                 // Every spare goes, the webbing's with it; a marine keeps his sidearm.
-                foreach (var name in new[] { "belt", "pocket1", "pocket2" })
+                foreach (var name in new[] { "back", "belt", "pocket2" })
                 {
                     if (inventory.TryGetSlotEntity(crew, name, out var item) && !SEntMan.HasComponent<GunComponent>(item))
                         SEntMan.DeleteEntity(item.Value);
@@ -170,17 +170,20 @@ public sealed partial class WGCrewTest
             var rifle = SEntMan.GetComponent<MobInventoryComponent>(crew).Drawn!.Value;
             Assert.That(SEntMan.GetComponent<WieldableComponent>(rifle).Wielded, Is.True, "Precondition: the rifle is wielded.");
             Assert.That(slots.TryGetSlot(rifle, "gun_magazine", out var slot) && slot.Item is { }, Is.True);
-            SEntMan.DeleteEntity(slot!.Item!.Value);
+            // The ship kit reserves the first pocket for air. Put the loaded magazine in the other pocket.
+            inventory.TryUnequip(crew, "pocket2", silent: true, force: true);
+            Assert.That(slots.TryEject(rifle, "gun_magazine", null, out var loaded), Is.True);
+            Assert.That(inventory.TryEquip(crew, loaded!.Value, "pocket2", silent: true, force: true), Is.True);
             var spent = SEntMan.SpawnAtPosition("Magazine68x52mmCaselessEmpty", new EntityCoordinates(deck, new Vector2(2.5f)));
-            Assert.That(slots.TryInsert(rifle, slot, spent, null), Is.True);
+            Assert.That(slots.TryInsert(rifle, slot!, spent, null), Is.True);
             if (slots.TryEject(rifle, "gun_chamber", null, out var round))
                 SEntMan.DeleteEntity(round.Value);
             Assert.That(Server.System<MobInventorySystem>().GetAmmo(rifle), Is.Zero);
-            Assert.That(inventory.TryGetSlotEntity(crew, "pocket1", out var spare) && Server.System<MobInventorySystem>().GetAmmo(spare.Value) > 0, Is.True,
-                "Precondition: a loaded spare in the first pocket.");
+            Assert.That(inventory.TryGetSlotEntity(crew, "pocket2", out var spare) && Server.System<MobInventorySystem>().GetAmmo(spare.Value) > 0, Is.True,
+                "Precondition: a loaded spare in the second pocket.");
 
             Assert.That(NumobReload(crew), Is.True);
-            Assert.That(slot.Item, Is.EqualTo(spare));
+            Assert.That(slot!.Item, Is.EqualTo(spare));
             Assert.That(Server.System<MobInventorySystem>().GetAmmo(rifle), Is.GreaterThan(0));
             Assert.That(SEntMan.GetComponent<MobInventoryComponent>(crew).Drawn, Is.EqualTo(rifle));
             Assert.That(SEntMan.GetComponent<WieldableComponent>(rifle).Wielded, Is.True, "The rifle stays wielded.");
@@ -216,8 +219,9 @@ public sealed partial class WGCrewTest
             Assert.That(slots.TryInsert(rifle, slot, spent, null), Is.True);
             if (slots.TryEject(rifle, "gun_chamber", null, out var round))
                 SEntMan.DeleteEntity(round.Value);
-            Assert.That(inventory.TryGetSlotEntity(crew, "pocket1", out var pocketed), Is.True);
-            SEntMan.DeleteEntity(pocketed!.Value);
+            // The ship kit moved the spare from the first pocket to the bag.
+            if (inventory.TryGetSlotEntity(crew, "back", out var bag))
+                SEntMan.DeleteEntity(bag.Value);
             Assert.That(Server.System<MobInventorySystem>().GetAmmo(rifle), Is.Zero);
             int Loaded() => stowed.ContainedEntities.Count(item => Server.System<MobInventorySystem>().GetAmmo(item) > 0 && slots.CanInsert(rifle, item, crew, slot, swap: true));
             var before = Loaded();

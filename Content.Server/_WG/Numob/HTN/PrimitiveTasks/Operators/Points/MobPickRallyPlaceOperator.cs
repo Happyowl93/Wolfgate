@@ -14,6 +14,10 @@ public sealed partial class MobPickRallyPlaceOperator : MobPointOperator
     [DataField]
     public string RangeKey = "RallyRange";
 
+    /// <summary>How long the pick waits after a walk to the place failed.</summary>
+    [DataField]
+    public TimeSpan FailRetry = TimeSpan.FromSeconds(2);
+
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
@@ -23,7 +27,6 @@ public sealed partial class MobPickRallyPlaceOperator : MobPointOperator
     protected override Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
-        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (!_squad.TryGetRallyPlace(owner, out var place, out var range))
             return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((false, null));
@@ -33,5 +36,17 @@ public sealed partial class MobPickRallyPlaceOperator : MobPointOperator
             { TargetKey, place },
             { RangeKey, range },
         }));
+    }
+
+    public override void PlanShutdown(NPCBlackboard blackboard)
+    {
+        // A walk to the place that failed would be planned again at once: the place goes, and the next pick waits.
+        if (PlanFailed(blackboard) && blackboard.TryGetValue<EntityUid>(NPCBlackboard.Owner, out var owner, EntManager))
+        {
+            _squad.DropRallyPlace(owner);
+            HoldRetry(owner, FailRetry);
+        }
+
+        base.PlanShutdown(blackboard);
     }
 }

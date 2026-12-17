@@ -1,4 +1,3 @@
-using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
@@ -38,7 +37,7 @@ public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalSh
 
     /// <summary>Blackboard key of how close counts as arrived.</summary>
     [DataField]
-    public string RangeKey = "MovementRange";
+    public string RangeKey = NumobBlackboard.MovementRange;
 
     /// <summary>Blackboard key of the time spent walking.</summary>
     [DataField]
@@ -127,10 +126,16 @@ public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalSh
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (!_entManager.TryGetComponent<NPCSteeringComponent>(owner, out var steering))
+        {
+            _ai.TraceNote(owner, "move", "no steering");
             return HTNOperatorStatus.Failed;
+        }
 
         if (_timing.CurTime >= blackboard.GetValueOrDefault<TimeSpan>(TimerKey, _entManager))
+        {
+            _ai.TraceNote(owner, "move", "timed out");
             return HTNOperatorStatus.Failed;
+        }
 
         var armed = _combat.HasGun(owner) && !_combat.HasEmptyGun(owner);
         if (_entManager.TryGetComponent<MobSensesComponent>(owner, out var senses)
@@ -148,11 +153,28 @@ public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalSh
             StopFiring(owner);
         }
 
-        return steering.Status switch
+        if (steering.Status == SteeringStatus.NoPath)
         {
-            SteeringStatus.InRange => HTNOperatorStatus.Finished,
-            SteeringStatus.NoPath => HTNOperatorStatus.Failed,
-            _ => HTNOperatorStatus.Continuing,
-        };
+            if (_ai.Tracing)
+                _ai.TraceNote(owner, "move", $"no path to {steering.Coordinates}, path {steering.CurrentPath.Count}, "
+                    + $"pathfind {steering.Pathfind}, direct {steering.DirectMove}");
+            Refuse(owner, blackboard);
+            return HTNOperatorStatus.Failed;
+        }
+
+        return steering.Status == SteeringStatus.InRange ? HTNOperatorStatus.Finished : HTNOperatorStatus.Continuing;
+    }
+
+    /// <summary>Keeps a cover point the mob found no way to out of its next picks.</summary>
+    private void Refuse(EntityUid owner, NPCBlackboard blackboard)
+    {
+        if (!_entManager.TryGetComponent<MobCoverComponent>(owner, out var cover)
+            || !blackboard.TryGetValue<EntityCoordinates>(TargetKey, out var coordinates, _entManager))
+            return;
+
+        if (cover.Refused.Count >= cover.MaxRefused)
+            cover.Refused.Clear();
+
+        cover.Refused[coordinates.Position.Floored()] = _timing.CurTime + cover.RefuseTime;
     }
 }

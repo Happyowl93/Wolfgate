@@ -91,7 +91,6 @@ public sealed class MobGrenadeSystem : EntitySystem
     private readonly HashSet<Entity<MobStateComponent>> _mobsNear = new();
     private readonly List<Vector2> _spared = new();
     private readonly List<MobGrenadeTarget> _targets = new();
-    private readonly List<EntityUid> _expired = new();
 
     public override void Initialize()
     {
@@ -281,8 +280,8 @@ public sealed class MobGrenadeSystem : EntitySystem
                     || fuseLeft - distance / speed < rules.MinFuse
                     || !_maps.TryGetTileRef(grid, gridComp, tile, out var tileRef) || tileRef.Tile.IsEmpty
                     || _turf.IsTileBlocked(tileRef, CollisionGroup.Impassable)
-                    || !ClearThrow(uid, from, spot) || !Clear(uid, spot, there) || BreaksWindow(uid, from, spot)
-                    || !SparesEveryone(from.Position, spot.Position, rules.BlastRadius))
+                    || !SparesEveryone(from.Position, spot.Position, rules.BlastRadius)
+                    || !ClearThrow(uid, from, spot) || !Clear(uid, spot, there) || BreaksWindow(uid, from, spot))
                     continue;
 
                 best = near;
@@ -511,15 +510,8 @@ public sealed class MobGrenadeSystem : EntitySystem
     {
         if (_hands.IsHolding(uid, item, out _))
             return _hands.TrySelect(uid, item);
-        if (_hands.TryPickupAnyHand(uid, item, checkActionBlocker: false, animateUser: false, animate: false))
-            return true;
-        if (slot == null || !_inventory.TryUnequip(uid, slot, silent: true, force: true))
-            return false;
-        if (_hands.TryPickupAnyHand(uid, item, checkActionBlocker: false, animateUser: false, animate: false))
-            return true;
 
-        _inventory.TryEquip(uid, item, slot, silent: true, force: true);
-        return false;
+        return _mobInventory.TakeFromSlot(uid, item, slot);
     }
 
     /// <summary>
@@ -659,16 +651,10 @@ public sealed class MobGrenadeSystem : EntitySystem
 
     private void Prune(Dictionary<EntityUid, TimeSpan> table, TimeSpan now)
     {
-        _expired.Clear();
         foreach (var (uid, until) in table)
         {
             if (now >= until || TerminatingOrDeleted(uid))
-                _expired.Add(uid);
-        }
-
-        foreach (var uid in _expired)
-        {
-            table.Remove(uid);
+                table.Remove(uid);
         }
     }
 }

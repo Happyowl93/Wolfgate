@@ -4,6 +4,7 @@ using Content.Server.Atmos.EntitySystems;
 using Content.Server.Destructible;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared.Atmos;
+using Content.Shared._Crescent.ShipShields;
 using Content.Shared.Damage.Components;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Physics;
@@ -24,6 +25,7 @@ public sealed partial class MobWindowCareSystem : EntitySystem
     [Dependency] private AtmosphereSystem _atmos = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private MobMoraleSystem _morale = default!;
+    [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -32,13 +34,15 @@ public sealed partial class MobWindowCareSystem : EntitySystem
     private static readonly ProtoId<TagPrototype> WindowTag = "Window";
     private static readonly Vector2i[] Sides = { Vector2i.Up, Vector2i.Down, Vector2i.Left, Vector2i.Right };
 
-    private readonly List<RayCastResults> _rayHits = new();
     private readonly HashSet<Entity<AirtightComponent>> _nearby = new();
 
-    /// <summary>Whether the mob minds venting windows right now: it has window care and isn't under attack.</summary>
+    /// <summary>
+    /// Whether the mob minds venting windows right now: it has window care, isn't under attack and doesn't stand in
+    /// vacuum already.
+    /// </summary>
     public bool Cares(EntityUid uid, MobWindowCareComponent? care = null)
     {
-        if (!Resolve(uid, ref care, false) || !care.Enabled)
+        if (!Resolve(uid, ref care, false) || !Minds(uid, care))
             return false;
 
         return _morale.GetSuppression(uid) <= care.Suppression
@@ -48,17 +52,21 @@ public sealed partial class MobWindowCareSystem : EntitySystem
     /// <summary>Whether a caring mob leaves the obstacle whole, marking its hostile unreachable for a while.</summary>
     public bool SparesObstacle(EntityUid uid, EntityUid obstacle)
     {
-        if (!TryComp<MobWindowCareComponent>(uid, out var care) || !care.Enabled || !IsVentingWindow(obstacle))
+        if (!TryComp<MobWindowCareComponent>(uid, out var care)
+            || !Minds(uid, care)
+            || !IsVentingWindow(obstacle))
             return false;
 
         if (TryComp<MobSensesComponent>(uid, out var senses) && senses.Hostile is { } hostile)
-        {
-            senses.NoPath = hostile;
-            senses.NoPathPosition = senses.HostilePosition;
-            senses.NoPathAt = _timing.CurTime;
-        }
+            _senses.MarkNoPath(senses, hostile, senses.HostilePosition);
 
         return true;
+    }
+
+    /// <summary>Whether the care is on and the mob doesn't stand in vacuum it ignores.</summary>
+    private bool Minds(EntityUid uid, MobWindowCareComponent care)
+    {
+        return care.Enabled && (care.CaresInVacuum || !InVacuum(uid));
     }
 
     /// <summary>Whether a caring mob would have to smash a venting window to follow the path.</summary>
@@ -118,10 +126,8 @@ public sealed partial class MobWindowCareSystem : EntitySystem
         if (length > 0.01f)
         {
             var ray = new CollisionRay(from.Position, delta / length, (int) CollisionGroup.ItemMask);
-            _rayHits.Clear();
-            _rayHits.AddRange(_physics.IntersectRay(from.MapId, ray, length, uid, false));
-            _rayHits.Sort(static (a, b) => a.Distance.CompareTo(b.Distance));
-            foreach (var hit in _rayHits)
+            // Nearest hit first.
+            foreach (var hit in _physics.IntersectRay(from.MapId, ray, length, uid, false))
             {
                 if (HasComp<MobStateComponent>(hit.HitEntity))
                     continue;
@@ -150,19 +156,30 @@ public sealed partial class MobWindowCareSystem : EntitySystem
     private bool VentingOnRay(EntityUid uid, MapId map, Vector2 origin, Vector2 direction, float length)
     {
         var ray = new CollisionRay(origin, direction, (int) CollisionGroup.BulletImpassable);
-        _rayHits.Clear();
-        _rayHits.AddRange(_physics.IntersectRay(map, ray, length, uid, false));
-        _rayHits.Sort(static (a, b) => a.Distance.CompareTo(b.Distance));
-        foreach (var hit in _rayHits)
+        // Nearest hit first.
+        foreach (var hit in _physics.IntersectRay(map, ray, length, uid, false))
         {
             if (HasComp<MobStateComponent>(hit.HitEntity)
-                || TryComp<RequireProjectileTargetComponent>(hit.HitEntity, out var low) && low.Active)
+                || TryComp<RequireProjectileTargetComponent>(hit.HitEntity, out var low) && low.Active
+                || HasComp<ShipShieldComponent>(hit.HitEntity))
                 continue;
 
             return IsVentingWindow(hit.HitEntity);
         }
 
         return false;
+    }
+
+    /// <summary>Whether the mob stands off any grid or on a tile with near vacuum.</summary>
+    private bool InVacuum(EntityUid uid)
+    {
+        var xform = Transform(uid);
+        if (xform.GridUid is not { } grid)
+            return true;
+
+        var tile = _transform.GetGridTilePositionOrDefault((uid, xform));
+        return _atmos.GetTileMixture(grid, xform.MapUid, tile) is not { } mixture
+            || mixture.Pressure < Atmospherics.HazardLowPressure;
     }
 
     /// <summary>Whether the entity is breakable airtight glass with air on one side and vacuum on another.</summary>

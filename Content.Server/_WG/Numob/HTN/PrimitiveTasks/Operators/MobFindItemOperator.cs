@@ -23,6 +23,13 @@ public sealed partial class MobFindItemOperator : MobFindItemBaseOperator, INumo
     [DataField]
     public bool CheckUse = true;
 
+    /// <summary>
+    /// The item treats the mob itself. Finding none, or failing to fetch it, marks the mob as unable to help itself,
+    /// so allies may treat it while it is still on its feet.
+    /// </summary>
+    [DataField]
+    public bool SelfCare;
+
     /// <summary>Bark the mob gives when the task starts.</summary>
     [DataField]
     public MobBarkKind? Bark;
@@ -54,6 +61,13 @@ public sealed partial class MobFindItemOperator : MobFindItemBaseOperator, INumo
 
         if ((Sources & ~MobItemSources.Held) != 0 && EntManager.TryGetComponent<MobItemUseComponent>(owner, out var use))
             HoldRetry(owner, use.Cooldown);
+        FetchFailed(owner);
         return false;
+    }
+
+    protected override void FetchFailed(EntityUid owner)
+    {
+        if (SelfCare)
+            Items.SelfCareFailed(owner);
     }
 }

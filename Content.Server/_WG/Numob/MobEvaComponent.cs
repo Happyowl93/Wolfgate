@@ -79,6 +79,14 @@ public sealed partial class MobEvaComponent : Component
     [ViewVariables]
     public TimeSpan PreparedUntil;
 
+    /// <summary>Whether internals were working at the last check, for the trace.</summary>
+    [ViewVariables]
+    public bool InternalsWere;
+
+    /// <summary>What last connected the tank, for the trace.</summary>
+    [ViewVariables]
+    public string ConnectedBy = string.Empty;
+
     /// <summary>When the mob may next look for a spare tank.</summary>
     [ViewVariables]
     public TimeSpan NextTankSearch;

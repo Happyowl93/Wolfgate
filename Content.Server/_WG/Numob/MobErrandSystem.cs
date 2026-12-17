@@ -32,6 +32,9 @@ public enum MobClaimPurpose : byte
 
     /// <summary>A pest or target a hunter goes after.</summary>
     Hunt,
+
+    /// <summary>A downed host a xeno drags to an egg.</summary>
+    Host,
 }
 
 /// <summary>Raised on a mob whose claim another mob's higher-priority claim took over, so its plan can be dropped.</summary>
@@ -57,10 +60,6 @@ public sealed class MobErrandSystem : EntitySystem
     private readonly Dictionary<EntityUid, TimeSpan> _rejected = new();
     private readonly Dictionary<(EntityUid Mob, EntityUid Target, string Kind), TimeSpan> _rejectedFor = new();
     private readonly Dictionary<(EntityUid Mob, object Key), TimeSpan> _holds = new();
-    private readonly List<EntityUid> _stale = new();
-    private readonly List<(EntityUid, EntityUid, string)> _staleFor = new();
-    private readonly List<(EntityUid, object)> _staleHolds = new();
-    private readonly List<(EntityUid, Vector2i)> _staleTiles = new();
     private TimeSpan _nextPrune;
 
     /// <summary>One mob's claim on a thing.</summary>
@@ -82,16 +81,10 @@ public sealed class MobErrandSystem : EntitySystem
     private void ReleaseOwner(EntityUid mob)
     {
         ReleaseAll(mob, MobClaimPurpose.None, true);
-        _staleTiles.Clear();
         foreach (var (key, claim) in _tiles)
         {
             if (claim.Mob == mob)
-                _staleTiles.Add(key);
-        }
-
-        foreach (var key in _staleTiles)
-        {
-            _tiles.Remove(key);
+                _tiles.Remove(key);
         }
     }
 
@@ -267,7 +260,6 @@ public sealed class MobErrandSystem : EntitySystem
     /// <summary>Remove this worker's claims for one purpose or all purposes.</summary>
     public void ReleaseAll(EntityUid mob, MobClaimPurpose purpose, bool all = false)
     {
-        _stale.Clear();
         foreach (var (target, entries) in _claims)
         {
             for (var i = entries.Count - 1; i >= 0; i--)
@@ -277,12 +269,7 @@ public sealed class MobErrandSystem : EntitySystem
             }
 
             if (entries.Count == 0)
-                _stale.Add(target);
-        }
-
-        foreach (var target in _stale)
-        {
-            _claims.Remove(target);
+                _claims.Remove(target);
         }
     }
 
@@ -294,19 +281,6 @@ public sealed class MobErrandSystem : EntitySystem
             foreach (var claim in entries)
             {
                 if (claim.Mob == mob && claim.Purpose == purpose && Live(claim))
-                    into.Add(target);
-            }
-        }
-    }
-
-    /// <summary>Finds live claims by other workers.</summary>
-    public void OthersClaims(EntityUid mob, MobClaimPurpose purpose, HashSet<EntityUid> into)
-    {
-        foreach (var (target, entries) in _claims)
-        {
-            foreach (var claim in entries)
-            {
-                if (claim.Mob != mob && claim.Purpose == purpose && Live(claim))
                     into.Add(target);
             }
         }
@@ -416,7 +390,6 @@ public sealed class MobErrandSystem : EntitySystem
             return;
 
         _nextPrune = now + PruneGap;
-        _stale.Clear();
         foreach (var (target, entries) in _claims)
         {
             for (var i = entries.Count - 1; i >= 0; i--)
@@ -426,60 +399,31 @@ public sealed class MobErrandSystem : EntitySystem
             }
 
             if (entries.Count == 0 || TerminatingOrDeleted(target))
-                _stale.Add(target);
+                _claims.Remove(target);
         }
 
-        foreach (var target in _stale)
-        {
-            _claims.Remove(target);
-        }
-
-        _stale.Clear();
         foreach (var (target, until) in _rejected)
         {
             if (now >= until || TerminatingOrDeleted(target))
-                _stale.Add(target);
+                _rejected.Remove(target);
         }
 
-        foreach (var target in _stale)
-        {
-            _rejected.Remove(target);
-        }
-
-        _staleFor.Clear();
         foreach (var (key, until) in _rejectedFor)
         {
             if (now >= until || TerminatingOrDeleted(key.Mob) || TerminatingOrDeleted(key.Target))
-                _staleFor.Add(key);
+                _rejectedFor.Remove(key);
         }
 
-        foreach (var key in _staleFor)
-        {
-            _rejectedFor.Remove(key);
-        }
-
-        _staleTiles.Clear();
         foreach (var (key, claim) in _tiles)
         {
             if (now >= claim.Until || TerminatingOrDeleted(key.Grid) || !OwnerFit(claim.Mob))
-                _staleTiles.Add(key);
+                _tiles.Remove(key);
         }
 
-        foreach (var key in _staleTiles)
-        {
-            _tiles.Remove(key);
-        }
-
-        _staleHolds.Clear();
         foreach (var (key, until) in _holds)
         {
             if (now >= until || TerminatingOrDeleted(key.Mob))
-                _staleHolds.Add(key);
-        }
-
-        foreach (var key in _staleHolds)
-        {
-            _holds.Remove(key);
+                _holds.Remove(key);
         }
     }
 

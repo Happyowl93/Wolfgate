@@ -27,6 +27,9 @@ public sealed partial class MobFamilySystem : EntitySystem
     private readonly Dictionary<string, HashSet<string>> _parents = new();
     private readonly HashSet<(string, string)> _reportedTies = new();
     private readonly HashSet<string> _roots = new();
+    private readonly HashSet<string> _keepRoots = new();
+    private readonly List<string> _keepParents = new();
+    private readonly List<EntityWhitelist> _keepWhitelists = new();
     private readonly Dictionary<string, Dictionary<string, MobFamilyRelation>> _relations = new();
     private bool _convert;
     private bool _enabled;
@@ -57,6 +60,9 @@ public sealed partial class MobFamilySystem : EntitySystem
         _parents.Clear();
         _reportedTies.Clear();
         _roots.Clear();
+        _keepRoots.Clear();
+        _keepParents.Clear();
+        _keepWhitelists.Clear();
         _relations.Clear();
 
         foreach (var list in _proto.EnumeratePrototypes<MobConvertRootsPrototype>())
@@ -68,6 +74,15 @@ public sealed partial class MobFamilySystem : EntitySystem
                 else
                     Log.Error($"Mob convert roots {list.ID} names the HTN compound {root}, which does not exist.");
             }
+
+            foreach (var root in list.KeepRoots)
+            {
+                _keepRoots.Add(root);
+            }
+
+            _keepParents.AddRange(list.KeepParents);
+            if (list.KeepWhitelist != null)
+                _keepWhitelists.Add(list.KeepWhitelist);
         }
 
         foreach (var family in _proto.EnumeratePrototypes<MobFamilyPrototype>())
@@ -230,11 +245,14 @@ public sealed partial class MobFamilySystem : EntitySystem
                 || HasComp<NumobComponent>(uid)
                 || !TryComp<HTNComponent>(uid, out var htn)
                 || Find(uid) is not { Convert: true } family
-                || !family.Always && !MayConvert(uid)
+                // A family that always converts is a module's own, so the kept list does not hold its mobs back.
+                || !family.Always && (!MayConvert(uid) || IsKept(uid, htn))
                 || IsExcluded(uid, family))
                 continue;
 
-            if (!_roots.Contains(htn.RootTask.Task) && !family.Roots.Contains(htn.RootTask.Task))
+            if (!family.KeepRoot
+                && !_roots.Contains(htn.RootTask.Task)
+                && !family.Roots.Contains(htn.RootTask.Task))
             {
                 Log.Debug($"{ToPrettyString(uid)} is in mob family {family.ID} but runs {htn.RootTask.Task}, which is not a convert root. Left alone.");
                 continue;
@@ -324,6 +342,24 @@ public sealed partial class MobFamilySystem : EntitySystem
             return true;
 
         return family.Whitelist != null && _whitelist.IsWhitelistPass(family.Whitelist, uid);
+    }
+
+    /// <summary>Whether the mob is one no family converts: by its root task, its prototype or a whitelist.</summary>
+    public bool IsKept(EntityUid uid, HTNComponent htn)
+    {
+        if (_keepRoots.Contains(htn.RootTask.Task))
+            return true;
+
+        if (MetaData(uid).EntityPrototype is { } prototype && HasParent(prototype.ID, _keepParents))
+            return true;
+
+        foreach (var whitelist in _keepWhitelists)
+        {
+            if (_whitelist.IsWhitelistPass(whitelist, uid))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>Whether the mob's prototype is or inherits one the family leaves alone.</summary>

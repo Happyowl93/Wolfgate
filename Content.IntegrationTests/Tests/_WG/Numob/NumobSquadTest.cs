@@ -104,7 +104,10 @@ public sealed class NumobSquadTest
                 var roles = group.Members.Select(m => entMan.GetComponent<MobSquadComponent>(m).Role).ToList();
                 Assert.That(roles, Does.Contain(MobSquadRole.FallBack), "nobody falls back in the retreat");
 
-                entMan.GetComponent<MobSquadComponent>(members[2]).RouteBelow = group.Confidence + 0.05f;
+                var brittle = entMan.GetComponent<MobSquadComponent>(members[2]);
+                brittle.RouteBelow = group.Confidence + 0.05f;
+                // One loss in four must exceed the break threshold before a retreat becomes a rout.
+                brittle.BreakShare = 0.2f;
             });
 
             await pair.RunSeconds(1.5f);

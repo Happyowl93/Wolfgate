@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob.Ship;
 using Content.Shared.NPC;
 using Content.Shared.NPC.Systems;
 using Content.Shared.Radio.Components;
@@ -16,10 +17,12 @@ namespace Content.Server._WG.Numob;
 public sealed partial class MobCommsSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private Content.Shared.Mobs.Systems.MobStateSystem _mobState = default!;
     [Dependency] private AudioSystem _audio = default!;
     [Dependency] private MobBarkSystem _bark = default!;
     [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private MobSensesSystem _senses = default!;
+    [Dependency] private NpcFactionSystem _faction = default!;
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private SharedJammerSystem _jammer = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -103,7 +106,8 @@ public sealed partial class MobCommsSystem : EntitySystem
         if (comms.Kind == MobCommsKind.Radio)
         {
             _bark.TryBark(ent, MobBarkKind.Radio);
-            _audio.PlayPvs(RadioSound, ent);
+            if (_bark.PlayerNear(ent))
+                _audio.PlayPvs(RadioSound, ent);
         }
 
         if (comms.Delay <= TimeSpan.Zero)
@@ -113,6 +117,64 @@ public sealed partial class MobCommsSystem : EntitySystem
             comms.Pending = report;
             _pending.Add(ent);
         }
+    }
+
+    /// <summary>
+    /// Tells every friendly mob on the caller's comms that treats allies of one that is down, so one with the means
+    /// comes for it.
+    /// </summary>
+    public void CallAid(EntityUid uid, EntityUid patient, TimeSpan now)
+    {
+        if (!TryComp<MobCommsComponent>(uid, out var own) || own.Jammable && Jammed(uid))
+            return;
+
+        if (own.Kind == MobCommsKind.Radio)
+        {
+            _bark.TryBark(uid, MobBarkKind.Radio);
+            if (_bark.PlayerNear(uid))
+                _audio.PlayPvs(RadioSound, uid);
+        }
+
+        var from = _transform.GetMapCoordinates(uid);
+        _ai.Log(uid, MobDecisionKind.AidCall, _transform.GetMapCoordinates(patient));
+        var query = EntityQueryEnumerator<MobCommsComponent, MobAidComponent, TransformComponent>();
+        while (query.MoveNext(out var other, out var comms, out var aid, out var xform))
+        {
+            if (other == uid
+                || other == patient
+                || comms.Kind != own.Kind
+                || xform.MapID != from.MapId
+                || (_transform.GetWorldPosition(xform) - from.Position).Length() > own.Range
+                || !_faction.IsEntityFriendly(uid, other)
+                || own.Jammable && Jammed(other))
+                continue;
+
+            aid.Called[patient] = now + aid.CallTime;
+        }
+    }
+
+    /// <summary>Whether a living medic on the mob's comms would hear a call from it.</summary>
+    public bool MedicHears(EntityUid uid)
+    {
+        if (!TryComp<MobCommsComponent>(uid, out var own) || own.Jammable && Jammed(uid))
+            return false;
+
+        var from = _transform.GetMapCoordinates(uid);
+        var query = EntityQueryEnumerator<MobCommsComponent, MobAidComponent, TransformComponent>();
+        while (query.MoveNext(out var other, out var comms, out var aid, out var xform))
+        {
+            if (other != uid
+                && aid.Medic
+                && comms.Kind == own.Kind
+                && xform.MapID == from.MapId
+                && (_transform.GetWorldPosition(xform) - from.Position).Length() <= own.Range
+                && _mobState.IsAlive(other)
+                && _faction.IsEntityFriendly(uid, other)
+                && !(own.Jammable && Jammed(other)))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>Whether the mob was sent by a report and is still on its way or fighting that hostile.</summary>
@@ -141,7 +203,8 @@ public sealed partial class MobCommsSystem : EntitySystem
         }
 
         var own = _transform.GetMapCoordinates(ent);
-        var grid = ent.Comp.Kind == MobCommsKind.Hivemind ? Transform(ent).GridUid : null;
+        var ownGrid = Transform(ent).GridUid;
+        var grid = ent.Comp.Kind == MobCommsKind.Hivemind ? ownGrid : null;
         var range = ent.Comp.Range;
         var sent = 0;
         _candidates.Clear();
@@ -170,7 +233,8 @@ public sealed partial class MobCommsSystem : EntitySystem
             }
 
             var distance = (_transform.GetWorldPosition(xform) - own.Position).Length();
-            if (distance > range || !_senses.IsFighting(uid) || ent.Comp.Jammable && Jammed(uid))
+            var unlimited = ent.Comp.SameGridUnlimited && ownGrid != null && xform.GridUid == ownGrid;
+            if (distance > range && !unlimited || !_senses.IsFighting(uid) || ent.Comp.Jammable && Jammed(uid))
                 continue;
 
             var deliver = new MobCommsDeliverEvent(ent.Owner, ent.Comp.Kind, hostile.Value, position);

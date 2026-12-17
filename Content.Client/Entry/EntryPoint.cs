@@ -117,6 +117,7 @@ namespace Content.Client.Entry
             _prototypeManager.RegisterIgnore("mobFamily");
             _prototypeManager.RegisterIgnore("mobConvertRoots");
             _prototypeManager.RegisterIgnore("mobTrait");
+            _prototypeManager.RegisterIgnore("mobNeed");
             _prototypeManager.RegisterIgnore("mobWeaponKit");
             _prototypeManager.RegisterIgnore("mobHazardSet");
             _prototypeManager.RegisterIgnore("mobPlaceKind");

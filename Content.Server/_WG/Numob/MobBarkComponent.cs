@@ -161,6 +161,12 @@ public enum MobBarkKind : byte
     Idle,
     Missing,
     Warn,
+
+    /// <summary>Off to fetch what a need takes (<see cref="MobNeedSystem"/>).</summary>
+    Fetch,
+
+    /// <summary>No means left for a need.</summary>
+    GiveUp,
 }
 
 /// <summary>Why a bark was not said.</summary>

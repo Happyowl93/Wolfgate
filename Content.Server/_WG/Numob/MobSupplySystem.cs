@@ -1,20 +1,28 @@
 using Content.Server.Storage.Components;
+using Content.Shared.Cabinet;
 using Content.Shared.GameTicking;
 using Content.Shared.Lock;
 using Content.Shared.Storage;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
 /// <summary>
-/// Knows the supply points of a grid: its lockers, crates and anchored storage, which mobs take healing items, ammo
-/// and weapons from. The list is made once per grid, the first time one of its mobs needs something.
+/// Knows the supply points of a grid: its lockers, crates, anchored storage and wall cabinets, which mobs take healing
+/// items, ammo, weapons and extinguishers from. The list is made per grid when one of its mobs needs something, and
+/// again once it is old, so storage placed or built later is found.
 /// </summary>
 public sealed partial class MobSupplySystem : EntitySystem
 {
     private const int GridCap = 32;
 
-    private readonly Dictionary<EntityUid, List<EntityUid>> _grids = new();
+    /// <summary>How long a grid's list is used before it is made again.</summary>
+    private static readonly TimeSpan ListAge = TimeSpan.FromSeconds(30);
+
+    [Dependency] private IGameTiming _timing = default!;
+
+    private readonly Dictionary<EntityUid, (List<EntityUid> Points, TimeSpan Until)> _grids = new();
     private readonly List<EntityUid> _gone = new();
 
     public override void Initialize()
@@ -29,16 +37,20 @@ public sealed partial class MobSupplySystem : EntitySystem
         _grids.Clear();
     }
 
-    /// <summary>The storage on the grid. An entry can be deleted or moved since, so check it with IsPoint.</summary>
+    /// <summary>
+    /// The storage and wall cabinets on the grid. An entry can be deleted or moved since, so check it with IsPoint.
+    /// </summary>
     public List<EntityUid> GetPoints(EntityUid grid)
     {
-        if (_grids.TryGetValue(grid, out var points))
-            return points;
+        var now = _timing.CurTime;
+        if (_grids.TryGetValue(grid, out var known) && now < known.Until)
+            return known.Points;
 
         if (_grids.Count >= GridCap)
             Sweep();
 
-        points = new List<EntityUid>();
+        // A new list each time: a caller may still be reading the old one.
+        var points = new List<EntityUid>();
         var closets = EntityQueryEnumerator<EntityStorageComponent, TransformComponent>();
         while (closets.MoveNext(out var uid, out _, out var xform))
         {
@@ -53,17 +65,25 @@ public sealed partial class MobSupplySystem : EntitySystem
                 points.Add(uid);
         }
 
-        _grids[grid] = points;
+        var cabinets = EntityQueryEnumerator<ItemCabinetComponent, TransformComponent>();
+        while (cabinets.MoveNext(out var uid, out _, out var xform))
+        {
+            if (xform.ParentUid == grid && xform.Anchored && !HasComp<StorageComponent>(uid))
+                points.Add(uid);
+        }
+
+        _grids[grid] = (points, now + ListAge);
         return points;
     }
 
-    /// <summary>Whether the entity is a storage standing on a grid.</summary>
+    /// <summary>Whether the entity is a storage or a wall cabinet standing on a grid.</summary>
     public bool IsPoint(EntityUid uid, TransformComponent? xform = null)
     {
         if (!Resolve(uid, ref xform, false) || !HasComp<MapGridComponent>(xform.ParentUid))
             return false;
 
-        return HasComp<EntityStorageComponent>(uid) || xform.Anchored && HasComp<StorageComponent>(uid);
+        return HasComp<EntityStorageComponent>(uid)
+            || xform.Anchored && (HasComp<StorageComponent>(uid) || HasComp<ItemCabinetComponent>(uid));
     }
 
     /// <summary>

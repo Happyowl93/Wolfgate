@@ -19,7 +19,7 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// <summary>
 /// Roster crewmen's clothes: a ship's company is dressed with some variety when the roster staffs it
 /// (<see cref="WGCrewWardrobePrototype"/>), what each then wears is remembered (<see cref="WGCrewOutfitComponent"/>),
-/// and a crewman stripped of any of it fetches it back and puts it on again once he is up and free.
+/// and a crewman stripped of any of it fetches it back and puts it on again once it is up and free.
 /// <see cref="HTN.WGCrewFindKitOperator"/> picks the piece and <see cref="HTN.WGCrewWearOperator"/> puts it on.
 /// </summary>
 public sealed class WGCrewOutfitSystem : EntitySystem
@@ -42,14 +42,14 @@ public sealed class WGCrewOutfitSystem : EntitySystem
         "back", "belt", "id", "pocket1", "pocket2",
     };
 
-    /// <summary>How far, in metres, he goes for a piece.</summary>
+    /// <summary>How far, in metres, it goes for a piece.</summary>
     private const float Range = 40f;
 
     private const float Reach = 1.5f;
     /// <summary>How long a piece that would not go on is left.</summary>
     private static readonly TimeSpan SkipTime = TimeSpan.FromMinutes(3);
 
-    /// <summary>How long a piece he set out for and did not get is left.</summary>
+    /// <summary>How long a piece it set out for and did not get is left.</summary>
     private static readonly TimeSpan GiveUpTime = TimeSpan.FromSeconds(60);
 
     public override void Initialize()
@@ -58,7 +58,7 @@ public sealed class WGCrewOutfitSystem : EntitySystem
         SubscribeLocalEvent<WGShipPostStaffedEvent>(OnStaffed);
     }
 
-    /// <summary>Dresses a newly staffed crewman from his role's wardrobes, then remembers what he wears.</summary>
+    /// <summary>Dresses a newly staffed crewman from its role's wardrobes, then remembers what it wears.</summary>
     private void OnStaffed(ref WGShipPostStaffedEvent ev)
     {
         if (!TryComp<WGCrewComponent>(ev.Mob, out var crew))
@@ -67,7 +67,7 @@ public sealed class WGCrewOutfitSystem : EntitySystem
         Remember(ev.Mob);
     }
 
-    /// <summary>Swaps pieces of his loadout for others his role's wardrobes allow, each slot by its chance.</summary>
+    /// <summary>Swaps pieces of its loadout for others its role's wardrobes allow, each slot by its chance.</summary>
     public void Dress(EntityUid mob, WGCrewComponent crew)
     {
         if (crew.Role is not { } role)
@@ -95,7 +95,7 @@ public sealed class WGCrewOutfitSystem : EntitySystem
         }
     }
 
-    /// <summary>Records what he wears now as his own.</summary>
+    /// <summary>Records what it wears now as its own.</summary>
     public void Remember(EntityUid mob)
     {
         var outfit = EnsureComp<WGCrewOutfitComponent>(mob);
@@ -109,8 +109,8 @@ public sealed class WGCrewOutfitSystem : EntitySystem
     }
 
     /// <summary>
-    /// The next missing piece he can get, the slot it goes in and where it lies, if he is free to go for it; false
-    /// when he lacks nothing he can get.
+    /// The next missing piece it can get, the slot it goes in and where it lies, if it is free to go for it; false
+    /// when it lacks nothing it can get.
     /// </summary>
     public bool TryFindPiece(EntityUid mob, out EntityUid piece, out string slot, out EntityCoordinates coordinates)
     {
@@ -132,7 +132,7 @@ public sealed class WGCrewOutfitSystem : EntitySystem
     }
 
     /// <summary>
-    /// At the piece: takes it from where it lies and puts it on. False when he is not near it or it won't go on, and
+    /// At the piece: takes it from where it lies and puts it on. False when it is not near it or it won't go on, and
     /// then it is left a while.
     /// </summary>
     public bool Wear(EntityUid mob, EntityUid piece, string slot)
@@ -155,13 +155,13 @@ public sealed class WGCrewOutfitSystem : EntitySystem
         return true;
     }
 
-    /// <summary>Whether he wears the piece now.</summary>
+    /// <summary>Whether it wears the piece now.</summary>
     public bool Wears(EntityUid mob, EntityUid piece, string slot)
     {
         return _inventory.TryGetSlotEntity(mob, slot, out var worn) && worn == piece;
     }
 
-    /// <summary>Leaves a piece he could not get to alone for a while.</summary>
+    /// <summary>Leaves a piece it could not get to alone for a while.</summary>
     public void GiveUp(EntityUid mob, EntityUid piece)
     {
         if (!_errands.RejectedFor(mob, piece))
@@ -169,8 +169,8 @@ public sealed class WGCrewOutfitSystem : EntitySystem
     }
 
     /// <summary>
-    /// Whether a slot of his lacks its piece and the piece can be had: it still exists, the slot is empty, and it lies
-    /// loose on his ship within range, or in a container no person holds (an autodoc's tray, a crate).
+    /// Whether a slot of its lacks its piece and the piece can be had: it still exists, the slot is empty, and it lies
+    /// loose on its ship within range, or in a container no person holds (an autodoc's tray, a crate).
     /// </summary>
     private bool Missing(EntityUid mob, WGCrewOutfitComponent outfit, string slot, out EntityUid piece)
     {
@@ -202,7 +202,7 @@ public sealed class WGCrewOutfitSystem : EntitySystem
         return _containers.TryGetContainingContainer(piece, out var container) ? container.Owner : null;
     }
 
-    /// <summary>Up, himself, not fighting, not in a bed or a medic's hands, not on a break or a job.</summary>
+    /// <summary>Up, itself, not fighting, not in a bed or a medic's hands, not on a break or a job.</summary>
     private bool Free(EntityUid mob)
     {
         return _mobs.IsAlive(mob) && !HasComp<ActorComponent>(mob) && !_weapons.HasLiveThreat(mob)

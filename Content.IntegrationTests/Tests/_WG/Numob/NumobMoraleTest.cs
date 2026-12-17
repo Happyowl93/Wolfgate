@@ -59,6 +59,8 @@ public sealed class NumobMoraleTest
             comp.SurrenderBelow = comp.Morale + 0.05f;
             Assert.That(morale.Reassess(mob), Is.EqualTo(MobMoraleState.Flee), "it surrendered to someone out of sight");
             senses.HostileVisible = true;
+            Assert.That(morale.Reassess(mob), Is.EqualTo(MobMoraleState.Flee), "it gave up while still fit to run");
+            comp.SurrenderHurt = comp.FleeHurt;
             Assert.That(morale.Reassess(mob), Is.EqualTo(MobMoraleState.Surrender), "below its surrender level it did not give up");
         });
 

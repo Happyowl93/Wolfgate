@@ -12,7 +12,7 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 public sealed partial class MobWaitSlotOperator : MobTakeSlotOperator
 {
     [Dependency] private IGameTiming _timing = default!;
-    private RotateToFaceSystem _rotate = default!;
+    private NumobSystem _ai = default!;
     private SharedTransformSystem _transform = default!;
 
     /// <summary>Longest wait in seconds.</summary>
@@ -26,7 +26,7 @@ public sealed partial class MobWaitSlotOperator : MobTakeSlotOperator
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
-        _rotate = sysManager.GetEntitySystem<RotateToFaceSystem>();
+        _ai = sysManager.GetEntitySystem<NumobSystem>();
         _transform = sysManager.GetEntitySystem<SharedTransformSystem>();
     }
 
@@ -56,7 +56,8 @@ public sealed partial class MobWaitSlotOperator : MobTakeSlotOperator
             return HTNOperatorStatus.Finished;
 
         var own = _transform.GetMapCoordinates(owner);
-        _rotate.TryRotateTo(owner, (_transform.ToMapCoordinates(senses.HostilePosition, false).Position - own.Position).ToWorldAngle(), frameTime, Angle.FromDegrees(5), float.MaxValue);
+        var hostile = _transform.ToMapCoordinates(senses.HostilePosition, false).Position;
+        _ai.Face(owner, (hostile - own.Position).ToWorldAngle());
         return HTNOperatorStatus.Continuing;
     }
 

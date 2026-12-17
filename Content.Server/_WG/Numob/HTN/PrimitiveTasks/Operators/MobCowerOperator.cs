@@ -5,7 +5,7 @@ using Content.Shared._White.Standing;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>Lies flat where he stopped running while his wary hold lasts, then gets up.</summary>
+/// <summary>Lies flat where it stopped running while its wary hold lasts, then gets up.</summary>
 [NumobRequires(typeof(MobWaryComponent))]
 public sealed partial class MobCowerOperator : MobOperator
 {

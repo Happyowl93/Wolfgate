@@ -1,7 +1,13 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Content.Server._WG.Wolfmed.Life;
 using Content.Server.NPC.Pathfinding;
+using Content.Shared.Mobs.Components;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.NPC.Systems;
+using Content.Shared.Storage;
 using Content.Server.EntityEffects.EffectConditions;
 using Content.Server.EntityEffects.Effects;
 using Content.Shared.EntityEffects;
@@ -27,15 +33,27 @@ using Robust.Shared.Timing;
 using Content.Shared.Damage;
 using Content.Server.Medical.Components;
 using Content.Server.PowerCell;
+using Content.Shared._Onyx.Medical.Tourniquet;
 using Content.Shared._Onyx.Wounds;
+using Content.Shared.Body.Components;
+using Content.Shared.Body.Organ;
+using Content.Shared.Body.Prototypes;
+using Content.Shared.Body.Systems;
+using Content.Shared.FixedPoint;
 using Content.Shared.Medical;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Atmos.Components;
+using Content.Shared.Cabinet;
+using Content.Shared.Interaction;
+using Content.Shared.Nutrition.Components;
+using Content.Shared.Nutrition.EntitySystems;
+using Content.Shared.Wall;
+using Content.Shared.Maps;
+using Content.Shared.Physics;
+using Robust.Shared.Map.Components;
 using Content.Server.Medical;
-using Content.Shared._Onyx.Wounds;
-using Robust.Shared.Map;
-using Robust.Shared.Timing;
+using Content.Shared.GameTicking;
 
 namespace Content.Server._WG.Numob;
 
@@ -49,11 +67,17 @@ public sealed partial class MobItemUseSystem : EntitySystem
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private HealingSystem _healing = default!;
     [Dependency] private WoundHealingSystem _woundHealing = default!;
+    [Dependency] private WoundBleedingSystem _bleeding = default!;
+    [Dependency] private TourniquetSystem _tourniquets = default!;
+    [Dependency] private SharedBodySystem _body = default!;
     [Dependency] private BloodstreamSystem _bloodstream = default!;
+    [Dependency] private WolfmedLifeSystem _life = default!;
     [Dependency] private StackSystem _stack = default!;
     [Dependency] private EntityStorageSystem _entityStorage = default!;
     [Dependency] private LockSystem _lock = default!;
     [Dependency] private MobSupplySystem _supply = default!;
+    [Dependency] private MobHazardSystem _hazard = default!;
+    [Dependency] private NpcFactionSystem _faction = default!;
     [Dependency] private PowerCellSystem _powerCell = default!;
     [Dependency] private EntityWhitelistSystem _whitelist = default!;
     [Dependency] private InventorySystem _inventory = default!;
@@ -63,9 +87,17 @@ public sealed partial class MobItemUseSystem : EntitySystem
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedMapSystem _maps = default!;
+    [Dependency] private TurfSystem _turf = default!;
+    [Dependency] private SharedInteractionSystem _interaction = default!;
+    [Dependency] private OpenableSystem _openable = default!;
+    [Dependency] private MobInventorySystem _mobInventory = default!;
+    [Dependency] private MobRoomsSystem _rooms = default!;
+    [Dependency] private MobStateSystem _mobState = default!;
 
     private const int SearchDepth = 2;
     private readonly HashSet<Entity<ItemComponent>> _items = new();
+    private readonly HashSet<Entity<MobStateComponent>> _bodies = new();
 
     /// <summary>One of each conjured medicine, kept off the map (<see cref="MobItemUseComponent.ConjureTreatment"/>).</summary>
     private readonly Dictionary<EntProtoId, EntityUid> _conjured = new();
@@ -73,13 +105,14 @@ public sealed partial class MobItemUseSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<Content.Shared.GameTicking.RoundRestartCleanupEvent>(_ =>
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(_ =>
         {
             _conjured.Clear();
         });
 
         SubscribeLocalEvent<HyposprayComponent, MobItemCandidateEvent>(OnHyposprayCandidate);
         SubscribeLocalEvent<HealingComponent, MobItemCandidateEvent>(OnHealingCandidate);
+        SubscribeLocalEvent<TourniquetComponent, MobItemCandidateEvent>(OnTourniquetCandidate);
         SubscribeLocalEvent<GasTankComponent, MobItemCandidateEvent>(OnGasTankCandidate);
         SubscribeLocalEvent<DefibrillatorComponent, MobItemCandidateEvent>(OnDefibrillatorCandidate);
     }
@@ -105,11 +138,41 @@ public sealed partial class MobItemUseSystem : EntitySystem
         return Search((uid, CompOrNull<MobItemUseComponent>(uid)), new MobItemQuery(whitelist, MobItemSources.Carried), out _);
     }
 
-    /// <summary>Skips a healing item that would treat nothing the mob has, as burn ointment on a brute wound.</summary>
+    /// <summary>Skips a healing item that treats nothing the patient has, or in a bleed search stops no bleed.</summary>
     private void OnHealingCandidate(Entity<HealingComponent> ent, ref MobItemCandidateEvent args)
     {
-        if (!Treats(ent.Comp, args.Query.Patient ?? args.User))
+        // A dressing already on a wound it can do no more for, such as a bandaged arterial bleed, leaves the bleed to
+        // a tourniquet.
+        var patient = args.Query.Patient ?? args.User;
+        if (args.Query.BleedOnly
+            ? ent.Comp.BloodlossModifier >= 0f || HasComp<WoundHostComponent>(patient) && !Treats(ent.Comp, patient)
+            : !Treats(ent.Comp, patient))
             args.Cancelled = true;
+    }
+
+    /// <summary>A tourniquet is only for a bleed a dressing can't stop, on a limb not yet tied off.</summary>
+    private void OnTourniquetCandidate(Entity<TourniquetComponent> ent, ref MobItemCandidateEvent args)
+    {
+        if (!args.Query.BleedOnly || !NeedsTourniquet(args.Query.Patient ?? args.User))
+            args.Cancelled = true;
+    }
+
+    /// <summary>Whether a limb of the body bleeds in a way only a tourniquet stops.</summary>
+    public bool NeedsTourniquet(EntityUid body)
+    {
+        foreach (var (part, _) in _body.WgSeverable(body))
+        {
+            if (_bleeding.HasUndressableBleed(part) && !_bleeding.IsTiedOff(part))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether the body is losing blood.</summary>
+    public bool IsBleeding(EntityUid uid)
+    {
+        return TryComp<BloodstreamComponent>(uid, out var blood) && blood.BleedAmount > 0f;
     }
 
     /// <summary>
@@ -139,18 +202,48 @@ public sealed partial class MobItemUseSystem : EntitySystem
 
     private void OnHyposprayCandidate(Entity<HyposprayComponent> ent, ref MobItemCandidateEvent args)
     {
+        var patient = args.Query.Patient ?? args.User;
         if (!_solutions.TryGetSolution(ent.Owner, ent.Comp.SolutionName, out _, out var solution)
             || solution.Volume <= 0
-            || !Heals(solution))
+            || NoRoomFor(patient, FixedPoint2.Min(ent.Comp.TransferAmount, solution.Volume))
+            || !Heals(solution, patient)
+            || StillWorking(patient, solution))
             args.Cancelled = true;
     }
 
-    /// <summary>
-    /// Whether the reagents' health effects, weighted by quantity, heal on balance, so a hypo of toxin is never taken
-    /// for medicine. Effects that need a reagent threshold, such as an overdose, are left out.
-    /// </summary>
-    private bool Heals(Solution solution)
+    /// <summary>Whether the patient's blood has too little room left for the dose, which would be lost.</summary>
+    private bool NoRoomFor(EntityUid patient, FixedPoint2 dose)
     {
+        return _solutions.TryGetInjectableSolution(patient, out _, out var blood) && blood.AvailableVolume < dose;
+    }
+
+    /// <summary>Whether a reagent of this dose is still in the patient's blood, so the last dose has yet to work.</summary>
+    private bool StillWorking(EntityUid patient, Solution dose)
+    {
+        if (!TryComp<BloodstreamComponent>(patient, out var blood)
+            || !_solutions.TryGetSolution(patient, blood.ChemicalSolutionName, out _, out var chemicals))
+            return false;
+
+        foreach (var (reagent, _) in dose.Contents)
+        {
+            if (chemicals.ContainsReagent(reagent))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether the reagents' health effects on the patient, weighted by quantity, heal on balance, so a hypo of toxin
+    /// is never taken for medicine. Effects that need a reagent threshold, such as an overdose, are left out, as are
+    /// effects whose other conditions the patient fails, such as one for another species' organs.
+    /// </summary>
+    private bool Heals(Solution solution, EntityUid patient)
+    {
+        _metabolizers.Clear();
+        if (TryComp<BodyComponent>(patient, out var body))
+            _metabolizers.AddRange(_body.GetBodyOrganEntityComps<MetabolizerComponent>((patient, body)));
+
         var total = 0f;
         foreach (var (reagent, quantity) in solution.Contents)
         {
@@ -158,11 +251,12 @@ public sealed partial class MobItemUseSystem : EntitySystem
                 || prototype.Metabolisms == null)
                 continue;
 
-            foreach (var entry in prototype.Metabolisms.Values)
+            foreach (var (group, entry) in prototype.Metabolisms)
             {
+                var organ = Metabolizer(group);
                 foreach (var effect in entry.Effects)
                 {
-                    if (Overdose(effect))
+                    if (Overdose(effect) || !Applies(effect, patient, organ, quantity, prototype))
                         continue;
 
                     var damage = effect switch
@@ -178,6 +272,41 @@ public sealed partial class MobItemUseSystem : EntitySystem
         }
 
         return total < 0f;
+    }
+
+    private readonly List<Entity<MetabolizerComponent, OrganComponent>> _metabolizers = new();
+
+    /// <summary>The patient's organ that metabolizes this group, from <see cref="_metabolizers"/>.</summary>
+    private EntityUid? Metabolizer(ProtoId<MetabolismGroupPrototype> group)
+    {
+        foreach (var organ in _metabolizers)
+        {
+            if (organ.Comp1.MetabolismGroups?.Any(entry => entry.Id == group) == true)
+                return organ.Owner;
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether the effect's conditions, all but reagent thresholds, hold for the patient.</summary>
+    private bool Applies(EntityEffect effect, EntityUid patient, EntityUid? organ, FixedPoint2 quantity,
+        ReagentPrototype reagent)
+    {
+        if (effect.Conditions == null)
+            return true;
+
+        // Only an organ can take the reagent in: a body without one gets no effect.
+        if (organ == null)
+            return false;
+
+        var args = new EntityEffectReagentArgs(patient, EntityManager, organ, null, quantity, reagent, null, 1f);
+        foreach (var condition in effect.Conditions)
+        {
+            if (condition is not ReagentThreshold && !condition.Condition(args))
+                return false;
+        }
+
+        return true;
     }
 
     private static bool Overdose(EntityEffect effect)
@@ -202,14 +331,106 @@ public sealed partial class MobItemUseSystem : EntitySystem
         return Exists(item)
             && (!_container.IsEntityInContainer(item)
                 || IsCarried(uid, item)
-                || TryGetSupplyPoint(item, out var point) && _supply.MayUse(uid, point));
+                || TryGetSupplyPoint(item, out var point) && _supply.MayUse(uid, point)
+                || TryGetLooseStorage(item, out _)
+                || TryGetFallen(item, out var holder) && holder != uid && _faction.IsEntityFriendly(uid, holder));
+    }
+
+    /// <summary>The loose bag or box nobody carries that the item is in, such as a toolbox on a table.</summary>
+    public bool TryGetLooseStorage(EntityUid item, out EntityUid storage)
+    {
+        storage = default;
+        if (!TryGetOuter(item, out var container)
+            || !IsLooseStorage(container.Owner))
+            return false;
+
+        storage = container.Owner;
+        return true;
+    }
+
+    /// <summary>What a hand reaches to take the item: its locker, loose bag, the one who carries it, or the item itself.</summary>
+    public EntityUid ReachPoint(EntityUid item)
+    {
+        return TryGetOuter(item, out var container) ? container.Owner : item;
+    }
+
+    /// <summary>Whether the entity is a bag or box lying about, not anchored, worn or held.</summary>
+    private bool IsLooseStorage(EntityUid uid)
+    {
+        return HasComp<StorageComponent>(uid)
+               && HasComp<ItemComponent>(uid)
+               && !HasComp<MobStateComponent>(uid)
+               && !_container.IsEntityInContainer(uid)
+               && Transform(uid) is { Anchored: false, GridUid: not null };
+    }
+
+    /// <summary>
+    /// Takes the item into a free hand as a player would: out of the mob's own kit, a loose bag, a supply point it
+    /// opens or a fallen ally's kit. The caller checks reach. False when it can't be had.
+    /// </summary>
+    public bool TryTake(EntityUid uid, EntityUid item)
+    {
+        if (_hands.IsHolding(uid, item, out _))
+            return true;
+
+        if (!IsCarried(uid, item) && (!_errands.Free(uid, item) || !IsFree(uid, item) || !OpenFor(uid, item)))
+            return false;
+
+        _mobInventory.FreeHand(uid, drop: false);
+        if (_container.IsEntityInContainer(item))
+            _mobInventory.Unstow(item);
+
+        return _hands.TryPickupAnyHand(uid, item, checkActionBlocker: false, animate: false);
+    }
+
+    /// <summary>The mob that carries the item and is down or dead, so an ally may take the item from it.</summary>
+    public bool TryGetFallen(EntityUid item, out EntityUid holder)
+    {
+        holder = default;
+        if (!TryGetOuter(item, out var container)
+            || !HasComp<MobStateComponent>(container.Owner)
+            || _senses.IsFighting(container.Owner, false))
+            return false;
+
+        holder = container.Owner;
+        return true;
+    }
+
+    /// <summary>Finds an item that passes the whitelist in the hands or on the body of another mob.</summary>
+    public bool TryFindOn(Entity<MobItemUseComponent> ent, EntityWhitelist whitelist, EntityUid holder,
+        out EntityUid item, EntityUid? patient = null)
+    {
+        var query = new MobItemQuery(whitelist, Patient: patient);
+        foreach (var held in _hands.EnumerateHeld(holder))
+        {
+            if (!IsCandidate(ent.AsNullable(), query, held))
+                continue;
+
+            item = held;
+            return true;
+        }
+
+        if (_inventory.TryGetContainerSlotEnumerator(holder, out var slots))
+        {
+            while (slots.MoveNext(out var slot))
+            {
+                foreach (var worn in slot.ContainedEntities)
+                {
+                    if (TryFindInside(ent.AsNullable(), query, worn, SearchDepth, out item))
+                        return true;
+                }
+            }
+        }
+
+        item = default;
+        return false;
     }
 
     /// <summary>The supply point the item is stored in, directly or inside a box.</summary>
     public bool TryGetSupplyPoint(EntityUid item, out EntityUid point)
     {
         point = default;
-        if (!_container.TryGetOuterContainer(item, Transform(item), out var container)
+        if (!TryGetOuter(item, out var container)
             || !_supply.IsPoint(container.Owner))
             return false;
 
@@ -217,9 +438,17 @@ public sealed partial class MobItemUseSystem : EntitySystem
         return true;
     }
 
+    /// <summary>The item's outermost container, or false when it has none or is already deleted.</summary>
+    private bool TryGetOuter(EntityUid item, [NotNullWhen(true)] out BaseContainer? container)
+    {
+        container = null;
+        return TryComp<TransformComponent>(item, out var xform)
+            && _container.TryGetOuterContainer(item, xform, out container);
+    }
+
     /// <summary>
-    /// Unlocks the storage the item is in and opens a closed locker or crate, which puts its contents on the floor.
-    /// True when the item can be taken: it was in none, or the storage is unlocked and open now.
+    /// Unlocks the storage the item is in and opens a closed locker, crate or wall cabinet. A locker or crate puts its
+    /// contents on the floor. True when the item can be taken: it was in none, or the storage is unlocked and open.
     /// </summary>
     public bool OpenFor(EntityUid uid, EntityUid item)
     {
@@ -232,52 +461,151 @@ public sealed partial class MobItemUseSystem : EntitySystem
         if (_supply.IsLocked(point))
             _lock.Unlock(point, uid);
 
+        if (HasComp<ItemCabinetComponent>(point) && TryComp<OpenableComponent>(point, out var openable))
+            return OpenCabinet(uid, (point, openable));
+
         return !TryComp<EntityStorageComponent>(point, out var storage)
             || storage.Open
             || _entityStorage.TryOpenStorage(uid, point, true);
     }
 
-    /// <summary>Where the mob goes to take the item: the item, or the supply point that holds it.</summary>
+    /// <summary>Opens a closed wall cabinet with the player's empty-hand click. True when it is open.</summary>
+    public bool OpenCabinet(EntityUid uid, Entity<OpenableComponent> cabinet)
+    {
+        if (cabinet.Comp.Opened)
+            return true;
+
+        _interaction.InteractHand(uid, cabinet);
+        // A click another system took, such as a lock's, still leaves it shut.
+        if (!cabinet.Comp.Opened)
+            _openable.TryOpen(cabinet, cabinet.Comp, uid);
+
+        return cabinet.Comp.Opened;
+    }
+
+    /// <summary>
+    /// Where a mob stands to use a supply point: its own spot, or for a wall cabinet the tile in front of it, since
+    /// the wall's tile can't be walked.
+    /// </summary>
+    public EntityCoordinates PointSpot(EntityUid point)
+    {
+        var xform = Transform(point);
+        if (!TryComp<WallMountComponent>(point, out var mount))
+            return xform.Coordinates;
+
+        // The tile it faces, unless something stands there: then the nearest free side that still reaches it.
+        var direction = (mount.Direction + xform.LocalRotation).ToWorldVec();
+        var front = xform.Coordinates.Offset(direction);
+        if (!Blocked(front))
+            return front;
+
+        // A side tile first, which a hand surely reaches from; a corner only when both sides are taken. Never the far
+        // side of the wall it hangs on.
+        var near = _transform.ToMapCoordinates(front);
+        var facing = new Vector2i((int) MathF.Round(direction.X), (int) MathF.Round(direction.Y));
+        return _ai.TryFindStand(point, near, out var side, true, facing)
+               || _ai.TryFindStand(point, near, out side, facing: facing)
+            ? side
+            : front;
+    }
+
+    /// <summary>Whether a mob can't stand on the tile at the coordinates.</summary>
+    private bool Blocked(EntityCoordinates at)
+    {
+        return _transform.GetGrid(at) is not { } grid || !TryComp<MapGridComponent>(grid, out var gridComp)
+               || _turf.IsTileBlocked(grid, _maps.TileIndicesFor(grid, gridComp, at), CollisionGroup.MobMask, gridComp);
+    }
+
+    /// <summary>
+    /// How close to <see cref="TakeSpot"/> the walk has to end for a hand to reach the item: the full reach, or less
+    /// for a supply point whose spot is off it, as a wall cabinet's.
+    /// </summary>
+    public float TakeRange(EntityUid item)
+    {
+        return TryGetSupplyPoint(item, out var point) ? PointRange(point) : SharedInteractionSystem.InteractionRange;
+    }
+
+    /// <summary>How close to <see cref="PointSpot"/> the walk has to end for a hand to reach into the point.</summary>
+    public float PointRange(EntityUid point)
+    {
+        const float reach = SharedInteractionSystem.InteractionRange;
+        if (!PointSpot(point).TryDistance(EntityManager, Transform(point).Coordinates, out var offset))
+            return reach;
+
+        // A corner spot is about 1.41 off: the walk must end near its centre for the hand to reach.
+        return MathF.Max(0.1f, reach - offset - 0.2f);
+    }
+
+    /// <summary>
+    /// Where the mob goes to take the item: the item, the spot to use the supply point that holds it
+    /// (<see cref="PointSpot"/>) or the fallen mob that carries it.
+    /// </summary>
     public EntityCoordinates TakeSpot(EntityUid item)
     {
-        return Transform(TryGetSupplyPoint(item, out var point) ? point : item).Coordinates;
+        if (TryGetSupplyPoint(item, out var point))
+            return PointSpot(point);
+
+        if (TryGetFallen(item, out var holder))
+            return Transform(holder).Coordinates;
+
+        // An item in a bag has coordinates inside that bag, which no move can go to, so the spot is where it is on
+        // the grid.
+        return _ai.ToGridCoordinates(_transform.GetMapCoordinates(item));
     }
 
     /// <summary>
     /// A matching item in the nearest supply point on the mob's home grid, or its own grid. Only out of a fight.
     /// </summary>
     private bool SearchSupplies(Entity<MobItemUseComponent> ent, MobItemQuery query, MapCoordinates own,
-        out EntityUid item)
+        out EntityUid item, float? within = null)
     {
         item = default;
         var home = TryComp<MobLeashComponent>(ent, out var leash) && leash.HomeGrid != null
             ? leash.HomeGrid
             : Transform(ent).GridUid;
-        if (home == null || ent.Comp.SupplyRange <= 0f)
+        if (home == null || ent.Comp.SupplyRange < 0f)
             return false;
 
         // Only out of a fight: a mob never walks off to a locker with a hostile known, an alert up or a hit just taken.
+        // A wall cabinet is kit for emergencies: with no hostile known it still answers a need, such as a fire.
         var now = _timing.CurTime;
+        var alerted = false;
         if (TryComp<MobSensesComponent>(ent, out var senses)
             && (senses.Hostile != null || now < senses.AlertUntil || now < senses.ThreatUntil))
-            return false;
+        {
+            if (senses.Hostile != null || query.Need == null)
+                return false;
+            alerted = true;
+        }
 
-        var nearest = ent.Comp.SupplyRange;
+        // 0 or less: any supply point in the mob's home area or on its grid.
+        var nearest = ent.Comp.SupplyRange > 0f ? Math.Max(ent.Comp.SupplyRange, query.Range ?? 0f) : float.MaxValue;
+        if (within is { } ceiling)
+            nearest = MathF.Min(nearest, ceiling);
         var found = false;
         foreach (var point in _supply.GetPoints(home.Value))
         {
             // The list is made once: a point may be gone or moved off the grid since.
             if (!TryComp(point, out TransformComponent? xform)
-                || _errands.RejectedFor(ent, point)
+                || _errands.Rejected(ent, point)
                 || xform.GridUid != home
                 || !_supply.IsPoint(point, xform)
+                || alerted && !HasComp<ItemCabinetComponent>(point)
                 || !_supply.MayUse(ent, point))
                 continue;
 
             var position = _transform.GetMapCoordinates(point, xform);
-            var distance = (position.Position - own.Position).Length();
+            var straight = (position.Position - own.Position).Length();
+            // One with no free tile to reach it from, such as a wall cabinet behind a table, can't be used.
             if (position.MapId != own.MapId
-                || distance > nearest
+                || straight > nearest
+                || _hazard.IsHazard(ent.Owner, xform.Coordinates)
+                || Blocked(PointSpot(point)))
+                continue;
+
+            var distance = straight + _rooms.Detour(ent, own, position);
+            if (distance > nearest
+                || !_ai.IsInHome(ent, home, position)
                 || !TryFindInside(ent.AsNullable(), query, point, SearchDepth, out var inside)
                 || inside == point)
                 continue;
@@ -354,7 +682,7 @@ public sealed partial class MobItemUseSystem : EntitySystem
             {
                 foreach (var worn in slot.ContainedEntities)
                 {
-                    if (TryFindInside(ent, query, worn, 2, out item))
+                    if (TryFindInside(ent, query, worn, SearchDepth, out item))
                         return true;
                 }
             }
@@ -367,34 +695,146 @@ public sealed partial class MobItemUseSystem : EntitySystem
         return TryFindLoose((ent.Owner, comp), query, out item);
     }
 
-    /// <summary>Finds the nearest visible floor item that passes the whitelist, else one in a supply point.</summary>
+    /// <summary>
+    /// Finds the nearest visible floor item that passes the whitelist, else one in a supply point. With a range in
+    /// the query it looks that far and needs no line of sight, for a mob that knows its home.
+    /// </summary>
     public bool TryFindLoose(Entity<MobItemUseComponent> ent, MobItemQuery query, out EntityUid item)
     {
         item = default;
         var own = _transform.GetMapCoordinates(ent);
         var comp = ent.Comp;
-        var nearest = comp.SearchRange;
+        var range = query.Range;
+        var nearest = range ?? comp.SearchRange;
         var found = false;
         _items.Clear();
-        _lookup.GetEntitiesInRange(own, comp.SearchRange, _items, LookupFlags.Uncontained);
+        // A far look with no range of its own covers the mob's home area or grid.
+        var home = range <= 0f;
+        EntityUid? ship = null;
+        MapCoordinates lookCentre;
+        float lookRadius;
+        if (home && _ai.TryGetHomeReach(ent, out var centre, out var reach))
+        {
+            nearest = float.MaxValue;
+            (lookCentre, lookRadius) = (centre, reach);
+        }
+        // Aboard a ship the whole ship is searched.
+        else if (range == null && _ai.TryGetShipReach(ent, out var onShip, out var shipCentre, out var shipReach))
+        {
+            home = false;
+            ship = onShip;
+            nearest = float.MaxValue;
+            (lookCentre, lookRadius) = (shipCentre, shipReach);
+        }
+        else
+        {
+            home = false;
+            if (range <= 0f)
+                nearest = comp.SearchRange;
 
+            (lookCentre, lookRadius) = (own, nearest);
+        }
+
+        _lookup.GetEntitiesInRange(lookCentre, lookRadius, _items, LookupFlags.Uncontained);
         foreach (var candidate in _items)
         {
             var position = _transform.GetMapCoordinates(candidate);
-            var distance = (position.Position - own.Position).Length();
+            // By the way it would walk on its home grid: a door on the way counts, a wall between counts more.
+            var distance = (position.Position - own.Position).Length() + _rooms.Detour(ent, own, position);
             if (distance > nearest
                 || _container.IsEntityInContainer(candidate)
-                || !_errands.Free(ent, candidate)
-                || !IsCandidate(ent.AsNullable(), query, candidate)
-                || !_senses.CanSee(own, position))
+                || !InPlace(ent, candidate, position, own, ship, range, home)
+                || _hazard.IsHazard(ent.Owner, Transform(candidate).Coordinates))
+                continue;
+
+            var pick = candidate.Owner;
+            if ((!_errands.Free(ent, candidate) || !IsCandidate(ent.AsNullable(), query, candidate))
+                && !TryFindInLoose(ent, query, candidate, out pick))
                 continue;
 
             nearest = distance;
-            item = candidate;
+            item = pick;
             found = true;
         }
 
-        return found || SearchSupplies(ent, query, own, out item);
+        if ((query.Sources & MobItemSources.Fallen) != 0)
+        {
+            _bodies.Clear();
+            _lookup.GetEntitiesInRange(lookCentre, lookRadius, _bodies);
+            foreach (var body in _bodies)
+            {
+                var position = _transform.GetMapCoordinates(body);
+                var distance = (position.Position - own.Position).Length();
+                if (distance > nearest
+                    || body.Owner == ent.Owner
+                    || _mobState.IsAlive(body, body.Comp)
+                    || !_faction.IsEntityFriendly(ent.Owner, body.Owner)
+                    || !InPlace(ent, body, position, own, ship, range, home)
+                    || !TryFindOn(ent, query, body, out var kit))
+                    continue;
+
+                nearest = distance;
+                item = kit;
+                found = true;
+            }
+        }
+
+        // A nearer locker or crate beats a loose item further off.
+        if (SearchSupplies(ent, query, own, out var stored, found ? nearest : null))
+        {
+            item = stored;
+            return true;
+        }
+
+        return found;
+    }
+
+    /// <summary>Whether a loose thing lies where the search looks: aboard the ship, in sight or in the mob's home.</summary>
+    private bool InPlace(EntityUid uid, EntityUid thing, MapCoordinates position, MapCoordinates own, EntityUid? ship,
+        float? range, bool home)
+    {
+        return (ship == null || Transform(thing).GridUid == ship)
+               && (ship != null || range != null || _senses.CanSee(own, position))
+               && (!home || _ai.IsInHome(uid, Transform(thing).GridUid, position));
+    }
+
+    /// <summary>With the query's storage source, a matching item inside a loose bag or box, two levels deep.</summary>
+    private bool TryFindInLoose(Entity<MobItemUseComponent> ent, MobItemQuery query, EntityUid storage, out EntityUid item)
+    {
+        item = default;
+        return (query.Sources & MobItemSources.Storage) != 0
+               && IsLooseStorage(storage)
+               && TryFindInside(ent.AsNullable(), query, storage, SearchDepth, out item)
+               && item != storage
+               && _errands.Free(ent, item);
+    }
+
+    /// <summary>A matching item in a body's hands or worn kit, two levels deep, that no other mob is after.</summary>
+    private bool TryFindOn(Entity<MobItemUseComponent> ent, MobItemQuery query, EntityUid body, out EntityUid item)
+    {
+        foreach (var held in _hands.EnumerateHeld(body))
+        {
+            if (IsCandidate(ent.AsNullable(), query, held) && _errands.Free(ent, held))
+            {
+                item = held;
+                return true;
+            }
+        }
+
+        if (_inventory.TryGetContainerSlotEnumerator(body, out var slots))
+        {
+            while (slots.MoveNext(out var slot))
+            {
+                foreach (var worn in slot.ContainedEntities)
+                {
+                    if (TryFindInside(ent.AsNullable(), query, worn, SearchDepth, out item) && _errands.Free(ent, item))
+                        return true;
+                }
+            }
+        }
+
+        item = default;
+        return false;
     }
 
     /// <summary>
@@ -479,6 +919,25 @@ public sealed partial class MobItemUseSystem : EntitySystem
         return TryComp<MobItemUseComponent>(uid, out var comp) && comp.TreatsCalm && _timing.CurTime >= comp.NextCalmTreat;
     }
 
+    /// <summary>How the body stands now, for judging a treatment with <see cref="Better"/>.</summary>
+    public MobTreatProgress Progress(EntityUid body)
+    {
+        var damage = CompOrNull<DamageableComponent>(body)?.TotalDamage.Float() ?? 0f;
+        var blood = TryComp<BloodstreamComponent>(body, out var stream)
+            ? _bloodstream.GetBloodLevelPercentage(body, stream)
+            : 0f;
+        return new MobTreatProgress(damage, blood, _life.GetBleedRate(body), _timing.CurTime);
+    }
+
+    /// <summary>Whether the body is better than at <paramref name="before"/>: less damage, more blood or slower bleeding.</summary>
+    public bool Better(EntityUid body, MobTreatProgress before)
+    {
+        var now = Progress(body);
+        return now.Damage < before.Damage - 0.5f
+            || now.Blood > before.Blood + 0.005f
+            || now.Bleed < before.Bleed - 0.01f;
+    }
+
     /// <summary>Starts the mob's treat gap after it treated its own wounds, or its calm gap for a calm treatment.</summary>
     public void Treated(EntityUid uid, bool calm = false)
     {
@@ -497,19 +956,62 @@ public sealed partial class MobItemUseSystem : EntitySystem
     /// </summary>
     public bool ConjureTreatment(EntityUid uid)
     {
-        if (!TryComp<MobItemUseComponent>(uid, out var comp) || !TryComp<DamageableComponent>(uid, out var damageable))
+        Treated(uid, calm: true);
+        var before = CompOrNull<DamageableComponent>(uid)?.TotalDamage;
+        var helped = Conjure(uid, true, out var tiedOff);
+        // A tourniquet never moves the damage total, so it says nothing about the next treatment.
+        if (TryComp<MobItemUseComponent>(uid, out var comp))
+        {
+            comp.FutileDamage = helped && !tiedOff && CompOrNull<DamageableComponent>(uid)?.TotalDamage == before
+                ? before
+                : null;
+        }
+
+        return helped;
+    }
+
+    /// <summary>Whether a conjured medicine would help the mob now. Changes nothing, so planning may call it.</summary>
+    public bool CanConjureTreat(EntityUid uid)
+    {
+        return Conjure(uid, false, out _);
+    }
+
+    private bool Conjure(EntityUid uid, bool apply, out bool tiedOff)
+    {
+        tiedOff = false;
+        if (!TryComp<MobItemUseComponent>(uid, out var comp) || !TryComp<DamageableComponent>(uid, out var damageable)
+            || !apply && comp.FutileDamage == damageable.TotalDamage)
             return false;
 
-        Treated(uid, calm: true);
+        if (comp.ConjureTourniquet)
+        {
+            foreach (var (part, _) in _body.WgSeverable(uid))
+            {
+                if (_bleeding.HasUndressableBleed(part) && !_bleeding.IsTiedOff(part)
+                    && (!apply || _tourniquets.Apply(uid, part)))
+                {
+                    tiedOff = apply;
+                    return true;
+                }
+            }
+        }
+
         foreach (var id in comp.ConjureTreatment)
         {
             if (!_conjured.TryGetValue(id, out var supply) || TerminatingOrDeleted(supply))
+            {
+                // Planning spawns nothing: a medicine not made yet counts as helping, and the treatment makes it.
+                if (!apply)
+                    return true;
+
                 _conjured[id] = supply = Spawn(id, MapCoordinates.Nullspace);
+            }
 
             if (!TryComp<HealingComponent>(supply, out var healing) || !_healing.IsWoundDamaged((uid, damageable), healing, null))
                 continue;
 
-            _woundHealing.TryApplyHealing(uid, null, (supply, healing), uid, out _, out _);
+            if (apply)
+                _woundHealing.TryApplyHealing(uid, null, (supply, healing), uid, out _, out _);
             return true;
         }
 
@@ -533,7 +1035,7 @@ public sealed partial class MobItemUseSystem : EntitySystem
     /// <summary>True when the item's outermost container belongs to the mob.</summary>
     public bool IsCarried(EntityUid uid, EntityUid item)
     {
-        return Exists(item) && _container.TryGetOuterContainer(item, Transform(item), out var container)
+        return TryGetOuter(item, out var container)
             && container.Owner == uid;
     }
 
@@ -543,7 +1045,8 @@ public sealed partial class MobItemUseSystem : EntitySystem
     /// </summary>
     private bool IsCandidate(Entity<MobItemUseComponent?> ent, MobItemQuery query, EntityUid item)
     {
-        if (_errands.RejectedFor(ent, item) || !_whitelist.IsWhitelistPass(query.Whitelist, item) || InGun(item))
+        if (_errands.Rejected(ent, item) || !_whitelist.IsWhitelistPass(query.Whitelist, item) || InGun(item)
+            || query.Fits is { } fits && !fits(item))
             return false;
 
         if (!query.CheckUse)
@@ -604,6 +1107,19 @@ public sealed partial class MobItemUseSystem : EntitySystem
         return true;
     }
 
+    /// <summary>Notes that the mob's search for treatment for itself found nothing or failed.</summary>
+    public void SelfCareFailed(EntityUid uid)
+    {
+        if (TryComp<MobItemUseComponent>(uid, out var comp))
+            comp.SelfCareFailedUntil = _timing.CurTime + comp.SelfCareFailTime;
+    }
+
+    /// <summary>Whether the mob can't treat itself right now, so an ally may treat it while it is still up.</summary>
+    public bool SelfCareFailing(EntityUid uid)
+    {
+        return TryComp<MobItemUseComponent>(uid, out var comp) && _timing.CurTime < comp.SelfCareFailedUntil;
+    }
+
     public void RejectUnreachable(EntityUid uid, EntityUid item)
     {
         if (!TryComp<MobItemUseComponent>(uid, out var comp))
@@ -639,7 +1155,16 @@ public sealed partial class MobItemUseSystem : EntitySystem
 /// <param name="MinMeleeDamage">Above zero, skips any gun and any melee weapon with less total damage.</param>
 /// <param name="CheckUse">Skips items that would not do for their use, such as an empty hypospray or a weak weapon.</param>
 /// <param name="MinRounds">Skips any magazine or ammo box holding this many rounds or fewer.</param>
+/// <param name="BleedOnly">Skips any healing item that does not stop bleeding.</param>
+/// <param name="Range">
+/// How far the floor search goes, with no line of sight needed. Zero or less covers the mob's home.
+/// </param>
+/// <param name="NotFor">
+/// Set when looking for an ammo box: skips any that passes this whitelist, such as the gun's own magazines.
+/// </param>
 /// <param name="AmmoFor">Set when looking for an ammo box: skips any whose rounds don't fit this magazine whitelist.</param>
+/// <param name="Need">Set by a need search (<see cref="MobNeedSystem"/>), so handlers check the item will do its job.</param>
+/// <param name="Fits">Set by a need search: false skips the item, such as a tool without the quality the target needs.</param>
 public readonly record struct MobItemQuery(
     EntityWhitelist Whitelist,
     MobItemSources Sources = MobItemSources.All,
@@ -647,4 +1172,9 @@ public readonly record struct MobItemQuery(
     bool CheckUse = true,
     int MinRounds = 0,
     EntityWhitelist? AmmoFor = null,
-    EntityUid? Patient = null);
+    EntityUid? Patient = null,
+    bool BleedOnly = false,
+    float? Range = null,
+    EntityWhitelist? NotFor = null,
+    ProtoId<MobNeedPrototype>? Need = null,
+    Func<EntityUid, bool>? Fits = null);

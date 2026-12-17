@@ -114,6 +114,42 @@ public sealed partial class MobMeleeReactComponent : Component
     /// <summary>Whether the mob is backing off to recover.</summary>
     [ViewVariables]
     public bool Resting;
+
+    /// <summary>
+    /// Chance to go in with a heavy attack when the target starts to use an item on itself or someone, such as
+    /// healing, within <see cref="Range"/>.
+    /// </summary>
+    [DataField]
+    public float ItemPunishChance;
+
+    /// <summary>Chance to answer a target that raises its guard with a heavy attack, which breaks a guard.</summary>
+    [DataField]
+    public float GuardBreakChance;
+
+    /// <summary>Chance to start a heavy attack when the mob gets behind its target.</summary>
+    [DataField]
+    public float BackstabChance;
+
+    /// <summary>Degrees in front of the target outside which the mob counts as behind it.</summary>
+    [DataField]
+    public float BehindArc = 200f;
+
+    /// <summary>
+    /// Whether a mob that can tell what its target holds still guards, parries, steps back and dodges against a
+    /// target with no weapon.
+    /// </summary>
+    [DataField]
+    public bool CautionUnarmed;
+
+    /// <summary>Whether the target was using an item, guarding, or had its back to the mob at the last look.</summary>
+    [ViewVariables]
+    public bool WasBusy;
+
+    [ViewVariables]
+    public bool WasGuarding;
+
+    [ViewVariables]
+    public bool WasBehind;
 }
 
 /// <summary>What a mob does about a heavy attack wound up at it.</summary>

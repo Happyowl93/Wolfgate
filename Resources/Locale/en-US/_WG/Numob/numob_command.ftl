@@ -4,6 +4,7 @@ cmd-numob-stats = Numob work over {$seconds} seconds, {$awake} mobs awake:
 cmd-numob-bad-entity = "{$entity}" is not an entity.
 cmd-numob-not-mob = Entity {$entity} has no Numob component.
 cmd-numob-count = {$kind}: {$count}
+cmd-numob-phase = Group phase: {$phase}.
 cmd-numob-why-on = Recording the plans of {$entity}; run numob {$entity} why again to read them, or numob {$entity} why off to stop.
 cmd-numob-why-off = Stopped recording the plans of {$entity}.
 cmd-numob-hint-entity = <entity uid>

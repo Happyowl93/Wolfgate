@@ -25,6 +25,14 @@ namespace Content.IntegrationTests.Tests._WG.NpcCrew;
 
 public sealed partial class WGCrewTest
 {
+    /// <summary>Finds the deckhand's own repair device without fetching a nearby spare.</summary>
+    internal static EntityUid CarriedSrd(IEntityManager entities, EntityUid crew)
+    {
+        Assert.That(entities.System<MobNeedSystem>().TryMeet(crew, "Rebuild", null, out var met, fetch: false), Is.True);
+        Assert.That(met.Carried && entities.HasComponent<ShipRepairToolComponent>(met.Item), Is.True);
+        return met.Item!.Value;
+    }
+
     /// <summary>Off-screen relief can finish repeated repairs without inheriting the first worker's cooldown.</summary>
     [Test]
     public async Task EngineerCoversBlockedDeckhand()
@@ -127,17 +135,17 @@ public sealed partial class WGCrewTest
             damage.DamageDict.Add("Blunt", 5);
             Server.System<DamageableSystem>().TryChangeDamage(wall, damage, ignoreResistances: true);
             Assert.That(work.Advance(deck, "air-repair", WGCrewObjectiveKind.Repair, default), Is.EqualTo("working"));
-            Assert.That(inventory.TryGetSlotEntity(worker, "suitstorage", out var worn));
+            Assert.That(inventory.TryGetSlotEntity(worker, "pocket1", out var worn));
             var gas = SEntMan.GetComponent<GasTankComponent>(worn!.Value);
             gas.Air.Clear();
             gas.Air.SetMoles(Gas.Oxygen, 0.01f);
-            spare = SEntMan.SpawnAtPosition("OxygenTankFilled", new EntityCoordinates(deck, new Vector2(8.5f, 5.5f)));
+            spare = SEntMan.SpawnAtPosition("DoubleEmergencyOxygenTankFilled", new EntityCoordinates(deck, new Vector2(8.5f, 5.5f)));
             Assert.That(eva.SeekSpare(worker));
             Assert.That(claims.Claimant(spare), Is.EqualTo(worker));
             Assert.That(claims.Claimant(wall), Is.EqualTo(worker));
         });
 
-        await WaitUntil(() => inventory.TryGetSlotEntity(worker, "suitstorage", out var tank) && tank == spare, 900,
+        await WaitUntil(() => inventory.TryGetSlotEntity(worker, "pocket1", out var tank) && tank == spare, 900,
             () => $"The crew root should walk to the spare. stage={eva.Stage(worker)} work={work.Stage(worker)} low={eva.LowTank((worker, SEntMan.GetComponent<MobEvaComponent>(worker)))} {Server.System<NumobDebugSystem>().Explain(worker)} {Describe(worker)}");
         await Server.WaitAssertion(() =>
         {
@@ -163,14 +171,14 @@ public sealed partial class WGCrewTest
             var crew = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Deckhand, position, "eva")!.Value;
             SEntMan.GetComponent<HTNComponent>(crew).Enabled = false;
             var inventory = Server.System<InventorySystem>();
-            Assert.That(inventory.TryGetSlotEntity(crew, "suitstorage", out var old), Is.True);
+            Assert.That(inventory.TryGetSlotEntity(crew, "pocket1", out var old), Is.True);
             var oldGas = SEntMan.GetComponent<GasTankComponent>(old!.Value);
             oldGas.Air.Clear();
             oldGas.Air.SetMoles(Gas.Oxygen, 0.01f);
-            var spare = SEntMan.SpawnAtPosition("OxygenTankFilled", position);
+            var spare = SEntMan.SpawnAtPosition("DoubleEmergencyOxygenTankFilled", position);
             var eva = Server.System<WGCrewEvaSystem>();
             Assert.That(eva.Prepare(crew), Is.True);
-            Assert.That(inventory.TryGetSlotEntity(crew, "suitstorage", out var worn), Is.True);
+            Assert.That(inventory.TryGetSlotEntity(crew, "pocket1", out var worn), Is.True);
             Assert.That(worn, Is.EqualTo(spare));
             Assert.That(SEntMan.EntityExists(old.Value), Is.True, "The old tank is not consumed or refilled.");
             Assert.That(oldGas.Air.Pressure < 300, Is.True);
@@ -179,7 +187,7 @@ public sealed partial class WGCrewTest
         });
     }
 
-    /// <summary>The built-in SRD restores missing snapshot tiles and structures through its normal do-after.</summary>
+    /// <summary>The carried SRD restores missing snapshot tiles and structures through its normal do-after.</summary>
     [TestCase(false)]
     [TestCase(true)]
     public async Task CrewRebuildsSnapshot(bool structure)
@@ -209,7 +217,7 @@ public sealed partial class WGCrewTest
             {
                 WGCrewTree.Step(SEntMan, crew, "WGCrewWorkCompound");
                 return !work.Goal(crew, out _);
-            }, 900, () => "The built-in SRD should restore the missing part of the ship.");
+            }, 900, () => "The carried SRD should restore the missing part of the ship.");
             await Server.WaitAssertion(() => Assert.That(work.Advance(deck, "rebuild", WGCrewObjectiveKind.Repair, default), Is.EqualTo("complete")));
             await RunTicks(90);
         }
@@ -219,7 +227,7 @@ public sealed partial class WGCrewTest
         }
     }
 
-    /// <summary>The built-in repair tool completes ordinary timed repairs and is disabled on death.</summary>
+    /// <summary>A deckhand repairs damage and releases its work claim on death.</summary>
     [Test]
     public async Task CrewRepairsWithRealTool()
     {
@@ -229,7 +237,7 @@ public sealed partial class WGCrewTest
         try
         {
             var deck = await CreateDeck(new Vector2(6, 0), 9, gravity: true);
-            EntityUid crew = default, target = default;
+            EntityUid crew = default, target = default, srd = default;
             var work = Server.System<WGCrewWorkSystem>();
             await Server.WaitAssertion(() =>
             {
@@ -241,7 +249,7 @@ public sealed partial class WGCrewTest
                 damage.DamageDict.Add("Blunt", 5);
                 Server.System<DamageableSystem>().TryChangeDamage(target, damage, ignoreResistances: true);
                 Assert.That(SEntMan.GetComponent<DamageableComponent>(target).TotalDamage > 0, Is.True);
-                Assert.That(SEntMan.HasComponent<ShipRepairToolComponent>(crew), Is.True);
+                srd = CarriedSrd(SEntMan, crew);
                 Assert.That(Server.System<Content.Shared.Tools.Systems.SharedToolSystem>().HasQuality(crew, "Applicating"), Is.True,
                     $"Built-in qualities: {SEntMan.GetComponent<ToolComponent>(crew).Qualities}; target: {string.Join(',', SEntMan.GetComponent<RepairableComponent>(target).Qualities)}");
                 Assert.That(work.Advance(deck, "repair", WGCrewObjectiveKind.Repair, default), Is.EqualTo("working"));
@@ -255,7 +263,7 @@ public sealed partial class WGCrewTest
                 Assert.That(Server.System<MobErrandSystem>().Claimant(target), Is.Null);
                 Server.System<MobStateSystem>().ChangeMobState(crew, MobState.Dead);
                 Assert.That(SEntMan.HasComponent<ShipRepairToolComponent>(crew), Is.False);
-                Assert.That(SEntMan.HasComponent<ToolComponent>(crew), Is.False);
+                Assert.That(SEntMan.HasComponent<ShipRepairToolComponent>(srd), Is.True);
                 Assert.That(work.Goal(crew, out _), Is.False);
                 var replacement = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Deckhand,
                     new EntityCoordinates(deck, new Vector2(5.5f, 2.5f)), "relief")!.Value;

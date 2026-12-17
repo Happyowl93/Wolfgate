@@ -124,7 +124,8 @@ public sealed class NumobSensesTest
                 else
                     entMan.DeleteEntity(wall);
             });
-            await server.WaitRunTicks(1);
+            // Let the cached sight ray expire before sampling the changed wall.
+            await pair.RunSeconds(0.18f);
         }
 
         await server.WaitAssertion(() =>

@@ -7,6 +7,8 @@ using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC;
 using Content.Shared.NPC.Systems;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Random;
+using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
@@ -16,6 +18,8 @@ namespace Content.Server._WG.Numob;
 /// </summary>
 public sealed partial class MobPatrolSystem : EntitySystem
 {
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IRobustRandom _random = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private MobSquadSystem _squad = default!;
@@ -50,10 +54,7 @@ public sealed partial class MobPatrolSystem : EntitySystem
     /// <summary>The shared record of the mob's home grid, else of the grid it stands on, else its own.</summary>
     public MobGridPatrol Get(EntityUid uid)
     {
-        var key = TryComp<MobLeashComponent>(uid, out var leash) && leash.HomeGrid is { } home
-            ? home
-            : Transform(uid).GridUid ?? uid;
-
+        var key = Key(uid);
         if (_grids.TryGetValue(key, out var record))
             return record;
 
@@ -66,11 +67,60 @@ public sealed partial class MobPatrolSystem : EntitySystem
     /// <summary>The record of the mob's grid if one was made.</summary>
     public bool TryGet(EntityUid uid, out MobGridPatrol record)
     {
-        var key = TryComp<MobLeashComponent>(uid, out var leash) && leash.HomeGrid is { } home
+        return _grids.TryGetValue(Key(uid), out record!);
+    }
+
+    /// <summary>The mob's home grid, else the grid it stands on, else itself.</summary>
+    private EntityUid Key(EntityUid uid)
+    {
+        return TryComp<MobLeashComponent>(uid, out var leash) && leash.HomeGrid is { } home
             ? home
             : Transform(uid).GridUid ?? uid;
+    }
 
-        return _grids.TryGetValue(key, out record!);
+    private void OnStartup(Entity<MobPatrolComponent> ent, ref ComponentStartup args)
+    {
+        if (ent.Comp.Route.Count > 0)
+            ent.Comp.Origin = Transform(ent).Coordinates;
+    }
+
+    /// <summary>
+    /// Waits out the stop, or skips it when movement failed. Advances on arrival or an actual movement failure; an
+    /// interrupted visit keeps its index.
+    /// </summary>
+    public bool Advance(MobPatrolComponent route, bool blocked)
+    {
+        var count = route.Route.Count;
+        if (route.Index >= count)
+            return true;
+
+        if (!blocked)
+        {
+            route.LeaveAt ??= _timing.CurTime + route.Route[route.Index].Wait;
+            if (_timing.CurTime < route.LeaveAt)
+                return false;
+        }
+
+        route.LeaveAt = null;
+        switch (route.Mode)
+        {
+            case MobPatrolMode.Ordered:
+                route.Index++;
+                break;
+            case MobPatrolMode.Random when count > 1:
+                route.Index = (route.Index + 1 + _random.Next(count - 1)) % count;
+                break;
+            case MobPatrolMode.PingPong when count > 1:
+                if (route.Index + route.Direction < 0 || route.Index + route.Direction >= count)
+                    route.Direction *= -1;
+                route.Index += route.Direction;
+                break;
+            default:
+                route.Index = (route.Index + 1) % count;
+                break;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -179,6 +229,12 @@ public sealed class MobGridPatrol
 {
     /// <summary>When each patrol area was last walked, by area size.</summary>
     public readonly Dictionary<(int Size, Vector2i Area), TimeSpan> Visited = new();
+
+    /// <summary>Areas a patrol found no way to, by area size, and until when they are passed over.</summary>
+    public readonly Dictionary<(int Size, Vector2i Area), TimeSpan> Unreachable = new();
+
+    /// <summary>Patrol walks failed in a row; past a few the mob rests a while instead of picking again.</summary>
+    public int FailedWalks;
 
     /// <summary>The areas that hold a door, a supply point or a seat, by area size.</summary>
     public readonly Dictionary<int, HashSet<Vector2i>> Areas = new();

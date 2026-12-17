@@ -1,6 +1,7 @@
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Numob;
 using Robust.Client.Graphics;
+using Robust.Client.Input;
 using Robust.Client.ResourceManagement;
 using Robust.Shared.Configuration;
 using Robust.Shared.Network;
@@ -14,10 +15,16 @@ public sealed partial class NumobDebugSystem : EntitySystem
     [Dependency] private IClientNetManager _net = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IOverlayManager _overlay = default!;
+    [Dependency] private IInputManager _input = default!;
     [Dependency] private IResourceCache _cache = default!;
 
-    /// <summary>Debug text per mob from the last server message.</summary>
+    /// <summary>Short debug text per mob from the last server message.</summary>
     public readonly Dictionary<EntityUid, string> Text = new();
+
+    /// <summary>The rest of each mob's debug text, shown for the mob under the cursor.</summary>
+    public readonly Dictionary<EntityUid, string> Detail = new();
+
+    private EntityUid? _hovered;
 
     public override void Initialize()
     {
@@ -30,11 +37,13 @@ public sealed partial class NumobDebugSystem : EntitySystem
     private void OnAttached(LocalPlayerAttachedEvent args)
     {
         Text.Clear();
+        Detail.Clear();
+        _hovered = null;
         if (!_cfg.GetCVar(NumobCVars.NumobOverlay))
             return;
 
         if (!_overlay.HasOverlay<NumobDebugOverlay>())
-            _overlay.AddOverlay(new NumobDebugOverlay(EntityManager, _cache, this));
+            _overlay.AddOverlay(new NumobDebugOverlay(EntityManager, _cache, _input, this));
 
         RaiseNetworkEvent(new RequestNumobDebugMessage { Enabled = true });
     }
@@ -48,9 +57,11 @@ public sealed partial class NumobDebugSystem : EntitySystem
     private void OnToggle(bool enabled)
     {
         Text.Clear();
+        Detail.Clear();
+        _hovered = null;
 
         if (enabled)
-            _overlay.AddOverlay(new NumobDebugOverlay(EntityManager, _cache, this));
+            _overlay.AddOverlay(new NumobDebugOverlay(EntityManager, _cache, _input, this));
         else
             _overlay.RemoveOverlay<NumobDebugOverlay>();
 
@@ -59,14 +70,30 @@ public sealed partial class NumobDebugSystem : EntitySystem
             RaiseNetworkEvent(new RequestNumobDebugMessage { Enabled = enabled });
     }
 
+    /// <summary>Tells the server which mob the cursor is on, so it sends that mob's whole text.</summary>
+    public void Hover(EntityUid? uid)
+    {
+        if (uid == _hovered)
+            return;
+
+        _hovered = uid;
+        if (_net.IsConnected && _cfg.GetCVar(NumobCVars.NumobOverlay))
+            RaiseNetworkEvent(new RequestNumobDebugMessage { Enabled = true, Detail = GetNetEntity(uid) });
+    }
+
     private void OnMessage(NumobDebugMessage msg)
     {
         Text.Clear();
+        Detail.Clear();
 
         foreach (var (net, text) in msg.Text)
         {
-            if (TryGetEntity(net, out var uid))
-                Text[uid.Value] = text;
+            if (!TryGetEntity(net, out var uid))
+                continue;
+
+            Text[uid.Value] = text;
+            if (msg.Detail.TryGetValue(net, out var detail) && detail.Length > 0)
+                Detail[uid.Value] = detail;
         }
     }
 }

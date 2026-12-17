@@ -12,7 +12,7 @@ public sealed partial class WGCrewAtStationsPrecondition : HTNPrecondition
 {
     [Dependency] private IEntityManager _entManager = default!;
 
-    /// <summary>Also requires that he stands to arms, weapon out (an on-sight hand).</summary>
+    /// <summary>Also requires that it stands to arms, weapon out (an on-sight hand).</summary>
     [DataField]
     public bool Arms;
 

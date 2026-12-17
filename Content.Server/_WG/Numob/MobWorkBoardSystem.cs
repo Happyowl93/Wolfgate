@@ -132,6 +132,7 @@ public readonly record struct MobBreakStartedEvent;
 /// </summary>
 public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
 {
+    [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobPlacesSystem _places = default!;
     [Dependency] private MobErrandSystem _errands = default!;
     [Dependency] private MobJobSystem _jobs = default!;
@@ -139,6 +140,7 @@ public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
     [Dependency] private MobCommandSystem _commands = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private ChatSystem _chat = default!;
+    [Dependency] private MobBarkSystem _bark = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private IPrototypeManager _proto = default!;
@@ -288,6 +290,8 @@ public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
         while (workers.MoveNext(out var mob, out var worker, out var xform))
         {
             TickShift(mob, worker, now);
+            if (_ai.Dozing(mob))
+                continue;
 
             if (!worker.Rounds || !HasComp<ActiveNPCComponent>(mob) || !_mobs.IsAlive(mob) || OnBreak(mob)
                 || HasComp<ActorComponent>(mob) || _jobs.Unsettled(mob)
@@ -420,8 +424,9 @@ public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
         post.Comp.Completed++;
         post.Comp.LastWorker = worker;
         Release(worker);
-        if (post.Comp.Emote is { } emote)
-            _chat.TrySendInGameICMessage(worker, Loc.GetString(emote), InGameICChatType.Emote, ChatTransmitRange.Normal);
+        if (post.Comp.Emote is { } emote && _bark.PlayerNear(worker))
+            _chat.TrySendInGameICMessage(worker, Loc.GetString(emote), InGameICChatType.Emote, ChatTransmitRange.Normal,
+                hideLog: true);
 
         var ev = new MobWorkCompletedEvent(worker);
         RaiseLocalEvent(post, ref ev);

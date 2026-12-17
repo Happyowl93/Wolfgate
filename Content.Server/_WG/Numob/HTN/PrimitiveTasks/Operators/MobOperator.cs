@@ -1,7 +1,9 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC;
+using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
+using Content.Server.NPC.HTN.PrimitiveTasks.Operators;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
@@ -30,10 +32,20 @@ public abstract partial class MobOperator : HTNOperator
         NumobRequirements.Collect(this, _required);
     }
 
-    private static readonly Task<(bool, Dictionary<string, object>?)> InvalidPlan =
+    /// <summary>A finished plan that is not valid.</summary>
+    protected static readonly Task<(bool, Dictionary<string, object>?)> InvalidPlan =
         Task.FromResult<(bool, Dictionary<string, object>?)>((false, null));
-    private static readonly Task<(bool, Dictionary<string, object>?)> EmptyPlan =
+
+    /// <summary>A finished valid plan with no effects.</summary>
+    protected static readonly Task<(bool, Dictionary<string, object>?)> EmptyPlan =
         Task.FromResult<(bool, Dictionary<string, object>?)>((true, null));
+
+    /// <summary>A finished plan, for a node that plans without waiting on anything.</summary>
+    protected static Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(bool valid,
+        Dictionary<string, object>? effects)
+    {
+        return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((valid, effects));
+    }
 
     public sealed override Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
         CancellationToken cancelToken)
@@ -45,10 +57,16 @@ public abstract partial class MobOperator : HTNOperator
                 return InvalidPlan;
         }
 
-        if (!_retries.MayRetry(owner, RetryKey))
+        if (!_retries.MayRetry(owner, RetryKey) || !MayPlan(owner))
             return InvalidPlan;
 
         return PlanMob(blackboard, cancelToken);
+    }
+
+    /// <summary>Whether the mob can do what this node plans at all, asked before <see cref="PlanMob"/>.</summary>
+    protected virtual bool MayPlan(EntityUid owner)
+    {
+        return true;
     }
 
     /// <summary>Plans the task for a mob that has every required component.</summary>
@@ -71,5 +89,13 @@ public abstract partial class MobOperator : HTNOperator
     protected static bool PlanFailed(NPCBlackboard blackboard)
     {
         return blackboard.ContainsKey(NumobBlackboard.PlanFailed);
+    }
+
+    /// <summary>Whether the plan is shutting down because a walk in it failed, for use in <c>PlanShutdown</c>.</summary>
+    protected static bool WalkFailed(NPCBlackboard blackboard, IEntityManager entManager)
+    {
+        return PlanFailed(blackboard)
+            && blackboard.TryGetValue<HTNPlan>(NumobBlackboard.FailedPlan, out var plan, entManager)
+            && plan.CurrentOperator is MoveToOperator or MobFireMoveOperator;
     }
 }

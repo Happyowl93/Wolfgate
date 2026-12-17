@@ -36,6 +36,13 @@ public sealed partial class MobHiveComponent : Component
     [DataField]
     public TimeSpan RetreatTime = TimeSpan.FromSeconds(20);
 
+    /// <summary>
+    /// How long the hive stays in ambush before it hunts again with the bodies it has left, once it knows of no
+    /// hostile. 0 keeps it in ambush for good.
+    /// </summary>
+    [DataField]
+    public TimeSpan AmbushTime;
+
     /// <summary>How long the hive remembers a hostile no body sees.</summary>
     [DataField]
     public TimeSpan Memory = TimeSpan.FromSeconds(15);
@@ -121,7 +128,8 @@ public sealed class MobHive : MobGroupState<MobHiveHostile>
 
 /// <summary>
 /// The hive-wide settings, combined from every body's own: the whole hive pulls back by the lowest
-/// <see cref="MobHiveComponent.WithdrawShare"/> and for the longest <see cref="MobHiveComponent.RetreatTime"/>; the rest
+/// <see cref="MobHiveComponent.WithdrawShare"/> and for the longest <see cref="MobHiveComponent.RetreatTime"/> and
+/// <see cref="MobHiveComponent.AmbushTime"/>; the rest
 /// are the bodies' mean.
 /// </summary>
 public struct MobHiveSettings : IMobGroupSettings<MobHiveComponent>
@@ -133,6 +141,7 @@ public struct MobHiveSettings : IMobGroupSettings<MobHiveComponent>
     public float MaxShare;
     public float WithdrawShare;
     public TimeSpan RetreatTime;
+    public TimeSpan AmbushTime;
     public TimeSpan Memory;
     public TimeSpan TrailTime;
 
@@ -151,6 +160,9 @@ public struct MobHiveSettings : IMobGroupSettings<MobHiveComponent>
         WithdrawShare = MathF.Min(WithdrawShare, body.WithdrawShare);
         if (body.RetreatTime > RetreatTime)
             RetreatTime = body.RetreatTime;
+
+        if (body.AmbushTime > AmbushTime)
+            AmbushTime = body.AmbushTime;
 
         _bodies += body.BodiesPerHostile;
         _gunBonus += body.GunBonus;

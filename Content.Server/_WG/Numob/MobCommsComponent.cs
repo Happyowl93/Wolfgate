@@ -20,6 +20,10 @@ public sealed partial class MobCommsComponent : Component
     [DataField]
     public TimeSpan Delay = TimeSpan.FromSeconds(1.5);
 
+    /// <summary>Whether a report reaches allies on the caller's own grid however far, as a ship's intercom does.</summary>
+    [DataField]
+    public bool SameGridUnlimited;
+
     /// <summary>How many allies one report sends to the spot.</summary>
     [DataField]
     public int Responders = 2;

@@ -25,7 +25,7 @@ using Robust.Shared.Prototypes;
 namespace Content.IntegrationTests.Tests._WG.NpcCrew;
 
 /// <summary>
-/// Crew upkeep: a revived deckhand gets his repair tool back and climbs out of the bed he was left in, a stripped
+/// Crew upkeep: a revived deckhand keeps his repair tool and climbs out of the bed he was left in, a stripped
 /// crewman puts his own clothes back on, a janitor bins a spent medipen and leaves another janitor's alone, and a
 /// crewman with nothing on sits down for his break.
 /// </summary>
@@ -41,12 +41,12 @@ public sealed partial class WGCrewLifeTest
         {
             var mobs = entMan.System<MobStateSystem>();
             deckhand = Crewman(entMan, scene, "WGCrewDeckhand");
-            Assert.That(entMan.HasComponent<ShipRepairToolComponent>(deckhand), Is.True, "Precondition: a deckhand has his repair tool.");
+            var srd = WGCrewTest.CarriedSrd(entMan, deckhand);
 
             mobs.ChangeMobState(deckhand, MobState.Dead);
-            Assert.That(entMan.HasComponent<ShipRepairToolComponent>(deckhand), Is.False, "Precondition: his body is no endless tool.");
+            Assert.That(entMan.HasComponent<ShipRepairToolComponent>(deckhand), Is.False, "The repair tool is a separate item.");
             mobs.ChangeMobState(deckhand, MobState.Alive);
-            Assert.That(entMan.HasComponent<ShipRepairToolComponent>(deckhand), Is.True, "Revived, he has it back.");
+            Assert.That(WGCrewTest.CarriedSrd(entMan, deckhand), Is.EqualTo(srd), "Revival must not duplicate the tool.");
 
             // Getting up is tried on a crewman who never died: a forced revival leaves Wolfmed's consciousness to
             // catch up, which is the medic's business, not this test's.

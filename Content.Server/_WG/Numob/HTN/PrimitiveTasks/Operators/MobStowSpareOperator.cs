@@ -13,7 +13,7 @@ public sealed partial class MobStowSpareOperator : MobOperator
 
     /// <summary>Blackboard key of the spare.</summary>
     [DataField]
-    public string Key = "Item";
+    public string Key = NumobBlackboard.Item;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {

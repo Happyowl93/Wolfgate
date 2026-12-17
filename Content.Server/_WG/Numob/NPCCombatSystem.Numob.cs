@@ -11,14 +11,27 @@ namespace Content.Server.NPC.Systems;
 public sealed partial class NPCCombatSystem
 {
     [Dependency] private ActionBlockerSystem _blocker = default!;
+    [Dependency] private MobAimSystem _mobAim = default!;
+    [Dependency] private NumobSystem _numob = default!;
 
-    /// <summary>Where a numob shot goes: the aim point, or 1 to 2 tiles off when the miss chance rolls.</summary>
+    /// <summary>
+    /// Where a numob shot goes: the aim point, or off by the miss distance when the miss chance rolls.
+    /// </summary>
     private EntityCoordinates MobAim(EntityUid uid, EntityCoordinates target)
     {
-        if (!TryComp<MobAimComponent>(uid, out var aim) || !_random.Prob(aim.MissChance))
+        if (!TryComp<MobAimComponent>(uid, out var aim) || !_mobAim.RollMiss((uid, aim)))
             return target;
 
         return target.Offset(_random.NextVector2(aim.MissMin, aim.MissMax));
+    }
+
+    /// <summary>
+    /// Whether a numob mob with no turn speed already faces its shot near enough, so the turn is left out. Each
+    /// turn is sent to every client in view.
+    /// </summary>
+    private bool MobFacesShot(EntityUid uid, Angle goal, TransformComponent xform, NPCRangedCombatComponent combat)
+    {
+        return combat.RotationSpeed == null && _numob.Faces(uid, goal, xform);
     }
 
     /// <summary>

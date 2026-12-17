@@ -130,7 +130,8 @@ public sealed partial class NPCSteeringSystem
                             if (!TryNotePryAttempt(uid, ent))
                                 return SteeringObstacleStatus.Failed;
 
-                            _pryingSystem.TryPry(ent, uid, out id, uid);
+                            if (!WgTryPry(uid, ent, out id))
+                                return SteeringObstacleStatus.Failed;
                         }
                         // WOLFGATE END
 
@@ -216,6 +217,12 @@ public sealed partial class NPCSteeringSystem
 
                     return SteeringObstacleStatus.Continuing;
                 }
+                // WOLFGATE(Numob) START: between two swings the smash is still going, not failed
+                else if (meleeWeapon != null && meleeWeapon.NextAttack > _timing.CurTime && obstacleEnts.Count > 0)
+                {
+                    return SteeringObstacleStatus.Continuing;
+                }
+                // WOLFGATE END
             }
 
             return SteeringObstacleStatus.Failed;

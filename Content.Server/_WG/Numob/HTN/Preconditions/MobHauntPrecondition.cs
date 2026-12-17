@@ -14,7 +14,8 @@ public sealed partial class MobHauntPrecondition : HTNPrecondition
     public override bool IsMet(NPCBlackboard blackboard)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        if (!_entManager.TryGetComponent<MobHauntComponent>(owner, out var haunt))
+        if (!_entManager.TryGetComponent<MobHauntComponent>(owner, out var haunt)
+            || _entManager.System<MobMemorySystem>().TryGetRestless(owner, out _))
             return false;
 
         if (!_entManager.TryGetComponent<MobSensesComponent>(owner, out var senses))

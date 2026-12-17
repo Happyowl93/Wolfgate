@@ -6,6 +6,9 @@ public static class NumobBlackboard
     /// <summary>Set while a plan shuts down because one of its own steps failed, not because a better plan cut it off.</summary>
     public const string PlanFailed = "WGPlanFailed";
 
+    /// <summary>The last plan that ended because one of its steps failed, for the trace.</summary>
+    public const string FailedPlan = "WGFailedPlan";
+
     /// <summary>
     /// The plan's target: the hostile a fight plan picked from the senses, which they retarget while the plan fights, or
     /// another step's pick, such as a utility query's.
@@ -27,10 +30,17 @@ public static class NumobBlackboard
     /// <summary>The held item a step uses, eats or reloads with.</summary>
     public const string Item = "Item";
 
+    /// <summary>Where <see cref="Item"/> stands, for the walk to it.</summary>
+    public const string ItemCoordinates = "ItemCoordinates";
+
+    /// <summary>How close to an item's take spot the walk has to end (<see cref="MobItemUseSystem.TakeRange"/>).</summary>
+    public const string TakeRange = "ItemTakeRange";
+
+    /// <summary>Upstream's arrival range for the stock move task.</summary>
+    public const string MovementRange = "MovementRange";
+
     /// <summary>The point a point operator picked for the mob to move to.</summary>
     public const string TacticalCoordinates = "TacticalCoordinates";
-
-
 
     /// <summary>The angle the mob faces once at its point.</summary>
     public const string RotateTarget = "RotateTarget";
@@ -73,11 +83,25 @@ public static class NumobBlackboard
 
     /// <summary>Upstream's melee reach key.</summary>
     public const string MeleeRange = "MeleeRange";
+
+    /// <summary>Set while the debug watch follows the mob's plans.</summary>
     public const string Watch = "WGWatchPlan";
+
+    /// <summary>The meal a worker eats, then its wrapper once eaten.</summary>
     public const string Meal = "Meal";
+
+    /// <summary>The job filter a <c>MobJobFilterOperator</c> set for the steps after it.</summary>
     public const string JobFilter = "MobJobFilter";
+
+    /// <summary>The job stage a job step planned for.</summary>
     public const string JobStage = "MobJobStage";
+
+    /// <summary>The job a job step planned for.</summary>
     public const string JobStep = "MobJobStepJob";
+
+    /// <summary>The job a job goal walk planned for.</summary>
     public const string JobGoal = "MobJobGoalJob";
+
+    /// <summary>The job stage a job goal walk planned for.</summary>
     public const string JobGoalStage = "MobJobGoalStage";
 }

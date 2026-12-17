@@ -36,7 +36,6 @@ public sealed partial class MobPickCommandPointOperator : MobPointOperator
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
-        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (!_commands.TryGetGoal(owner, out var goal, out var range) || _commands.AtGoal(owner))
             return (false, null);
@@ -55,8 +54,7 @@ public sealed partial class MobPickCommandPointOperator : MobPointOperator
         var destination = goal;
         void Reject()
         {
-            if (EntManager.TryGetComponent<HTNComponent>(owner, out var htn)
-                && htn.PlanningJob is { } plan && htn.PlanningToken?.Token == cancelToken)
+            if (TryGetPlanningJob(owner, cancelToken, out var plan))
                 plan.WgCommandFailure = new MobCommandFailure(kind, destination);
         }
 
@@ -92,8 +90,7 @@ public sealed partial class MobPickCommandPointOperator : MobPointOperator
         if (WalkingTo(owner, goal))
             return (true, effects);
 
-        Ai.Tally(NumobStat.Paths);
-        var path = await Pathfinding.GetPath(owner, xform.Coordinates, goal, range, cancelToken, Pathfinding.GetFlags(blackboard));
+        var path = await PathTo(owner, xform.Coordinates, goal, range, Pathfinding.GetFlags(blackboard), cancelToken);
         if (cancelToken.IsCancellationRequested || EntManager.Deleted(owner) || _commands.Kind(owner) != kind
             || !_commands.TryGetGoal(owner, out var current, out _) || !current.Equals(destination)
             || route is { } leg && !Navigation.Connected(leg))

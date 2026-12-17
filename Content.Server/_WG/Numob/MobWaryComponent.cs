@@ -51,6 +51,12 @@ public sealed partial class MobWaryComponent : Component
     [DataField]
     public TimeSpan FightTime = TimeSpan.FromSeconds(6);
 
+    /// <summary>
+    /// Whether a cornered mob fights only the one that hurt it a moment ago, and holds still for anyone else.
+    /// </summary>
+    [DataField]
+    public bool FightsOnlyAttacker;
+
     /// <summary>React range multiplier while a hostile charges the mob (<see cref="MobSensesSystem.IsRushed"/>).</summary>
     [DataField]
     public float RushScale = 1.5f;

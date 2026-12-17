@@ -17,11 +17,11 @@ public sealed partial class MobFindAidOperator : MobOperator
 
     /// <summary>Blackboard key the item is written to.</summary>
     [DataField]
-    public string Key = "Item";
+    public string Key = NumobBlackboard.Item;
 
     /// <summary>Blackboard key the place to take the item from is written to.</summary>
     [DataField]
-    public string CoordinatesKey = "ItemCoordinates";
+    public string CoordinatesKey = NumobBlackboard.ItemCoordinates;
 
     /// <summary>Blackboard key the ally is written to.</summary>
     [DataField]
@@ -55,19 +55,33 @@ public sealed partial class MobFindAidOperator : MobOperator
         }
     }
 
-    protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
+    public override void PlanShutdown(NPCBlackboard blackboard)
+    {
+        // A walk that failed on the way counts against the ally, so one no path reaches is given up on, not retried
+        // every plan. A treatment that failed is counted by the treatment.
+        if (WalkFailed(blackboard, _entManager)
+            && blackboard.TryGetValue<EntityUid>(NPCBlackboard.Owner, out var owner, _entManager)
+            && blackboard.TryGetValue<EntityUid>(PatientKey, out var patient, _entManager))
+            _aid.Miss(owner, patient);
+
+        base.PlanShutdown(blackboard);
+    }
+
+    protected override Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (!_aid.TryFindAid(owner, out var patient, out var item))
-            return (false, null);
+            return InvalidPlan;
 
-        return (true, new Dictionary<string, object>
+        return Plan(true, new Dictionary<string, object>
         {
             { Key, item },
             { CoordinatesKey, _items.TakeSpot(item) },
+            { NumobBlackboard.TakeRange, _items.TakeRange(item) },
             { PatientKey, patient },
-            { PatientCoordinatesKey, _entManager.GetComponent<TransformComponent>(patient).Coordinates },
+            // On the grid, not the bed or carrier the patient may be parented to.
+            { PatientCoordinatesKey, _transform.GetMoverCoordinates(patient) },
         });
     }
 }

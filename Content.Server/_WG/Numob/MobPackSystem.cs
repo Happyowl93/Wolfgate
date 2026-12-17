@@ -77,7 +77,7 @@ public sealed partial class MobPackSystem : EntitySystem
     private bool Reassess(Entity<MobPackComponent> ent, TimeSpan now)
     {
         var senses = _senses.Sense(ent);
-        ent.Comp.NextCheck = now + (senses?.SenseInterval ?? DefaultInterval);
+        ent.Comp.NextCheck = now + _ai.Pace(ent, senses?.SenseInterval ?? DefaultInterval);
         ent.Comp.Shadowing = Evaluate(ent, senses, now);
         return ent.Comp.Shadowing;
     }

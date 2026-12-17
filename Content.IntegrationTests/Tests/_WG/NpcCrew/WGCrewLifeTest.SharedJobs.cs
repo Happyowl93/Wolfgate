@@ -115,7 +115,7 @@ public sealed partial class WGCrewLifeTest
             var jobs = em.System<MobJobSystem>();
             var air = em.EnsureComponent<MobEvaComponent>(owner);
             var timing = server.ResolveDependency<IGameTiming>();
-            var source = em.SpawnAttachedTo("OxygenTankFilled", scene.Origin);
+            var source = em.SpawnAttachedTo("DoubleEmergencyOxygenTankFilled", scene.Origin);
             var supply = em.SpawnAttachedTo("OxygenCanister", scene.Origin.Offset(new System.Numerics.Vector2(0, 0.8f)));
             var errands = em.System<MobErrandSystem>();
             var job = jobs.Jobs["MobEva"];
@@ -153,7 +153,7 @@ public sealed partial class WGCrewLifeTest
                 Assert.That(plan.Tasks.Last().Operator, Is.TypeOf<MobJobStepOperator>());
                 Assert.That(plan.Effects.Any(e => e?.GetValueOrDefault(NumobBlackboard.JobGoalStage) as string == stage.ToString()));
 
-                // The connected tank or the one internals would pick can differ from suitstorage.
+                // The connected tank or the one internals would pick can differ from the spare.
                 var filling = stage == MobEvaStage.Refill
                     ? em.GetComponent<InternalsComponent>(owner).GasTankEntity
                       ?? em.System<InternalsSystem>().FindBestGasTank(owner)!.Value.Owner
@@ -161,7 +161,7 @@ public sealed partial class WGCrewLifeTest
                 var pressure = em.GetComponent<GasTankComponent>(filling).Air.Pressure;
                 if (stage == MobEvaStage.Refill)
                     air.RefillPressure = pressure + 100f;
-                Assert.That(job.Act(owner, stage.ToString()), Is.EqualTo(HTNOperatorStatus.Finished));
+                Assert.That(job.Act(owner, stage.ToString()), Is.EqualTo(HTNOperatorStatus.Finished), stage.ToString());
                 Assert.That(air.Errand, Is.EqualTo(MobEvaStage.None));
                 if (stage == MobEvaStage.Spare)
                 {
@@ -179,7 +179,11 @@ public sealed partial class WGCrewLifeTest
             air.ErrandUntil = timing.CurTime + TimeSpan.FromMinutes(1);
             air.NextRefillSearch = TimeSpan.Zero;
             em.DeleteEntity(supply);
+            // Keep the idle fallback at the post so the synchronous planner need not pathfind a patrol.
+            var alert = em.EnsureComponent<ShipAlertComponent>(scene.Grid);
+            alert.GeneralQuarters = true;
             Assert.That(Plan().Tasks.Any(task => task.Operator is MobJobStepOperator), Is.False);
+            alert.GeneralQuarters = false;
             Assert.That(job.Act(owner, nameof(MobEvaStage.Refill)), Is.EqualTo(HTNOperatorStatus.Failed));
             job.GoalUnreachable(owner, MobJobFailure.NoPath);
             Assert.That(air.Errand, Is.EqualTo(MobEvaStage.None));

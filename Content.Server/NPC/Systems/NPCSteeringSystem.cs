@@ -170,6 +170,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         // Cancel any active pathfinding jobs as they're irrelevant.
         component.PathfindToken?.Cancel();
         component.PathfindToken = null;
+        _numob.TraceSteeringEnd(uid, component); // WOLFGATE(Numob): trace a walk that ends with no path before it goes
     }
 
     /// <summary>
@@ -374,6 +375,14 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         if (!mover.CanMove)
         {
             SetDirection(uid, mover, steering, Vector2.Zero);
+            // WOLFGATE(NpcCrew) START: a mob that cannot move but is where it was going has arrived
+            if (xform.Coordinates.TryDistance(EntityManager, steering.Coordinates, out var held)
+                && held <= steering.Range)
+            {
+                steering.Status = SteeringStatus.InRange;
+                return;
+            }
+            // WOLFGATE END
             steering.Status = SteeringStatus.NoPath;
             return;
         }

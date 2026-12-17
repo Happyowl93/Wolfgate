@@ -26,7 +26,7 @@ public static class WGCrewSkills
         /// <summary>How well ship guns lead a moving target, 0 to 1.</summary>
         public float Leading { get; init; }
 
-        /// <summary>Multiplier on thrust and turn rate at the helm.</summary>
+        /// <summary>Multiplier on thrust and turn rate at the shuttle console.</summary>
         public float Handling { get; init; }
 
         /// <summary>Multiplier on how far ahead the pilot looks for collisions and incoming fire.</summary>
@@ -77,7 +77,7 @@ public static class WGCrewSkills
         };
     }
 
-    /// <summary>The crewman's own level: his crew's skill moved by his <see cref="WGCrewComponent.SkillOffset"/>.</summary>
+    /// <summary>The crewman's own level: its crew's skill moved by its <see cref="WGCrewComponent.SkillOffset"/>.</summary>
     public static WGCrewSkill Effective(WGCrewComponent crew)
     {
         var level = Math.Clamp((int) crew.Skill + crew.SkillOffset, (int) WGCrewSkill.Green, (int) WGCrewSkill.Elite);

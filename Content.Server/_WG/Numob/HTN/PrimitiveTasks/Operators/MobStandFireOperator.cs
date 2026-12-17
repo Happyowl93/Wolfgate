@@ -45,10 +45,10 @@ public sealed partial class MobStandFireOperator : MobOperator, IHtnConditionalS
         _transform = sysManager.GetEntitySystem<SharedTransformSystem>();
     }
 
-    protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
+    protected override Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
-        return (blackboard.TryGetValue<EntityUid>(TargetKey, out _, _entManager), null);
+        return Plan(blackboard.TryGetValue<EntityUid>(TargetKey, out _, _entManager), null);
     }
 
     public override void Startup(NPCBlackboard blackboard)
@@ -79,7 +79,6 @@ public sealed partial class MobStandFireOperator : MobOperator, IHtnConditionalS
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
     {
-        base.Update(blackboard, frameTime);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (!_entManager.TryGetComponent<NPCRangedCombatComponent>(owner, out var combat)
             || !blackboard.TryGetValue<EntityUid>(TargetKey, out var target, _entManager)

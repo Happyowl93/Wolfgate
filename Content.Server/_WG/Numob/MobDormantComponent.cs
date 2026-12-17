@@ -34,10 +34,6 @@ public sealed partial class MobDormantComponent : Component
     [ViewVariables]
     public bool Awake;
 
-    /// <summary>Result of the last check: the mob is asleep and does nothing.</summary>
-    [ViewVariables]
-    public bool Dormant = true;
-
     /// <summary>When a waking mob wakes. Zero while nothing has woken it.</summary>
     [ViewVariables]
     public TimeSpan WakeAt;
@@ -45,6 +41,12 @@ public sealed partial class MobDormantComponent : Component
     /// <summary>Start of the current quiet time while awake.</summary>
     [ViewVariables]
     public TimeSpan QuietSince;
+
+    /// <summary>
+    /// The sight the mob had asleep, put back when it sleeps again. Unset while awake sight is unchanged.
+    /// </summary>
+    [ViewVariables]
+    public float? SleepVision;
 
     /// <summary>When the mob is next checked.</summary>
     [ViewVariables]

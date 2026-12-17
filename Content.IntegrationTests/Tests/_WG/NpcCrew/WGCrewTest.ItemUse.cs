@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Server._WG.NpcCrew.Systems;
@@ -14,6 +15,7 @@ using Content.Shared.Damage;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
 using Content.Shared.Stacks;
+using Content.Shared.Whitelist;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 
@@ -26,6 +28,7 @@ public sealed partial class WGCrewTest
     [TestCase(BodyPartType.Arm)]
     public async Task ReaverUsesLooseGauze(BodyPartType site)
     {
+        await AddAtmosphere();
         var deck = await CreateDeck(new Vector2(60, 40), 11, gravity: true);
         EntityUid crew = default, gauze = default, part = default;
         var count = 0;
@@ -36,6 +39,14 @@ public sealed partial class WGCrewTest
                 new EntityCoordinates(deck, new Vector2(2.5f)), "reavers", "WGCrewPirateHand",
                 "WGMobCrewBodyHuman", profile: "WGCrewProfilePirate")!.Value;
             SEntMan.GetComponent<HTNComponent>(crew).SleepPlayerCheckRangeOverride = 1000f;
+            SEntMan.GetComponent<HTNComponent>(crew).Enabled = false;
+            // Only loose medicine should be available for this wound.
+            var carried = new List<EntityUid>();
+            var medicine = new EntityWhitelist { Components = new[] { "Healing" } };
+            Server.System<MobItemUseSystem>().GetCarried((crew, SEntMan.GetComponent<MobItemUseComponent>(crew)),
+                new MobItemQuery(medicine, MobItemSources.Carried), carried);
+            foreach (var item in carried)
+                SEntMan.DeleteEntity(item);
             gauze = SEntMan.SpawnAtPosition("Gauze", new EntityCoordinates(deck, new Vector2(5.5f, 2.5f)));
             count = SEntMan.GetComponent<StackComponent>(gauze).Count;
             part = Server.System<SharedBodySystem>().GetBodyChildrenOfType(crew, site).First().Id;
@@ -44,6 +55,7 @@ public sealed partial class WGCrewTest
         await RunTicks(Ticks(1));
         await Server.WaitAssertion(() =>
         {
+            SEntMan.GetComponent<HTNComponent>(crew).Enabled = true;
             var wound = new DamageSpecifier { DamageDict = { ["Slash"] = 12 } };
             Assert.That(Server.System<WoundDamageRoutingSystem>().TryApplyPartDamage(crew, part, wound,
                 ignoreResistances: true), Is.True);
@@ -101,8 +113,8 @@ public sealed partial class WGCrewTest
         var crew = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Deckhand,
             new EntityCoordinates(deck, new Vector2(2.5f)), group)!.Value;
         var inventory = Server.System<InventorySystem>();
-        // His tank in suit storage stays: he breathes from it.
-        foreach (var name in new[] { "back", "belt", "pocket1", "pocket2" })
+        // Leave the connected tank in the first pocket.
+        foreach (var name in new[] { "back", "belt", "pocket2" })
         {
             if (inventory.TryGetSlotEntity(crew, name, out var item))
                 SEntMan.DeleteEntity(item.Value);

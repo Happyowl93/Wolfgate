@@ -8,14 +8,22 @@
   root: WGCrewCompound
   # The crew fight only through numob's combat, so they keep it with the cvar off.
   always: true
-  expectedJobs: [ MobEva, Medic, Work, Grab, Chef, Bartender ]
+  expectedJobs: [ MobEva, Medic, Rescue, Work, CrewFire, Grab, Chef, Bartender ]
   # NpcCrew spawns and owns its crews; the numob demo leaves them be.
   demoKeep: true
   # Radio: numob's reports run the crew's intercom; WGCrewCommsSystem gates them on a working headset.
+  # Eva: a crewman with no void kit fetches pressure gear from the ship's lockers when he needs it.
+  # DragsAllies: the fallen are pulled off dangerous ground and to a free bed that heals.
   traits:
   - CrewBody
+  - Intelligent
   - Soldier
+  - SoldierBarks
   - Radio
+  - Eva
+  - DragsAllies
+  - IdleLife
+  - Patrols
 
 # NPC crew (the Crew family). Numob senses, aims, reloads, treats wounds and uses items for the crew as for any mob;
 # the crew configure it through these values, the tuning trait of their skill (WGCrewSkill* in NpcCrew/skills.yml,
@@ -26,10 +34,19 @@
   components:
   - type: MobSenses
     guardTime: 90
+    # The crew's hold on an attacker they downed is lifted by their own rules (a rally), not by his getting up.
+    resumesOnRecovered: false
   - type: MobLeash
     range: 25
+  # Every crewman fights a fire aboard: a fire is never left for want of the role (the shuttle console and the guns keep their
+  # man, WGCrewFireFighter skipDuties).
+  - type: WGCrewFireFighter
+  # Tiles another ship's guns hit are kept off a while: no walk to a shuttle console, a post or a break there, and the fallen
+  # are fetched from them once the fire lets up. A pilot or gunner at his console stays while he is fit
+  # (WGCrewComponent.RelieveAt).
   - type: MobHazard
     explosives: true
+    learnsGunfire: true
   # Answer a boarder before ducking between bursts. Suppression can still force immediate cover.
   - type: MobCover
     duckOnSight: false
@@ -46,9 +63,16 @@
     retreatMode: Rally
   # Covers a hostile aboard he may not hunt; whether he does is his skill trait's (enabled).
   - type: MobOverwatch
+  # The crew intercom reaches the whole ship, however long the hull.
+  - type: MobComms
+    sameGridUnlimited: true
   # Internals in bad air, and the walks to safe air, a spare tank or an air supply (the MobEva job); void kits, which
-  # supplies are the crew's and who keeps his post stay the crew's (WGCrewEvaSystem).
+  # supplies are the crew's and who keeps his post stay the crew's (WGCrewEvaSystem). A job in vacuum readies him again
+  # every work sweep (5 s), so internals stay on from the walk out until the job ends.
   - type: MobEva
+    keepOn: 15
+    # Suit storage holds his jetpack (WGCrewShipKitSystem), so his air hangs in the first pocket.
+    tankSlot: pocket1
   # Throws only with a weapon of his own, and a crewmate already down holds no throw back, or a boarder standing over
   # the fallen would be safe from every grenade. Whether he throws and his cook time are his skill trait's.
   - type: MobGrenade
@@ -72,6 +96,11 @@
     markerSlots: []
     drawSlots: [ back, suitstorage, belt, pocket1, pocket2 ]
     prefersGuns: true
+    # Medicine for himself and a downed crewmate, in the belt or bag his loadout gives him.
+    supplies:
+    - id: Gauze1
+    - id: Brutepack1
+    - id: WGWolfmedSuture1
   # Out of combat, use carried or loose medicine before the free fallback.
   - type: MobItemUse
     treatsCalm: true

@@ -96,6 +96,10 @@ public sealed class NumobCommand : LocalizedEntityCommands
             return;
         }
 
+        var phase = EntityManager.System<MobMemorySystem>().GetPhase(uid.Value);
+        if (phase != MobAlertPhase.Calm)
+            shell.WriteLine(Loc.GetString("cmd-numob-phase", ("phase", phase.ToString())));
+
         shell.WriteLine(debug.Describe((uid.Value, ai), ai.Log.Length));
         foreach (var (kind, count) in ai.Counts)
         {

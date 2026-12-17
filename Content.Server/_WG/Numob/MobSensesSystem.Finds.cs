@@ -27,10 +27,14 @@ public sealed partial class MobSensesSystem
     {
         ent.Comp.NextFind = now + FindInterval;
         var patrols = HasComp<MobPatrolComponent>(ent);
-        if (!patrols && !_patrol.TryGet(ent, out _))
-            return;
+        if (!_patrol.TryGet(ent, out var record))
+        {
+            // Only a patrolling mob opens its grid's record.
+            if (!patrols)
+                return;
 
-        var record = _patrol.Get(ent);
+            record = _patrol.Get(ent);
+        }
         for (var i = record.Bodies.Count - 1; i >= 0; i--)
         {
             var body = record.Bodies[i];
@@ -51,6 +55,7 @@ public sealed partial class MobSensesSystem
             _ai.Log(ent, MobDecisionKind.Found, position);
             _bark.TryBark(ent, MobBarkKind.ManDown);
             ent.Comp.TenseUntil = now + ent.Comp.TenseTime;
+            _memory.Lost(ent);
             SetAlert(ent, ent.Comp, position, now, MobAlertKind.Loud, true);
             AlertAllies(ent, position, null, now);
             return;
@@ -59,16 +64,20 @@ public sealed partial class MobSensesSystem
         if (!patrols || Transform(ent).GridUid is not { } grid)
             return;
 
+        // A door seen shut is kept with no time, so only a door that was shut and then left open counts.
         _shutDoors.Clear();
-        foreach (var (door, _) in record.Doors)
+        foreach (var (door, seen) in record.Doors)
         {
-            if (!TryComp<DoorComponent>(door, out var state) || state.State != DoorState.Open)
+            if (!TryComp<DoorComponent>(door, out var state) || state.State != DoorState.Open && seen.Seen != TimeSpan.Zero)
                 _shutDoors.Add(door);
         }
 
         foreach (var door in _shutDoors)
         {
-            record.Doors.Remove(door);
+            if (HasComp<DoorComponent>(door))
+                record.Doors[door] = (TimeSpan.Zero, false);
+            else
+                record.Doors.Remove(door);
         }
 
         _airlocks.Clear();
@@ -76,12 +85,18 @@ public sealed partial class MobSensesSystem
         foreach (var airlock in _airlocks)
         {
             var xform = Transform(airlock);
-            if (xform.GridUid != grid || !TryComp<DoorComponent>(airlock, out var door) || door.State != DoorState.Open)
+            if (xform.GridUid != grid || !TryComp<DoorComponent>(airlock, out var door))
                 continue;
 
-            if (!record.Doors.TryGetValue(airlock, out var seen))
+            if (door.State != DoorState.Open)
             {
-                record.Doors[airlock] = (now, false);
+                record.Doors[airlock] = (TimeSpan.Zero, false);
+                continue;
+            }
+
+            if (!record.Doors.TryGetValue(airlock, out var seen) || seen.Seen == TimeSpan.Zero)
+            {
+                record.Doors[airlock] = (now, seen.Seen != TimeSpan.Zero || !record.Doors.ContainsKey(airlock));
                 continue;
             }
 
@@ -92,7 +107,9 @@ public sealed partial class MobSensesSystem
             if ((position.Position - own.Position).Length() <= DoorCloseRange)
             {
                 if (_door.TryClose(airlock, door, ent))
-                    record.Doors.Remove(airlock);
+                    record.Doors[airlock] = (TimeSpan.Zero, false);
+                else
+                    record.Doors[airlock] = (seen.Seen, true);
 
                 continue;
             }

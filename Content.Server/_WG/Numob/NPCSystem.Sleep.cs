@@ -39,9 +39,8 @@ public sealed partial class NPCSystem
 
         foreach (var session in _playerManager.Sessions)
         {
-            if (session.AttachedEntity is not { Valid: true } playerEnt
-                || HasComp<GhostComponent>(playerEnt)
-                || TryComp<MobStateComponent>(playerEnt, out var state) && state.CurrentState != MobState.Alive)
+            // A downed player still watches, so its body counts like a living one.
+            if (session.AttachedEntity is not { Valid: true } playerEnt || HasComp<GhostComponent>(playerEnt))
                 continue;
 
             var coords = _transform.ToMapCoordinates(WgPlayerPresence(playerEnt), logError: false);
@@ -116,7 +115,7 @@ public sealed partial class NPCSystem
 
     /// <summary>
     /// Whether the NPC must keep thinking whatever the distance to the nearest player: a module answers
-    /// <see cref="NPCStayAwakeEvent"/>, as a crew with work or a helm on autopilot does.
+    /// <see cref="NPCStayAwakeEvent"/>, as a crew with work or a shuttle console on autopilot does.
     /// </summary>
     private bool WgStaysAwake(EntityUid npcUid, HTNComponent htn)
     {

@@ -1,5 +1,6 @@
 using Content.Server._WG.Fauna;
 using Content.Server.NPC.Components;
+using Content.Shared.GameTicking;
 using Content.Shared.NPC;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Events;
@@ -15,6 +16,12 @@ public sealed partial class MobAimSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private NumobSystem _ai = default!;
+
+    private const int HitSweepAt = 256;
+
+    /// <summary>When a numob's bullet last struck each mob.</summary>
+    private readonly Dictionary<EntityUid, TimeSpan> _lastHit = new();
+
     [Dependency] private MobMoraleSystem _morale = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobInventorySystem _inventory = default!;
@@ -39,6 +46,8 @@ public sealed partial class MobAimSystem : EntitySystem
     {
         base.Initialize();
         _physicsQuery = GetEntityQuery<PhysicsComponent>();
+        SubscribeLocalEvent<MobShotHitEvent>(OnShotHit);
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
 
         SubscribeLocalEvent<MobAimComponent, ShotAttemptedEvent>(OnShotAttempted);
         SubscribeLocalEvent<MobAimComponent, MobFiredEvent>(OnFired);
@@ -178,7 +187,8 @@ public sealed partial class MobAimSystem : EntitySystem
             return;
 
         gun.Comp.NextFire = until;
-        Dirty(gun);
+        // The one field, not the whole gun.
+        DirtyField(gun, gun.Comp, nameof(GunComponent.NextFire));
     }
 
     /// <summary>Records a blocked shot, starting a new run when the last one was long ago.</summary>
@@ -231,6 +241,56 @@ public sealed partial class MobAimSystem : EntitySystem
         _squad.EndBurst(ent);
     }
 
+    private void OnShotHit(ref MobShotHitEvent args)
+    {
+        if (_lastHit.Count >= HitSweepAt)
+            _lastHit.Clear();
+
+        _lastHit[args.Target] = _timing.CurTime;
+    }
+
+    private void OnRoundRestart(RoundRestartCleanupEvent args)
+    {
+        _lastHit.Clear();
+    }
+
+    /// <summary>
+    /// Whether the mob's next aimed shot misses: by its miss chance, as its first shot at a new target, or because a
+    /// numob's bullet struck the target less than the hit gap ago.
+    /// </summary>
+    public bool RollMiss(Entity<MobAimComponent> ent)
+    {
+        var aim = ent.Comp;
+        if (_random.Prob(aim.MissChance))
+            return true;
+
+        if (aim.HitGap <= 0f && !aim.FirstMiss
+            || !TryComp<NPCRangedCombatComponent>(ent, out var ranged)
+            || !TryComp(ranged.Target, out TransformComponent? targetXform))
+            return false;
+
+        var target = ranged.Target;
+        if (aim.FirstMiss && aim.FirstShotAt != target)
+        {
+            aim.FirstShotAt = target;
+            return true;
+        }
+
+        if (aim.HitGap <= 0f || !_lastHit.TryGetValue(target, out var struck))
+            return false;
+
+        var gap = aim.HitGap;
+        var own = _transform.GetMapCoordinates(ent);
+        var (position, rotation) = _transform.GetWorldPositionRotation(targetXform);
+        var toMob = own.Position - position;
+        if (toMob.Length() <= aim.CloseRange)
+            gap *= aim.HitGapClose;
+        else if (Math.Abs(Angle.ShortestDistance(rotation, toMob.ToWorldAngle()).Degrees) > aim.HitGapAwayAngle)
+            gap *= aim.HitGapAway;
+
+        return (_timing.CurTime - struck).TotalSeconds < gap;
+    }
+
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
@@ -239,8 +299,8 @@ public sealed partial class MobAimSystem : EntitySystem
             return;
 
         var now = _timing.CurTime;
-        var query = EntityQueryEnumerator<MobAimComponent, NPCRangedCombatComponent>();
-        while (query.MoveNext(out var uid, out var aim, out var ranged))
+        var query = EntityQueryEnumerator<NPCRangedCombatComponent, MobAimComponent>();
+        while (query.MoveNext(out var uid, out var ranged, out var aim))
         {
             if (now < aim.NextUpdate)
                 continue;

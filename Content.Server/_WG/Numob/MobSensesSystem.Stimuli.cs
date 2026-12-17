@@ -17,6 +17,9 @@ public sealed partial class MobSensesSystem
             return;
 
         ent.Comp.Resting = false;
+        // Any harm, with an attacker or none, ends low energy and keeps the mob busy a while.
+        ent.Comp.LowEnergy = false;
+        ent.Comp.HarmedUntil = _timing.CurTime + ent.Comp.HarmAwake;
         if (_ai.Tracing && args.DamageDelta != null)
         {
             EntityUid? dealer = args.Origin is { } source ? _ai.Attacker(source) : null;
@@ -31,11 +34,21 @@ public sealed partial class MobSensesSystem
         }
 
         var damage = args.DamageDelta?.GetTotal().Float() ?? 0f;
+        if (damage > 0f)
+            _hosts.Hurt(ent.Owner, origin);
+
+        // Fire from off the grid, such as another ship's guns: the tiles round the hit are kept off.
+        if (damage > 0f && Transform(origin).GridUid != Transform(ent).GridUid)
+            _hazard.RecordGunfire(ent.Owner);
+
         if (HasComp<NumobComponent>(origin) && _ai.IsAlly(ent.Owner, origin))
         {
             _ai.Log(origin, MobDecisionKind.FriendlyHit, _transform.GetMapCoordinates(ent), damage);
-            Log.Info($"{ToPrettyString(origin)} hit its ally {ToPrettyString(ent)} for {damage}.");
+            Log.Debug($"{ToPrettyString(origin)} hit its ally {ToPrettyString(ent)} for {damage}.");
         }
+
+        if (damage > 0f)
+            _mercy.OnHit(ent, origin);
 
         if (_mobState.IsAlive(ent))
             RecordThreat(ent, origin, damage);
@@ -83,6 +96,9 @@ public sealed partial class MobSensesSystem
         var heard = new MobGunHeardEvent(ent, args.User, quiet, args.ToCoordinates);
         RaiseLocalEvent(ref heard);
         HearGun(args.User, quiet);
+        // A suppressor hides the flash as well as the bang.
+        if (!quiet)
+            MuzzleFlash(args.User);
     }
 
     private void HearGun(EntityUid user, bool quiet)
@@ -145,6 +161,9 @@ public sealed partial class MobSensesSystem
             entry.PositionAt = now;
             entry.SensedAt = now;
             entry.Damage += damage;
+            if (damage > 0f)
+                _memory.Fought(ent, threat);
+
             // Known as long as a hostile it saw, though it counts as the mob's threat only for its threat memory.
             var known = now + (ent.Comp.ThreatMemory > ent.Comp.HostileMemory ? ent.Comp.ThreatMemory : ent.Comp.HostileMemory);
             if (entry.KnownUntil < known)
@@ -179,7 +198,7 @@ public sealed partial class MobSensesSystem
         ent.Comp.NextAlert = now + ent.Comp.AlertCooldown;
         var own = _transform.GetMapCoordinates(ent);
         _listeners.Clear();
-        _lookup.GetEntitiesInRange(own, ent.Comp.AlertRange, _listeners);
+        _lookup.GetEntitiesInRange(own, ent.Comp.AlertRange, _listeners, LookupFlags.Uncontained);
 
         foreach (var ally in _listeners)
         {
@@ -217,7 +236,7 @@ public sealed partial class MobSensesSystem
         var spotted = threat is { } seen && Find(senses.Known, seen) is { Held: false } ? threat : null;
         var own = _transform.GetMapCoordinates(uid);
         _listeners.Clear();
-        _lookup.GetEntitiesInRange(own, senses.AlertRange, _listeners);
+        _lookup.GetEntitiesInRange(own, senses.AlertRange, _listeners, LookupFlags.Uncontained);
         foreach (var ally in _listeners)
         {
             if (!HearsAlert((uid, senses), own, ally))

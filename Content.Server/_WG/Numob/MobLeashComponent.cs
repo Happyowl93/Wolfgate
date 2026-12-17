@@ -22,6 +22,10 @@ public sealed partial class MobLeashComponent : Component
     [DataField]
     public float Stray = 4f;
 
+    /// <summary>How much farther than its leash the mob goes to search where it lost a hostile.</summary>
+    [DataField]
+    public float SearchStray = 12f;
+
     /// <summary>Mobs of one faction whose homes lie this close together share a home area.</summary>
     [DataField]
     public float Link = 10f;

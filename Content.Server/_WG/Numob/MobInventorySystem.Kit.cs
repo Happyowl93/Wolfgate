@@ -102,6 +102,10 @@ public sealed partial class MobInventorySystem
             if (kit == null)
             {
                 _loot.Clear();
+                // A mob that comes with its own weapons still gets its supplies, in the storage it wears.
+                _bags.Clear();
+                AddWornBags(ent);
+                GiveSupplies(ent, coordinates);
                 return;
             }
 
@@ -169,31 +173,7 @@ public sealed partial class MobInventorySystem
                 Del(sidearm);
         }
 
-        foreach (var supply in ent.Comp.Supplies)
-        {
-            for (var i = 0; i < supply.Amount; i++)
-            {
-                if (!_random.Prob(supply.Chance))
-                    continue;
-
-                var item = Spawn(supply.Id, coordinates);
-                if (!TryStow(item, 0))
-                    Del(item);
-            }
-        }
-
-        foreach (var supply in ent.Comp.ExtraSupplies)
-        {
-            for (var i = 0; i < supply.Amount; i++)
-            {
-                if (!_random.Prob(supply.Chance))
-                    continue;
-
-                var item = Spawn(supply.Id, coordinates);
-                if (!TryStow(item, 0))
-                    Del(item);
-            }
-        }
+        GiveSupplies(ent, coordinates);
 
         CollectInhand(ent, coordinates);
 
@@ -490,13 +470,7 @@ public sealed partial class MobInventorySystem
                 Del(bag);
         }
 
-        foreach (var slot in ent.Comp.StowSlots)
-        {
-            if (_inventory.TryGetSlotEntity(ent, slot, out var worn)
-                && HasComp<StorageComponent>(worn)
-                && !_bags.Contains(worn.Value))
-                _bags.Add(worn.Value);
-        }
+        AddWornBags(ent);
 
         foreach (var (id, bag) in _rolled)
         {
@@ -530,6 +504,41 @@ public sealed partial class MobInventorySystem
         foreach (var sub in _tables.GetSpawns(table.Table))
         {
             _rolled.Add((sub, bag));
+        }
+    }
+
+    /// <summary>Adds the storage worn in the mob's stow slots to the bags.</summary>
+    private void AddWornBags(Entity<MobInventoryComponent> ent)
+    {
+        foreach (var slot in ent.Comp.StowSlots)
+        {
+            if (_inventory.TryGetSlotEntity(ent, slot, out var worn)
+                && HasComp<StorageComponent>(worn)
+                && !_bags.Contains(worn.Value))
+                _bags.Add(worn.Value);
+        }
+    }
+
+    /// <summary>Rolls the mob's supplies and puts them in its bags. One that fits nowhere is not given.</summary>
+    private void GiveSupplies(Entity<MobInventoryComponent> ent, EntityCoordinates coordinates)
+    {
+        GiveSupplies(ent.Comp.Supplies, coordinates);
+        GiveSupplies(ent.Comp.ExtraSupplies, coordinates);
+    }
+
+    private void GiveSupplies(List<MobSupply> supplies, EntityCoordinates coordinates)
+    {
+        foreach (var supply in supplies)
+        {
+            for (var i = 0; i < supply.Amount; i++)
+            {
+                if (!_random.Prob(supply.Chance))
+                    continue;
+
+                var item = Spawn(supply.Id, coordinates);
+                if (!TryStow(item, 0))
+                    Del(item);
+            }
         }
     }
 

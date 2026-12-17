@@ -155,13 +155,8 @@ public sealed class MobCommandSystem : EntitySystem
     /// </summary>
     public bool Command(EntityUid mob, MobCommand command)
     {
-        if (!CanCommand(mob) || command.Kind == MobCommandKind.None)
-            return false;
-        if (command.Kind is MobCommandKind.Move or MobCommandKind.Retreat or MobCommandKind.Hold
-            && !command.Point.IsValid(EntityManager))
-            return false;
-        if (command.Kind is MobCommandKind.Follow or MobCommandKind.Attack
-            && (command.Target is not { } target || TerminatingOrDeleted(target)))
+        if (!CanCommand(mob) || command.Kind == MobCommandKind.None
+            || !Valid(command.Kind, command.Point, command.Target))
             return false;
 
         var now = _timing.CurTime;
@@ -253,8 +248,7 @@ public sealed class MobCommandSystem : EntitySystem
 
             if (failed is { } reason)
             {
-                var ev = new MobCommandEndedEvent(held.Kind, held.Issuer, reason);
-                RaiseLocalEvent(ent, ref ev);
+                RaiseEnded(ent, held, reason);
                 continue;
             }
 
@@ -265,13 +259,31 @@ public sealed class MobCommandSystem : EntitySystem
 
     private bool Valid(MobCommandKind kind, EntityCoordinates point, EntityUid? target)
     {
-        return kind switch
-        {
-            MobCommandKind.Move or MobCommandKind.Retreat or MobCommandKind.Hold => point.IsValid(EntityManager),
-            MobCommandKind.Follow or MobCommandKind.Attack => target is { } t && !TerminatingOrDeleted(t),
-            MobCommandKind.StandDown => true,
-            _ => false,
-        };
+        if (UsesPoint(kind))
+            return point.IsValid(EntityManager);
+        if (UsesTarget(kind))
+            return target is { } t && !TerminatingOrDeleted(t);
+
+        return kind == MobCommandKind.StandDown;
+    }
+
+    /// <summary>Whether the kind sends the mob to a point: move, retreat or hold.</summary>
+    private static bool UsesPoint(MobCommandKind kind)
+    {
+        return kind is MobCommandKind.Move or MobCommandKind.Retreat or MobCommandKind.Hold;
+    }
+
+    /// <summary>Whether the kind is about a target: follow or attack.</summary>
+    private static bool UsesTarget(MobCommandKind kind)
+    {
+        return kind is MobCommandKind.Follow or MobCommandKind.Attack;
+    }
+
+    /// <summary>Raises the end of a held command.</summary>
+    private void RaiseEnded(EntityUid mob, MobSuspendedCommand held, MobCommandEnd reason)
+    {
+        var ev = new MobCommandEndedEvent(held.Kind, held.Issuer, reason);
+        RaiseLocalEvent(mob, ref ev);
     }
 
     /// <summary>Drops held commands, those of <paramref name="issuer"/> only when one is named, raising their end.</summary>
@@ -285,22 +297,8 @@ public sealed class MobCommandSystem : EntitySystem
                 continue;
 
             list.RemoveAt(i);
-            var ev = new MobCommandEndedEvent(held.Kind, held.Issuer, reason);
-            RaiseLocalEvent(ent, ref ev);
+            RaiseEnded(ent, held, reason);
         }
-    }
-
-    /// <summary>Commands every mob that takes commands; how many took it.</summary>
-    public int CommandAll(IEnumerable<EntityUid> mobs, MobCommand command)
-    {
-        var count = 0;
-        foreach (var mob in mobs)
-        {
-            if (Command(mob, command))
-                count++;
-        }
-
-        return count;
     }
 
     /// <summary>
@@ -470,8 +468,7 @@ public sealed class MobCommandSystem : EntitySystem
                 continue;
 
             list.RemoveAt(i);
-            var ev = new MobCommandEndedEvent(held.Kind, held.Issuer, MobCommandEnd.Expired);
-            RaiseLocalEvent(ent, ref ev);
+            RaiseEnded(ent, held, MobCommandEnd.Expired);
         }
     }
 
@@ -482,20 +479,20 @@ public sealed class MobCommandSystem : EntitySystem
     private void Check(Entity<MobCommandComponent> ent)
     {
         // A point whose grid went away can never be reached, and no path test would ever say so.
-        if (ent.Comp.Kind is MobCommandKind.Move or MobCommandKind.Retreat or MobCommandKind.Hold
-            && !ent.Comp.Point.IsValid(EntityManager))
+        if (UsesPoint(ent.Comp.Kind) && !ent.Comp.Point.IsValid(EntityManager))
         {
             End(ent, MobCommandEnd.Failed);
             return;
         }
 
+        var atGoal = UsesPoint(ent.Comp.Kind) && AtGoal(ent);
         var unreachable = ent.Comp.Unreachable != TimeSpan.Zero && _timing.CurTime - ent.Comp.Unreachable >= UnreachableTime
-            || Stalled(ent);
+            || Stalled(ent, atGoal);
         switch (ent.Comp.Kind)
         {
             case MobCommandKind.Move:
             case MobCommandKind.Retreat:
-                if (AtGoal(ent))
+                if (atGoal)
                 {
                     MoveHome(ent);
                     End(ent, MobCommandEnd.Done);
@@ -505,7 +502,7 @@ public sealed class MobCommandSystem : EntitySystem
                 break;
             case MobCommandKind.Hold:
                 // Held there, the point is home, so a hard leash doesn't blind the mob to hostiles around it.
-                if (AtGoal(ent))
+                if (atGoal)
                     MoveHome(ent);
                 else if (unreachable)
                     End(ent, MobCommandEnd.Failed);
@@ -539,7 +536,7 @@ public sealed class MobCommandSystem : EntitySystem
     public void SetReachable(EntityUid mob, bool reachable)
     {
         if (!TryComp<MobCommandComponent>(mob, out var comp)
-            || comp.Kind is not (MobCommandKind.Move or MobCommandKind.Retreat or MobCommandKind.Hold))
+            || !UsesPoint(comp.Kind))
             return;
 
         if (reachable)
@@ -549,12 +546,12 @@ public sealed class MobCommandSystem : EntitySystem
     }
 
     /// <summary>Holding position or engaging a hostile suspends the progress timeout.</summary>
-    private bool Stalled(Entity<MobCommandComponent> ent)
+    private bool Stalled(Entity<MobCommandComponent> ent, bool atGoal)
     {
-        if (ent.Comp.Kind is not (MobCommandKind.Move or MobCommandKind.Retreat or MobCommandKind.Hold))
+        if (!UsesPoint(ent.Comp.Kind))
             return false;
 
-        var occupied = AtGoal(ent) || ent.Comp.Fight && _senses.Sense(ent) is { Hostile: not null };
+        var occupied = atGoal || ent.Comp.Fight && _senses.Sense(ent) is { Hostile: not null };
         return _jobs.Stalled(ent, CommandWalk, ent.Comp.Point, StallTime, occupied);
     }
 

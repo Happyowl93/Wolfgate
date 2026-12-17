@@ -11,6 +11,7 @@
     components:
     - HealOnBuckle
     - OperatingTable
+    - Toilet
 
 - type: mobPlaceKind
   id: WGPlaceVendor

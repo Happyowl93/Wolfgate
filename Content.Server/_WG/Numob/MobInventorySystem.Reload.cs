@@ -5,6 +5,7 @@ using Content.Server.PowerCell;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Power.Components;
 using Content.Shared.PowerCell.Components;
+using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Whitelist;
@@ -36,7 +37,10 @@ public sealed partial class MobInventorySystem
             return;
         }
 
-        if (GetAmmo(ent) <= args.Query.MinRounds || boxFor != null && !(ent.Comp.MayTransfer && SharesTag(ent.Comp.Whitelist, boxFor)))
+        // A magazine for the gun is never a box, or the mob would pour its magazines into each other.
+        if (GetAmmo(ent) <= args.Query.MinRounds || boxFor != null
+            && (!(ent.Comp.MayTransfer && SharesTag(ent.Comp.Whitelist, boxFor))
+                || _whitelist.IsWhitelistPass(args.Query.NotFor, ent)))
             args.Cancelled = true;
     }
 
@@ -65,9 +69,7 @@ public sealed partial class MobInventorySystem
                 && comp.EarlyReload > 0f
                 && _errands.MayRetry(uid, whitelist))
             {
-                var count = new GetAmmoCountEvent();
-                RaiseLocalEvent(gun, ref count);
-                var fuller = new MobItemQuery(whitelist, MinRounds: (int) (count.Capacity * comp.EarlyReload));
+                var fuller = new MobItemQuery(whitelist, MinRounds: (int) (Capacity(gun) * comp.EarlyReload));
                 if (_items.TryFindItem((uid, use), fuller, out item, remember))
                     return true;
 
@@ -292,10 +294,30 @@ public sealed partial class MobInventorySystem
         return true;
     }
 
-    /// <summary>True when the held gun isn't dry and is out of the active hand or can be wielded but isn't.</summary>
+    /// <summary>
+    /// Whether a calm mob holds something that is no weapon in its active hand, such as gauze, cuffs or a
+    /// defibrillator. It is using that, so its weapons wait. A hostile ends it.
+    /// </summary>
+    public bool HandsBusy(EntityUid uid)
+    {
+        if (_hands.GetActiveItem(uid) is not { } active
+            || HasComp<GunComponent>(active)
+            || HasComp<MeleeWeaponComponent>(active))
+            return false;
+
+        return _senses.Sense(uid) is { Hostile: null };
+    }
+
+    /// <summary>
+    /// True when the held gun isn't dry and is out of the active hand or can be wielded but isn't. A calm mob with
+    /// something else in its active hand is using that, so its gun waits.
+    /// </summary>
     public bool NeedsReady(EntityUid uid)
     {
         if (!TryGetHeldGun(uid, out var gun) || IsDry(uid))
+            return false;
+
+        if (HandsBusy(uid))
             return false;
 
         return _hands.GetActiveItem(uid) != gun
@@ -316,7 +338,7 @@ public sealed partial class MobInventorySystem
             if (comp != null)
                 comp.EmptySince = TimeSpan.Zero;
 
-            return ReloadsEarly(uid, gun) && PositionAllowsReload(uid);
+            return !HandsBusy(uid) && ReloadsEarly(uid, gun) && PositionAllowsReload(uid);
         }
 
         if (NeedsAmmo(gun) && !TryFindAmmo(uid, gun, out _))
@@ -344,17 +366,16 @@ public sealed partial class MobInventorySystem
         if (!TryComp<MobInventoryComponent>(uid, out var comp) || comp.EarlyReload <= 0f || TryGetContainerSlot(gun, out _))
             return false;
 
-        var count = new GetAmmoCountEvent();
-        RaiseLocalEvent(gun, ref count);
+        var capacity = Capacity(gun);
         var ammo = GetAmmo(gun);
         var share = _aim.IsBlocked(uid) ? MathF.Max(comp.EarlyReload, comp.BlockedReload) : comp.EarlyReload;
-        if (ammo == 0 || ammo > count.Capacity * share)
+        if (ammo == 0 || ammo > capacity * share)
             return false;
 
         var now = _timing.CurTime;
         if (!TryFindAmmo(uid, gun, out var item)
             || item == gun
-            || !TakesLooseRounds(gun) && GetAmmo(item) <= MathF.Max(ammo, count.Capacity * comp.EarlyReload))
+            || !TakesLooseRounds(gun) && GetAmmo(item) <= MathF.Max(ammo, capacity * comp.EarlyReload))
             return false;
 
         if (now >= comp.NextEarlyCheck)
@@ -392,7 +413,10 @@ public sealed partial class MobInventorySystem
             || !TryGetFillTarget((uid, use), gun, out target, out var rounds))
             return false;
 
-        return _items.TryFindItem((uid, use), new MobItemQuery(_boxes, AmmoFor: rounds), out box, remember);
+        var magazine = TryGetSlot(gun, MagazineSlot, out var slot) ? slot.Whitelist : null;
+        var query = new MobItemQuery(_boxes, AmmoFor: rounds, NotFor: magazine);
+        return _items.TryFindItem((uid, use), query, out box, remember)
+            && box != target;
     }
 
     /// <summary>What loose rounds go into for this gun, and the whitelist of those rounds.</summary>
@@ -465,9 +489,7 @@ public sealed partial class MobInventorySystem
     /// </summary>
     private bool IsFilled(EntityUid gun)
     {
-        var count = new GetAmmoCountEvent();
-        RaiseLocalEvent(gun, ref count);
-        return GetAmmo(gun) >= count.Capacity;
+        return GetAmmo(gun) >= Capacity(gun);
     }
 
     /// <summary>True with no hostile, alert or threat.</summary>
@@ -485,6 +507,7 @@ public sealed partial class MobInventorySystem
     public bool CanRefill(EntityUid uid)
     {
         return TryGetHeldGun(uid, out var gun)
+            && !HandsBusy(uid)
             && (IsEmpty(gun) || TryComp<MobInventoryComponent>(uid, out var comp) && GetAmmoState(uid) >= comp.RefillAt)
             && !TryFindAmmo(uid, gun, out _)
             && TryFindRefill(uid, out _, out _)
@@ -501,6 +524,7 @@ public sealed partial class MobInventorySystem
         if (!TryComp<MobInventoryComponent>(uid, out var comp)
             || now < comp.NextTopUp
             || !IsCalm(uid)
+            || HandsBusy(uid)
             || TryGetHeldGun(uid, out _) && GetAmmoState(uid) < MobAmmoState.Low)
             return false;
 
@@ -517,18 +541,8 @@ public sealed partial class MobInventorySystem
     /// </summary>
     public bool StartRefill(Entity<MobInventoryComponent> ent, EntityUid box, EntityUid target)
     {
-        if (!_hands.IsHolding(ent.Owner, box))
-        {
-            if (!_items.IsFree(ent, box)
-                || (_transform.GetWorldPosition(box) - _transform.GetWorldPosition(ent)).Length() > ent.Comp.Reach
-                || !_items.OpenFor(ent, box))
-                return false;
-
-            FreeHand(ent);
-            Unstow(box);
-            if (!_hands.TryPickupAnyHand(ent, box, false, animate: false))
-                return false;
-        }
+        if (!TakeInReach(ent, box, open: true))
+            return false;
 
         if (HasComp<GunComponent>(target))
             ClearSpent(ent, target);
@@ -580,18 +594,8 @@ public sealed partial class MobInventorySystem
     /// </summary>
     public bool Load(Entity<MobInventoryComponent> ent, EntityUid gun, EntityUid item)
     {
-        if (!_hands.IsHolding(ent.Owner, item))
-        {
-            // Only the mob's own ammo or loose ammo, never what someone else has picked up since it was planned.
-            if (!_items.IsFree(ent, item)
-                || (_transform.GetWorldPosition(item) - _transform.GetWorldPosition(ent)).Length() > ent.Comp.Reach)
-                return false;
-
-            FreeHand(ent);
-            Unstow(item);
-            if (!_hands.TryPickupAnyHand(ent, item, false, animate: false))
-                return false;
-        }
+        if (!TakeInReach(ent, item, open: false))
+            return false;
 
         ClearSpent(ent, gun);
         var before = GetAmmo(gun);
@@ -608,6 +612,34 @@ public sealed partial class MobInventorySystem
 
         _items.Reject(ent, item);
         return false;
+    }
+
+    /// <summary>
+    /// Takes the item into a hand unless already held. With <paramref name="open"/> its container is opened first.
+    /// False when it is out of reach or someone else has it.
+    /// </summary>
+    private bool TakeInReach(Entity<MobInventoryComponent> ent, EntityUid item, bool open)
+    {
+        if (_hands.IsHolding(ent.Owner, item))
+            return true;
+
+        // Only the mob's own item or a loose one, never what someone else has picked up since it was planned.
+        if (!_items.IsFree(ent, item)
+            || (_transform.GetWorldPosition(item) - _transform.GetWorldPosition(ent)).Length() > ent.Comp.Reach
+            || open && !_items.OpenFor(ent, item))
+            return false;
+
+        FreeHand(ent);
+        Unstow(item);
+        return _hands.TryPickupAnyHand(ent, item, false, animate: false);
+    }
+
+    /// <summary>How many rounds the gun or magazine takes.</summary>
+    private int Capacity(EntityUid gun)
+    {
+        var count = new GetAmmoCountEvent();
+        RaiseLocalEvent(gun, ref count);
+        return count.Capacity;
     }
 
     private bool TakesRounds(EntityUid gun)

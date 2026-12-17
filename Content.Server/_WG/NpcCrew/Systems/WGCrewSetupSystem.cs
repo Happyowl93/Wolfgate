@@ -73,7 +73,7 @@ public sealed partial class WGCrewSetupSystem : EntitySystem
         });
     }
 
-    /// <summary>The ship a crewman belongs to: his current job's ship, else his post's grid, else the grid he stands on.</summary>
+    /// <summary>The ship a crewman belongs to: its current job's ship, else its post's grid, else the grid it stands on.</summary>
     public EntityUid? CrewGrid(EntityUid uid, WGCrewComponent crew, TransformComponent? xform = null)
     {
         if (_work.HomeGrid(uid) is { } home)
@@ -83,7 +83,7 @@ public sealed partial class WGCrewSetupSystem : EntitySystem
         return (xform ?? Transform(uid)).GridUid;
     }
 
-    /// <summary>Every crewman of a crew, wherever he currently stands.</summary>
+    /// <summary>Every crewman of a crew, wherever it currently stands.</summary>
     private List<EntityUid> Members(EntityUid grid, string group)
     {
         var members = new List<EntityUid>();
@@ -116,7 +116,7 @@ public sealed partial class WGCrewSetupSystem : EntitySystem
     }
 
     /// <summary>
-    /// A dead crewman somebody has carried off his ship is theirs to keep: he stops being crew and stays where he lies.
+    /// A dead crewman somebody has carried off its ship is theirs to keep: it stops being crew and stays where it lies.
     /// </summary>
     private bool LeaveCorpse(EntityUid uid, EntityUid? ship)
     {
@@ -281,7 +281,7 @@ public sealed partial class WGCrewSetupSystem : EntitySystem
                 _crew.SetEngagement(mob, engagement);
             else if (profile != null && profile.Engagement.TryGetValue(post.Role, out var manner))
                 _crew.SetEngagement(mob, manner);
-            // A coward never fights, even when struck: he takes shelter instead.
+            // A coward never fights, even when struck: it takes shelter instead.
             if (post.Engagement == null && profile != null && profile.Cowards.TryGetValue(post.Role, out var chance)
                 && _random.Prob(Math.Clamp(chance, 0f, 1f)))
                 _crew.SetEngagement(mob, WGCrewEngagement.Never);
@@ -430,7 +430,7 @@ public sealed partial class WGCrewSetupSystem : EntitySystem
             radio.CallsForHelp = mission.CallsForHelp;
         }
 
-        // His skill, and a spawner's loadout offset set just before, are numob traits.
+        // Its skill, and a spawner's loadout offset set just before, are numob traits.
         _numob.ReapplyTraits(mob);
     }
 

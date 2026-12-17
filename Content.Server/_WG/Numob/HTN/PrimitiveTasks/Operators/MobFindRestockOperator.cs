@@ -18,11 +18,11 @@ public sealed partial class MobFindRestockOperator : MobOperator
 
     /// <summary>Blackboard key the ammo goes in.</summary>
     [DataField]
-    public string Key = "Item";
+    public string Key = NumobBlackboard.Item;
 
     /// <summary>Blackboard key the place to take it from goes in.</summary>
     [DataField]
-    public string CoordinatesKey = "ItemCoordinates";
+    public string CoordinatesKey = NumobBlackboard.ItemCoordinates;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {
@@ -51,6 +51,7 @@ public sealed partial class MobFindRestockOperator : MobOperator
         {
             { Key, item },
             { CoordinatesKey, _items.TakeSpot(item) },
+            { NumobBlackboard.TakeRange, _items.TakeRange(item) },
         });
     }
 }

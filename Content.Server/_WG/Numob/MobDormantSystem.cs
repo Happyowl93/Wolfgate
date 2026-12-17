@@ -1,3 +1,5 @@
+using Content.Server._WG.Numob.HTN;
+using Content.Server.NPC.HTN;
 using Content.Shared.Damage;
 using Content.Shared.NPC;
 using Robust.Shared.Timing;
@@ -53,11 +55,11 @@ public sealed partial class MobDormantSystem : EntitySystem
                 continue;
 
             var senses = _senses.Sense(uid);
-            dormant.NextCheck = now + (senses?.SenseInterval ?? DefaultInterval);
-            var wasDormant = dormant.Dormant;
+            dormant.NextCheck = now + _ai.Pace(uid, senses?.SenseInterval ?? DefaultInterval);
+            var wasAwake = dormant.Awake;
             var wasReturning = dormant.Returning;
-            dormant.Dormant = Evaluate((uid, dormant), senses, now);
-            if (senses != null && (dormant.Dormant != wasDormant || dormant.Returning != wasReturning))
+            Evaluate((uid, dormant), senses, now);
+            if (senses != null && (dormant.Awake != wasAwake || dormant.Returning != wasReturning))
                 _senses.Rethink(uid);
         }
     }
@@ -65,7 +67,7 @@ public sealed partial class MobDormantSystem : EntitySystem
     /// <summary>Whether the mob is dormant, as the last check left it.</summary>
     public bool IsDormant(EntityUid uid)
     {
-        return TryComp<MobDormantComponent>(uid, out var dormant) && dormant.Dormant;
+        return TryComp<MobDormantComponent>(uid, out var dormant) && !dormant.Awake;
     }
 
     /// <summary>Whether the awake mob is heading back to its leash home before going dormant.</summary>
@@ -134,6 +136,10 @@ public sealed partial class MobDormantSystem : EntitySystem
             dormant.ReturnFailed = false;
             dormant.Awake = false;
             dormant.WakeAt = TimeSpan.Zero;
+            if (dormant.SleepVision is { } vision && TryComp<HTNComponent>(ent, out var asleep))
+                asleep.Blackboard.SetValue(NumobBlackboard.VisionRadius, vision);
+
+            dormant.SleepVision = null;
             return true;
         }
 
@@ -145,6 +151,18 @@ public sealed partial class MobDormantSystem : EntitySystem
 
         dormant.Awake = true;
         dormant.QuietSince = now;
+        // A mob that sees a short way while it sleeps looks as far as its aggro sight once awake.
+        if (TryComp<HTNComponent>(ent, out var htn))
+        {
+            var near = htn.Blackboard.GetValueOrDefault<float>(NumobBlackboard.VisionRadius, EntityManager);
+            var far = htn.Blackboard.GetValueOrDefault<float>(NumobBlackboard.AggroVisionRadius, EntityManager);
+            if (far > near)
+            {
+                dormant.SleepVision = near;
+                htn.Blackboard.SetValue(NumobBlackboard.VisionRadius, far);
+            }
+        }
+
         return false;
     }
 
@@ -156,8 +174,7 @@ public sealed partial class MobDormantSystem : EntitySystem
 
         var xform = Transform(ent);
         var position = _transform.GetMapCoordinates(ent, xform);
-        // Called for its side effect of setting the leash home before the mob leaves it.
-        _ai.IsInsideLeash(ent, xform.GridUid, position);
+        _ai.EnsureHome(ent);
         ent.Comp.WakeAt = _timing.CurTime + ent.Comp.WakeDelay;
         _ai.Log(ent, MobDecisionKind.Dormant, position, (float) reason);
     }
