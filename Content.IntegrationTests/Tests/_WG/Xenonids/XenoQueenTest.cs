@@ -76,11 +76,11 @@ public sealed class XenoQueenTest
         await pair.CleanReturnAsync();
     }
 
-    /// <summary>Both ranges share one count, excluding the dead, hidden hosts and parasites.</summary>
-    [TestCase(1, 7.0)]
-    [TestCase(2, 6.125)]
-    [TestCase(6, 3.5)]
-    public async Task ScreechScalesWithVisiblePeople(int people, double seconds)
+    /// <summary>Screech duration depends on range and stays fixed as more people are hit.</summary>
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(6)]
+    public async Task ScreechDurationIgnoresGroupSize(int people)
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
@@ -110,11 +110,11 @@ public sealed class XenoQueenTest
             Assert.That(status.HasStatusEffect(hidden, "Stun"), Is.False);
             Assert.That(status.HasStatusEffect(dead, "Stun"), Is.False);
             Assert.That(status.TryGetTime(near, "KnockedDown", out var closeTime));
-            Assert.That(closeTime!.Value.Item2 - closeTime.Value.Item1, Is.EqualTo(TimeSpan.FromSeconds(seconds)));
+            Assert.That(closeTime!.Value.Item2 - closeTime.Value.Item1, Is.EqualTo(TimeSpan.FromSeconds(7)));
             if (people > 1)
             {
                 Assert.That(status.TryGetTime(far, "Stun", out var farTime));
-                Assert.That(farTime!.Value.Item2 - farTime.Value.Item1, Is.EqualTo(TimeSpan.FromSeconds(6 * seconds / 7)));
+                Assert.That(farTime!.Value.Item2 - farTime.Value.Item1, Is.EqualTo(TimeSpan.FromSeconds(6)));
             }
         });
         await pair.CleanReturnAsync();

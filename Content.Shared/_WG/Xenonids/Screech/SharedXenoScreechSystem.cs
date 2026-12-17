@@ -4,13 +4,12 @@ using Content.Shared._WG.Xenonids.Parasite;
 using Content.Shared._WG.Xenonids.Plasma;
 using Content.Shared.Coordinates;
 using Content.Shared.Examine;
-using Content.Shared.Humanoid;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
-using Content.Shared.StatusEffect;
 using Content.Shared.Stunnable;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Network;
+using System.Linq;
 
 namespace Content.Shared._WG.Xenonids.Screech;
 
@@ -21,7 +20,6 @@ public sealed partial class XenoScreechSystem : EntitySystem
     [Dependency] private EntityLookupSystem _entityLookup = default!;
     [Dependency] private ExamineSystemShared _examineSystem = default!;
     [Dependency] private INetManager _net = default!;
-    [Dependency] private StatusEffectsSystem _status = default!;
     [Dependency] private SharedStunSystem _stun = default!;
     [Dependency] private SharedDeafnessSystem _deaf = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
@@ -30,7 +28,6 @@ public sealed partial class XenoScreechSystem : EntitySystem
 
     private readonly HashSet<Entity<MobStateComponent>> _mobs = new();
     private readonly HashSet<Entity<MobStateComponent>> _closeMobs = new();
-    private readonly List<(EntityUid Target, bool Close)> _targets = new();
     private readonly HashSet<Entity<XenoParasiteComponent>> _parasites = new();
 
     public override void Initialize()
@@ -65,41 +62,34 @@ public sealed partial class XenoScreechSystem : EntitySystem
         _closeMobs.Clear();
         _entityLookup.GetEntitiesInRange(xform.Coordinates, xeno.Comp.ParalyzeRange, _closeMobs);
 
-        _mobs.Clear();
-        _entityLookup.GetEntitiesInRange(xform.Coordinates, xeno.Comp.StunRange, _mobs);
-        _mobs.UnionWith(_closeMobs);
-
-        // Count visible people once across both rings before applying any effects.
-        _targets.Clear();
-        var people = 0;
-        foreach (var receiver in _mobs)
+        foreach (var receiver in _closeMobs)
         {
-            var close = _closeMobs.Contains(receiver);
-            if (!_xeno.CanAbilityAttackTarget(xeno, receiver) ||
-                HasComp<XenoParasiteComponent>(receiver) ||
-                !_examineSystem.InRangeUnOccluded(xeno, receiver) ||
-                !_status.CanApplyEffect(receiver, "Stun") ||
-                close && !_status.CanApplyEffect(receiver, "KnockedDown"))
+            if (!_xeno.CanAbilityAttackTarget(xeno, receiver))
                 continue;
 
-            _targets.Add((receiver.Owner, close));
-            if (HasComp<HumanoidAppearanceComponent>(receiver))
-                people++;
+            if (!Stun(xeno, receiver, xeno.Comp.ParalyzeTime, false))
+                continue;
+
+            _cameraShake.ShakeCamera(receiver, xeno.Comp.CloseScreenShakeShakes, xeno.Comp.CloseScreenShakeStrength);
+            Deafen(xeno, receiver, xeno.Comp.CloseDeafTime);
         }
 
-        var scale = 1.0 - Math.Clamp(people - 1, 0, 4) * 0.125;
-        foreach (var (target, close) in _targets)
+        _mobs.Clear();
+        _entityLookup.GetEntitiesInRange(xform.Coordinates, xeno.Comp.StunRange, _mobs);
+
+        foreach (var receiver in _mobs)
         {
-            var stunned = close
-                ? _stun.TryParalyze(target, xeno.Comp.ParalyzeTime * scale, false)
-                : _stun.TryStun(target, xeno.Comp.StunTime * scale, false);
-            if (!stunned)
+            if (!_xeno.CanAbilityAttackTarget(xeno, receiver))
                 continue;
 
-            _cameraShake.ShakeCamera(target,
-                close ? xeno.Comp.CloseScreenShakeShakes : xeno.Comp.FarScreenShakeShakes,
-                close ? xeno.Comp.CloseScreenShakeStrength : xeno.Comp.FarScreenShakeStrength);
-            _deaf.TryDeafen(target, (close ? xeno.Comp.CloseDeafTime : xeno.Comp.FarDeafTime) * scale, false);
+            if (_closeMobs.Contains(receiver))
+                continue;
+
+            if (!Stun(xeno, receiver, xeno.Comp.StunTime, true))
+                continue;
+
+            _cameraShake.ShakeCamera(receiver, xeno.Comp.FarScreenShakeShakes, xeno.Comp.FarScreenShakeStrength);
+            Deafen(xeno, receiver, xeno.Comp.FarDeafTime);
         }
 
         _parasites.Clear();
@@ -107,7 +97,7 @@ public sealed partial class XenoScreechSystem : EntitySystem
 
         foreach (var receiver in _parasites)
         {
-            if (_mobState.IsDead(receiver) || !_stun.TryStun(receiver, xeno.Comp.ParasiteStunTime, false))
+            if (!Stun(xeno, receiver, xeno.Comp.ParasiteStunTime, true, false))
                 continue;
 
             _cameraShake.ShakeCamera(receiver, xeno.Comp.CloseScreenShakeShakes, xeno.Comp.CloseScreenShakeStrength);
@@ -115,5 +105,30 @@ public sealed partial class XenoScreechSystem : EntitySystem
 
         if (_net.IsServer)
             SpawnAttachedTo(xeno.Comp.Effect, xeno.Owner.ToCoordinates());
+    }
+
+    private bool Stun(EntityUid xeno, EntityUid receiver, TimeSpan time, bool stun, bool occlusionCheck = true)
+    {
+        if (_mobState.IsDead(receiver))
+            return false;
+
+        if (occlusionCheck && !_examineSystem.InRangeUnOccluded(xeno, receiver))
+            return false;
+
+        if (stun)
+            return _stun.TryStun(receiver, time, false);
+
+        return _stun.TryParalyze(receiver, time, false);
+    }
+
+    private void Deafen(EntityUid xeno, EntityUid receiver, TimeSpan time)
+    {
+        if (_mobState.IsDead(receiver))
+            return;
+
+        if (!_examineSystem.InRangeUnOccluded(xeno, receiver))
+            return;
+
+        _deaf.TryDeafen(receiver, time, false);
     }
 }

@@ -113,9 +113,8 @@ Intact hearts can instead be sold for 13,500, 27,000, 45,000 or 108,000 by tier.
 charges and corrosive acid. Doors still take damage and can be pried open.
 
 The regular Queen no longer has Gut. Mature Queens can Screech every 90 seconds for 250 plasma.
-One visible humanoid takes 7 seconds of paralysis within four tiles or 6 seconds of stun out to
-seven tiles. Each additional eligible humanoid reduces stun, paralysis and deafness by 12.5%
-of the base duration, down to half at five people. Parasites keep their separate stun.
+Screech paralyzes nearby enemies for 7 seconds within four tiles and stuns those farther away
+for 6 seconds out to seven tiles, regardless of group size. Parasites keep their separate stun.
 
 ### Hive encounters
 
