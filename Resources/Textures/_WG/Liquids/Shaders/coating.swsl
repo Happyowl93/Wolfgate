@@ -57,13 +57,7 @@ highp vec3 blood(highp vec2 p, highp vec4 src) {
     return mix(src.rgb, pigment * src.a, opacity * stain);
 }
 
-void fragment() {
-    highp vec4 src = texture2D(TEXTURE, UV);
-    highp vec2 p = floor(((UV2 - sprite_box.xy) / sprite_box.zw - 0.5) * sprite_px);
-    if (finish == 1.0) {
-        COLOR = vec4(blood(p, src), src.a);
-        return;
-    }
+highp vec3 coating(highp vec2 p, highp vec4 src) {
     highp float side = dot(p / max(sprite_px, vec2(1.0)), face);
     p += floor(vec2(seed, seed * 1.7));
     highp float grain = speck(p);
@@ -104,5 +98,13 @@ void fragment() {
         glint *= 0.45;
     }
     highp vec3 film = mix(src.rgb, ink * src.a, strength) + vec3(0.24 * glint * src.a);
-    COLOR = vec4(mix(src.rgb, film, mask * step(0.01, src.a)), src.a);
+    return mix(src.rgb, film, mask * step(0.01, src.a));
+}
+
+void fragment() {
+    highp vec4 src = texture2D(TEXTURE, UV);
+    highp vec2 p = floor(((UV2 - sprite_box.xy) / sprite_box.zw - 0.5) * sprite_px);
+    // Clyde inlines this body before the framebuffer write. Every finish must reach it.
+    highp vec3 rgb = finish == 1.0 ? blood(p, src) : coating(p, src);
+    COLOR = vec4(rgb, src.a);
 }

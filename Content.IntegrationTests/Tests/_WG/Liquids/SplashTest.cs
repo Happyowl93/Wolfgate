@@ -28,6 +28,7 @@ using Content.Shared._WG.Liquids;
 using Content.Shared._WG.Wolfmed.Wounds;
 using Content.Shared._WG.Xenonids.Projectile.Spit.Charge;
 using Robust.Shared.Audio.Components;
+using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -39,6 +40,18 @@ namespace Content.IntegrationTests.Tests._WG.Liquids;
 [TestFixture]
 public sealed class SplashTest
 {
+    /// <summary>Clyde inlines fragment() into main before writing COLOR to the framebuffer.</summary>
+    [Test]
+    public async Task CoatingCannotSkipSpriteOutput()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var resources = pair.Client.ResolveDependency<IResourceManager>();
+        var source = resources.ContentFileReadAllText(new ResPath("/Textures/_WG/Liquids/Shaders/coating.swsl"));
+        Assert.That(source, Does.Not.Match(@"\b(return\s*;|discard\s*;)"),
+            "A bare return or discard in the coating pass can erase the entire sprite.");
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task FluoroSprayBurnsOnlyWhileInContact()
     {
