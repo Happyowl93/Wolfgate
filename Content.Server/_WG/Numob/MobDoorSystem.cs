@@ -39,7 +39,7 @@ public sealed partial class MobDoorSystem : EntitySystem
             return;
 
         var now = _timing.CurTime;
-        if (now < ent.Comp.NextTry || !TryComp<MapGridComponent>(node.GraphUid, out var grid))
+        if (now < ent.Comp.NextTry || _ai.IsRestrained(ent) || !TryComp<MapGridComponent>(node.GraphUid, out var grid))
             return;
 
         var position = _transform.ToMapCoordinates(node.Coordinates).Position;
@@ -66,6 +66,9 @@ public sealed partial class MobDoorSystem : EntitySystem
     /// <summary>Opens the door of the mob's own grid at the spot, as its keycard would. False when none is there.</summary>
     public bool OpenHomeDoorAt(EntityUid mob, EntityCoordinates at)
     {
+        if (_ai.IsRestrained(mob))
+            return false;
+
         foreach (var uid in _lookup.GetEntitiesInRange(at, 0.4f, LookupFlags.Static))
         {
             if (TryComp<DoorComponent>(uid, out var door) && IsHomeDoor(mob, uid))

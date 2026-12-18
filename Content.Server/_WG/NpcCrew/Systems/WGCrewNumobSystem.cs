@@ -1,6 +1,7 @@
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
 using Content.Shared._WG.NpcCrew;
+using Content.Shared.Cuffs.Components;
 using Content.Shared.NPC.Systems;
 using Robust.Shared.Player;
 
@@ -26,6 +27,8 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
     [Dependency] private WGCrewTaskBoardSystem _board = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
     [Dependency] private WGPilotDutySystem _pilots = default!;
+    [Dependency] private WGGunnerDutySystem _gunners = default!;
+    [Dependency] private WGCrewWorkSystem _work = default!;
     [Dependency] private NumobSystem _numob = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
@@ -39,6 +42,7 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
         base.Initialize();
         _crewQuery = GetEntityQuery<WGCrewComponent>();
         SubscribeLocalEvent<WGCrewComponent, ComponentStartup>(OnStartup);
+        SubscribeLocalEvent<WGCrewComponent, CuffedStateChangeEvent>(OnCuffChange);
         SubscribeLocalEvent<WGCrewComponent, MobSenseHostilesEvent>(OnSenseHostiles);
         SubscribeLocalEvent<WGCrewComponent, MobAllyCheckEvent>(OnAllyCheck);
         SubscribeLocalEvent<WGCrewComponent, MobShotPassesAllyEvent>(OnShotPassesAlly);
@@ -49,6 +53,19 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
         SubscribeLocalEvent<WGCrewComponent, MobBravesGunfireEvent>(OnBravesGunfire);
         SubscribeLocalEvent<WGCrewComponent, MobRescueVetoEvent>(OnRescueVeto);
         SubscribeLocalEvent<WGCrewComponent, MobGearAwayVetoEvent>(OnGearAwayVeto);
+    }
+
+    /// <summary>Release duties that persist between plans so another hand can take over.</summary>
+    private void OnCuffChange(Entity<WGCrewComponent> ent, ref CuffedStateChangeEvent args)
+    {
+        if (HasComp<ActorComponent>(ent) || !_numob.IsRestrained(ent))
+            return;
+
+        if (ent.Comp.Duty == WGCrewDuties.Pilot)
+            _pilots.ReleaseHelm(ent);
+        if (ent.Comp.Duty == WGCrewDuties.Gunnery)
+            _gunners.Release(ent);
+        _work.CancelWorker(ent);
     }
 
     /// <summary>A fit pilot or gunner fights the other ship from its console, not in a suit it walks off to fetch.</summary>

@@ -920,6 +920,9 @@ public sealed partial class MobEvaGearSystem : EntitySystem
             return;
         }
 
+        if (_ai.IsRestrained(uid))
+            return;
+
         // Magboots are on wherever there is no gravity, deck or open space. A jetpack is for open space, and for a
         // sealed mob whose hostile is across it, so it can leave the deck.
         var gravity = HasGravity(xform.GridUid) || HasGravity(xform.MapUid);

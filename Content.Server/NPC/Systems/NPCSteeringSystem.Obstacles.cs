@@ -41,6 +41,10 @@ public sealed partial class NPCSteeringSystem
     {
         DebugTools.Assert(!poly.Data.IsFreeSpace);
 
+        // WOLFGATE(Numob): bound hands cannot shove crates, open doors or break obstacles
+        if (_numob.IsRestrained(uid))
+            return SteeringObstacleStatus.Failed;
+
         // WOLFGATE(Numob): shoving NPCs push a loose crate off their path
         if (TryShoveObstacle(uid, component, poly) is { } shove)
             return shove;

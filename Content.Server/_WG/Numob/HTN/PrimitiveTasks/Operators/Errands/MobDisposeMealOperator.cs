@@ -38,7 +38,7 @@ public sealed partial class MobDisposeMealOperator : MobOperator
         var interaction = _entities.System<SharedInteractionSystem>();
         if (Bin && blackboard.TryGetValue<EntityUid>(NumobBlackboard.Place, out var bin, _entities)
             && !_entities.Deleted(bin) && interaction.InRangeUnobstructed(owner, bin, 1.5f))
-            interaction.InteractUsing(owner, item, bin, _entities.GetComponent<TransformComponent>(bin).Coordinates, checkCanInteract: false);
+            interaction.InteractUsing(owner, item, bin, _entities.GetComponent<TransformComponent>(bin).Coordinates);
 
         if (!_entities.Deleted(item) && hands.IsHolding(owner, item, out _))
         {

@@ -4,6 +4,10 @@ Numob runs the behaviour trees for mobs, ship crews and civilian workers. For a 
 `WGMobCivilian` and an anchored `WGCivilianDesk` on the same grid. `MobWorkBoardSystem` assigns desk visits through
 the shared job tree. Use `numob <uid>` to inspect the worker's orders, assignment and break status.
 
+Fully cuffed mobs stop work and can take cover. Reavers protest when a player drags them. On release the mob
+resumes its usual tree. `MobVendorSystem` limits errands to free, authorized refreshments or useful medicine.
+A missed pickup pauses that mob's vending errands for two minutes.
+
 The admin spawn menu includes `WGTimidGoat`, `WGPatternDragon`, `WGPatternKing` and `WGRouteCleaner`. The
 [guide](../../../Docs/_WG/Numob/README.md#trying-the-examples) covers their traits, phases, action timing and patrol
 routes. Use `numob <uid> why` to inspect the planner, failed routes and encounter timing. Domain-specific families
@@ -391,6 +395,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobTraitSlotSystem.cs`](MobTraitSlotSystem.cs)
 - [`Content.Server/_WG/Numob/MobTreatProgress.cs`](MobTreatProgress.cs)
 - [`Content.Server/_WG/Numob/MobUtilityConsideration.cs`](MobUtilityConsideration.cs)
+- [`Content.Server/_WG/Numob/MobVendorSystem.cs`](MobVendorSystem.cs)
 - [`Content.Server/_WG/Numob/MobWaryComponent.cs`](MobWaryComponent.cs)
 - [`Content.Server/_WG/Numob/MobWarySystem.cs`](MobWarySystem.cs)
 - [`Content.Server/_WG/Numob/MobWeaponKitPrototype.cs`](MobWeaponKitPrototype.cs)
@@ -417,6 +422,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/NumobSystem.Hurt.cs`](NumobSystem.Hurt.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Metrics.cs`](NumobSystem.Metrics.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Points.cs`](NumobSystem.Points.cs)
+- [`Content.Server/_WG/Numob/NumobSystem.Restraints.cs`](NumobSystem.Restraints.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Sleep.cs`](NumobSystem.Sleep.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Stand.cs`](NumobSystem.Stand.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Trace.cs`](NumobSystem.Trace.cs)
@@ -567,10 +573,12 @@ source commit or PR. Code AGPL-3.0, no assets.
   - sibling branches in different subtrees have unrelated priorities
   - higher priority jobs may share an identical branch
   - publish only accepted diagnostics and assignment failures
+  - show the captive's current tree in the planner overlay
   - a numob in low energy steps its plan less often
   - the time since its last step
   - tells plan shutdown a step failed, as opposed to a better plan or a forced replan cutting it off
   - a task whose shutdown ended the plan has none to advance
+  - limit a fully restrained mob to movement and waiting
   - collect turned-down branches for the numob trace
 - [`Content.Server/NPC/NPCBlackboard.cs`](../../NPC/NPCBlackboard.cs): allocate once per planner snapshot
 - [`Content.Server/NPC/Pathfinding/PathfindingSystem.Common.cs`](../../NPC/Pathfinding/PathfindingSystem.Common.cs)
@@ -618,6 +626,7 @@ source commit or PR. Code AGPL-3.0, no assets.
   - the mob may have been walking past a puddle or on a search
   - mobs walk past a slippery puddle and on a quiet search
 - [`Content.Server/NPC/Systems/NPCSteeringSystem.Obstacles.cs`](../../NPC/Systems/NPCSteeringSystem.Obstacles.cs)
+  - bound hands cannot shove crates, open doors or break obstacles
   - shoving NPCs push a loose crate off their path
   - open authorized doors through normal interaction before considering prying.
   - attack with the weapon the component is on, a held one asserted when attacked as the mob

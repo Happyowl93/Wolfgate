@@ -17,6 +17,9 @@ public sealed partial class NumobComponent : Component
     [ViewVariables]
     public TimeSpan NextEvaToggle;
 
+    /// <summary>Earliest next protest, including after a player drops and grabs this captive again.</summary>
+    public TimeSpan NextProtest;
+
     /// <summary>The last empty planning result traced, and when, so a repeat is written only now and then.</summary>
     [ViewVariables]
     public string? EmptyPlanTrace;

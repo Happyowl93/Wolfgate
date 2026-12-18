@@ -1,11 +1,5 @@
-using Content.Server.Medical.Components;
-using Content.Server.Nutrition.Components;
-using Content.Server.Power.EntitySystems;
-using Content.Server.VendingMachines;
-using Content.Shared.Nutrition.Components;
 using Content.Shared.VendingMachines;
 using Robust.Shared.Map;
-using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
@@ -25,10 +19,8 @@ public enum MobVendKind : byte
 [NumobRequires]
 public sealed partial class MobFindVendorOperator : MobFindOperator
 {
-    [Dependency] private IComponentFactory _factory = default!;
-    [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private IRobustRandom _random = default!;
-    private VendingMachineSystem _vending = default!;
+    private MobVendorSystem _vending = default!;
 
     private readonly List<string> _items = new();
 
@@ -48,8 +40,10 @@ public sealed partial class MobFindVendorOperator : MobFindOperator
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
-        _vending = sysManager.GetEntitySystem<VendingMachineSystem>();
+        _vending = sysManager.GetEntitySystem<MobVendorSystem>();
     }
+
+    protected override bool MayPlan(EntityUid owner) => _vending.CanShop(owner);
 
     protected override IEnumerable<EntityUid> Candidates(EntityUid owner, TransformComponent xform, MapCoordinates origin)
     {
@@ -58,41 +52,26 @@ public sealed partial class MobFindVendorOperator : MobFindOperator
 
     protected override bool Accept(EntityUid owner, EntityUid candidate, TransformComponent xform)
     {
-        // As TryEjectVendorItem refuses a machine that is ejecting, broken or unpowered.
-        return xform.Anchored && EntManager.TryGetComponent<VendingMachineComponent>(candidate, out var vending)
-            && !vending.Broken && _vending.IsPowered(candidate, EntManager) && Stock(candidate, vending);
+        return EntManager.TryGetComponent<VendingMachineComponent>(candidate, out var vending)
+            && _vending.CanOrder(owner, candidate, vending) && Stock(owner, vending);
     }
 
     protected override void AddEffects(EntityUid owner, EntityUid found, Dictionary<string, object> effects)
     {
-        if (EntManager.TryGetComponent<VendingMachineComponent>(found, out var vending) && Stock(found, vending))
+        if (EntManager.TryGetComponent<VendingMachineComponent>(found, out var vending) && Stock(owner, vending))
             effects[ItemKey] = _random.Pick(_items);
     }
 
     /// <summary>Fills the list with what the machine sells of the kind; false when it sells none.</summary>
-    private bool Stock(EntityUid machine, VendingMachineComponent vending)
+    private bool Stock(EntityUid owner, VendingMachineComponent vending)
     {
         _items.Clear();
-        foreach (var entry in _vending.GetAvailableInventory(machine, vending))
+        foreach (var entry in vending.Inventory.Values)
         {
-            if (entry.Type == InventoryType.Regular && Sold(entry.ID))
+            if (entry.Amount > 0 && _vending.Product(owner, entry.ID) == Sells)
                 _items.Add(entry.ID);
         }
 
         return _items.Count > 0;
-    }
-
-    private bool Sold(string id)
-    {
-        if (!_prototypes.TryIndex<EntityPrototype>(id, out var proto))
-            return false;
-
-        return Sells switch
-        {
-            MobVendKind.Snack => proto.TryGetComponent<FoodComponent>(out var food, _factory) && !food.UtensilRequired,
-            MobVendKind.Drink => proto.TryGetComponent<DrinkComponent>(out _, _factory),
-            MobVendKind.Medicine => proto.TryGetComponent<HealingComponent>(out _, _factory),
-            _ => false,
-        };
     }
 }

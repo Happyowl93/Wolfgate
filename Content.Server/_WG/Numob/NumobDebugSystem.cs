@@ -408,7 +408,7 @@ public sealed partial class NumobDebugSystem : EntitySystem
 
         if (htn.Plan is not { } plan || plan.Index >= plan.Tasks.Count)
         {
-            AppendLine(Loc.GetString("numob-debug-doing", ("task", NumobSystem.ShortTask(htn.RootTask.Task))));
+            AppendLine(Loc.GetString("numob-debug-doing", ("task", NumobSystem.ShortTask(_ai.PlanRoot(htn).Task))));
             return;
         }
 
@@ -436,7 +436,7 @@ public sealed partial class NumobDebugSystem : EntitySystem
         _running.Clear();
         _nodes.Clear();
         _queue.Clear();
-        _queue.Enqueue((htn.RootTask, -1));
+        _queue.Enqueue((_ai.PlanRoot(htn), -1));
         var record = 0;
         var primitive = 0;
         var running = -1;

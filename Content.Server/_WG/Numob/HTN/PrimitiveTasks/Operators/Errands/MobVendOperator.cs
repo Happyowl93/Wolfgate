@@ -22,6 +22,8 @@ public sealed partial class MobVendOperator : MobOperator
     private SharedHandsSystem _hands = default!;
     private SharedInteractionSystem _interaction = default!;
     private EntityLookupSystem _lookup = default!;
+    private MobVendorSystem _vendors = default!;
+    private MobErrandSystem _errands = default!;
     private VendingMachineSystem _vending = default!;
 
     private readonly HashSet<EntityUid> _near = new();
@@ -57,6 +59,8 @@ public sealed partial class MobVendOperator : MobOperator
         _hands = sysManager.GetEntitySystem<SharedHandsSystem>();
         _interaction = sysManager.GetEntitySystem<SharedInteractionSystem>();
         _lookup = sysManager.GetEntitySystem<EntityLookupSystem>();
+        _vendors = sysManager.GetEntitySystem<MobVendorSystem>();
+        _errands = sysManager.GetEntitySystem<MobErrandSystem>();
         _vending = sysManager.GetEntitySystem<VendingMachineSystem>();
     }
 
@@ -70,9 +74,20 @@ public sealed partial class MobVendOperator : MobOperator
         var now = _timing.CurTime;
         if (!blackboard.TryGetValue<TimeSpan>(StartedKey, out var started, _entManager))
         {
-            if (!_interaction.InRangeUnobstructed(owner, machine, Reach)
-                || !_vending.TryEjectVendorItem(machine, InventoryType.Regular, item, false))
+            if (!_vendors.CanShop(owner)
+                || !_entManager.TryGetComponent<VendingMachineComponent>(machine, out var vendor)
+                || !_vendors.CanOrder(owner, machine, vendor)
+                || !_interaction.InRangeUnobstructed(owner, machine, Reach)
+                || _vendors.Product(owner, item) == null)
                 return HTNOperatorStatus.Failed;
+
+            // AuthorizedVend returns void. Only a new ejection of this item counts as an order.
+            _vending.AuthorizedVend(machine, owner, InventoryType.Regular, item, vendor);
+            if (!vendor.Ejecting || vendor.NextItemToEject != item)
+            {
+                _errands.Reject(owner, machine, TimeSpan.FromMinutes(1));
+                return HTNOperatorStatus.Failed;
+            }
 
             // What already lies there, so another's purchase or litter of the same kind isn't taken for this one.
             var before = new HashSet<EntityUid>();
@@ -93,6 +108,7 @@ public sealed partial class MobVendOperator : MobOperator
 
         if (blackboard.TryGetValue<HashSet<EntityUid>>(BeforeKey, out var lying, _entManager)
             && Dropped(machine, item, lying) is { } bought
+            && _interaction.InRangeUnobstructed(owner, bought, Reach)
             && _hands.TryPickupAnyHand(owner, bought))
         {
             blackboard.SetValue(Key, bought);
@@ -133,6 +149,9 @@ public sealed partial class MobVendOperator : MobOperator
     public override void TaskShutdown(NPCBlackboard blackboard, HTNOperatorStatus status)
     {
         base.TaskShutdown(blackboard, status);
+        if (status != HTNOperatorStatus.Finished && blackboard.ContainsKey(StartedKey))
+            _errands.HoldRetry(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), typeof(MobVendOperator), TimeSpan.FromMinutes(2));
+
         blackboard.Remove<TimeSpan>(StartedKey);
         blackboard.Remove<HashSet<EntityUid>>(BeforeKey);
     }

@@ -115,6 +115,7 @@ public sealed partial class NumobSystem : EntitySystem
 
         SubscribeLocalEvent<NumobComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<NumobComponent, MapInitEvent>(OnMapInit);
+        InitializeRestraints();
         SubscribeLocalEvent<NumobComponent, MobStateChangedEvent>(OnMobStateChanged);
         SubscribeLocalEvent<NumobComponent, EntityZombifiedEvent>(OnZombified);
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
@@ -1032,6 +1033,12 @@ public sealed partial class NumobSystem : EntitySystem
             TallyPlans(ai, htn);
             if (!Thinks(uid, frameTime, out _))
                 continue;
+
+            if (IsRestrained(uid))
+            {
+                Protest(uid, ai, now);
+                continue;
+            }
 
             SyncHomeAccess(uid, ai, htn);
             SyncSpaceWalk(uid, htn);

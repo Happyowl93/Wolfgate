@@ -62,7 +62,7 @@ public sealed partial class MobConsumeOperator : MobOperator
             return HTNOperatorStatus.Continuing;
 
         // A bite or sip that doesn't happen won't on the next try either.
-        if (!_interaction.UseInHandInteraction(owner, item, checkCanInteract: false))
+        if (!_interaction.UseInHandInteraction(owner, item))
         {
             blackboard.Remove<EntityUid>(Key);
             return HTNOperatorStatus.Finished;

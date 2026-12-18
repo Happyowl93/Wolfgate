@@ -384,10 +384,9 @@ replans the crew and gets a bark (`stations`, `alert`, `stand-down`).
 Breaks run on numob's work board, the one break scheduler. `WGCrewDowntimeSystem` gives roster crew other than the
 shuttle console and the guns a `MobWorker` when staffed (8 to 16 minutes between breaks, no civilian rounds) and answers
 `MobBreakAttemptEvent`: no break unless it is Code Green with no fight, job, patient or pest on, and only one crewman
-of a role on a ship away at a time. On `MobBreakStartedEvent` a crewman may buy a snack or a drink from a vending
-machine aboard (`TryEjectVendorItem`); the break itself is numob's `WGNumobNeedsCompound`: eat or drink what is in
-hand in a free chair, put the wrapper or the empty in a disposal unit, or just sit down a while. A break gives up
-after five minutes.
+of a role on a ship away at a time. During a break, `WGNumobNeedsCompound` lets crew get a snack or drink from a
+free machine through `AuthorizedVend`, eat or drink in a free chair, bin the wrapper or empty, or just sit down.
+A break ends after five minutes. Cuffed crew leave their consoles and give up their work.
 
 Errands are trees, not scripts. Every crew job with steps is an `htnCompound` whose branches are the steps, so it
 opens, reads and reorders in the Numob behaviour editor:
@@ -716,6 +715,7 @@ server's timeout, which compared the seconds part of a reading's age instead of 
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.BoardingDevices.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.BoardingDevices.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.CaptainHold.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.CaptainHold.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.CaptainResume.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.CaptainResume.cs)
+- [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Captives.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Captives.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Chef.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Chef.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Circle.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Circle.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.CombatFixes.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.CombatFixes.cs)

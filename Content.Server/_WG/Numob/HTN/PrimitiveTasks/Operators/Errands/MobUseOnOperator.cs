@@ -56,7 +56,7 @@ public sealed partial class MobUseOnOperator : MobOperator
             return HTNOperatorStatus.Failed;
 
         var coordinates = _entManager.GetComponent<TransformComponent>(target).Coordinates;
-        _interaction.InteractUsing(owner, item, target, coordinates, checkCanInteract: false);
+        _interaction.InteractUsing(owner, item, target, coordinates);
         if (Reject > TimeSpan.Zero && !_entManager.Deleted(item) && _hands.IsHolding(owner, item, out _))
         {
             _hands.TryDrop(owner, item);

@@ -87,6 +87,11 @@ numob-bark-soldier-surrendered-4 = Please, I'm done fighting!
 numob-bark-soldier-surrendered-5 = Don't shoot, I surrendered!
 numob-bark-soldier-surrendered-6 = Just let me go!
 
+wg-numob-reaver-captive-1 = { wg-squad-common-hit-8 } { numob-bark-soldier-surrendered-6 }
+wg-numob-reaver-captive-2 = { wg-crew-bark-marine-attacked-1 } { wg-squad-common-hit-8 }
+wg-numob-reaver-captive-3 = { numob-bark-soldier-surrendered-4 } { numob-bark-soldier-surrendered-6 }
+wg-numob-reaver-captive-4 = { wg-squad-common-hit-4 } { numob-bark-soldier-surrendered-6 }
+
 numob-bark-soldier-group-surrender-1 = We surrender! Hold your fire!
 numob-bark-soldier-group-surrender-2 = Guns down, all of you! It's over!
 

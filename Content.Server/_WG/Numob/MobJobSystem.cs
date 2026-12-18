@@ -564,10 +564,10 @@ public sealed class MobJobSystem : EntitySystem
         _errands.Reject(mob, target, Cooldown(failure), UnreachableKind);
     }
 
-    /// <summary>Whether the mob is wary, fleeing or giving up, and so not free for routine work.</summary>
+    /// <summary>Whether restraints, fear or surrender keep the mob from routine work.</summary>
     public bool Unsettled(EntityUid mob)
     {
-        return _wary.GetActingState(mob) is not MobWaryState.Calm
+        return _numob.IsRestrained(mob) || _wary.GetActingState(mob) is not MobWaryState.Calm
                || _morale.GetActingState(mob) is MobMoraleState.Flee or MobMoraleState.Surrender;
     }
 

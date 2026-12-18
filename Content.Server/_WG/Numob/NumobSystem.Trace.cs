@@ -204,7 +204,7 @@ public sealed partial class NumobSystem
             return $"[{TraceNone}]";
 
         var branch = plan.BranchTraversalRecord[0];
-        if (!_proto.TryIndex<HTNCompoundPrototype>(htn.RootTask.Task, out var root)
+        if (!_proto.TryIndex<HTNCompoundPrototype>(PlanRoot(htn).Task, out var root)
             || branch < 0
             || branch >= root.Branches.Count
             || root.Branches[branch].Tasks is not { Count: > 0 } tasks)

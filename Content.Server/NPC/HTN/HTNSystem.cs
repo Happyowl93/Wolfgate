@@ -303,7 +303,10 @@ public sealed partial class HTNSystem : EntitySystem
                         {
                             text.AppendLine($"BTR: {string.Join(", ", comp.Plan.BranchTraversalRecord)}");
                             text.AppendLine($"tasks:");
-                            var root = comp.RootTask;
+                            // WOLFGATE(Numob) START: show the captive's current tree in the planner overlay
+                            // var root = comp.RootTask;
+                            var root = _wgNumob.PlanRoot(comp);
+                            // WOLFGATE END
                             var btr = new List<int>();
                             var level = -1;
                             AppendDebugText(root, text, comp.Plan.BranchTraversalRecord, btr, ref level);
@@ -582,7 +585,10 @@ public sealed partial class HTNSystem : EntitySystem
         var job = new HTNPlanJob(
             0.003, // WOLFGATE(Performance): was 0.02; keeps one planning slice under the 0.004 queue budget
             _prototypeManager,
-            component.RootTask,
+            // WOLFGATE(Numob) START: limit a fully restrained mob to movement and waiting
+            // component.RootTask,
+            _wgNumob.PlanRoot(component),
+            // WOLFGATE END
             component.Blackboard.ShallowClone(), branchTraversal, cancelToken.Token);
         WgTraceRequest(component, job); // WOLFGATE(Numob): collect turned-down branches for the numob trace
 

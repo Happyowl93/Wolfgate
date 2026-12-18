@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Content.Server.Body.Systems;
+using Content.Shared.Cuffs.Components;
 using Content.Shared.Hands;
 using Content.Shared.Hands.Components;
 using Content.Shared.Inventory.Events;
@@ -41,6 +42,7 @@ public sealed partial class MobSelfSystem : EntitySystem
         SubscribeLocalEvent<MobSelfComponent, DidEquipEvent>((uid, comp, _) => Stale(comp));
         SubscribeLocalEvent<MobSelfComponent, DidUnequipEvent>((uid, comp, _) => Stale(comp));
         SubscribeLocalEvent<MobSelfComponent, MobStateChangedEvent>((uid, comp, _) => Stale(comp));
+        SubscribeLocalEvent<MobSelfComponent, CuffedStateChangeEvent>((Entity<MobSelfComponent> ent, ref CuffedStateChangeEvent _) => Stale(ent.Comp));
         SubscribeLocalEvent<MobSelfComponent, PullStartedMessage>((uid, comp, _) => Stale(comp));
         SubscribeLocalEvent<MobSelfComponent, PullStoppedMessage>((uid, comp, _) => Stale(comp));
     }
@@ -120,7 +122,7 @@ public sealed partial class MobSelfSystem : EntitySystem
         comp.Until = now + comp.Refresh;
         var uid = mob.Owner;
         var can = MobAbility.None;
-        if (TryComp<HandsComponent>(uid, out var hands) && hands.Count > 0)
+        if (TryComp<HandsComponent>(uid, out var hands) && hands.Count > 0 && !_numob.IsRestrained(uid))
         {
             can |= MobAbility.Hands;
             if (hands.CountFreeHands() > 0)
