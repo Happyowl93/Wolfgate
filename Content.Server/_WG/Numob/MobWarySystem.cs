@@ -385,7 +385,7 @@ public sealed partial class MobWarySystem : EntitySystem
     }
 
     /// <summary>The nearest known entity the last sense pass saw within the range, held ones included.</summary>
-    private static MobKnownHostile? Nearest(MobSensesComponent? senses, float range)
+    private MobKnownHostile? Nearest(MobSensesComponent? senses, float range)
     {
         if (senses == null)
             return null;
@@ -393,7 +393,9 @@ public sealed partial class MobWarySystem : EntitySystem
         MobKnownHostile? nearest = null;
         foreach (var entry in senses.Known)
         {
-            if (entry.Visible && entry.Distance <= range && (nearest == null || entry.Distance < nearest.Distance))
+            // A contact can disappear between the sense pass and this check.
+            if (entry.Visible && entry.Distance <= range && (nearest == null || entry.Distance < nearest.Distance)
+                && !TerminatingOrDeleted(entry.Uid))
                 nearest = entry;
         }
 

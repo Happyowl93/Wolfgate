@@ -61,6 +61,36 @@ public sealed class NumobBehaviourTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>A vanished contact cannot hide a live one between sight and the wary reaction.</summary>
+    [Test]
+    public async Task WaryMobSkipsDeletedContactBeforeCheckingLight()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 8, 8);
+            var mob = NumobTestKit.Mob(em, "SojournMobTahca", NumobTestKit.Tile(map, 2, 2), awake: true);
+            var senses = em.GetComponent<MobSensesComponent>(mob);
+            var now = server.ResolveDependency<IGameTiming>().CurTime;
+            var near = NumobTestKit.Tile(map, 3, 2);
+            var far = NumobTestKit.Tile(map, 4, 2);
+            var gone = em.SpawnAttachedTo("MobHuman", near);
+            var live = em.SpawnAttachedTo("MobHuman", far);
+            senses.Known.Add(new MobKnownHostile { Uid = gone, Visible = true, Position = near, LastSeen = now, Distance = 1f });
+            senses.Known.Add(new MobKnownHostile { Uid = live, Visible = true, Position = far, LastSeen = now, Distance = 2f });
+            em.DeleteEntity(gone);
+
+            em.GetComponent<MobWaryComponent>(mob).NextCheck = TimeSpan.Zero;
+            em.System<MobWarySystem>().Update(0);
+            Assert.That(senses.Threat, Is.EqualTo(live));
+            Assert.That(em.System<MobSensesSystem>().Brightness(gone, senses.LightRange, now), Is.Zero);
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task TerritorialWarningExpiresAndTheOriginalIntruderCanEscape()
     {

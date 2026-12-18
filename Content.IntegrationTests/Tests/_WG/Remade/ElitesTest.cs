@@ -670,6 +670,8 @@ public sealed class ElitesTest
             WGRemadeDirectorTest.LayDeck(pair, map);
             crewman = WGRemadeDirectorTest.SpawnCrewman(pair, WGRemadeDirectorTest.At(map, 0, 0));
             arm = entMan.SpawnEntity(Arm, WGRemadeDirectorTest.At(map, 4, 0));
+            // Start in leap range before patrol or a melee approach can take the arm out of it.
+            entMan.System<WGAbilitySystem>().KeepTarget(arm, crewman);
         });
 
         var latch = entMan.System<WGAbilitySystem>().Find<WGLatchAbility>(arm)!;

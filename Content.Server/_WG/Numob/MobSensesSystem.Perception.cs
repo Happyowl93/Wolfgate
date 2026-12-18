@@ -477,7 +477,10 @@ public sealed partial class MobSensesSystem
     /// </summary>
     public float LightAt(EntityUid uid, float range, bool skipOwn, TimeSpan now, float enough = 1f)
     {
-        var mapUid = Transform(uid).MapUid;
+        if (!TryComp(uid, out TransformComponent? xform))
+            return 0f;
+
+        var mapUid = xform.MapUid;
         if (TryComp<MapComponent>(mapUid, out var mapComp) && !mapComp.LightingEnabled)
             return 1f;
 
@@ -487,7 +490,7 @@ public sealed partial class MobSensesSystem
 
         // Lights in the open come from the lookup without walking any container. Carried ones come from the faction
         // members in range, whose light is cached, as a lookup into every inventory in range costs far more.
-        var own = _transform.GetMapCoordinates(uid);
+        var own = _transform.GetMapCoordinates(uid, xform);
         _lights.Clear();
         _lookup.GetEntitiesInRange(own, range, _lights, LookupFlags.Uncontained | LookupFlags.Approximate);
         foreach (var light in _lights)
@@ -597,10 +600,10 @@ public sealed partial class MobSensesSystem
         if (TryComp<PointLightComponent>(uid, out var light) && Shines(light))
             return uid;
 
-        if (depth <= 0)
+        if (depth <= 0 || !TryComp(uid, out TransformComponent? xform))
             return null;
 
-        var children = Transform(uid).ChildEnumerator;
+        var children = xform.ChildEnumerator;
         while (children.MoveNext(out var child))
         {
             if (FindCarried(child, depth - 1) is { } found)

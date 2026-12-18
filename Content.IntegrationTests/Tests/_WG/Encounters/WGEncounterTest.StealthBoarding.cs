@@ -48,6 +48,8 @@ public sealed partial class WGEncounterTest
                 && !Server.System<WGCrewWeaponSystem>().IsStationCrew(member.Uid())
                 && !Server.System<Robust.Shared.Containers.SharedContainerSystem>().IsEntityInContainer(member.Uid())).Uid();
             boarder = SEntMan.SpawnEntity("MobHuman", SEntMan.GetComponent<TransformComponent>(crewman).Coordinates);
+            // A player aboard keeps the crew awake for both sides of the stealth check.
+            Server.PlayerMan.SetAttachedEntity(ServerSession, boarder);
             if (stealthed)
             {
                 SEntMan.EnsureComponent<StealthComponent>(boarder);
@@ -80,6 +82,7 @@ public sealed partial class WGEncounterTest
         Assert.That(targeted, Is.EqualTo(!stealthed), stealthed ? "Nobody turns on a stealthed boarder." : "A boarder in plain view is set on.");
         await Server.WaitPost(() =>
         {
+            Server.PlayerMan.SetAttachedEntity(ServerSession, SPlayer);
             SEntMan.DeleteEntity(boarder);
             Server.System<WGEncounterSystem>().End(encounter);
         });
