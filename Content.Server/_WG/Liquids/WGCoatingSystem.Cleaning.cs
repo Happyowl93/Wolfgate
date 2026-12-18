@@ -88,6 +88,8 @@ public sealed partial class WGCoatingSystem
         }
 
         WashStain(target, surface, strength);
+        if (HasComp<WGSoleWetnessComponent>(surface) && SurfaceMark(surface).Coverage <= 0 && !HasComp<MobStateComponent>(surface))
+            RemComp<WGSoleWetnessComponent>(surface);
         var parent = Transform(target).ParentUid;
         if (HasComp<MobStateComponent>(parent) && Surface(parent) == target)
             Refresh(parent);

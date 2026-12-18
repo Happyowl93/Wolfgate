@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Server._WG.BloodTrail;
+using Content.Server._WG.Liquids;
+using Content.Shared.Inventory;
+using Content.Shared._WG.Liquids;
 using Content.Server.Body.Systems;
 using Content.Server.Decals;
 using Content.Server.Fluids.EntitySystems;
@@ -128,6 +131,83 @@ public sealed class BloodTrailTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>Re-entering puddles refreshes the trail without mopping the floor as the wearer walks.</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task SaturatedSolesStopDrainingPuddles(bool booted)
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = false });
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var em = server.EntMan;
+        var inventory = server.System<InventorySystem>();
+        var puddles = server.System<PuddleSystem>();
+        var coats = server.System<WGCoatingSystem>();
+        EntityUid human = default, sole = default, puddle = default;
+        await server.WaitAssertion(() =>
+        {
+            human = SpawnOnFloor(em, map);
+            sole = booted ? em.SpawnEntity("ClothingShoesColorBlack", map.GridCoords) : human;
+            if (booted)
+                Assert.That(inventory.TryEquip(human, sole, "shoes", silent: true, force: true));
+            Assert.That(puddles.TrySpillAt(new EntityCoordinates(map.Grid, 2.5f, 0.5f),
+                new Solution("Blood", 2), out _, sound: false));
+            Assert.That(puddles.TrySpillAt(new EntityCoordinates(map.Grid, 5.5f, 0.5f),
+                new Solution("Blood", 10), out puddle, sound: false));
+        });
+
+        async Task Walk(float x)
+        {
+            await server.WaitPost(() =>
+            {
+                // Scripted movement bypasses the input mover that normally wakes the body.
+                server.System<SharedPhysicsSystem>().WakeBody(human);
+                server.System<SharedTransformSystem>().SetLocalPosition(human, new Vector2(x, 0.5f));
+            });
+            await pair.RunTicksSync(4);
+        }
+
+        void CheckVolume(int expected)
+        {
+            var name = em.GetComponent<PuddleComponent>(puddle).SolutionName;
+            Assert.That(server.System<SharedSolutionContainerSystem>().TryGetSolution(puddle, name, out _, out var mix));
+            Assert.That(mix!.Volume, Is.EqualTo(FixedPoint2.New(expected)));
+        }
+
+        await pair.RunTicksSync(2);
+        await Walk(2.5f);
+        await Walk(5.5f);
+        await server.WaitAssertion(() => CheckVolume(7));
+        await Walk(8.5f);
+        if (booted)
+        {
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(inventory.TryUnequip(human, "shoes", silent: true, force: true));
+                Assert.That(inventory.TryEquip(human, sole, "shoes", silent: true, force: true));
+            });
+        }
+        await Walk(5.5f);
+        await server.WaitAssertion(() =>
+        {
+            CheckVolume(7);
+            Assert.That(em.GetComponent<FootPrintsComponent>(human).PrintsColor.A, Is.EqualTo(1f));
+            Assert.That(coats.WetSoles(human, new Solution("SpaceGlue", 5), 5), Is.EqualTo(FixedPoint2.Zero));
+            Assert.That(em.HasComponent<WGFootingComponent>(sole));
+            coats.Wash(human);
+        });
+        await Walk(8.5f);
+        await Walk(5.5f);
+        await server.WaitAssertion(() =>
+        {
+            CheckVolume(2);
+            em.GetComponent<WGSoleWetnessComponent>(sole).DryAt = default;
+            Assert.That(coats.WetSoles(human, new Solution("Blood", 5), 5), Is.EqualTo(FixedPoint2.New(5)));
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
     [TestCase(Posture.Walking)]
     [TestCase(Posture.Crawling)]
     [TestCase(Posture.Critical)]
@@ -187,7 +267,8 @@ public sealed class BloodTrailTest
                 else
                 {
                     Assert.That(dragMarks, Is.GreaterThan(1));
-                    Assert.That(placed.All(mark => mark.Color?.A is > 0f and <= 0.35f), Is.True);
+                    Assert.That(placed.Max(mark => mark.Color?.A), Is.EqualTo(1f));
+                    Assert.That(placed.Min(mark => mark.Color?.A), Is.EqualTo(0.2f).Within(0.01f));
                     Assert.That(footsteps, Is.Zero);
                 }
 

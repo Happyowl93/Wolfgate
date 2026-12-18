@@ -59,9 +59,10 @@ takes over once sustained damage causes a deep chemical burn. Rinse the patient 
 remove wound residue. Frayed clothing passes up to 25% more residual damage.
 
 Oil and space lube reduce traction. Space glue slows walking and running. Remove
-or clean the affected shoes. BloodTrail uses the same puddle sample to stain shoes
-and make footprints. Picking up a wet bloody or oily item transfers a smear to
-gloves or exposed clothing. Capsaicin briefly blurs unprotected eyes.
+or clean the affected shoes. Shoes and bare feet absorb up to 5 units from puddles
+until washed or dry. Saturated soles still leave prints and react to slippery or sticky spills.
+Picking up a wet bloody or oily item transfers a smear to gloves or exposed clothing.
+Capsaicin briefly blurs unprotected eyes.
 Fuel and napalm use ordinary fire stacks. Heat ignites wet incendiary residue on
 susceptible equipment and fixtures. Wash the surface before applying heat.
 

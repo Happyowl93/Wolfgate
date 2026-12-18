@@ -96,7 +96,8 @@ There is no general vertical flow solver or continuous pressure simulation.
 - tweak: Acid can eat into clothing and cause deep chemical burns. Rinse promptly or remove the affected clothing.
 - add: Bleeding hits stain melee weapons and gloves. Slashes throw a wider spray and close shots can splash blood back onto the shooter.
 - add: Pulling a weapon out of a bleeding victim can spray blood.
-- tweak: Blood sprays land faster, with lighter drag trails and fewer overlapping floor stains.
+- tweak: Blood sprays land faster, with fewer overlapping floor stains. Drag trails retain their full strength.
+- tweak: Shoes and bare feet absorb at most 5 units from puddles until washed or dry.
 - add: Wipe blood off yourself, others and items with a mop, towel or rag. Use soap or a wet tool for dried blood.
 - add: Soaked characters leave a short trail of drips as they move.
 - add: Sprays coat walls, windows, doors and loose items. Xenonid acid bubbles until it is removed.

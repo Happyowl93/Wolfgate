@@ -132,6 +132,7 @@ entities disappear before the next sample. An idle ocean must have no recurring 
 - [x] Spray on withdrawal of an embedded melee weapon from a bleeding victim.
 - [x] Blot fresh blood with absorbent tools and scrub off dried stains with water, cleaner or soap.
 - [x] Draw temporary, liquid-coloured drips on soaked characters without spawning droplets.
+- [x] Cap puddle absorption per pair of shoes or bare feet and restore full-strength drag marks.
 - [ ] Playtest the coating on different body sizes, a moving mech and a diver with a shield.
       Check droplet placement on a rotating grid and the transition from wet to dry blood.
 

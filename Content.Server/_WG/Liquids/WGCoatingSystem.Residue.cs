@@ -8,6 +8,7 @@ using Content.Shared.Chemistry;
 using Content.Shared.Damage;
 using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.Eye.Blinding.Systems;
+using Content.Shared.FixedPoint;
 using Content.Shared.Hands;
 using Content.Shared.Inventory;
 using Content.Shared.Mobs.Components;
@@ -23,6 +24,14 @@ namespace Content.Server._WG.Liquids;
 public sealed partial class WGStingingEyesComponent : Component
 {
     [AutoPausedField] public TimeSpan Until;
+}
+
+/// <summary>Absorption stays with the shoes or bare feet. Check drying only on the next contact.</summary>
+[RegisterComponent, AutoGenerateComponentPause]
+public sealed partial class WGSoleWetnessComponent : Component
+{
+    public FixedPoint2 Absorbed;
+    [AutoPausedField] public TimeSpan DryAt;
 }
 
 public sealed partial class WGCoatingSystem
@@ -75,30 +84,43 @@ public sealed partial class WGCoatingSystem
             profile.Finish != WGFinish.Blood && profile.Friction == 1 && profile.Speed == 1)
             return;
 
-        TrackSoles(uid, mix);
+        TrackSoles(uid, mix, id, dose, dose);
         _prints.Stain(uid, mix.GetColor(_proto).WithAlpha(Math.Min(1f, dose / 8f)));
     }
 
-    /// <summary>Share the existing BloodTrail contact dose. No extra puddle drain or touch reaction.</summary>
-    public void TrackSoles(EntityUid mob, Solution dose)
+    /// <summary>Return only the volume the soles can still take from a puddle.</summary>
+    public FixedPoint2 WetSoles(EntityUid mob, Solution mix, FixedPoint2 contact)
     {
-        if (dose.GetPrimaryReagentId() is not { } main)
-            return;
-        var id = main.Prototype;
+        if (contact <= 0 || mix.Volume <= 0 || mix.GetPrimaryReagentId() is not { } main)
+            return FixedPoint2.Zero;
+
+        var sole = Sole(mob);
+        var wet = EnsureComp<WGSoleWetnessComponent>(sole);
+        if (_time.CurTime >= wet.DryAt)
+            wet.Absorbed = FixedPoint2.Zero;
+        var taken = FixedPoint2.Min(contact, PuddleFootPrintsSystem.StainDrain - wet.Absorbed);
+        wet.Absorbed += taken;
+        wet.DryAt = _time.CurTime + TimeSpan.FromSeconds(35);
+
+        // Saturated soles can still slip on oil or stick to glue.
+        var fraction = mix.GetReagentQuantity(main).Float() / mix.Volume.Float();
+        if (main.Prototype == "SpaceCleaner")
+            WashResidue(mob, contact.Float() * fraction, fromPuddle: true);
+        else
+            TrackSoles(mob, mix, main.Prototype, contact.Float() * fraction, taken.Float() * fraction);
+        return taken;
+    }
+
+    private void TrackSoles(EntityUid mob, Solution dose, string id, float amount, float absorbed)
+    {
         var profile = Chemistry.Reagents.GetValueOrDefault(id);
-        var amount = dose.GetReagentQuantity(main).Float();
-        if (id == "SpaceCleaner")
-        {
-            WashResidue(mob, amount);
-            return;
-        }
         if (profile == null || amount < 0.5f ||
             profile.Finish != WGFinish.Blood && profile.Friction == 1 && profile.Speed == 1)
             return;
 
         var sole = Sole(mob);
-        if (sole != mob)
-            Stain(sole, dose.GetColor(_proto), profile.Finish, Math.Min(0.6f, amount / 12f), id);
+        if (sole != mob && absorbed > 0)
+            Stain(sole, dose.GetColor(_proto), profile.Finish, Math.Min(0.6f, absorbed / 12f), id);
         if (profile.Friction == 1 && profile.Speed == 1 || HasComp<NoSlipComponent>(sole) && profile.Friction < 1)
             return;
 
@@ -147,12 +169,18 @@ public sealed partial class WGCoatingSystem
             ignoreResistances: IsSusceptibleStructure(uid));
     }
 
-    private void WashResidue(EntityUid uid, float strength)
+    private void WashResidue(EntityUid uid, float strength, bool fromPuddle = false)
     {
         if (strength <= 0)
             return;
 
         var sole = Sole(uid);
+        if (!fromPuddle && TryComp<WGSoleWetnessComponent>(sole, out var wet))
+        {
+            wet.Absorbed -= PuddleFootPrintsSystem.StainDrain * strength;
+            if (wet.Absorbed <= 0)
+                RemComp<WGSoleWetnessComponent>(sole);
+        }
         RemoveGrip(sole);
         if (sole != uid)
             WashStain(sole, sole, strength);
