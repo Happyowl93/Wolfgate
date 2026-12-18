@@ -1777,6 +1777,7 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
 
 ### Docs
 
+- [`Docs/_WG/Xenonids/AERUMNA_BALANCE.md`](../../../Docs/_WG/Xenonids/AERUMNA_BALANCE.md)
 - [`Docs/_WG/Xenonids/component-audit.md`](../../../Docs/_WG/Xenonids/component-audit.md)
 - [`Docs/_WG/Xenonids/port-manifest.md`](../../../Docs/_WG/Xenonids/port-manifest.md)
 - [`Docs/_WG/Xenonids/PORT_BRIEF.md`](../../../Docs/_WG/Xenonids/PORT_BRIEF.md)
