@@ -28,6 +28,9 @@ public sealed partial class WGContractSystem
     /// <summary>Saves run in order, so two changes to a new row cannot both insert it.</summary>
     private Task _saves = Task.CompletedTask;
 
+    /// <summary>Whether the ordered standing and story writes have reached the database.</summary>
+    internal bool SavesComplete => _saves.IsCompleted;
+
     /// <summary>Waits for the saves queued before, so one that failed can't stop every save after it.</summary>
     private async Task AfterSaves(Task previous)
     {

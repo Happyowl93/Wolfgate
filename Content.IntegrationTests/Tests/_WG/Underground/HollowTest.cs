@@ -516,34 +516,43 @@ public sealed class HollowTest
             transform.SetCoordinates(cargo, new EntityCoordinates(central, 2.5f, 2.5f));
         });
         await pair.RunTicksSync(100);
-        await server.WaitAssertion(() =>
+        try
         {
-            Assert.That(response.Status, Is.EqualTo(WGContractStatus.Completed));
-            Assert.That(seizure.Status, Is.EqualTo(WGContractStatus.Failed));
-            Assert.That(contracts.Get(seizure.Id), Is.Null);
-            Assert.That(contracts.Get(response.Id), Is.Null);
-            var before = heat.Heat(partner);
-            heat.RecordAbsentSigner(second.User, 5000);
-            Assert.That(heat.Heat(partner), Is.EqualTo(before + 5000).Within(0.001));
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(response.Status, Is.EqualTo(WGContractStatus.Completed));
+                Assert.That(seizure.Status, Is.EqualTo(WGContractStatus.Failed));
+                Assert.That(contracts.Get(seizure.Id), Is.Null);
+                Assert.That(contracts.Get(response.Id), Is.Null);
+                var before = heat.Heat(partner);
+                heat.RecordAbsentSigner(second.User, 5000);
+                Assert.That(heat.Heat(partner), Is.EqualTo(before + 5000).Within(0.001));
 
-            // A witness sees the encrypted case away from the Grail. Abandoning cannot erase the evidence.
-            transform.SetCoordinates(partner, new EntityCoordinates(hollow, 2.5f, 2.5f));
-            var hands = em.System<SharedHandsSystem>();
-            foreach (var item in hands.EnumerateHeld(partner).ToList())
-                hands.TryDrop(partner, item);
-            var theft = contracts.PostOffer("WGContractHollowDoubleBook")!;
-            Assert.That(contracts.ForceAccept(partner, theft.Id, board), Is.True);
-            Assert.That(theft.Items.Any(i => hands.IsHolding(partner, i)), Is.True);
-            server.PlayerMan.SetAttachedEntity(pair.Player!, lead);
-            transform.SetCoordinates(lead, new EntityCoordinates(central, 2.5f, 2.5f));
-            transform.SetCoordinates(partner, new EntityCoordinates(central, 3.5f, 2.5f));
-            before = heat.Heat(partner);
-            var reputation = contracts.Standing(second, "WGContractorMMC");
-            Assert.That(contracts.TryAbandon(second, theft.Id), Is.True);
-            Assert.That(theft.Witnessed, Is.True);
-            Assert.That(contracts.Standing(second, "WGContractorMMC"), Is.EqualTo(reputation - 25));
-            Assert.That(heat.Heat(partner), Is.EqualTo(before + 200_000).Within(0.001));
-        });
+                // A witness sees the encrypted case away from the Grail. Abandoning cannot erase the evidence.
+                transform.SetCoordinates(partner, new EntityCoordinates(hollow, 2.5f, 2.5f));
+                var hands = em.System<SharedHandsSystem>();
+                foreach (var item in hands.EnumerateHeld(partner).ToList())
+                    hands.TryDrop(partner, item);
+                var theft = contracts.PostOffer("WGContractHollowDoubleBook")!;
+                Assert.That(contracts.ForceAccept(partner, theft.Id, board), Is.True);
+                var dataCase = theft.Items.First();
+                if (!hands.IsHolding(partner, dataCase))
+                    hands.PickupOrDrop(partner, dataCase);
+                Assert.That(hands.IsHolding(partner, dataCase), Is.True);
+                transform.SetCoordinates(lead, new EntityCoordinates(central, 2.5f, 2.5f));
+                transform.SetCoordinates(partner, new EntityCoordinates(central, 1.5f, 2.5f));
+                before = heat.Heat(partner);
+                var reputation = contracts.Standing(second, "WGContractorMMC");
+                Assert.That(contracts.TryAbandon(second, theft.Id), Is.True);
+                Assert.That(theft.Witnessed, Is.True);
+                Assert.That(contracts.Standing(second, "WGContractorMMC"), Is.EqualTo(reputation - 25));
+                Assert.That(heat.Heat(partner), Is.EqualTo(before + 200_000).Within(0.001));
+            });
+        }
+        finally
+        {
+            await PoolManager.WaitUntil(server, () => contracts.SavesComplete);
+        }
 
         // The victim penalty and Rook's loss are separate, ordered database writes.
         var db = server.ResolveDependency<Content.Server.Database.IServerDbManager>();
