@@ -85,6 +85,7 @@ public sealed partial class WGLiquidSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        InitializePoolClimb();
         SubscribeLocalEvent<DidEquipEvent>(ev => GearChanged(ev.Equipee));
         SubscribeLocalEvent<DidUnequipEvent>(ev => GearChanged(ev.Equipee));
         SubscribeLocalEvent<TileChangedEvent>(OnTiles);
@@ -171,14 +172,19 @@ public sealed partial class WGLiquidSystem : EntitySystem
             _gravity.IsWeightless(uid))
             return default;
 
-        var anchored = _map.GetAnchoredEntities(grid, mapGrid, tile.GridIndices);
+        return Bridged(grid, mapGrid, tile.GridIndices) ? default : column;
+    }
+
+    private bool Bridged(EntityUid grid, MapGridComponent mapGrid, Vector2i cell)
+    {
+        var anchored = _map.GetAnchoredEntities(grid, mapGrid, cell);
         while (anchored.MoveNext(out var other))
         {
             if (_tags.HasTag(other.Value, Catwalk))
-                return default;
+                return true;
         }
 
-        return column;
+        return false;
     }
 
     private void GearChanged(EntityUid uid)

@@ -1,6 +1,10 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Numerics;
+using System.Linq;
+using Content.Server.Physics.Controllers;
+using Content.Shared.DoAfter;
+using Content.Shared.Movement.Components;
 using System.IO;
 using Robust.Shared.EntitySerialization.Systems;
 using Content.Server._WG.Liquids;
@@ -22,6 +26,118 @@ namespace Content.IntegrationTests.Tests._WG.Liquids;
 [TestOf(typeof(WGBasinSystem))]
 public sealed class BasinTest
 {
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task HoldMovementToClimbOntoDeck(bool full)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var em = server.EntMan;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var mover = server.System<MoverController>();
+        var mob = EntityUid.Invalid;
+        void Move(bool held) => mover.SetVelocityDirection((mob, em.GetComponent<InputMoverComponent>(mob)),
+            Direction.North, 0, held);
+        float Height() => em.GetComponent<TransformComponent>(mob).LocalPosition.Y;
+        int Climbing() => em.GetComponent<DoAfterComponent>(mob).DoAfters.Values.Count(action =>
+            action.Args.Event is WGPoolClimbEvent && !action.Completed && !action.Cancelled);
+
+        await server.WaitAssertion(() =>
+        {
+            var cells = new List<(Vector2i, Tile)>();
+            for (var y = 0; y < 12; y++)
+            {
+                var id = y switch { 0 => "FloorTilePool", 1 => "GoonFloorPoolBlue", _ => "FloorSteel" };
+                cells.Add((new Vector2i(0, y), new Tile(tiles[id].TileId)));
+            }
+            maps.SetTiles(grid, grid.Comp, cells);
+            var gravity = em.EnsureComponent<Content.Shared.Gravity.GravityComponent>(grid);
+            gravity.Enabled = gravity.Inherent = true;
+            if (full)
+            {
+                var pools = server.System<WGBasinSystem>();
+                Assert.That(pools.TryPour(maps.GetTileRef(grid, grid.Comp, Vector2i.Zero), new Solution("Water", 2000)));
+                Assert.That(pools.Contents(grid, Vector2i.Up)!.Volume.Float(), Is.EqualTo(2000f));
+            }
+
+            mob = em.SpawnAttachedTo("MobHuman", new EntityCoordinates(grid, 0.5f, 0.85f));
+            em.RemoveComponent<Content.Server.Atmos.Components.BarotraumaComponent>(mob);
+        });
+        await server.WaitRunTicks(4);
+        await server.WaitAssertion(() => Move(true));
+        await server.WaitRunTicks(pair.SecondsToTicks(0.75f));
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Height(), Is.InRange(1.6f, 1.99999f), "Cross the internal seam but stop before the rim.");
+            Assert.That(Climbing(), Is.EqualTo(1));
+            Move(false);
+        });
+        await server.WaitRunTicks(pair.SecondsToTicks(0.6f));
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Climbing(), Is.Zero);
+            Assert.That(Height(), Is.LessThan(2f));
+            Move(true);
+        });
+        await server.WaitRunTicks(pair.SecondsToTicks(0.5f));
+        await server.WaitAssertion(() => Assert.That(Climbing(), Is.EqualTo(1)));
+        await server.WaitRunTicks(pair.SecondsToTicks(0.95f));
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Height(), Is.GreaterThan(2f));
+            Assert.That(Climbing(), Is.Zero);
+            Move(false);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [TestCase("WGBasin", "FloorSteel", true, false)]
+    [TestCase("FloorSteel", "FloorTilePoolDark", false, false)]
+    [TestCase("WGSeaShallows", "FloorSteel", false, false)]
+    [TestCase("ParaFloorPlasteelReactorPoolLadder", "FloorSteel", false, true)]
+    public async Task PoolEdgeShortcuts(string start, string end, bool bridge, bool ladder)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var em = server.EntMan;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var mover = server.System<MoverController>();
+        var mob = EntityUid.Invalid;
+        await server.WaitAssertion(() =>
+        {
+            maps.SetTile(grid, Vector2i.Zero, new Tile(tiles[start].TileId));
+            for (var y = 1; y < 8; y++)
+                maps.SetTile(grid, new Vector2i(0, y), new Tile(tiles[end].TileId));
+            var gravity = em.EnsureComponent<Content.Shared.Gravity.GravityComponent>(grid);
+            gravity.Enabled = gravity.Inherent = true;
+            if (bridge)
+                em.SpawnAttachedTo("Catwalk", maps.GridTileToLocal(grid, grid.Comp, Vector2i.Zero));
+            mob = em.SpawnAttachedTo("MobHuman", new EntityCoordinates(grid, 0.5f, 0.9f));
+        });
+        await server.WaitRunTicks(4);
+        void Move(bool held) => mover.SetVelocityDirection((mob, em.GetComponent<InputMoverComponent>(mob)),
+            Direction.North, 0, held);
+        await server.WaitAssertion(() => Move(true));
+        await server.WaitRunTicks(pair.SecondsToTicks(0.25f));
+        await server.WaitAssertion(() =>
+        {
+            var actions = em.GetComponent<DoAfterComponent>(mob).DoAfters.Values;
+            Assert.That(actions.Any(a => a.Args.Event is WGPoolClimbEvent), Is.EqualTo(ladder));
+            Assert.That(em.GetComponent<TransformComponent>(mob).LocalPosition.Y < 1f, Is.EqualTo(ladder));
+        });
+        await server.WaitRunTicks(pair.SecondsToTicks(0.45f));
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(em.GetComponent<TransformComponent>(mob).LocalPosition.Y, Is.GreaterThan(1f));
+            Move(false);
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task MarkerFillsEachConnectedPoolOnce()
     {

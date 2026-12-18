@@ -27,7 +27,14 @@ prevents this direct exposure. Finite baths use the solution temperature.
 Print recessed pool tiles at the cutter machine, lay them edge to edge, then use an open bucket. A filled vessel pours
 and an empty one draws. A 3 by 3 bed holds 9,000 units. The Homestead guide covers filling and rescue.
 
-For a mapped pool, paint `WGBasin` floors. Put one `WGBasinFill` marker on an open tile in
+The light and dark pool tiles and the Goon, Aurora, Bubber, Nova and Paradise pool floors
+all have the same one-metre recess. You can mix styles in a single pool. Existing mapped
+floors start empty unless a mapper fills them. Natural shorelines keep their usual slopes.
+Hold a movement direction against the rim for one second to climb onto the deck, even
+in an empty pool. A holding pool ladder tile shortens the climb to 0.4 seconds.
+Letting go, changing direction or taking damage interrupts the climb. Catwalks span the recess.
+
+For a mapped pool, paint `WGBasin` or any of the pool floors above. Put one `WGBasinFill` marker on an open tile in
 each connected bed. Before initializing the map, edit its `WGBasinFill` component in server
 View Variables. Set `Reagent` to an exact reagent prototype ID such as `Water`, `Blood` or
 `SulfuricAcid`, and `Fraction` to a share of capacity. Save the uninitialized map with the marker.
@@ -386,6 +393,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Shared/_WG/Liquids/WGCutIceEvent.cs`](../../../Content.Shared/_WG/Liquids/WGCutIceEvent.cs)
 - [`Content.Shared/_WG/Liquids/WGFootingSystem.cs`](../../../Content.Shared/_WG/Liquids/WGFootingSystem.cs)
 - [`Content.Shared/_WG/Liquids/WGLiquidChunks.cs`](../../../Content.Shared/_WG/Liquids/WGLiquidChunks.cs)
+- [`Content.Shared/_WG/Liquids/WGLiquidSystem.Climb.cs`](../../../Content.Shared/_WG/Liquids/WGLiquidSystem.Climb.cs)
 - [`Content.Shared/_WG/Liquids/WGLiquidSystem.cs`](../../../Content.Shared/_WG/Liquids/WGLiquidSystem.cs)
 - [`Content.Shared/_WG/Liquids/WGPlanetSurfacePrototype.Ocean.cs`](../../../Content.Shared/_WG/Liquids/WGPlanetSurfacePrototype.Ocean.cs)
 - [`Content.Shared/_WG/Liquids/WGSeabed.cs`](../../../Content.Shared/_WG/Liquids/WGSeabed.cs)
@@ -527,7 +535,11 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Server/Weapons/Ranged/Systems/GunSystem.Solution.cs`](../../Weapons/Ranged/Systems/GunSystem.Solution.cs): carry a sealed dose on the projectile without a child solution entity
 - [`Content.Shared/_Mono/Tiles/TileReagentSystem.cs`](../../../Content.Shared/_Mono/Tiles/TileReagentSystem.cs): finite pools transfer their actual contents
 - [`Content.Shared/Chemistry/ReactiveSystem.cs`](../../../Content.Shared/Chemistry/ReactiveSystem.cs): expose the outside of the target once before individual reagent effects
+- [`Content.Shared/Movement/Systems/SharedMoverController.cs`](../../../Content.Shared/Movement/Systems/SharedMoverController.cs)
+  - climb out of recessed floors
+  - hold the mover inside the pool until the rim climb completes
 - [`Content.Shared/Parallax/Biomes/SharedBiomeSystem.cs`](../../../Content.Shared/Parallax/Biomes/SharedBiomeSystem.cs): the chart and streamed chunks share the landing island
+- [`Resources/Prototypes/_DEN/Tiles/floor.yml`](../../../Resources/Prototypes/_DEN/Tiles/floor.yml): let pool floors retain finite mixtures
 - [`Resources/Prototypes/_FarHorizons/Space/systems.yml`](../../../Resources/Prototypes/_FarHorizons/Space/systems.yml): Neris sits between the southern orbit wells
 - [`Resources/Prototypes/Entities/Clothing/Shoes/misc.yml`](../../../Resources/Prototypes/Entities/Clothing/Shoes/misc.yml): configure swimming and buoyancy
 - [`Resources/Prototypes/Entities/Objects/Consumable/Drinks/drinks_bottles.yml`](../../../Resources/Prototypes/Entities/Objects/Consumable/Drinks/drinks_bottles.yml): configure swimming and buoyancy
