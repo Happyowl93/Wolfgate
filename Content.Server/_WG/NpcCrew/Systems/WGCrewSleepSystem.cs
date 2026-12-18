@@ -22,6 +22,7 @@ public sealed partial class WGCrewSleepSystem : EntitySystem
     [Dependency] private WGCrewAlertSystem _alerts = default!;
     [Dependency] private WGCrewSecuritySystem _security = default!;
     [Dependency] private WGCrewWorkSystem _work = default!;
+    [Dependency] private WGCrewFireSystem _fire = default!;
     [Dependency] private MobEvaSystem _eva = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
@@ -81,7 +82,8 @@ public sealed partial class WGCrewSleepSystem : EntitySystem
 
         var xform = Transform(uid);
         var home = _crew.HomeGrid(uid, crew);
-        if (home is { } ship && _alerts.IsAlerted(ship, crew.Group) || _security.HasThreat(uid) || _eva.OnErrand(uid)
+        if (_fire.HasJob(uid) || home is { } ship && (_alerts.IsAlerted(ship, crew.Group) || _fire.NeedsFirefighter(uid, ship))
+            || _security.HasThreat(uid) || _eva.OnErrand(uid)
             || _aggro.HasAnyGrudge(uid) || InBadAir(uid, xform))
             return WGCrewWake.Full;
 

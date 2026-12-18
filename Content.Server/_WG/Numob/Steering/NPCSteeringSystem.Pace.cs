@@ -1,14 +1,12 @@
 using System.Numerics;
 using Content.Server._WG.Numob;
 using Content.Server.NPC.Components;
-using Content.Shared._WG.Performance;
 using Content.Shared.Movement.Components;
 
 namespace Content.Server.NPC.Systems;
 
 /// <summary>
-/// Numob mobs in low energy, with no player near and nothing going on, are steered on one tick in
-/// <see cref="MobSensesComponent.LowEnergySlowdown"/> while they cross open floor, and hold their course between.
+/// Distant walkers hold their course between steering updates on open floor.
 /// </summary>
 public sealed partial class NPCSteeringSystem
 {
@@ -28,8 +26,14 @@ public sealed partial class NPCSteeringSystem
             return false;
 
         var tick = _timing.CurTick;
+        // Double the steering interval only on distant, quiet walks. Recheck clearance each tick.
         var slowdown = senses.LowEnergySlowdown;
-        if (!WGTickSpread.Due(uid, tick, slowdown) && MayHold(uid, steering, mover, xform, frameTime * slowdown))
+        if (senses.Far && slowdown < 6)
+            slowdown = Math.Min(6, slowdown * 2);
+
+        var period = (uint) slowdown;
+        var untilTurn = ((uint) uid.Id % period + period - tick.Value % period) % period;
+        if (untilTurn != 0 && MayHold(uid, steering, mover, xform, frameTime * untilTurn))
         {
             // Movement input only counts on the tick it was given.
             mover.LastInputTick = tick;

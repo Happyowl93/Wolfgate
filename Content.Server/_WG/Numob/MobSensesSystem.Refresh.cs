@@ -286,8 +286,7 @@ public sealed partial class MobSensesSystem
     }
 
     /// <summary>
-    /// Whether the mob's fight is between NPCs with no player on its map near enough to see it. False on a map with no
-    /// player, as for <see cref="NumobSystem.IsFarFromPlayers(MapCoordinates, float)"/>.
+    /// Whether the mob's fight is between NPCs with no player close enough to watch.
     /// </summary>
     private bool Unwatched(MobSensesComponent senses, MapCoordinates own, TimeSpan now)
     {

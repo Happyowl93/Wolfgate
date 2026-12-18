@@ -60,6 +60,7 @@ public sealed class WGCrewFireSystem : EntitySystem, IMobJob
     [Dependency] private WGCrewSystem _crew = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
     [Dependency] private WGDormancySystem _dormancy = default!;
+    [Dependency] private FlammableSystem _flammable = default!;
 
     private const string JobName = "CrewFire";
     private const string TraceKind = "crew-fire";
@@ -191,6 +192,16 @@ public sealed class WGCrewFireSystem : EntitySystem, IMobJob
 
     /// <summary>Whether the ship burns, a fire on deck or a crewman on fire. Fills the tiles <see cref="MayFight"/> reads.</summary>
     public bool Burns(EntityUid grid) => FillHot(grid);
+
+    /// <summary>Wake eligible firefighters when a ship burns, including before the first assignment.</summary>
+    public bool NeedsFirefighter(EntityUid mob, EntityUid grid)
+    {
+        if (_sweep <= 0f || !CouldFight(mob, grid))
+            return false;
+
+        RefreshFires();
+        return _fires.ContainsKey(grid);
+    }
 
     /// <summary>How many crewmen fight fires on the ship.</summary>
     public int Hands(EntityUid grid)
@@ -568,12 +579,29 @@ public sealed class WGCrewFireSystem : EntitySystem, IMobJob
             tiles.Clear();
         }
 
-        var query = EntityQueryEnumerator<FlammableComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var flammable, out var xform))
+        if (_flammable.WgActiveFlammables is { } active)
         {
-            if (!flammable.OnFire || xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var gridComp)
+            foreach (var uid in active)
+            {
+                if (TryComp<FlammableComponent>(uid, out var comp) && comp.OnFire && !Paused(uid))
+                    Record(uid, Transform(uid));
+            }
+        }
+        else
+        {
+            var query = EntityQueryEnumerator<FlammableComponent, TransformComponent>();
+            while (query.MoveNext(out var uid, out var flammable, out var xform))
+            {
+                if (flammable.OnFire)
+                    Record(uid, xform);
+            }
+        }
+
+        void Record(EntityUid uid, TransformComponent xform)
+        {
+            if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var gridComp)
                 || HasComp<MobStateComponent>(uid) && !HasComp<WGCrewComponent>(uid))
-                continue;
+                return;
 
             if (!_fires.TryGetValue(grid, out var tiles))
                 _fires[grid] = tiles = new List<Vector2i>();

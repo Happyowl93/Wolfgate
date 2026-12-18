@@ -1267,22 +1267,19 @@ Animals, undead and constructs keep a distance leash. To search where it lost a 
     (`FaunaMaulCompound`, `ChimeraHostileCompound`, `PolarisHooliganCrabCompound`), attack through walls
     (`FaunaXrayHostileCompound`), kite with no gun (`FaunaKiteCompound`), the fugu, slimes, the Remade spitter,
     lurker and infector, the spider queen, the gingerbroodmother and rat servants.
-- `wg.npc.numob_idle_mode` (default `lowpower`, server only) - `lowpower`: a numob with no living player in its sleep
-  range never sleeps. It goes into low energy: it keeps its plan and its walk, and steps its plan once per
-  `lowEnergyThink` (0.5 s, on `MobSenses`). Every other numob check on it, senses included, runs `lowEnergySlowdown`
-  (3) times less often. Each step is given the time since the last, so waits and cooldowns keep real time. A numob
-  with a hostile, an alert, a fresh hit, broken morale or away from home runs at full rate while that lasts, and a hit
-  or an alert ends low energy at once. Any harm, fire, a blast or a fall with no attacker included, keeps it out of
-  low energy for `harmAwake` (10 s, on `MobSenses`). A replan it is asked for comes once its next sense pass is in,
-  and a walk that has arrived ends at once (at most every 0.25 s), both leaving it in low energy. A walk is steered on
-  one tick in `lowEnergySlowdown` while the mob crosses open floor (`NPCSteeringSystem.Pace.cs`) and on every tick
-  near a path node, a door or its destination. A module answers `NPCStayAwakeEvent` with `StaysAwake` for a mob that
-  must think at full rate, or `Unhurried` for one whose chore can wait for low energy.
-  `wg.npc.numob_low_power_budget` (40) caps how many low-energy thinks start in one tick, and the rest wait for a later
-  tick. `sleep`: a numob with no player near sleeps, except one in a fight, which stays awake until the fight is over.
-  `fullpower`: no numob sleeps or goes into low energy, so every numob runs at full rate with or without a player
-  near, which costs the most CPU. Other NPCs still sleep as usual. Any other value is read as `lowpower`.
-  A ghost does not count as a player.
+- `wg.npc.numob_idle_mode` (server only) defaults to `sleep`. Idle mobs beyond their sleep radius stop
+  planning, moving and sensing. A nearby player wakes them. A ghost doesn't count. Combat, fresh harm,
+  active rescues and urgent crew duties keep mobs awake at full rate. A crewman with a chore or a walk back
+  to a post stays awake in low energy. Modules request these rates through `NPCStayAwakeEvent` with
+  `StaysAwake` or `Unhurried`.
+  - `lowpower` keeps distant idle patrols running in low energy too. `fullpower` keeps every Numob awake
+    at full rate. Unknown values fall back to `lowpower`. Other NPCs use their usual sleep rules.
+  - In low energy, `lowEnergyThink` (0.5 s) spaces out plan steps. Each step accounts for elapsed time.
+    `lowEnergySlowdown` (3) stretches the other checks. Distant, quiet walkers can hold a course across
+    open floor for up to six ticks. Doors, turns and the approach to a destination get full steering.
+    `wg.npc.numob_low_power_budget` (40) limits how many low-energy thinks begin each tick.
+  - Empty maps count as distant once the first player survey has run. The extra slowdown for perception
+    and planning is disabled when the server turns off the player distance checks.
 - `wg.npc.numob_overlay` (default false, client only, needs the Debug admin flag) - on, every living `Numob` mob
   within 20 tiles gets a box above its head: its family, states (asleep, wary, morale with suppression, last stand,
   dormant, awake, returning home), current action, command and suspended orders, job, planner status, encounter

@@ -71,6 +71,10 @@ traits and raises `MobStandDownEvent`. `MobTraitsRemovedEvent` and `MobActivated
 taken off or woken. Gun questions (has a gun, clear shot, firing band, distance) are `MobCombatSystem`'s. Jobs
 (`IMobJob`), claims (`MobErrandSystem`) and the work board's breaks are shared by mobs, crews and civilians.
 
+Distant idle mobs sleep by default. Off-screen chores continue at a reduced rate, and combat and emergencies
+keep mobs fully awake. Set `wg.npc.numob_idle_mode` to `lowpower` to keep idle patrols moving. The planner
+shares branch checkpoints until a write so looking through nested alternatives costs fewer dictionary copies.
+
 Use `numobcrew board` to try boarding, `numobcrew fight` to watch two crews and `numobcrew clear` to remove
 the test ships. These ships use the same `Crew` family, jobs and boarding rules as a regular encounter.
 `numob stats` reports planning and combat counts. `numob barks` reports speech and skipped lines.
@@ -404,6 +408,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobWorkBoardSystem.cs`](MobWorkBoardSystem.cs)
 - [`Content.Server/_WG/Numob/MobWorkOutputComponent.cs`](MobWorkOutputComponent.cs)
 - [`Content.Server/_WG/Numob/MobWorkOutputSystem.cs`](MobWorkOutputSystem.cs)
+- [`Content.Server/_WG/Numob/NPCBlackboard.Checkpoint.cs`](NPCBlackboard.Checkpoint.cs)
 - [`Content.Server/_WG/Numob/NPCCombatSystem.Numob.cs`](NPCCombatSystem.Numob.cs)
 - [`Content.Server/_WG/Numob/NPCRetaliationSystem.Numob.cs`](NPCRetaliationSystem.Numob.cs)
 - [`Content.Server/_WG/Numob/NPCStayAwakeEvent.cs`](NPCStayAwakeEvent.cs)
@@ -564,6 +569,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/NPC/HTN/HTNPlanJob.cs`](../../NPC/HTN/HTNPlanJob.cs)
   - retain diagnostics and path failures on the planning attempt
   - allocate diagnostics only when requested
+  - share unchanged planner state across nested branches
   - opt-in, stop planning once the plan is the running one again
   - retain the rejected primitive before rolling back its branch
   - reset the diagnostic for this primitive
@@ -582,7 +588,10 @@ source commit or PR. Code AGPL-3.0, no assets.
   - a task whose shutdown ended the plan has none to advance
   - limit a fully restrained mob to movement and waiting
   - collect turned-down branches for the numob trace
-- [`Content.Server/NPC/NPCBlackboard.cs`](../../NPC/NPCBlackboard.cs): allocate once per planner snapshot
+- [`Content.Server/NPC/NPCBlackboard.cs`](../../NPC/NPCBlackboard.cs)
+  - detach a shared planner checkpoint on its first write
+  - leave saved planner states intact
+  - allocate once per planner snapshot
 - [`Content.Server/NPC/Pathfinding/PathfindingSystem.Common.cs`](../../NPC/Pathfinding/PathfindingSystem.Common.cs)
   - a mob that moves in space crosses open space, dearer than floor
   - opt-in paths pay extra for a hazard, a tile where allies died and crowded ground

@@ -50,8 +50,15 @@ public sealed class NumobCoverTest
         await pair.RunSeconds(1f);
 
         var open = await Pick(pair, mob, hostile);
+        // A negative crossing penalty disables pruning. With no allies the score stays identical.
+        var cover = entMan.GetComponent<MobCoverComponent>(mob);
+        var originalWeight = cover.PathFireLineWeight;
+        await server.WaitPost(() => cover.PathFireLineWeight = -1f);
+        var exhaustive = await Pick(pair, mob, hostile);
         await server.WaitAssertion(() =>
         {
+            cover.PathFireLineWeight = originalWeight;
+            Assert.That(Tile(entMan, open), Is.EqualTo(Tile(entMan, exhaustive)));
             AssertHidden(pair, mob, hostile, open);
             Assert.That(Tile(entMan, open).Y, Is.EqualTo(WallY + 1), "the nearest hidden tiles, right behind the wall, were not picked");
 

@@ -18,12 +18,11 @@ public sealed class NumobCVars
         CVarDef.Create("wg.npc.numob_convert", true, CVar.SERVERONLY);
 
     /// <summary>
-    /// What numobs with no player near do. <c>lowpower</c>: they stay awake in low energy, where everything numob does
-    /// on them runs less often, so they still patrol, help allies and work. <c>sleep</c>: they are off until a player
-    /// comes near or they get into a fight. <c>fullpower</c>: they never sleep or slow down.
+    /// Distant idle mobs sleep by default. Chores run slowly and emergencies at full rate.
+    /// Lowpower keeps idle patrols running too. Fullpower disables both sleep and throttling.
     /// </summary>
     public static readonly CVarDef<string> NumobIdleMode =
-        CVarDef.Create("wg.npc.numob_idle_mode", "lowpower", CVar.SERVERONLY);
+        CVarDef.Create("wg.npc.numob_idle_mode", "sleep", CVar.SERVERONLY);
 
     /// <summary>How many numobs in low energy may think in one tick. The rest think on a later tick.</summary>
     public static readonly CVarDef<int> NumobLowPowerBudget =

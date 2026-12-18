@@ -26,6 +26,7 @@ public sealed partial class NPCSystem
 
     private readonly List<EntityUid> _sleepQueue = new();
     private readonly Dictionary<MapId, List<Vector2>> _sleepPlayers = new();
+    private bool _hasSleepSnapshot;
     private int _sleepIndex;
     private int _sleepBatch;
     private double _sleepPassMs;
@@ -59,6 +60,7 @@ public sealed partial class NPCSystem
             list.Add(coords.Position);
         }
 
+        _hasSleepSnapshot = true;
         _sleepQueue.Clear();
         var query = EntityQueryEnumerator<HTNComponent>();
         while (query.MoveNext(out var uid, out _))
@@ -97,23 +99,24 @@ public sealed partial class NPCSystem
     }
 
     /// <summary>
-    /// The squared distance from the point to the nearest living player on its map, by the last sleep pass's snapshot.
-    /// Null when no player stands on that map, or the sleep pass is off.
+    /// A valid empty map is distant. An unavailable snapshot gives no reason to slow a mob.
     /// </summary>
-    public float? WgNearestPlayerDistanceSquared(MapCoordinates point)
+    public bool WgFarFromPlayers(MapCoordinates point, float range)
     {
-        if (!_sleepPlayers.TryGetValue(point.MapId, out var players) || players.Count == 0)
-            return null;
+        if (!_pauseWhenNoPlayersInRange || !_hasSleepSnapshot || point.MapId == MapId.Nullspace || range <= 0f)
+            return false;
 
-        var nearest = float.MaxValue;
+        if (!_sleepPlayers.TryGetValue(point.MapId, out var players))
+            return true;
+
+        var limit = range * range;
         foreach (var pos in players)
         {
-            var distance = (pos - point.Position).LengthSquared();
-            if (distance < nearest)
-                nearest = distance;
+            if ((pos - point.Position).LengthSquared() <= limit)
+                return false;
         }
 
-        return nearest;
+        return true;
     }
 
     /// <summary>
@@ -174,10 +177,24 @@ public sealed partial class NPCSystem
         if (!hasNearbyPlayer)
         {
             if (isAwake)
+            {
+                if (htn.PlanningJob != null && HasComp<NumobComponent>(npcUid))
+                {
+                    // A queued plan may be stale by the time the mob wakes.
+                    htn.PlanningToken?.Cancel();
+                    htn.PlanningToken = null;
+                    htn.PlanningJob = null;
+                }
                 SleepNPC(npcUid, htn);
+            }
         }
         else if (!isAwake)
         {
+            if (TryComp<MobSensesComponent>(npcUid, out var senses))
+            {
+                senses.NextSense = TimeSpan.Zero;
+                htn.PlanAccumulator = 0f;
+            }
             WakeNPC(npcUid, htn);
         }
     }

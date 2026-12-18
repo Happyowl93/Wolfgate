@@ -94,7 +94,10 @@ public sealed class HTNPlanJob : Job<HTNPlan>
 
                         decompHistory.Push(new DecompositionState()
                         {
-                            Blackboard = _blackboard.ShallowClone(),
+                            // WOLFGATE(Numob) START: share unchanged planner state across nested branches
+                            // Blackboard = _blackboard.ShallowClone(),
+                            Blackboard = _blackboard.WgCheckpoint(),
+                            // WOLFGATE END
                             CompoundTask = compound,
                             BranchTraversal = btrIndex,
                             PrimitiveCount = primitiveCount,

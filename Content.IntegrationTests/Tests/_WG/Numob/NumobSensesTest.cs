@@ -1,5 +1,7 @@
 using System.Numerics;
+using Content.IntegrationTests.Pair;
 using Content.Server._WG.Numob;
+using Content.Shared._WG.CCVar;
 using Content.Server.NPC.Systems;
 using Content.Shared.Doors.Systems;
 using Content.Shared.NPC.Systems;
@@ -55,6 +57,23 @@ public sealed class NumobSensesTest
     public async Task StrayMemberLeavesSquadTest()
     {
         await using var pair = await PoolManager.GetServerClient();
+        var cfg = pair.Server.CfgMan;
+        var previous = cfg.GetCVar(NumobCVars.NumobIdleMode);
+        try
+        {
+            await pair.Server.WaitPost(() => cfg.SetCVar(NumobCVars.NumobIdleMode, "lowpower"));
+            await CheckStrayMember(pair);
+        }
+        finally
+        {
+            await pair.Server.WaitPost(() => cfg.SetCVar(NumobCVars.NumobIdleMode, previous));
+        }
+
+        await pair.CleanReturnAsync();
+    }
+
+    private static async Task CheckStrayMember(TestPair pair)
+    {
         var server = pair.Server;
         var map = await pair.CreateTestMap();
         EntityUid lead = default;
@@ -98,8 +117,6 @@ public sealed class NumobSensesTest
             Assert.That(group!.Members, Does.Not.Contain(stray), "the mob that strayed is still in the squad");
             Assert.That(squads.TryGetGroup(stray, out _), Is.True, "the mob that strayed joined no squad where it is");
         });
-
-        await pair.CleanReturnAsync();
     }
 
     [Test]

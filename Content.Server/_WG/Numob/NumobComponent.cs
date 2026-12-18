@@ -120,10 +120,6 @@ public sealed partial class NumobComponent : Component
     [DataField]
     public float FarPlanScale = 2f;
 
-    /// <summary>Whether the running plan job's replan wait was already looked at for <see cref="FarPlanScale"/>.</summary>
-    [ViewVariables]
-    public bool PlanStretched;
-
     /// <summary>Ring buffer of the mob's latest decisions.</summary>
     [ViewVariables]
     public MobDecision[] Log = new MobDecision[16];

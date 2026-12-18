@@ -1030,6 +1030,9 @@ public sealed partial class NumobSystem : EntitySystem
         while (query.MoveNext(out var uid, out _, out var ai, out var htn))
         {
             awake++;
+            // A short planning job can finish between two low-energy thinks.
+            if (htn.PlanningJob != null && htn.PlanningJob != ai.SeenJob && ai.FarPlanScale > 1f)
+                StretchPlanning(uid, ai, htn, now);
             TallyPlans(ai, htn);
             if (!Thinks(uid, frameTime, out _))
                 continue;
@@ -1107,8 +1110,6 @@ public sealed partial class NumobSystem : EntitySystem
                 if (wait > 0f)
                     htn.PlanAccumulator = MathF.Min(htn.PlanAccumulator, wait);
             }
-
-            StretchPlanning(uid, ai, htn, senses, now);
         }
 
         FlushStats(now, awake);
@@ -1124,20 +1125,9 @@ public sealed partial class NumobSystem : EntitySystem
     /// Once per plan, pushes the next replan of a mob far from every player and out of contact back by
     /// <see cref="NumobComponent.FarPlanScale"/> of its plan cooldown.
     /// </summary>
-    private void StretchPlanning(EntityUid uid, NumobComponent ai, HTNComponent htn, MobSensesComponent? senses, TimeSpan now)
+    private void StretchPlanning(EntityUid uid, NumobComponent ai, HTNComponent htn, TimeSpan now)
     {
-        // The accumulator holds while the plan job runs, so the push is made then, once.
-        if (htn.PlanningJob == null)
-        {
-            ai.PlanStretched = false;
-            return;
-        }
-
-        if (ai.PlanStretched || ai.FarPlanScale <= 1f)
-            return;
-
-        ai.PlanStretched = true;
-        var far = senses != null
+        var far = _sensesQuery.TryComp(uid, out var senses)
             ? senses.Far && !MobSensesSystem.InContact(senses, now)
             : IsFarFromPlayers(ai, _transform.GetMapCoordinates(uid));
         if (far)
@@ -1146,7 +1136,7 @@ public sealed partial class NumobSystem : EntitySystem
 
     /// <summary>
     /// Whether the point lies beyond the mob's <see cref="NumobComponent.FarRange"/> of every living player on its map,
-    /// by the NPC sleep pass's snapshot. A map with no player on it is never far, so empty maps and tests run as before.
+    /// by the NPC sleep pass's snapshot, including maps with no players.
     /// </summary>
     public bool IsFarFromPlayers(NumobComponent ai, MapCoordinates point)
     {
@@ -1155,13 +1145,11 @@ public sealed partial class NumobSystem : EntitySystem
 
     /// <summary>
     /// Whether the point lies beyond the range of every living player on its map, by the NPC sleep pass's snapshot.
-    /// False on a map with no player on it, and for a range of 0 or less.
+    /// A disabled or incomplete sleep survey does not throttle perception.
     /// </summary>
     public bool IsFarFromPlayers(MapCoordinates point, float range)
     {
-        return range > 0f
-            && _npc.WgNearestPlayerDistanceSquared(point) is { } distance
-            && distance > range * range;
+        return _npc.WgFarFromPlayers(point, range);
     }
 
     /// <summary>The names of the components a family's traits put on every member.</summary>

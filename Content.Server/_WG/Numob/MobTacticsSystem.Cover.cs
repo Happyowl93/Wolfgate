@@ -247,6 +247,10 @@ public sealed partial class MobTacticsSystem
         search.Set(owner, cover, xform.Coordinates, threat, gridUid, ownLocal, threatLocal, pathLimit, fire, weights,
             blackboard, GatherSquadPaths(owner, search.SquadPath));
 
+        // Scores can only fall after the last bonus, unless a prototype rewards path crossings.
+        var pathOnlyPenalizes = cover.PathFireLineWeight >= 0f && weights.SharedPathWeight >= 0f;
+        var canPruneShooters = pathOnlyPenalizes && cover.FireLineWeight >= 0f && cover.DangerWeight >= 0f;
+        var peekBonus = peek ? MathF.Max(0f, cover.ClearCoverBonus) : 0f;
         var attempts = mode == CoverPointMode.Cover && !stay ? 2 : 1;
         for (var attempt = 0; attempt < attempts; attempt++)
         {
@@ -338,8 +342,12 @@ public sealed partial class MobTacticsSystem
                             score -= cover.SpreadWeight;
                     }
 
+                    var keepBonus = kept ? cover.KeepBonus : 0f;
                     foreach (var shooter in shooters)
                     {
+                        if (canPruneShooters && score + keepBonus + peekBonus < -cover.MaxMoveCost)
+                            break;
+
                         if (SegmentDistance(shooter, ownLocal, coordinates.Position) <= cover.FireLineClearance
                             || SegmentsCross(ownLocal, coordinates.Position, shooter, threatLocal))
                             score -= cover.PathFireLineWeight;
@@ -351,8 +359,9 @@ public sealed partial class MobTacticsSystem
                     }
 
                     score -= cover.DangerWeight * _cover.GetDanger(gridUid, tile, cover.DangerMemory);
-                    if (kept)
-                        score += cover.KeepBonus;
+                    score += keepBonus;
+                    if (pathOnlyPenalizes && score + peekBonus < -cover.MaxMoveCost)
+                        continue;
 
                     candidates.Add((score, candidates.Count, tile, coordinates));
                 }
@@ -385,6 +394,9 @@ public sealed partial class MobTacticsSystem
                 for (var i = 0; i < open.Count && i < cover.MaxPaths; i++)
                 {
                     var (score, _, coordinates) = open[i];
+                    if (pathOnlyPenalizes && clearest is { } current && score <= current.Total)
+                        break;
+
                     var scored = await ScorePath(search, coordinates, score, cancelToken);
                     if (scored.Cancelled)
                         return null;
@@ -414,10 +426,13 @@ public sealed partial class MobTacticsSystem
                  && (cover.EnoughHidden <= 0 || hidden < cover.EnoughHidden)
                  && NextValid(search, ref cursor, out var index); i++)
             {
+                var (score, _, _, coordinates) = candidates[index];
+                if (pathOnlyPenalizes && best is { } current && score <= current.Total)
+                    break;
+
                 if (!await WaitForRays(search, cancelToken))
                     return null;
 
-                var (score, _, _, coordinates) = candidates[index];
                 var point = _transform.ToMapCoordinates(coordinates);
                 if (fire
                     ? !_cover.IsExposed(threat, point)
@@ -447,6 +462,9 @@ public sealed partial class MobTacticsSystem
             for (var i = 0; i < fallback && paths < cover.MaxPaths; i++)
             {
                 var (score, _, _, coordinates) = candidates[partial[i]];
+                if (pathOnlyPenalizes && best is { } current && score <= current.Total)
+                    break;
+
                 paths++;
                 var scored = await ScorePath(search, coordinates, score, cancelToken);
                 if (scored.Cancelled)

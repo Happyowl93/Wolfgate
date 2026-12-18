@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Server.NPC.Components;
+using Content.Server.NPC.HTN;
 using Content.Shared.NPC;
 using Robust.Shared.Timing;
 
@@ -15,7 +16,7 @@ public sealed partial class NumobSystem
         FullPower,
     }
 
-    private IdleMode _idleMode = IdleMode.LowPower;
+    private IdleMode _idleMode = IdleMode.Sleep;
     private int _lowPowerBudget;
     private int _thinks;
     private GameTick _thinksTick;
@@ -42,13 +43,7 @@ public sealed partial class NumobSystem
     }
 
     /// <summary>
-    /// Whether the NPC sleep pass should treat the mob as having a player near. A mob in the middle of something
-    /// (a flight, a walk home, looting) stays awake for its linger after the last player left its range, and one in a
-    /// fight until the fight is over. In low power no mob sleeps: one with no player near and nothing going on goes
-    /// into low energy, where everything numob does on it runs less often (<see cref="Thinks"/>,
-    /// <see cref="Pace(EntityUid, TimeSpan)"/>). In full power every numob stays awake at full rate.
-    /// <paramref name="unhurried"/> is a module's reason to keep the mob awake that can wait for low energy's slower
-    /// thinking, such as a chore.
+    /// Sleep idle mobs, pace off-screen chores and keep urgent work at full rate.
     /// </summary>
     public bool KeepAwake(EntityUid uid, bool playerNear, bool unhurried = false)
     {
@@ -65,6 +60,12 @@ public sealed partial class NumobSystem
 
         if (playerNear)
         {
+            if (senses.LowEnergy)
+            {
+                senses.NextSense = now;
+                if (TryComp<HTNComponent>(uid, out var htn))
+                    _htn.Replan(htn);
+            }
             senses.PlayerNearAt = now;
             senses.LowEnergy = false;
             return true;
@@ -74,18 +75,19 @@ public sealed partial class NumobSystem
         var xform = Transform(uid);
         var adrift = xform.GridUid == null && !IsInsideLeash(uid, null, _transform.GetMapCoordinates(uid, xform));
         var lingering = senses.PlayerNearAt > TimeSpan.Zero && now - senses.PlayerNearAt <= senses.AwakeLinger;
-        // In sleep mode a mob in a fight stays awake until it is over, with a player near or not.
-        var fighting = senses.Hostile != null || now < senses.ThreatUntil || now < senses.AlertUntil;
-        if (adrift || IsBusy(uid, senses) && (_idleMode == IdleMode.LowPower || lingering) || fighting)
+        var urgent = senses.Hostile != null || now < senses.ThreatUntil || now < senses.AlertUntil
+            || now < senses.HarmedUntil || CompOrNull<MobAidComponent>(uid)?.Patient != null
+            || CompOrNull<MobRescueComponent>(uid)?.Body != null;
+        if (adrift || urgent || (_idleMode == IdleMode.LowPower || lingering) && IsBusy(uid, senses))
         {
             senses.LowEnergy = false;
             return true;
         }
 
-        if (_idleMode != IdleMode.LowPower)
+        if (_idleMode == IdleMode.Sleep && !unhurried)
         {
             senses.LowEnergy = false;
-            return unhurried;
+            return false;
         }
 
         if (!senses.LowEnergy)
@@ -135,7 +137,7 @@ public sealed partial class NumobSystem
         senses.ThinkTick = tick;
         senses.ThinkElapsed = frameTime;
         senses.ThinkGranted = true;
-        if (_idleMode != IdleMode.LowPower || senses.Hostile != null || now < senses.ThreatUntil || now < senses.AlertUntil)
+        if (_idleMode == IdleMode.FullPower || senses.Hostile != null || now < senses.ThreatUntil || now < senses.AlertUntil)
         {
             senses.LowEnergy = false;
             return true;
@@ -224,14 +226,9 @@ public sealed partial class NumobSystem
     private bool IsBusy(EntityUid uid, MobSensesComponent senses)
     {
         var now = _timing.CurTime;
-        if (senses.Hostile != null
-            || now < senses.ThreatUntil
-            || now < senses.AlertUntil
-            || now < senses.TenseUntil
-            // Hurt by anything, including fire, a blast or a fall with no one to blame.
-            || now < senses.HarmedUntil
+        if (now < senses.TenseUntil
             || TryComp<MobLootComponent>(uid, out var loot) && (loot.Body != null || loot.Item != null)
-            || TryComp<MobAidComponent>(uid, out var aid) && (aid.Patient != null || aid.Seeking != null)
+            || TryComp<MobAidComponent>(uid, out var aid) && aid.Seeking != null
             || TryComp<MobMoraleComponent>(uid, out var morale) && morale.State >= MobMoraleState.Flee
             || TryComp<MobWaryComponent>(uid, out var wary) && wary.State >= MobWaryState.Hold)
             return true;

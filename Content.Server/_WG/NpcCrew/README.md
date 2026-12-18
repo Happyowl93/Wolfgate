@@ -209,10 +209,12 @@ air errand or recoverable outfit keeps a crewman awake. With no player near, a c
 clothes, the walk back to its post or ship) runs in numob's low energy; an alert, a threat, a grudge, an order, bad air,
 an air errand or a console to reach keeps it at full rate (`WGCrewSleepSystem.WakeOf`). A failed repair route leaves a short cooldown on that
 worker so another qualified hand can take over. Interrupting a repair pauses its progress timer.
-With `wg.crew.sleep_idle` an idle crewman
-sleeps; pest hunts and new dishes start only for awake crew (`WGCrewSystem.IsAwake`), since an asleep one would hold
-the claim unworked. Boarding detection, conduct, alerts, objectives and medic care keep running for sleepers:
-they wake the crew, act without the HTN, or keep long-lived state. Loaded guns close their bolt/chamber a round before fighting, and ammunition checks continue during combat.
+With `wg.crew.sleep_idle` and the default Numob sleep policy, an idle crewman sleeps until a player approaches
+or work arrives. A fire wakes eligible firefighters. The crew checks the active flammables tracked by the Fire
+module and scans all flammables only when that tracking is disabled. Pest hunts and new dishes start only for awake
+crew (`WGCrewSystem.IsAwake`), since an asleep one would hold the claim unworked.
+Boarding detection, conduct, alerts, objectives and medic care keep running for sleepers.
+They wake the crew, act without the HTN, or keep long-lived state. Loaded guns close their bolt/chamber a round before fighting, and ammunition checks continue during combat.
 Captains evade external ship threats using their profile's attack orbit and restore the interrupted course after all-clear;
 onboard-only threats still cause a hold. Pilots use Mono projectile avoidance outside docking.
 The final docking approach aligns the ship early and enters the prechecked port corridor without the destination's
