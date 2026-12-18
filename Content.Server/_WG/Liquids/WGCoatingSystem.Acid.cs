@@ -11,6 +11,7 @@ using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
 using Content.Shared.Inventory;
 using Content.Shared.Item;
+using Content.Shared.Materials;
 using Content.Shared.Mech.Components;
 using Content.Shared.Mobs.Components;
 using Content.Shared._WG.ArmorSpecialization;
@@ -155,8 +156,29 @@ public sealed partial class WGCoatingSystem
         hit = hit with { CausticExposure = film.Exposure };
     }
 
-    private bool IsSusceptibleStructure(EntityUid uid) =>
-        MetaData(uid).EntityPrototype is { } prototype && Chemistry.Susceptible.Contains(prototype.ID);
+    private bool IsSusceptibleStructure(EntityUid uid) => CorrosionRate(uid) > 0f;
+
+    private float CorrosionRate(EntityUid uid)
+    {
+        if (MetaData(uid).EntityPrototype is not { } prototype)
+            return 0;
+        if (Chemistry.Susceptible.Contains(prototype.ID))
+            return 1f;
+        if (!Transform(uid).Anchored || HasComp<ItemComponent>(uid) || HasComp<MobStateComponent>(uid) ||
+            !TryComp<PhysicalCompositionComponent>(uid, out var composition))
+            return 0;
+
+        var sum = 0f;
+        var total = 0;
+        foreach (var (material, units) in composition.MaterialComposition)
+        {
+            if (!Chemistry.Corrosion.TryGetValue(material, out var factor) || factor <= 0f)
+                return 0;
+            sum += units * factor;
+            total += units;
+        }
+        return total > 0 ? sum / total : 0f;
+    }
 
     private bool Susceptible(EntityUid uid) => HasComp<DamageableComponent>(uid) &&
         (HasComp<ItemComponent>(uid) || HasComp<MechComponent>(uid) || IsSusceptibleStructure(uid));
@@ -173,7 +195,10 @@ public sealed partial class WGCoatingSystem
         if (!HasComp<MobStateComponent>(uid) && Susceptible(uid))
         {
             // Steel's flat impact reduction would absorb every pulse. Only opted-in structures bypass it.
-            var structure = IsSusceptibleStructure(uid);
+            var scale = CorrosionRate(uid);
+            var structure = scale > 0f;
+            if (structure)
+                amount *= scale;
             var type = structure && Comp<DamageableComponent>(uid).Damage.DamageDict.ContainsKey("Structural")
                 ? "Structural" : "Heat";
             _damage.TryChangeDamage(uid, new DamageSpecifier { DamageDict = { [type] = amount } },

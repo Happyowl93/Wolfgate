@@ -1,4 +1,6 @@
 using Content.Shared.Actions;
+using Content.Shared.DoAfter;
+using Robust.Shared.Serialization;
 using Content.Shared.Damage.Components;
 using Robust.Shared.GameStates;
 
@@ -35,4 +37,20 @@ public static class WGSwimming
     /// <summary>Remaining stamina available for keeping the swimmer's face above water.</summary>
     public static float Reserve(StaminaComponent stamina) =>
         stamina.Critical ? 0f : Math.Max(0f, stamina.CritThreshold - 0.1f - stamina.StaminaDamage);
+}
+/// <summary>Equipment effects apply only in the appropriate worn slots.</summary>
+[RegisterComponent, NetworkedComponent]
+public sealed partial class WGSwimGearComponent : Component
+{
+    [DataField] public bool Flotation;
+    [DataField] public float Speed = 1f;
+    [DataField] public float Effort = 1f;
+}
+
+/// <summary>Finish an ascent or descent after a swim stroke.</summary>
+[Serializable, NetSerializable]
+public sealed partial class WGSwimStrokeEvent : SimpleDoAfterEvent
+{
+    public bool Ascending;
+    public NetEntity From;
 }

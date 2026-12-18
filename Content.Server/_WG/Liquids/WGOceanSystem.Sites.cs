@@ -17,11 +17,29 @@ namespace Content.Server._WG.Liquids;
 
 public sealed partial class WGOceanSystem
 {
+    [Dependency] private ITileDefinitionManager _siteTiles = default!;
     [Dependency] private WGFloodSystem _flood = default!;
     [Dependency] private WGPlanetFaunaSystem _fauna = default!;
     [Dependency] private MapLoaderSystem _loader = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private MetaDataSystem _meta = default!;
+
+    /// <summary>Load only the selected encounter chunk and honour later terrain edits.</summary>
+    private bool PrepareHabitat(EntityCoordinates spot)
+    {
+        if (!TryComp<BiomeComponent>(spot.EntityId, out var biome) ||
+            !TryComp<MapGridComponent>(spot.EntityId, out var grid))
+            return false;
+        var cell = spot.Position.Floored();
+        if (!_map.TryGetTile(grid, cell, out var tile) || tile.IsEmpty)
+        {
+            _biome.WgLoadSeabedTile((spot.EntityId, biome, grid), cell);
+            if (!_map.TryGetTile(grid, cell, out tile) || tile.IsEmpty)
+                return false;
+        }
+        var def = _turf.GetContentTileDefinition(tile);
+        return def.WGBedDepth >= 0.8f || def.WGSeabedTile != null && def.WGLiquidDepth >= 0.8f;
+    }
 
     private void OnPreloaded(ref WGPlanetPreloadedEvent args)
     {
@@ -56,6 +74,19 @@ public sealed partial class WGOceanSystem
 
         if (island is { } land)
             Place("shelter", land);
+        // The coastal strip lies outside the guaranteed landing circle. Keep the standard power and repair chain.
+        if (sea.LandingRadius > 0)
+        {
+            foreach (var dir in new[] { Vector2i.Right, Vector2i.Left, Vector2i.Up, Vector2i.Down })
+            {
+                var pad = origin + dir * ((int) sea.LandingRadius + 4);
+                if (!Clear(pad, 3, 2, false))
+                    continue;
+                PlaceRelay(pad);
+                break;
+            }
+        }
+
         if (harbour is not { } dock)
         {
             Log.Warning($"No deep harbour near {centre} on {ToPrettyString(uid)}");
@@ -68,15 +99,21 @@ public sealed partial class WGOceanSystem
         _biome.WgLoadStairsLanding((below, Comp<BiomeComponent>(below), Comp<MapGridComponent>(below)), wreck);
         Place("wreck", wreck, under: true);
 
-        // A handful of feeding grounds. The planet population manager owns encounters and retirement.
-        for (var n = 0; n < 8; n++)
+        // Encounter records cost no entities until a visitor arrives. The outer ring includes predators.
+        Func<EntityCoordinates, bool> prepare = PrepareHabitat;
+        for (var n = 0; n < 48; n++)
         {
-            var angle = n * MathF.Tau / 8f;
-            var spot = (Vector2) dock + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 30f;
+            var angle = n * 2.399963f;
+            var spot = (Vector2) dock + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (14f + n * 2.8f);
             if (Vector2.Distance(spot, centre) < radius - 4f &&
                 _map.TryGetTile(grid, spot.Floored(), out var water) && !water.IsEmpty &&
-                _turf.GetContentTileDefinition(water) is { WGSeabedTile: not null, WGLiquidDepth: >= 1f })
-                _fauna.AddEncounter(new EntityCoordinates(below, spot), "WGNerisFish");
+                _turf.GetContentTileDefinition(water) is { WGSeabedTile: not null, WGLiquidDepth: >= 0.8f } bed)
+            {
+                var table = n > 12 && bed.WGLiquidDepth >= 8f ? "WGNerisTrench" : "WGNerisFish";
+                _fauna.AddEncounter(new EntityCoordinates(below, spot), table, prepare);
+                if (n % 4 == 0)
+                    _fauna.AddEncounter(new EntityCoordinates(uid, spot), "WGNerisShoal", prepare);
+            }
         }
 
         bool Clear(Vector2i at, int width, int height, bool wet)
@@ -103,6 +140,38 @@ public sealed partial class WGOceanSystem
             }
         }
 
+        void PlaceRelay(Vector2i at)
+        {
+            var relay = _map.CreateGridEntity(Transform(uid).MapID);
+            _transform.SetLocalPosition(relay.Owner, at);
+            var tile = new Tile(_siteTiles["FloorSteel"].TileId);
+            for (var x = -3; x <= 2; x++)
+            for (var y = -2; y <= 1; y++)
+                _map.SetTile(relay, new Vector2i(x, y), tile);
+            var gravity = EnsureComp<GravityComponent>(relay);
+            gravity.Enabled = gravity.Inherent = true;
+            Dirty(relay, gravity);
+            EnsureComp<CEZMappingAnchorGridComponent>(relay);
+            _physics.SetBodyType(relay, BodyType.Static);
+            _meta.SetEntityName(relay, Loc.GetString("wg-neris-relay"));
+            sea.Sites["relay"] = relay;
+
+            void Fit(string id, int x, int y) =>
+                SpawnAtPosition(id, _map.GridTileToLocal(relay, relay.Comp, new Vector2i(x, y)));
+            for (var x = 0; x <= 2; x++)
+                Fit("CableHV", x, -1);
+            Fit("CableHV", 2, 0);
+            Fit("CableMV", 2, 0);
+            Fit("CableMV", 1, 0);
+            for (var x = -2; x <= 1; x++)
+                Fit("CableApcExtension", x, 0);
+            Fit("GeneratorRTG", 0, -1);
+            Fit("GeneratorRTG", 2, -1);
+            Fit("SubstationWallBasic", 2, 0);
+            Fit("APCBasic", 1, 0);
+            Fit("WGMassTransceiver", -2, 0);
+        }
+
         void Place(string name, Vector2i at, bool under = false)
         {
             var path = new ResPath($"/Maps/_WG/Liquids/{name}.yml");
@@ -119,6 +188,11 @@ public sealed partial class WGOceanSystem
 
             if (under)
                 _flood.Wake(hull);
+            if (name == "pontoon")
+            {
+                SpawnAttachedTo("WGLifeJacket", new EntityCoordinates(hull, new Vector2(0.5f, 2.5f)));
+                SpawnAttachedTo("ClothingShoesFlippers", new EntityCoordinates(hull, new Vector2(1.5f, 1.5f)));
+            }
             RemComp<ShuttleComponent>(hull);
             EnsureComp<CEZMappingAnchorGridComponent>(hull);
             _physics.SetBodyType(hull, BodyType.Static);

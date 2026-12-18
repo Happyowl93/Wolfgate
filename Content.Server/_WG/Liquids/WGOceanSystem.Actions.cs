@@ -102,13 +102,12 @@ public sealed partial class WGOceanSystem
             args.Action.Comp.Toggled != sea.Submerged)
             return;
 
-        if (!TryCross(ent, sea.Submerged))
+        if (!BeginCross(ent, sea.Submerged))
         {
             _popup.PopupEntity(Loc.GetString("wg-liquids-blocked"), ent.Owner, ent.Owner);
             return;
         }
 
         args.Handled = true;
-        RefreshSwimAction(ent);
     }
 }

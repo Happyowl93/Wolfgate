@@ -16,6 +16,9 @@ public sealed partial class WGSplashOverlay : Overlay
     [Dependency] private IGameTiming _time = default!;
     private readonly SharedTransformSystem _transform;
     private readonly SpriteSystem _sprites;
+    private static readonly ResPath WetArt = new("/Textures/_WG/Liquids/seabed.rsi");
+    private Texture? _impact;
+    private Texture? _drop;
     private readonly Queue<(EntityUid Parent, WolfmedSprayEvent Spray, SpriteSpecifier.Rsi Art, TimeSpan Born)> _blood = new();
 
     /// <summary>Visible sprays awaiting their landing, including their parent for grid-relative rendering.</summary>
@@ -135,16 +138,17 @@ public sealed partial class WGSplashOverlay : Overlay
                 continue;
             if (floor)
             {
-                args.WorldHandle.DrawRect(Box2.CenteredAround(position, new Vector2(3f, 2f) / 32f),
+                _impact ??= _sprites.Frame0(new SpriteSpecifier.Rsi(WetArt, "impact"));
+                args.WorldHandle.DrawTextureRect(_impact, Box2.CenteredAround(position, Vector2.One),
                     tint.WithAlpha(0.65f * (1f - age / 6f)));
                 continue;
             }
 
             var t = age / 0.38f;
             position += up * (0.36f * (1f - t * t));
-            args.WorldHandle.DrawRect(Box2.CenteredAround(position, new Vector2(2f / 32f)), tint.WithAlpha(0.95f));
-            args.WorldHandle.DrawRect(Box2.CenteredAround(position + up * (0.025f + 0.04f * t), new Vector2(1f / 32f)),
-                tint.WithAlpha(0.65f));
+            _drop ??= _sprites.Frame0(new SpriteSpecifier.Rsi(WetArt, "drop"));
+            args.WorldHandle.DrawTextureRect(_drop, new Box2Rotated(Box2.CenteredAround(position, Vector2.One),
+                -(args.Viewport.Eye?.Rotation ?? Angle.Zero), position), tint.WithAlpha(0.95f));
         }
     }
 

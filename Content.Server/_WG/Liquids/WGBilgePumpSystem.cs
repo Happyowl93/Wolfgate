@@ -1,4 +1,5 @@
 using Content.Server.Power.Components;
+using Content.Shared._WG.Liquids;
 using Content.Shared.Examine;
 using Robust.Shared.Timing;
 
@@ -19,6 +20,7 @@ public sealed partial class WGBilgePumpSystem : EntitySystem
 {
     [Dependency] private WGFloodSystem _flood = default!;
     [Dependency] private IGameTiming _time = default!;
+    [Dependency] private SharedAppearanceSystem _appearance = default!;
     private TimeSpan _next;
 
     public override void Initialize()
@@ -49,10 +51,14 @@ public sealed partial class WGBilgePumpSystem : EntitySystem
     public void Step()
     {
         var pumps = EntityQueryEnumerator<WGBilgePumpComponent, ApcPowerReceiverComponent, TransformComponent>();
-        while (pumps.MoveNext(out _, out var pump, out var power, out var xform))
+        while (pumps.MoveNext(out var uid, out var pump, out var power, out var xform))
         {
-            pump.Pumping = power.Powered && xform.Anchored && xform.GridUid is { } grid && xform.ParentUid == grid &&
+            var pumping = power.Powered && xform.Anchored && xform.GridUid is { } grid && xform.ParentUid == grid &&
                            _flood.Drain(grid, xform.LocalPosition.Floored(), pump.Rate) > 0;
+            if (pump.Pumping == pumping)
+                continue;
+            pump.Pumping = pumping;
+            _appearance.SetData(uid, WGBilgeVisuals.Pumping, pumping);
         }
     }
 }

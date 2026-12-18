@@ -276,6 +276,7 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
         _deletionQueue.Clear();
 
         TickEvaporation();
+        DryBlood(); // WOLFGATE(BloodTrail): retire small traces without scanning puddles
     }
 
     private void OnSolutionUpdate(Entity<PuddleComponent> entity, ref SolutionContainerChangedEvent args)
@@ -283,6 +284,7 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
         if (args.SolutionId != entity.Comp.SolutionName)
             return;
 
+        ScheduleBlood(entity, args.Solution); // WOLFGATE(BloodTrail): restart drying when the mixture changes
         if (args.Solution.Volume <= 0)
         {
             _deletionQueue.Add(entity);

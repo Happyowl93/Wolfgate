@@ -1,6 +1,10 @@
 using Content.Server._Mono.Temperature.Components;
 using Content.Server._Mono.Temperature.Systems;
 using Content.Server._WG.Dormancy;
+using Content.Server._WG.Liquids;
+using Content.Server.Atmos.Components;
+using Content.Server.Temperature.Systems;
+using Content.Shared.Inventory;
 using Content.Server._WG.Wolfmed.Life;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Body.Components;
@@ -35,6 +39,9 @@ namespace Content.Server._WG.Warmth;
 public sealed partial class WGWarmthSystem : SharedWGWarmthSystem
 {
     [Dependency] private AtmosphereSystem _atmos = default!;
+    [Dependency] private WGSeaSpillSystem _liquids = default!;
+    [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private TemperatureSystem _heat = default!;
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private WGDormancySystem _dormancy = default!;
@@ -160,13 +167,23 @@ public sealed partial class WGWarmthSystem : SharedWGWarmthSystem
         int? here = air is { } mix && mix.TotalMoles > VacuumMoles
             ? (int) MathF.Round(TemperatureHelpers.KelvinToCelsius(mix.Temperature))
             : null;
+        var open = IsOpen(body, xform, out var wetting, out var wind);
+        if (_liquids.Immersion(body, out var fraction) is { } bath &&
+            !(_inventory.TryGetSlotEntity(body, "outerClothing", out var suit) && HasComp<PressureProtectionComponent>(suit) &&
+              _inventory.TryGetSlotEntity(body, "head", out var helmet) && HasComp<PressureProtectionComponent>(helmet)))
+        {
+            wetting = MathF.Max(wetting, fraction * 0.25f);
+            var delta = Math.Clamp((bath - temperature.CurrentTemperature) * 0.004f, -0.5f, 0.5f);
+            _heat.ChangeHeat(body, delta * fraction * seconds * _heat.GetHeatCapacity(body, temperature), temperature: temperature);
+            if (fraction >= 0.5f)
+                here = (int) MathF.Round(TemperatureHelpers.KelvinToCelsius(bath));
+        }
         if (comp.HereCelsius != here)
         {
             comp.HereCelsius = here;
             dirty = true;
         }
 
-        var open = IsOpen(body, xform, out var wetting, out var wind);
         comp.WindChill = open && wind > 0f
             ? MathF.Min(1f + wind * _windChillPerSpeed,
                 MathF.Max(1f, _windChillMax))

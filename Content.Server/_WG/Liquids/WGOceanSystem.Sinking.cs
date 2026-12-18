@@ -4,6 +4,9 @@ using Content.Shared._CE.ZLevels.Core.Components;
 using Content.Shared._WG.Liquids;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Gravity;
+using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Nutrition.EntitySystems;
+using Content.Shared.Inventory.Events;
 using Content.Shared.Mobs;
 using Content.Shared.Movement.Components;
 using Content.Shared.Tag;
@@ -18,10 +21,16 @@ namespace Content.Server._WG.Liquids;
 
 /// <summary>Loose objects with this component float on the surface of an ocean.</summary>
 [RegisterComponent]
-public sealed partial class WGBuoyantComponent : Component;
+public sealed partial class WGBuoyantComponent : Component
+{
+    /// <summary>Optional bottle reservoir. Only closed containers with trapped air float.</summary>
+    [DataField] public string? Reservoir;
+}
 
 public sealed partial class WGOceanSystem
 {
+    [Dependency] private OpenableSystem _caps = default!;
+    [Dependency] private SharedSolutionContainerSystem _bottles = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private TagSystem _tags = default!;
     private readonly HashSet<Entity<PhysicsComponent>> _nearbyBodies = new();
@@ -31,6 +40,18 @@ public sealed partial class WGOceanSystem
     private void InitializeSinking()
     {
         SubscribeLocalEvent<TagComponent, AnchorStateChangedEvent>(OnBridgeChanged);
+        SubscribeLocalEvent<WGBuoyantComponent, SolutionContainerChangedEvent>((Entity<WGBuoyantComponent> ent, ref SolutionContainerChangedEvent args) =>
+        {
+            if (args.SolutionId == ent.Comp.Reservoir && HasComp<WGOceanLayerComponent>(Transform(ent).ParentUid))
+                _pendingSinks.Add(ent.Owner);
+        });
+        SubscribeLocalEvent<WGBuoyantComponent, OpenableOpenedEvent>((Entity<WGBuoyantComponent> ent, ref OpenableOpenedEvent args) =>
+            _pendingSinks.Add(ent.Owner));
+        SubscribeLocalEvent<DidUnequipEvent>(ev =>
+        {
+            if (HasComp<WGSwimGearComponent>(ev.Equipment))
+                _pendingSinks.Add(ev.Equipee);
+        });
         SubscribeLocalEvent<WGBuoyantComponent, ComponentShutdown>(OnBuoyancyLost);
         SubscribeLocalEvent<PhysicsComponent, MoveEvent>(OnBodyMoved);
         SubscribeLocalEvent<PhysicsComponent, MapInitEvent>(OnContactChanged, after: new[] { typeof(BiomeSystem) });
@@ -62,6 +83,14 @@ public sealed partial class WGOceanSystem
         foreach (var body in _nearbyBodies)
             QueueSink(body, grid);
         _nearbyBodies.Clear();
+    }
+
+    private bool Floats(EntityUid uid)
+    {
+        if (!TryComp<WGBuoyantComponent>(uid, out var item))
+            return _water.Supported(uid);
+        return item.Reservoir is not { } name || _caps.IsClosed(uid) &&
+            _bottles.TryGetSolution(uid, name, out _, out var mix) && mix.Volume < mix.MaxVolume * 0.5f;
     }
 
     private void OnBuoyancyLost(Entity<WGBuoyantComponent> ent, ref ComponentShutdown args)
@@ -98,7 +127,7 @@ public sealed partial class WGOceanSystem
         {
             if (TerminatingOrDeleted(uid) || !TryComp<PhysicsComponent>(uid, out var body) ||
                 body.BodyType is not (BodyType.Dynamic or BodyType.KinematicController) ||
-                HasComp<MapGridComponent>(uid) || HasComp<WGBuoyantComponent>(uid) ||
+                HasComp<MapGridComponent>(uid) || Floats(uid) ||
                 HasComp<ThrownItemComponent>(uid) || HasComp<InputMoverComponent>(uid) && _mobs.IsAlive(uid) ||
                 TryComp<BuckleComponent>(uid, out var buckle) && buckle.Buckled ||
                 TryComp<CEZPhysicsComponent>(uid, out var z) && !z.Fallable)

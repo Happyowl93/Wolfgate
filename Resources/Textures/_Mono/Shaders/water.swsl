@@ -19,6 +19,7 @@
 blend_mode mix;
 
 uniform highp vec4 DEEP_COLOR;
+uniform highp float WG_RAIN; // WOLFGATE(Liquids): use local precipitation over open ocean
 uniform highp vec4 FOAM_COLOR;
 // How far in from a land-facing edge the foam reaches, in tiles.
 uniform highp float FOAM_WIDTH;
@@ -155,6 +156,15 @@ void fragment()
     highp float shine = crest * smoothstep(0.57, 0.82, froth);
     highp vec3 dye = MODULATE.rgb;
     MODULATE = vec4(1.0);
+    if (WG_RAIN > 0.01 && UV.y > 0.0)
+    {
+        highp vec2 cell = p * 1.65;
+        highp float noise = hash(floor(cell));
+        highp float age = fract(t * 1.8 + noise);
+        highp float radius = length(fract(cell) - vec2(0.5) + 0.20 * vec2(noise - 0.5, fract(noise * 8.0) - 0.5));
+        highp float ring = 1.0 - smoothstep(0.01, 0.06, abs(radius - age * 0.42));
+        shine = max(shine, ring * (1.0 - age) * step(noise, WG_RAIN));
+    }
     if (UV.y < 0.0)
     {
         highp vec3 haze = mix(vec3(0.016, 0.34, 0.38), vec3(0.008, 0.043, 0.13), deep);
@@ -193,13 +203,15 @@ void fragment()
     // WOLFGATE(Liquids) START: scalloped wash breaks up into drifting clusters of bubbles
     // highp float foam = 1.0 - smoothstep(reach * FOAM_FALLOFF, reach, edge);
         highp float shore = floor(edge * 32.0) / 32.0;
-        highp float surge = reach * 3.5 + 0.065 * (1.0 + beat);
+        highp float surge = reach * (3.0 + WG_RAIN) + 0.055 * (1.0 + beat)
+                            + 0.045 * (1.0 + sin(1.43 * t + 6.0 * lump + b));
         highp float wet = 1.0 - smoothstep(surge * FOAM_FALLOFF, surge, shore);
         highp float cells = vnoise(drift * 5.2 + vec2(t * 0.24, -t * 0.15));
         highp float lace = smoothstep(0.47, 0.69, cells * 0.56 + froth * 0.44);
         highp float bubbles = smoothstep(0.73, 0.87, froth) * (1.0 - smoothstep(surge, surge + 0.18, shore));
         wash = 1.0 - smoothstep(surge * 0.5, surge + 0.025, shore);
-        foam = max(wet * (0.12 + 0.83 * lace), bubbles * 0.82);
+        highp float fringe = 1.0 - smoothstep(0.015, 0.075, abs(shore - 0.75 * surge));
+        foam = max(wet * (0.04 + 0.76 * lace), max(bubbles * 0.82, fringe * lace * 0.78));
     }
     // WOLFGATE END
 
@@ -210,6 +222,8 @@ void fragment()
     // WOLFGATE(Liquids) START: let the bed show through clear water
     // COLOR = vec4(water.rgb, 1.0);
     highp float opacity = mix(0.52, 0.74, smoothstep(0.0, 0.34, metres)) + deep * 0.12;
+    highp float murk = smoothstep(0.1, 0.5, dye.r - dye.b);
+    opacity = min(0.94, opacity + murk * 0.18 + WG_RAIN * 0.09);
     COLOR = UV.y < 0.0 ? bedLight : vec4(water.rgb, mix(opacity, 1.0, max(foam, shine)));
 
     // Dry sand keeps its grains and scattered stones. A wider damp band remains between waves.

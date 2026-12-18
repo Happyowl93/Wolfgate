@@ -13,11 +13,12 @@ control corrosion and grip. Xenonid attacks keep their existing damage and wipes
 The [terrain measurements](BENCHMARKS.md) show 7,170 fewer peak entities on Asclepiu at
 radius 256 and 14,392 fewer at 384. Its settled entity count after stashing stayed the same.
 Neris terrain generated zero entities in the isolated benchmark. The live world also loads
-three small grids, their equipment and local wildlife. Preloading still costs time.
+four small grids, their equipment and local wildlife. Preloading still costs time.
 
 Each recessed floor holds 1,000 units. The ocean provides unlimited fresh water. Local
 contamination affects touch and colour until it disperses. Drawing from the sea still
-gives the base reagent. Treading water costs three stamina per second even at rest. Exhausted
+gives the base reagent. Treading water costs three stamina per second before equipment modifiers.
+Flippers save effort and armoured suits cost more. The flotation vest keeps an exhausted swimmer afloat. Exhausted
 swimmers need shallow water or breathing gear. Air breathers need internals to stay submerged.
 Deep water lets a sealed ship float and cushions vertical impact by up to 30%. Open edges
 let water in. A ship that stays half full for roughly three seconds sinks when the bottom is
@@ -88,18 +89,28 @@ These client captures show the reef, the pontoon and an underwater dive.
     through an open incision, handle a bloody weapon and examine the stains as they dry.
 12. Use a rag on a bloody wall before and after the blood dries. Wash the stained rag in a
     clean pool. Compare exposed blood with blood under a roof during heavy rain.
+13. Check the powered transceiver on the landing island with a radio on the seabed and one
+    off-world. Disconnect the power, wait for the station batteries to drain and try again.
+14. Pick up the vest and flippers at the pontoon. Compare stamina with and without each,
+    and swim past the reef into a trench. Check the current by examining yourself.
+15. Drop a plank, a closed empty water bottle and a full water bottle offshore. Uncap the
+    empty bottle. Watch which objects sink. Check the pump impeller and flood warnings on a ship.
 
 ## Breaking changes
 
 Mapped water entities and existing IDs remain valid. Generated lakes use tiles, so code
 that looked for an anchored water entity should query `WGLiquidSystem.At` on live tiles
-or `BiomeSystem.WgIsWater` before generation. Existing ordinary puddles keep their cleanup
-rules. Neris uses a seabed in the lower layer slot that other worlds use for caverns.
+or `BiomeSystem.WgIsWater` before generation. Small blood traces without evidence can dry into cleanable decals. Neris uses a seabed in the lower layer slot that other worlds use for caverns.
 There is no general vertical flow solver or continuous pressure simulation.
 
 **Changelog**
 
 :cl:
+- add: Neris has a powered coastal radio station, reef fish, trench predators and new seabed habitats.
+- add: Find flippers and a flotation vest at the pontoon. Examine yourself in water to check depth, temperature and currents.
+- add: Flooding ships warn the crew as the water rises. Bilge pumps show when they are draining.
+- tweak: Deeper dives take longer. Immersion affects body temperature and chemical baths keep reacting with exposed skin.
+- tweak: Small traces of plain blood dry into washable stains. Samples with forensic evidence stay liquid.
 - tweak: Acid can eat into clothing and cause deep chemical burns. Rinse promptly or remove the affected clothing.
 - add: Bleeding hits stain melee weapons and gloves. Slashes throw a wider spray and close shots can splash blood back onto the shooter.
 - add: Pulling a weapon out of a bleeding victim can spray blood.

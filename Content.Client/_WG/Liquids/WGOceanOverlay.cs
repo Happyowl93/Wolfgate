@@ -27,6 +27,7 @@ public sealed class WGOceanOverlay : Overlay
     private readonly record struct Print(Vector2 Position, float Angle, TimeSpan Born, float Strength);
     private readonly Queue<Print> _prints = new(8);
     private static readonly ResPath Fish = new("/Textures/_WG/Fishing/fishing.rsi");
+    private Texture? _print;
     private Texture? _bass;
     private Texture? _sunfish;
     private WGWaterView _view;
@@ -124,9 +125,9 @@ public sealed class WGOceanOverlay : Overlay
                 var fade = 1f - (float) (now - mark.Born).TotalSeconds / 3f;
                 var tint = new Color(0.06f, 0.17f, 0.21f, 0.52f * mark.Strength * fade);
                 handle.SetTransform(Matrix3x2.CreateRotation(mark.Angle) * Matrix3x2.CreateTranslation(mark.Position) * matrix);
-                handle.DrawRect(new Box2(-0.09f, -0.04f, -0.03f, 0.04f), tint);
-                handle.DrawRect(new Box2(-0.01f, -0.055f, 0.1f, 0.055f), tint);
-                handle.DrawRect(new Box2(0.12f, -0.032f, 0.15f, 0.005f), tint);
+                _print ??= _entities.System<SpriteSystem>().Frame0(new SpriteSpecifier.Rsi(
+                    new ResPath("/Textures/_WG/Liquids/seabed.rsi"), "print"));
+                handle.DrawTextureRect(_print, Box2.CenteredAround(Vector2.Zero, Vector2.One), tint);
             }
             if ((_view.Sea || _view.Beach) && _entities.TryGetComponent(grid, out MapGridComponent? mapGrid))
                 DrawSchools(args, (grid, mapGrid), actor.LocalPosition, matrix, t);
@@ -137,19 +138,6 @@ public sealed class WGOceanOverlay : Overlay
         var centre = _transform.GetWorldPosition(actor);
         if (_view.Submerged > 0f)
             DrawDepth(args, centre, t);
-        else if (_view.Feet == 0f && _wetUntil > now)
-        {
-            handle.SetTransform(centre, -(args.Viewport.Eye?.Rotation ?? Angle.Zero));
-            var remaining = (float) (_wetUntil - now).TotalSeconds;
-            for (var i = 0; i < 3; i++)
-            {
-                var age = (t * 1.7f + i * 0.37f) % 1f;
-                var point = new Vector2((i - 1) * 0.2f, 0.08f - age * age * 0.49f);
-                handle.DrawRect(Box2.CenteredAround(point, new Vector2(0.034f, 0.065f)),
-                    new Color(0.54f, 0.84f, 0.94f, (1f - age) * remaining * 0.22f));
-            }
-            handle.SetTransform(Matrix3x2.Identity);
-        }
     }
 
     /// <summary>Sample only the nine neighbouring schools, anchored to their own patch of ocean.</summary>

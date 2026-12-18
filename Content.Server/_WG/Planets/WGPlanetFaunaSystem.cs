@@ -39,6 +39,7 @@ public sealed partial class WGPlanetFaunaSystem : EntitySystem
         public readonly EntityCoordinates Coordinates = coordinates;
         public readonly ProtoId<EntityTablePrototype> Table = table;
         public TimeSpan NextSpawn;
+        public Func<EntityCoordinates, bool>? Prepare;
         public EntityUid? Source;
         public TimeSpan Cooldown = SiteCooldown;
         public LinkedListNode<(EntityUid, Vector2i)>? Order;
@@ -109,13 +110,14 @@ public sealed partial class WGPlanetFaunaSystem : EntitySystem
     }
 
     /// <summary>Register a natural encounter without creating a disposable map marker.</summary>
-    public void AddEncounter(EntityCoordinates coordinates, ProtoId<EntityTablePrototype> table)
+    public void AddEncounter(EntityCoordinates coordinates, ProtoId<EntityTablePrototype> table,
+        Func<EntityCoordinates, bool>? prepare = null)
     {
         var cell = new Vector2i((int) MathF.Floor(coordinates.X / 8), (int) MathF.Floor(coordinates.Y / 8));
         var key = (coordinates.EntityId, cell);
         if (_sites.Count >= MaxSites || _sites.ContainsKey(key))
             return;
-        _sites.Add(key, new Site(coordinates, table) { Order = _siteOrder.AddLast(key) });
+        _sites.Add(key, new Site(coordinates, table) { Order = _siteOrder.AddLast(key), Prepare = prepare });
     }
 
     public override void Update(float frameTime)
@@ -194,6 +196,7 @@ public sealed partial class WGPlanetFaunaSystem : EntitySystem
                 candidates.Add(site);
         }
         var spawned = 0;
+        var preparations = 4;
         // Random sampling avoids a directional bias toward the first biome chunks enumerated.
         for (var attempts = 0; candidates.Count > 0 && attempts < 64 && spawned < 4; attempts++)
         {
@@ -232,6 +235,9 @@ public sealed partial class WGPlanetFaunaSystem : EntitySystem
                 }
                 if (!found) continue;
             }
+            // Streaming a distant encounter must stay bounded even when every location is obstructed.
+            if (site.Prepare != null && (preparations-- <= 0 || !site.Prepare(spawnCoordinates)))
+                continue;
             var tile = _turf.GetTileRef(spawnCoordinates);
             if (tile is not { } turf || turf.GridUid != ground || turf.Tile.IsEmpty ||
                 _turf.IsTileBlocked(turf, CollisionGroup.MobMask))

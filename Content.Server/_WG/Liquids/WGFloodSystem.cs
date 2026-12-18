@@ -37,6 +37,9 @@ public sealed partial class WGFloodComponent : Component
     internal bool Afloat;
     internal float Flooded;
     internal int OverloadedSteps;
+    internal int AlarmStage;
+    internal TimeSpan NextAlarm;
+    internal TimeSpan NextSpray;
 }
 
 /// <summary>A bounded breadth-first search continues from its last wet cell between pump strokes.</summary>
@@ -543,7 +546,11 @@ public sealed partial class WGFloodSystem : EntitySystem
                     if (state.Water.Count == 0)
                         SampleSource((uid, grid), state, at);
                     if (volume != current)
+                    {
                         Set((uid, grid), state, at, volume);
+                        if (state.Afloat && state.Edges.Contains(at) && _time.CurTime >= state.NextSpray)
+                            SprayBreach((uid, grid), state, at);
+                    }
                     if (volume < 1000)
                         state.Frontier.Enqueue(at);
                     else

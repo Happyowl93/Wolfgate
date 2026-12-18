@@ -4,8 +4,10 @@ using Content.Shared._WG.Liquids;
 using Content.Shared.Chemistry;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.FixedPoint;
+using Content.Shared.Examine;
 using Content.Shared.Damage.Components;
 using Content.Shared.Maps;
+using Content.Shared.Parallax.Biomes;
 using Content.Shared.Movement.Components;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -37,6 +39,9 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
     private readonly List<(Cell Key, Solution Patch)> _moving = new(64);
     private readonly HashSet<EntityUid> _swimmers = new();
     private readonly List<EntityUid> _left = new();
+    private readonly Dictionary<EntityUid, TimeSpan> _exposure = new();
+    private readonly List<EntityUid> _due = new();
+    private static readonly ProtoId<WGSurfaceChemistryPrototype> Profile = "WGSurfaceChemistry";
     private TimeSpan _next;
 
     /// <summary>Active contaminated cells.</summary>
@@ -48,6 +53,7 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        SubscribeLocalEvent<InputMoverComponent, ExaminedEvent>(OnExamine);
         SubscribeLocalEvent<InputMoverComponent, WGLiquidContactEvent>(OnWet);
         SubscribeLocalEvent<StaminaComponent, MoveEvent>(OnLayerChange);
         SubscribeLocalEvent<StaminaComponent, MapInitEvent>(OnSwimmerInit);
@@ -55,12 +61,22 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         SubscribeLocalEvent<WGLiquidSurfaceComponent, EntityTerminatingEvent>(OnShutdown);
     }
 
-    /// <summary>Flow alternates between neighbouring channels. Shallow shores and lakes are still.</summary>
-    public static Vector2i Current(Vector2i at, float depth)
+    /// <summary>Sample a smooth current field shared by swimmers, inspections and drifting spills.</summary>
+    public Vector2 Flow(EntityUid grid, Vector2i at, float depth)
     {
         if (depth < 1f)
-            return Vector2i.Zero;
-        return ((at.Y >> 5) & 1) == 0 ? Vector2i.Right : Vector2i.Left;
+            return Vector2.Zero;
+        var phase = TryComp<BiomeComponent>(grid, out var biome) ? (biome.Seed & 255) * 0.02454f : 0f;
+        var angle = phase + 2.4f * MathF.Sin(at.Y * 0.048f + phase) + 1.1f * MathF.Sin(at.X * 0.034f - phase);
+        return new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+    }
+
+    private Vector2i Drift(EntityUid grid, Vector2i at, float depth)
+    {
+        var flow = Flow(grid, at, depth);
+        return Math.Abs(flow.X) > Math.Abs(flow.Y)
+            ? new Vector2i(Math.Sign(flow.X), 0)
+            : new Vector2i(0, Math.Sign(flow.Y));
     }
 
     /// <summary>Retire contamination before a new floor can reuse its column.</summary>
@@ -160,6 +176,68 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         Dirty(uid, stamina);
     }
 
+    /// <summary>Return the surrounding liquid temperature in kelvin, excluding dry compartments.</summary>
+    public float? Immersion(EntityUid uid, out float fraction)
+    {
+        fraction = 0f;
+        var xf = Transform(uid);
+        if (xf.GridUid is not { } grid || xf.ParentUid != grid)
+            return null;
+        if (HasComp<WGSwimBelowComponent>(grid))
+        {
+            fraction = 1f;
+            return 285.15f;
+        }
+        if (!HasComp<WGLiquidSurfaceComponent>(grid) && !HasComp<BiomeComponent>(grid) &&
+            !_water.IsWet(uid))
+            return null;
+        var water = _water.Contact(uid);
+        if (water.Depth <= 0f)
+            return null;
+        fraction = Math.Min(1f, water.Depth);
+        var at = xf.LocalPosition.Floored();
+        if (!water.Infinite && !water.Flood && _pools.Contents(grid, at) is { } mix)
+            return mix.Temperature;
+        if (water.Flood && HasComp<WGSwimBelowComponent>(xf.MapUid))
+            return 285.15f;
+        return _turf.TryGetTileRef(xf.Coordinates, out var tile) &&
+               _turf.GetContentTileDefinition(tile.Value).ID == "WGPolarLake" ? 275.15f : 298.15f;
+    }
+
+    private void OnExamine(Entity<InputMoverComponent> ent, ref ExaminedEvent args)
+    {
+        if (!args.IsInDetailsRange || args.Examiner != ent.Owner || Immersion(ent, out _) is not { } kelvin)
+            return;
+        var xf = Transform(ent);
+        var grid = xf.ParentUid;
+        var at = xf.LocalPosition.Floored();
+        var column = _water.Contact(ent);
+        var depth = HasComp<WGSwimBelowComponent>(grid) && _turf.TryGetTileRef(xf.Coordinates, out var tile)
+            ? _turf.GetContentTileDefinition(tile.Value).WGBedDepth : column.Depth;
+        args.PushMarkup(Loc.GetString("wg-water-reading", ("depth", MathF.Round(depth, 2)),
+            ("temperature", (int) MathF.Round(kelvin - 273.15f))));
+        if (column.Infinite && Drift(grid, at, depth) is var flow && flow != Vector2i.Zero)
+            args.PushMarkup(Loc.GetString(flow == Vector2i.Right ? "wg-water-east" : flow == Vector2i.Left
+                ? "wg-water-west" : flow == Vector2i.Up ? "wg-water-north" : "wg-water-south"));
+        if (column.Flood || (At(grid, at) ?? _pools.Contents(grid, at)) is not { } mix)
+            return;
+        var chemistry = _proto.Index(Profile);
+        var oily = false;
+        foreach (var reagent in mix.Contents)
+        {
+            if (!chemistry.Reagents.TryGetValue(reagent.Reagent.Prototype, out var profile))
+                continue;
+            if (profile.Residual > 0)
+            {
+                args.PushMarkup(Loc.GetString("wg-water-caustic"));
+                return;
+            }
+            oily |= profile.Finish == WGFinish.Oil;
+        }
+        if (oily)
+            args.PushMarkup(Loc.GetString("wg-water-oil"));
+    }
+
     private void OnWet(Entity<InputMoverComponent> ent, ref WGLiquidContactEvent args)
     {
         if (!args.Column.Flood && args.Column.Depth >= WGSwimming.MinimumDepth ||
@@ -168,32 +246,53 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         else
             _swimmers.Remove(ent);
 
-        var xform = Transform(ent);
-        if (args.Column.Depth <= 0 || xform.GridUid is not { } uid || !TryComp<MapGridComponent>(uid, out var grid))
+        if (args.Column.Depth > 0 && !_exposure.ContainsKey(ent))
+            Expose(ent, args.Column);
+    }
+
+    /// <summary>Apply a depth-scaled touch sample without consuming the shared reservoir.</summary>
+    private void Expose(EntityUid target, WGLiquidColumn column)
+    {
+        _exposure.Remove(target);
+        if (column.Depth <= 0 || Transform(target).GridUid is not { } uid || !TryComp<MapGridComponent>(uid, out var grid))
             return;
 
-        if (args.Column.Flood)
+        var dose = FixedPoint2.New(Math.Clamp(column.Depth * 2f, 0.5f, 2f));
+        var at = _map.TileIndicesFor(uid, grid, Transform(target).Coordinates);
+        // A flood hides the recessed solution until the deck is pumped dry.
+        var mix = column.Flood ? null : At(uid, at) ?? _pools.Contents(uid, at);
+        Solution sample;
+        if (mix != null && mix.Volume > mix.GetTotalPrototypeQuantity("Water"))
+            sample = mix.Clone().SplitSolution(FixedPoint2.Min(dose, mix.Volume));
+        else
         {
-            if (TryComp<WGFloodComponent>(uid, out var hull) && hull.Reagent != "Water")
-                _reactive.DoEntityReaction(ent, new Solution(hull.Reagent, 1), ReactionMethod.Touch);
-            return;
+            var reagent = column.Flood && TryComp<WGFloodComponent>(uid, out var hull)
+                ? hull.Reagent
+                : column.Infinite && _map.TryGetTile(grid, at, out var tile)
+                    ? _turf.GetContentTileDefinition(tile).Reagent?.Id : null;
+            if (reagent == null || reagent == "Water")
+                return;
+            sample = new Solution(reagent, dose);
         }
 
-        var at = _map.TileIndicesFor(uid, grid, xform.Coordinates);
-        var mix = At(uid, at) ?? _pools.Contents(uid, at);
-        if (mix == null || mix.Volume <= 0 || mix.GetTotalPrototypeQuantity("Water") == mix.Volume)
-            return;
-
-        // A contact sample applies surface effects without draining a pool for each step.
-        _reactive.DoEntityReaction(ent, mix.Clone().SplitSolution(FixedPoint2.Min(1, mix.Volume)), ReactionMethod.Touch);
+        _exposure[target] = _time.CurTime + TimeSpan.FromSeconds(2);
+        _reactive.DoEntityReaction(target, sample, ReactionMethod.Touch);
     }
 
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
-        if (_time.CurTime < _next || _pending.Count == 0 && _swimmers.Count == 0)
+        if (_time.CurTime < _next || _pending.Count == 0 && _swimmers.Count == 0 && _exposure.Count == 0)
             return;
         _next = _time.CurTime + TimeSpan.FromSeconds(1);
+        foreach (var (uid, due) in _exposure)
+        {
+            if (_time.CurTime >= due)
+                _due.Add(uid);
+        }
+        foreach (var uid in _due)
+            Expose(uid, TerminatingOrDeleted(uid) ? default : _water.Contact(uid));
+        _due.Clear();
         Step();
         foreach (var uid in _swimmers)
         {
@@ -212,7 +311,7 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
             TreadWater(uid);
             if (!column.Infinite)
                 continue;
-            var flow = Current(Transform(uid).LocalPosition.Floored(), column.Depth);
+            var flow = Flow(Transform(uid).GridUid!.Value, Transform(uid).LocalPosition.Floored(), column.Depth);
             _physics.ApplyLinearImpulse(uid, (Vector2) flow * (0.45f * body.Mass), body: body);
         }
         foreach (var uid in _left)
@@ -224,12 +323,12 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
     private void TreadWater(EntityUid uid)
     {
         if (!TryComp<Content.Shared.Damage.Components.StaminaComponent>(uid, out var stamina) ||
-            stamina.Critical || _mobs.IsIncapacitated(uid))
+            stamina.Critical || _mobs.IsIncapacitated(uid) || _water.Supported(uid))
             return;
 
         var reserve = WGSwimming.Reserve(stamina);
         if (reserve > 0f)
-            _stamina.TakeStaminaDamage(uid, Math.Min(reserve, WGSwimming.EffortPerSecond), stamina,
+            _stamina.TakeStaminaDamage(uid, Math.Min(reserve, WGSwimming.EffortPerSecond * _water.SwimmingGear(uid).Effort), stamina,
                 visual: false, immediate: false);
         else
             HoldRecovery(uid, stamina);
@@ -271,7 +370,7 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
             if (patch.Volume <= 0)
                 continue;
             var def = _turf.GetContentTileDefinition(tile);
-            var to = key.At + Current(key.At, def.WGLiquidDepth);
+            var to = key.At + Drift(uid, key.At, def.WGLiquidDepth);
             if (to != key.At && _map.TryGetTile(grid, to, out var next) &&
                 _turf.GetContentTileDefinition(next).WGLiquidDepth >= 1 &&
                 !_air.IsTileAirBlocked(uid, key.At, mapGridComp: grid) && !_air.IsTileAirBlocked(uid, to, mapGridComp: grid))

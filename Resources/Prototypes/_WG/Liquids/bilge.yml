@@ -8,11 +8,11 @@
   - type: ApcPowerReceiver
     powerLoad: 1000
   - type: Sprite
-    sprite: Structures/Piping/Atmospherics/Portable/portable_scrubber.rsi
+    sprite: _WG/Liquids/bilge.rsi
     noRot: true
     layers:
     - state: icon
-      color: "#77D3F2"
+      map: ["enum.WGBilgeVisuals.Pumping"]
     - state: unlit
       shader: unshaded
       visible: false
@@ -20,6 +20,10 @@
   - type: Appearance
   - type: GenericVisualizer
     visuals:
+      enum.WGBilgeVisuals.Pumping:
+        enum.WGBilgeVisuals.Pumping:
+          True: {state: running}
+          False: {state: icon}
       enum.PowerDeviceVisuals.Powered:
         enum.PowerDeviceVisualLayers.Powered:
           True: {visible: true}

@@ -25,6 +25,8 @@ Look for the wooden pontoon offshore. Rest on the deck, fish from the edge or pi
 
 ## Going below
 <Box>
+<GuideEntityEmbed Entity="WGLifeJacket"/>
+<GuideEntityEmbed Entity="ClothingShoesFlippers"/>
 <GuideEntityEmbed Entity="ClothingMaskBreath"/>
 <GuideEntityEmbed Entity="OxygenTankFilled"/>
 </Box>

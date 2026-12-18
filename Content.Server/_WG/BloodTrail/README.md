@@ -1,5 +1,10 @@
 # BloodTrail
 
+`PuddleSystem.Drying` converts plain blood traces of up to five units to a cleanable floor
+stain after 35 seconds. It keeps mixed samples, reagent data and forensic evidence intact.
+A bounded queue rechecks the solution before replacing it.
+
+
 Blood footprints and drag trails, ported from Colonial Marines Universe's decal footprint system. A mob that touches a
 puddle on the floor is stained with its color and leaves prints as it moves until the stain runs out: footprints while
 walking (bare, shoe or pressure suit), drag marks while crawling, lying down or being hauled around critical or dead. A
@@ -36,6 +41,7 @@ keep their original colours.
 - [`Content.Server/_WG/BloodTrail/FootPrintsComponent.cs`](FootPrintsComponent.cs)
 - [`Content.Server/_WG/BloodTrail/FootPrintsSystem.cs`](FootPrintsSystem.cs)
 - [`Content.Server/_WG/BloodTrail/PuddleFootPrintsSystem.cs`](PuddleFootPrintsSystem.cs)
+- [`Content.Server/_WG/BloodTrail/PuddleSystem.Drying.cs`](PuddleSystem.Drying.cs)
 - [`Content.Server/_WG/BloodTrail/WGBloodDecalSystem.cs`](WGBloodDecalSystem.cs)
 
 ### Integration tests
@@ -55,5 +61,8 @@ keep their original colours.
 - [`Content.Server/Fluids/EntitySystems/AbsorbentSystem.cs`](../../Fluids/EntitySystems/AbsorbentSystem.cs)
   - a mop used on bare floor, or a catwalk over it, washes the blood decals off the tile
   - the floor can drink all the water, so AddSolution may raise no change event
+- [`Content.Server/Fluids/EntitySystems/PuddleSystem.cs`](../../Fluids/EntitySystems/PuddleSystem.cs)
+  - retire small traces without scanning puddles
+  - restart drying when the mixture changes
 
 <!-- WOLFGATE-GENERATED END -->

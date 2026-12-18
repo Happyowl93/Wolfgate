@@ -3,6 +3,9 @@ using System.Numerics;
 using Content.Server._CE.ZLevels.Core;
 using Content.Server._NF.Shuttles.Components;
 using Content.Server.Parallax;
+using Content.Server.Chat.Systems;
+using Robust.Shared.Audio;
+using Robust.Shared.Audio.Systems;
 using Content.Server.Shuttles.Components;
 using Content.Server.Shuttles.Systems;
 using Content.Shared._CE.ZLevels.Core.Components;
@@ -19,6 +22,8 @@ namespace Content.Server._WG.Liquids;
 
 public sealed partial class WGFloodSystem
 {
+    [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private ChatSystem _chat = default!;
     [Dependency] private ShuttleSystem _shuttle = default!;
     [Dependency] private CEZLevelsSystem _levels = default!;
     [Dependency] private BiomeSystem _biome = default!;
@@ -205,9 +210,50 @@ public sealed partial class WGFloodSystem
         }, Filter.Pvs(hull.Owner));
     }
 
+    /// <summary>Send one local splash per flooding hull per second, even for large breaches.</summary>
+    private void SprayBreach(Entity<MapGridComponent> hull, WGFloodComponent state, Vector2i cell)
+    {
+        state.NextSpray = _time.CurTime + TimeSpan.FromSeconds(1);
+        var coord = _map.GridTileToLocal(hull, hull.Comp, cell);
+        var inward = hull.Comp.LocalAABB.Center - coord.Position;
+        if (inward.LengthSquared() > 0)
+            inward = Vector2.Normalize(inward);
+        RaiseNetworkEvent(new WGSplashEvent
+        {
+            Grid = GetNetEntity(hull.Owner),
+            Origin = coord.Position,
+            Ends = new[] { coord.Position + inward * 0.7f },
+            Tint = state.Tint,
+        }, Filter.Pvs(coord));
+    }
+
+    private void WarnCrew(EntityUid hull, WGFloodComponent state)
+    {
+        var ratio = state.Afloat && state.Deck.Count > 0 ? state.Flooded / state.Deck.Count : 0f;
+        var stage = ratio switch { >= 0.5f => 5, >= 0.4f => 4, >= 0.25f => 3, >= 0.1f => 2, > 0f => 1, _ => 0 };
+        if (stage <= state.AlarmStage)
+        {
+            state.AlarmStage = stage;
+            return;
+        }
+        if (_time.CurTime < state.NextAlarm && stage < 5)
+            return;
+        state.NextAlarm = _time.CurTime + TimeSpan.FromSeconds(4);
+        state.AlarmStage = stage;
+        var crew = Filter.Empty().AddWhere(session => session.AttachedEntity is { } uid && Transform(uid).GridUid == hull);
+        if (!crew.Recipients.Any())
+            return;
+        var message = Loc.GetString(stage == 5 ? "wg-hull-sinking" : stage >= 3 ? "wg-hull-danger" : "wg-hull-leak",
+            ("percent", (int) MathF.Ceiling(ratio * 100)));
+        _chat.DispatchFilteredAnnouncement(crew, message, sender: Loc.GetString("wg-hull-monitor"), playSound: false);
+        _audio.PlayGlobal(new SoundPathSpecifier("/Audio/Machines/vessel_warning.ogg"), crew, true,
+            AudioParams.Default.WithVolume(stage >= 4 ? -4f : -9f));
+    }
+
     /// <summary>Try to sink every six consecutive half-second steps at or above half capacity.</summary>
     private bool CheckBuoyancy(Entity<MapGridComponent> hull, WGFloodComponent state)
     {
+        WarnCrew(hull, state);
         if (!state.Afloat || state.Deck.Count == 0 || state.Flooded * 2f < state.Deck.Count)
         {
             state.OverloadedSteps = 0;

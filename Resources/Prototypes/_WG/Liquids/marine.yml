@@ -11,5 +11,37 @@
 
 - type: entityTable
   id: WGNerisFish
+  table: !type:GroupSelector
+    children:
+    - id: MobFriendfish
+    - id: WGReefCarp
+      weight: 4
+
+- type: entity
+  id: WGReefCarp
+  parent: MobCarpRainbow
+  components:
+  - type: HTN
+    rootTask:
+      task: NiceCarpCompound
+
+- type: entityTable
+  id: WGNerisShoal
   table: !type:EntSelector
-    id: MobFriendfish
+    id: WGReefCarp
+
+- type: entityTable
+  id: WGNerisTrench
+  table: !type:GroupSelector
+    children:
+    - id: MobShark
+    - id: MobCarp
+      weight: 2
+
+- type: entity
+  id: WGLifeJacket
+  parent: ClothingOuterVestHazard
+  components:
+  - type: WGSwimGear
+    flotation: true
+  - type: WGBuoyant

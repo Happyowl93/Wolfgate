@@ -210,7 +210,7 @@ public sealed partial class WGBasinSystem : EntitySystem
             return;
         }
         _levels.Remove((grid.Owner, basin));
-        var level = WGBasinLevel.Surface(basin.Beds.Values, basin.Mix.Volume);
+        var level = WGBasinLevel.Surface(basin.Beds.Values, FixedPoint2.Min(basin.Capacity, basin.Mix.Volume));
         var tint = basin.Mix.Volume > 0 ? basin.Mix.GetColor(_proto).WithAlpha(1f) : Color.Transparent;
         foreach (var (cell, bed) in basin.Beds)
         {
@@ -227,18 +227,27 @@ public sealed partial class WGBasinSystem : EntitySystem
 
     private void SpillAtRim(Entity<MapGridComponent> grid, WGBasin basin, Solution overflow)
     {
+        var exposed = false;
         foreach (var cell in basin.Beds.Keys)
         foreach (var dir in Neighbours)
         {
             var at = cell + dir;
-            if (basin.Beds.ContainsKey(at) || !_map.TryGetTileRef(grid, grid.Comp, at, out var tile) ||
-                tile.Tile.IsEmpty || _turf.IsSpace(tile) || _turf.GetContentTileDefinition(tile).WGBasinDepth > 0 ||
+            if (basin.Beds.ContainsKey(at))
+                continue;
+            if (!_map.TryGetTileRef(grid, grid.Comp, at, out var tile) || tile.Tile.IsEmpty || _turf.IsSpace(tile))
+            {
+                exposed = true;
+                continue;
+            }
+            if (_turf.GetContentTileDefinition(tile).WGBasinDepth > 0 ||
                 _air.IsTileAirBlocked(grid, at, mapGridComp: grid.Comp))
                 continue;
             SpillExcess(tile, overflow);
             return;
         }
-        // A basin occupying the entire grid drains over the edge into space.
+        // Retain back pressure against a sealed rim until an outlet opens.
+        if (!exposed)
+            _solutions.ForceAddSolution(basin.Holder, overflow);
     }
 
     /// <summary>Ordinary spills cap at 1,000 units. Give excess to the same puddle for its normal spread pass.</summary>
@@ -268,8 +277,19 @@ public sealed partial class WGBasinSystem : EntitySystem
     private void OnSeal(ref AirtightChanged ev)
     {
         var (grid, at) = ev.Position;
-        if (TryComp<WGBasinGridComponent>(grid, out var state) && state.Beds.Contains(at))
+        if (!TryComp<WGBasinGridComponent>(grid, out var state) || state.Cells.Count == 0)
+            return;
+        if (state.Beds.Contains(at))
+        {
             Invalidate(grid, state, at);
+            return;
+        }
+        // Opening a wall beside a full bed only needs a new overflow check.
+        foreach (var dir in Neighbours)
+        {
+            if (state.Cells.TryGetValue(at + dir, out var pool) && pool.Mix.Volume > pool.Capacity)
+                _levels.Add((grid, pool));
+        }
     }
 
     private void OnTiles(Entity<WGBasinGridComponent> ent, ref TileChangedEvent args)

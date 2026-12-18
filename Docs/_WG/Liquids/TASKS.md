@@ -153,7 +153,28 @@ entities disappear before the next sample. An idle ocean must have no recurring 
 - [x] Fill the [PR template](../../../.github/PULL_REQUEST_TEMPLATE.md) with playtest steps, benchmark
   results, media, compatibility notes and a `:cl:` changelog.
 
+## Liquid polish and Neris
+
+- [x] Phase 1. Repeat chemical exposure while immersed, retain sealed overflow, scale corrosion by
+  materials, consolidate drips, suspend dry contained stains and dry small blood traces safely.
+- [x] Phase 2. Add pump and floor artwork, wet prints, droplets, varied seabed colonies,
+  weather ripples, irregular foam, coloured water opacity, swimming sounds and seeded currents.
+- [x] Phase 3. Add flotation gear, fin and armour effects, selective loose-item buoyancy,
+  timed crossings, liquid readings, thermal contact, breach spray and crew alerts.
+- [x] Place a powered radio station outside the landing circle and schedule surface and seabed
+  wildlife through the existing population manager.
+- [ ] Playtest the new diving time, visibility in rain and alarm cadence with a crew.
+  Repeat the live-world measurements with the relay and more encounters.
+
 ## Local results
+
+The Neris and liquid polish pass built in Release. The filtered integration run passed 176 of 176
+tests across Liquids, BloodTrail, PlanetComms, planet ecology, GroundCover, Warmth, Showers,
+Wolfmed and xenonid acid. The generated planet test checked for an anchored powered transceiver,
+service on both layers, a bounded underwater encounter and timed dive and ascent actions.
+The Release YAML linter reported `No errors found in 140975 ms`. The real client reached
+`InGame` on a local headless server with no sandbox violations or error or fatal log entries.
+Both new RSIs passed validation. These checks do not measure live-world performance or art quality.
 
 The [pool edit and pump probes](BENCHMARKS.md#local-pool-edits-and-pumping-with-a-changing-seal)
 confirmed that an isolated bed edit preserved all 64 pool holders and cycling a

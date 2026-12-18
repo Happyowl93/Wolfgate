@@ -50,6 +50,11 @@ public sealed partial class WGCoatingSystem : EntitySystem
                 args.PushMarkup(Loc.GetString("wg-coating-etched"));
         });
         SubscribeLocalEvent<WolfmedPartDamageEvent>(OnPartDamage);
+        SubscribeLocalEvent<WGCoatingComponent, EntParentChangedMessage>((Entity<WGCoatingComponent> ent, ref EntParentChangedMessage ev) =>
+        {
+            if (ent.Comp.Visible.Coverage > 0)
+                _active.Add(ent);
+        });
         SubscribeLocalEvent<WGCoatingComponent, ExaminedEvent>(OnExamine);
         SubscribeLocalEvent<WGCoatingComponent, ComponentShutdown>((Entity<WGCoatingComponent> ent, ref ComponentShutdown ev) =>
             _active.Remove(ent.Owner));
@@ -308,6 +313,11 @@ public sealed partial class WGCoatingSystem : EntitySystem
                 continue;
             }
             var xform = Transform(uid);
+            if (xform.ParentUid != xform.GridUid && stain.Visible.WetUntil <= _time.CurTime)
+            {
+                _active.Remove(uid);
+                continue;
+            }
             if (xform.Anchored && stain.Visible.WetUntil <= _time.CurTime)
             {
                 _active.Remove(uid);

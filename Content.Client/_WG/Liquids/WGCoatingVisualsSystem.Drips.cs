@@ -28,7 +28,7 @@ public sealed partial class WGCoatingVisualsSystem
 
     private void OnImmersion(Entity<MobStateComponent> ent, ref WGLiquidContactEvent args)
     {
-        if (args.Column.Depth >= WGSwimming.MinimumDepth)
+        if (args.Column.Depth >= 0.45f)
         {
             _immersion[ent] = new WGStain(args.Column.Tint, WGFinish.Water, 1f, 0f, TimeSpan.MaxValue);
             TrackDrips(ent);

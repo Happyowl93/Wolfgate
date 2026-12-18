@@ -2,8 +2,17 @@
 
 Neris is a freshwater archipelago with a diveable seabed. Fly there in Kyphrus with planet networks enabled,
 or run `wgplanet spawn WGSurfaceNeris` on a development server. Land on the dry central island.
-The wooden pontoon has fishing and diving gear. Bring internals to reach the flooded wreck
+The coastal radio station outside the landing circle powers a repairable mass transceiver for both layers.
+The wooden pontoon has a flotation vest, flippers, fishing gear and breathing supplies. Bring internals to reach the flooded wreck
 eight tiles east of the pontoon. In deep water use the arrow on the action bar or right-click yourself to dive or surface.
+
+Examine yourself for depth, temperature, current direction and visible oil or acid.
+A swim stroke takes 0.45 seconds plus 0.15 seconds per metre, up to 1.65 seconds.
+Fins multiply surface speed by 1.55, divide stroke time by 1.55 and reduce effort by 35%.
+Armoured outerwear adds 35% to treading effort. The vest supports an exhausted swimmer
+on the surface. It cannot provide air underwater or inside a flooded room.
+Water exchanges heat with swimmers. A pressure suit with a matching protective helmet
+prevents this direct exposure. Finite baths use the solution temperature.
 
 Print recessed tiles, lay them edge to edge, then use an open bucket on the floor. A filled vessel pours
 and an empty one draws. A 3 by 3 bed holds 9,000 units. The Homestead guide covers filling and rescue.
@@ -97,8 +106,9 @@ It never produces harvestable acid or an additional chemical damage loop.
   skips anyone with active Wolfmed chemical residue. The original touch still
   runs once, including effects such as emotes. No acid entity is spawned.
 - Tune finishes, residual damage, traction, speed, fuel and incendiary heat in
-  `Resources/Prototypes/_WG/Liquids/coatings.yml`. Only structural IDs in
-  `susceptible` take coating damage. Reinforced hulls are deliberately omitted.
+  `Resources/Prototypes/_WG/Liquids/coatings.yml`. The `corrosion` rates are weighted by
+  material quantity on anchored fixtures. Unknown and resistant constituents protect the assembly.
+  The `susceptible` list explicitly includes fixtures without composition data.
 - The server keeps up to 512 small water or cleaner deposits for 12 seconds.
   A new puddle takes up any remaining film. Clients draw up to 64 recent bursts and
   apply the coating to the sprite before water refraction. Droplets have no entities.
@@ -129,6 +139,8 @@ Live edits last for the current map. Edit the biome YAML to reproduce changes on
 
 Land a sealed ship over a channel or trench to float. Open edges and holes admit water
 through connected deck tiles. Shut bulkheads, patch the opening and pump out the water.
+Crew receive escalating bilge warnings at first ingress, 10%, 25%, 40% and 50% capacity.
+The impeller turns while the pump actually removes water.
 When the hull is at least half full for six consecutive half-second checks, it can sink.
 Each open deck tile holds 1,000 units of floodwater, including tiles over recessed pools.
 Walls and shut doors displace floodwater and exclude their tiles from capacity. Pumping the
@@ -169,12 +181,15 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   last portion the rounding remainder. Detached beds transfer once per destination. Flat pools
   larger than 16 tiles combine repeated updates to their level and tint until the next system
   update. First fill, emptying, overflow and chemical transfers remain immediate.
+  An enclosed rim retains excess volume until an outlet opens. A rim open to space drains.
   Ordinary puddles retain their mopping and evaporation systems.
 - `WGSeaSpillSystem` tracks at most 512 local patches, with a 200-unit limit per patch. It processes
   up to 64 per second. The batch detaches before moving so adjacent spills travel once.
   Replacing a contaminated tile retires its spill. Each step blends 10 units into the sea and carries the rest one cell in deep
   water. The inspection counter includes both dilution and amounts over either limit. The background
-  source remains effectively infinite. Local tint and touch exposure last until dilution.
+  source remains effectively infinite. Current direction depends on position and terrain seed.
+  Chemical contact samples 0.5 to 2 units by depth on entry and every two seconds until
+  the swimmer leaves or the patch disperses. Only exposed swimmers need repeat checks.
 - `WGFloodSystem` tracks deck tiles and exposed edges per floating or submerged grid.
   A seal change updates its cell. A floor change also updates the four neighbours.
   Each half second, active grids share 1,024 indexing operations and 64 flood steps in
@@ -193,9 +208,11 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   replacement. Ordinary water uses tile replication.
   The client caches which terrain chunks need the overlay, invalidates a chunk when its tiles
   change and includes replicated pools and floods even on previously dry terrain.
-- `WGOceanSystem` pairs the CE levels and places the island refuge, pontoon and wreck.
+- `WGOceanSystem` pairs the CE levels and places the radio station, island refuge, pontoon and wreck.
   Wildlife encounters use the planet manager's visitor and retirement rules. Site selection only
-  probes local footprints. Neris has no road network.
+  probes local footprints. Up to 48 seabed sites plus 12 surface sites are coordinate records.
+  Every five seconds the manager prepares up to four encounters near visitors. Reef carp and
+  friendfish favour the shallows. Distant trenches can contain hostile carp and sharks.
 - The landing island is part of both terrain recipes after biome initialization. Radar samples the
   same surface. Sand, reef, channel and trench share sprite variants with the bed at 0.25, 0.85,
   3 and 8 metres. The overlay shows generated terrain. Moving objects on the other map stay hidden.
@@ -203,8 +220,9 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   islands. The water batch draws damp sand and wash on the land side of the coastline.
 - `WGOceanSystem.Sinking` checks loose bodies after movement and landing. Below a metre,
   objects rest within wading reach. In deeper water the same entity moves to the seabed.
-  Add `WGBuoyant` to a prototype to keep it afloat. Living swimmers tread water, while
-  critical and dead bodies sink. Cargo on the pontoon and anchored catwalks stays dry.
+  Wood planks and flotation vests have `WGBuoyant`. Water bottles float when closed and less
+  than half full. Opening one releases the trapped air. Critical and dead bodies sink unless
+  supported by a vest. Cargo on the pontoon and anchored catwalks stays dry.
 - `WGOceanSystem.Actions` grants a swimmer one reusable action when they reach deep water on
   Neris. The icon and tooltip change underwater. Leaving the water removes the action from the bar.
   A full inland pool costs stamina but never offers a dive.
@@ -216,8 +234,9 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   Submersion muffles spatial sounds. Global cues and sounds attached to the listener stay clear.
   The loop follows the ambience slider. Existing internals supply the breathing sound.
 - `WaterOverlay.Flora` reuses the visible water tiles to place coral and seaweed at matching
-  coordinates on both levels. The sprites come from DecorImport's `flora_water_plants.rsi`
-  (CC BY-SA 3.0). The water shader fades the sunlit pattern with depth. Open sea wakes
+  coordinates on both levels, alongside shells, tube sponges, rocks and vents. The original
+  plants use DecorImport's `flora_water_plants.rsi` (CC BY-SA 3.0). New sprites in
+  `seabed.rsi`, `bilge.rsi` and `Tiles/basin.png` are original CC0 pixel art. The water shader fades the sunlit pattern with depth. Open sea wakes
   glow as ambient light falls. None of these effects creates entities.
 - `WGOceanOverlay` draws up to nine nearby schools of six fish. They scatter around the local
   swimmer and have no collision or interaction. Diving adds bubbles, drifting silt, disturbed
@@ -269,6 +288,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Shared/_WG/Liquids/BiomeTileLayer.Island.cs`](../../../Content.Shared/_WG/Liquids/BiomeTileLayer.Island.cs)
 - [`Content.Shared/_WG/Liquids/ContentTileDefinition.Liquids.cs`](../../../Content.Shared/_WG/Liquids/ContentTileDefinition.Liquids.cs)
 - [`Content.Shared/_WG/Liquids/WGBasinLevel.cs`](../../../Content.Shared/_WG/Liquids/WGBasinLevel.cs)
+- [`Content.Shared/_WG/Liquids/WGBilgeVisuals.cs`](../../../Content.Shared/_WG/Liquids/WGBilgeVisuals.cs)
 - [`Content.Shared/_WG/Liquids/WGCoatingComponent.cs`](../../../Content.Shared/_WG/Liquids/WGCoatingComponent.cs)
 - [`Content.Shared/_WG/Liquids/WGCutIceEvent.cs`](../../../Content.Shared/_WG/Liquids/WGCutIceEvent.cs)
 - [`Content.Shared/_WG/Liquids/WGFootingSystem.cs`](../../../Content.Shared/_WG/Liquids/WGFootingSystem.cs)
@@ -322,7 +342,11 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 
 ### Textures
 
+- [`Resources/Textures/_WG/Liquids/bilge.rsi/`](../../../Resources/Textures/_WG/Liquids/bilge.rsi/)
+- [`Resources/Textures/_WG/Liquids/seabed.rsi/`](../../../Resources/Textures/_WG/Liquids/seabed.rsi/)
 - [`Resources/Textures/_WG/Liquids/Shaders/coating.swsl`](../../../Resources/Textures/_WG/Liquids/Shaders/coating.swsl)
+- [`Resources/Textures/_WG/Liquids/Tiles/attributions.yml`](../../../Resources/Textures/_WG/Liquids/Tiles/attributions.yml)
+- [`Resources/Textures/_WG/Liquids/Tiles/basin.png`](../../../Resources/Textures/_WG/Liquids/Tiles/basin.png)
 
 ### Maps
 
@@ -394,12 +418,16 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Shared/Chemistry/ReactiveSystem.cs`](../../../Content.Shared/Chemistry/ReactiveSystem.cs): expose the outside of the target once before individual reagent effects
 - [`Content.Shared/Parallax/Biomes/SharedBiomeSystem.cs`](../../../Content.Shared/Parallax/Biomes/SharedBiomeSystem.cs): the chart and streamed chunks share the landing island
 - [`Resources/Prototypes/_FarHorizons/Space/systems.yml`](../../../Resources/Prototypes/_FarHorizons/Space/systems.yml): Neris sits between the southern orbit wells
+- [`Resources/Prototypes/Entities/Clothing/Shoes/misc.yml`](../../../Resources/Prototypes/Entities/Clothing/Shoes/misc.yml): configure swimming and buoyancy
+- [`Resources/Prototypes/Entities/Objects/Consumable/Drinks/drinks_bottles.yml`](../../../Resources/Prototypes/Entities/Objects/Consumable/Drinks/drinks_bottles.yml): configure swimming and buoyancy
+- [`Resources/Prototypes/Entities/Objects/Materials/materials.yml`](../../../Resources/Prototypes/Entities/Objects/Materials/materials.yml): configure swimming and buoyancy
 - [`Resources/Prototypes/Recipes/Lathes/Packs/engineering.yml`](../../../Resources/Prototypes/Recipes/Lathes/Packs/engineering.yml): print bilge pump boards at a circuit imprinter
 - [`Resources/Prototypes/Recipes/Lathes/Packs/tiles.yml`](../../../Resources/Prototypes/Recipes/Lathes/Packs/tiles.yml): fabricate recessed pool floors
 - [`Resources/Textures/_Mono/Shaders/submerged.swsl`](../../../Resources/Textures/_Mono/Shaders/submerged.swsl)
   - retain coverage on the premultiplied post-shader target
   - confine the highlight to the swimmer's silhouette
 - [`Resources/Textures/_Mono/Shaders/water.swsl`](../../../Resources/Textures/_Mono/Shaders/water.swsl)
+  - use local precipitation over open ocean
   - grid-locked, pixel-sized caustics over the matching bed sprite
   - spend the shoreline noise samples only near land
   - scalloped wash breaks up into drifting clusters of bubbles

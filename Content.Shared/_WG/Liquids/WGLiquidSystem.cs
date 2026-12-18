@@ -1,6 +1,9 @@
 using Content.Shared._WG.GroundCover;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Gravity;
+using Content.Shared.Armor;
+using Content.Shared.Inventory;
+using Content.Shared.Inventory.Events;
 using Content.Shared.Damage.Components;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.Audio;
@@ -53,6 +56,7 @@ public readonly record struct WGLiquidContactEvent(WGLiquidColumn Column);
 /// <summary>Reads actual terrain and local changes on the grid the traveller stands on.</summary>
 public sealed partial class WGLiquidSystem : EntitySystem
 {
+    [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     private readonly HashSet<Entity<InputMoverComponent>> _occupants = new();
@@ -64,6 +68,8 @@ public sealed partial class WGLiquidSystem : EntitySystem
 
     private static readonly ProtoId<TagPrototype> Catwalk = "Catwalk";
     private readonly Dictionary<EntityUid, WGLiquidColumn> _wet = new();
+    private static readonly SoundSpecifier Stroke = new SoundPathSpecifier("/Audio/Effects/Fluids/watersplash.ogg",
+        AudioParams.Default.WithVolume(-9f));
     private static readonly SoundSpecifier Splash = new SoundCollectionSpecifier("FootstepWater");
     private HashSet<EntityUid> _changed = new();
     private HashSet<EntityUid> _processing = new();
@@ -71,6 +77,8 @@ public sealed partial class WGLiquidSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        SubscribeLocalEvent<DidEquipEvent>(ev => GearChanged(ev.Equipee));
+        SubscribeLocalEvent<DidUnequipEvent>(ev => GearChanged(ev.Equipee));
         SubscribeLocalEvent<TileChangedEvent>(OnTiles);
         SubscribeLocalEvent<WGSnowFootstepEvent>(OnFootstep);
         SubscribeLocalEvent<InputMoverComponent, PhysicsBodyStatusChangedEvent>(OnAir);
@@ -99,6 +107,9 @@ public sealed partial class WGLiquidSystem : EntitySystem
         var ev = new WGColumnChangedEvent(cell, column);
         RaiseLocalEvent(grid.Owner, ref ev);
     }
+
+    /// <summary>Whether the mover's last contact check found liquid.</summary>
+    public bool IsWet(EntityUid uid) => _wet.ContainsKey(uid);
 
     /// <summary>Whether a finite or disturbed column overrides the underlying terrain.</summary>
     public bool HasColumn(EntityUid grid, Vector2i cell) =>
@@ -147,14 +158,39 @@ public sealed partial class WGLiquidSystem : EntitySystem
         return column;
     }
 
+    private void GearChanged(EntityUid uid)
+    {
+        if (_wet.ContainsKey(uid) && HasComp<MovementSpeedModifierComponent>(uid))
+            _movement.RefreshMovementSpeedModifiers(uid);
+    }
+
+    /// <summary>A worn flotation vest supports the head even after incapacitation.</summary>
+    public bool Supported(EntityUid uid) => HasComp<InventoryComponent>(uid) &&
+        _inventory.TryGetSlotEntity(uid, "outerClothing", out var suit) &&
+        CompOrNull<WGSwimGearComponent>(suit)?.Flotation == true;
+
+    /// <summary>Fins assist propulsion. Armoured outerwear increases the cost of treading water.</summary>
+    public (float Speed, float Effort) SwimmingGear(EntityUid uid)
+    {
+        if (!HasComp<InventoryComponent>(uid))
+            return (1f, 1f);
+        var fins = _inventory.TryGetSlotEntity(uid, "shoes", out var shoes)
+            ? CompOrNull<WGSwimGearComponent>(shoes) : null;
+        var heavy = _inventory.TryGetSlotEntity(uid, "outerClothing", out var suit) && HasComp<ArmorComponent>(suit);
+        return (fins?.Speed ?? 1f, (fins?.Effort ?? 1f) * (heavy ? 1.35f : 1f));
+    }
+
     /// <summary>One breathing and rendering rule for swimmers, flooded decks and the lower map.</summary>
     public bool HeadUnder(EntityUid uid, WGLiquidColumn water)
     {
         var xform = Transform(uid);
         if (xform.GridUid is { } grid && HasComp<WGSwimBelowComponent>(grid) && Exposed(uid, xform, grid))
             return true;
-        return water.Flood && water.Depth >= 0.9f ||
-               water.Depth >= 0.45f && _mobs.IsIncapacitated(uid) ||
+        if (water.Flood && water.Depth >= 0.9f)
+            return true;
+        if (water.Depth >= 0.45f && Supported(uid))
+            return false;
+        return water.Depth >= 0.45f && _mobs.IsIncapacitated(uid) ||
                water.Depth >= WGSwimming.MinimumDepth && TryComp<StaminaComponent>(uid, out var stamina) &&
                WGSwimming.Reserve(stamina) <= 0f;
     }
@@ -192,8 +228,8 @@ public sealed partial class WGLiquidSystem : EntitySystem
 
     private void OnFootstep(ref WGSnowFootstepEvent args)
     {
-        if (args.Sound == null && _wet.ContainsKey(args.User))
-            args.Sound = Splash;
+        if (args.Sound == null && _wet.TryGetValue(args.User, out var water))
+            args.Sound = water.Depth >= WGSwimming.MinimumDepth ? Stroke : Splash;
     }
 
     private void OnMove(Entity<InputMoverComponent> ent, ref MoveEvent args)
@@ -228,7 +264,10 @@ public sealed partial class WGLiquidSystem : EntitySystem
 
         var cap = new GetSpeedModifierContactCapEvent();
         RaiseLocalEvent(ent, ref cap);
-        args.ModifySpeed(MathF.Max(column.Speed, cap.MaxWalkSlowdown), MathF.Max(column.Speed, cap.MaxSprintSlowdown));
+        var speed = column.Speed;
+        if (column.Depth >= WGSwimming.MinimumDepth)
+            speed = Math.Min(1f, speed * SwimmingGear(ent).Speed);
+        args.ModifySpeed(MathF.Max(speed, cap.MaxWalkSlowdown), MathF.Max(speed, cap.MaxSprintSlowdown));
     }
 
     public override void Update(float frameTime)

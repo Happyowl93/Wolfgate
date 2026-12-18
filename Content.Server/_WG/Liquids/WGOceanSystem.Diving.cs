@@ -1,4 +1,8 @@
 using Content.Server._WG.Caverns;
+using Content.Server.Chat.Systems;
+using Content.Shared.Chat;
+using Content.Shared.DoAfter;
+using Robust.Shared.Timing;
 using Content.Server.Body.Components;
 using Content.Server.Body.Systems;
 using Content.Shared._CE.ZLevels.Core.EntitySystems;
@@ -35,11 +39,18 @@ public sealed partial class WGOceanSystem
     [Dependency] private TurfSystem _turf = default!;
 
     [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private SharedDoAfterSystem _strokes = default!;
+    [Dependency] private ChatSystem _chat = default!;
+    [Dependency] private IGameTiming _diveTime = default!;
+    private readonly Dictionary<EntityUid, TimeSpan> _gasping = new();
     private static readonly SoundSpecifier Drowning = new SoundPathSpecifier("/Audio/Effects/Chemistry/bubbles.ogg");
 
     private void InitializeDiving()
     {
         InitializeSwimAction();
+        SubscribeLocalEvent<InputMoverComponent, WGSwimStrokeEvent>(OnCross);
+        SubscribeLocalEvent<RespiratorComponent, ComponentShutdown>((Entity<RespiratorComponent> ent, ref ComponentShutdown ev) =>
+            _gasping.Remove(ent.Owner));
         SubscribeLocalEvent<RespiratorComponent, DamageChangedEvent>(OnDrowning);
         SubscribeLocalEvent<InputMoverComponent, GetVerbsEvent<Verb>>(OnDiveVerb);
         SubscribeLocalEvent<RespiratorComponent, InhaleLocationEvent>(OnBreathe, after: new[] { typeof(InternalsSystem) });
@@ -56,14 +67,23 @@ public sealed partial class WGOceanSystem
     private void OnDrowning(Entity<RespiratorComponent> ent, ref DamageChangedEvent args)
     {
         if (args.DamageDelta != null && args.DamageDelta.DamageDict.TryGetValue("Asphyxiation", out var loss) &&
-            loss > 0 && HeadUnder(ent))
+            loss > 0 && HeadUnder(ent) && _gasping.GetValueOrDefault(ent) <= _diveTime.CurTime)
+        {
+            _gasping[ent] = _diveTime.CurTime + TimeSpan.FromSeconds(3);
             _audio.PlayPvs(Drowning, ent, AudioParams.Default.WithVolume(-3f).WithPitchScale(0.72f));
+        }
     }
 
     /// <summary>Internals supply gas before open water does.</summary>
     private void OnBreathe(Entity<RespiratorComponent> ent, ref InhaleLocationEvent args)
     {
-        if (args.Gas != null || !HeadUnder(ent))
+        if (!HeadUnder(ent))
+        {
+            if (_gasping.Remove(ent) && _mobs.IsAlive(ent))
+                _chat.TryEmoteWithChat(ent, "Gasp", ChatTransmitRange.HideChat, ignoreActionBlocker: true);
+            return;
+        }
+        if (args.Gas != null)
             return;
         var submerged = HasComp<WGSwimBelowComponent>(Transform(ent).GridUid);
 
@@ -87,10 +107,43 @@ public sealed partial class WGOceanSystem
             Text = Loc.GetString(ascending ? "wg-liquids-surface-verb" : "wg-liquids-dive"),
             Act = () =>
             {
-                if (!TryCross(uid, ascending))
+                if (!BeginCross(uid, ascending))
                     _popup.PopupEntity(Loc.GetString("wg-liquids-blocked"), uid, uid);
             },
         });
+    }
+
+    /// <summary>Let the swimmer drift while stroking. Recheck both ends at completion.</summary>
+    private bool BeginCross(EntityUid uid, bool ascending)
+    {
+        if (Transform(uid).GridUid is not { } from || !_turf.TryGetTileRef(Transform(uid).Coordinates, out var tile))
+            return false;
+        var def = _turf.GetContentTileDefinition(tile.Value);
+        var depth = ascending ? def.WGBedDepth : def.WGLiquidDepth;
+        if (depth <= 0f || !ascending && !CanDive(uid))
+            return false;
+        var duration = TimeSpan.FromSeconds((0.45f + Math.Min(depth, 8f) * 0.15f) / _water.SwimmingGear(uid).Speed);
+        var ev = new WGSwimStrokeEvent { Ascending = ascending, From = GetNetEntity(from) };
+        if (!_strokes.TryStartDoAfter(new DoAfterArgs(EntityManager, uid, duration, ev, uid)
+            { BreakOnMove = false, NeedHand = false }))
+            return false;
+        _audio.PlayPvs(Drowning, uid, AudioParams.Default.WithVolume(-8f));
+        return true;
+    }
+
+    private void OnCross(Entity<InputMoverComponent> ent, ref WGSwimStrokeEvent args)
+    {
+        if (args.Handled || args.Cancelled || GetEntity(args.From) != Transform(ent).GridUid)
+            return;
+        args.Handled = true;
+        if (!TryCross(ent, args.Ascending))
+        {
+            _popup.PopupEntity(Loc.GetString("wg-liquids-blocked"), ent.Owner, ent.Owner);
+            return;
+        }
+        _audio.PlayPvs(new SoundPathSpecifier("/Audio/Effects/Fluids/splash.ogg"), ent, AudioParams.Default.WithVolume(-5f));
+        if (HasComp<Robust.Shared.Player.ActorComponent>(ent))
+            RefreshSwimAction(ent);
     }
 
     /// <summary>Stream in the destination and refuse to cross into another grid's interior.</summary>

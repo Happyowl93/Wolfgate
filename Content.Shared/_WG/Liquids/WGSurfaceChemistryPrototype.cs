@@ -12,8 +12,11 @@ public sealed partial class WGSurfaceChemistryPrototype : IPrototype
     /// <summary>Reagents without a profile keep their normal touch reaction and a washable tint.</summary>
     [DataField(required: true)] public Dictionary<ProtoId<ReagentPrototype>, WGSurfaceProfile> Reagents = new();
 
-    /// <summary>Only these structural prototypes can be etched by a chemical spray.</summary>
+    /// <summary>Explicit corrosion targets for fixtures without material data.</summary>
     [DataField] public HashSet<EntProtoId> Susceptible = new();
+
+    /// <summary>Relative etching rates for ordinary fixtures. Resistant laminates protect the entire assembly.</summary>
+    [DataField] public Dictionary<string, float> Corrosion = new();
 }
 
 /// <summary>Optional behaviour while a reagent remains on an exposed surface.</summary>

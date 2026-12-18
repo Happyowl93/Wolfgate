@@ -95,6 +95,9 @@
 - type: tile
   id: WGBasin
   parent: FloorSteelCheckerLight
+  sprite: /Textures/_WG/Liquids/Tiles/basin.png
+  variants: 1
+  placementVariants: [1]
   name: wg-liquids-basin
   weather: true
   wgBasinDepth: 1000
