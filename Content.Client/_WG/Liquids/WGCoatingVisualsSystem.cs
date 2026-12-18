@@ -84,7 +84,7 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
         _splash.ExpireBlood();
         foreach (var uid in _changed)
         {
-            if (!TryComp<WGCoatingComponent>(uid, out var comp) || comp.Visible.Coverage <= 0 ||
+            if (!TryComp<WGCoatingComponent>(uid, out var comp) || comp.Visible.Coverage <= 0 && comp.BootBlood.A <= 0 ||
                 !TryComp<SpriteComponent>(uid, out var sprite))
             {
                 Release(uid);
@@ -106,6 +106,7 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
             if (comp.Visible.Soaked(_time.CurTime))
                 TrackDrips(uid);
             SetStain(comp.Visible, shader);
+            shader.SetParameter("boot_blood", comp.BootBlood);
             if (_icons.TryGetValue(uid, out var icon))
                 SetStain(comp.Visible, icon);
         }
@@ -136,6 +137,8 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
         if (args.Id != Pass)
             return;
         _placement.PlaceSprite(ent, args, entitySpace: ent.Comp.Visible.Impacts != null);
+        if (ent.Comp.BootBlood.A > 0)
+            args.Shader.SetParameter("boot_up", args.Sprite.Rotation.RotateVec(Vector2.UnitY));
         SetWetness(ent.Comp.Visible, args.Shader);
     }
 

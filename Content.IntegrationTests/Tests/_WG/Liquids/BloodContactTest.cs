@@ -50,14 +50,22 @@ public sealed class BloodContactTest
             Assert.That(inv.TryEquip(a, boots, "shoes", silent: true, force: true));
             var first = em.GetComponent<FootPrintsComponent>(a);
             Assert.That(first.PrintsColor.A, Is.Zero);
-            coats.WetSoles(a, new Solution("Blood", 5), 5);
+            Assert.That(coats.WetSoles(a, new Solution("SpaceGlue", 5), 5).Float(), Is.EqualTo(5f));
+            Assert.That(coats.WetSoles(a, new Solution("Blood", 5), 5).Float(), Is.Zero);
+            Assert.That(em.GetComponent<WGCoatingComponent>(boots).Visible.Finish, Is.EqualTo(WGFinish.Blood));
+            Assert.That(em.GetComponent<WGCoatingComponent>(a).BootBlood.A, Is.GreaterThan(0.7f));
             prints.Stain(a, Color.Red.WithAlpha(0.6f), true);
             Assert.That(inv.TryUnequip(a, "shoes", silent: true, force: true));
             Assert.That(first.PrintsColor, Is.EqualTo(Color.Blue));
+            Assert.That(em.HasComponent<WGCoatingComponent>(a), Is.False);
             Assert.That(inv.TryEquip(b, boots, "shoes", silent: true, force: true));
             var second = em.GetComponent<FootPrintsComponent>(b);
             Assert.That(second.PrintsColor, Is.EqualTo(Color.Red.WithAlpha(0.6f)));
+            coats.Stain(b, Color.Blue, WGFinish.Oil, 0.4f);
+            Assert.That(em.GetComponent<WGCoatingComponent>(b).BootBlood.A, Is.GreaterThan(0.7f));
             coats.Wash(boots);
+            Assert.That(em.GetComponent<WGCoatingComponent>(b).BootBlood.A, Is.Zero);
+            Assert.That(em.GetComponent<WGCoatingComponent>(b).Visible.Finish, Is.EqualTo(WGFinish.Oil));
             Assert.That(second.PrintsColor.A, Is.Zero);
             Assert.That(first.PrintsColor, Is.EqualTo(Color.Blue));
         });
@@ -110,7 +118,8 @@ public sealed class BloodContactTest
                 var stain = em.GetComponent<WGCoatingComponent>(item);
                 stain.Visible = stain.Own = stain.Own with { WetUntil = TimeSpan.Zero };
             }
-            Assert.That(em.HasComponent<WGCoatingComponent>(user), Is.False);
+            Assert.That(em.GetComponent<WGCoatingComponent>(user).Visible.Coverage, Is.Zero);
+            Assert.That(em.GetComponent<WGCoatingComponent>(user).BootBlood.A, Is.Positive);
         });
         await server.WaitRunTicks(pair.SecondsToTicks(2.2f));
         await server.WaitAssertion(() => Lay("WGSeaShallows"));

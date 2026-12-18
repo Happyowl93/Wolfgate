@@ -49,6 +49,9 @@ public sealed partial class WGCoatingComponent : Component
 
     /// <summary>What observers see, including a worn outer layer.</summary>
     [DataField, AutoNetworkedField] public WGStain Visible;
+
+    /// <summary>Blood on worn footwear, with coverage in alpha. Independent of the torso stain.</summary>
+    [AutoNetworkedField] public Color BootBlood;
 }
 
 /// <summary>One contact per mixture, independent of how many reagents have touch effects.</summary>

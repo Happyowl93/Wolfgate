@@ -785,6 +785,26 @@ public sealed class SplashTest
         await server.WaitPost(() => coats.Wash(mob));
         await pair.RunTicksSync(16);
         await client.WaitAssertion(() => Check(false, false));
+
+        // Dirty shoes alone should activate the wearer pass and leave the jacket clean.
+        await server.WaitAssertion(() =>
+        {
+            var boots = server.EntMan.SpawnAttachedTo("ClothingShoesColorBlack", server.EntMan.GetComponent<TransformComponent>(mob).Coordinates);
+            Assert.That(server.System<InventorySystem>().TryEquip(mob, boots, "shoes", silent: true, force: true));
+            coats.WetSoles(mob, new Solution("Blood", 5), 5);
+        });
+        await pair.RunTicksSync(16);
+        await client.WaitAssertion(() =>
+        {
+            var visuals = client.System<WGCoatingVisualsSystem>();
+            visuals.FrameUpdate(0f);
+            Assert.That(visuals.InventoryShader(garment), Is.Null);
+            Assert.That(client.EntMan.GetComponent<WGCoatingComponent>(viewer).BootBlood.A, Is.Positive);
+            Assert.That(client.System<Robust.Client.GameObjects.SpriteSystem>().HasPostShader(viewer, "WGCoating"));
+        });
+        await server.WaitPost(() => coats.WashSoles(mob, 1f));
+        await pair.RunTicksSync(16);
+        await client.WaitAssertion(() => Check(false, false));
         await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, null));
         await pair.CleanReturnAsync();
     }
@@ -851,6 +871,34 @@ public sealed class SplashTest
                 TestContext.Out.WriteLine($"Garment {residue.Visible} own {residue.Own}, at {server.Timing.CurTime}");
             Assert.That(em.HasComponent<WGCoatingComponent>(coat), Is.False);
             Assert.That(em.HasComponent<WGCoatingComponent>(wearer), Is.False);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task SplashWetnessAccumulatesAndOutlivesSurfaceSheen()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var pos = (await pair.CreateTestMap()).GridCoords;
+        var em = server.EntMan;
+        var user = EntityUid.Invalid;
+        await server.WaitAssertion(() =>
+        {
+            user = em.SpawnAttachedTo("MobHuman", pos);
+            em.RemoveComponent<BarotraumaComponent>(user);
+            var splash = server.System<WGSplashSystem>();
+            splash.Contact(null, user, new Solution("Water", 5));
+            var body = em.GetComponent<WGWarmthComponent>(user);
+            Assert.That(body.Wetness, Is.EqualTo(0.25f));
+            splash.Contact(null, user, new Solution("Water", 20));
+            Assert.That(body.Wetness, Is.EqualTo(1f));
+        });
+        await server.WaitRunTicks(pair.SecondsToTicks(12f));
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(em.HasComponent<WGCoatingComponent>(user), Is.False);
+            Assert.That(em.GetComponent<WGWarmthComponent>(user).Soaked);
         });
         await pair.CleanReturnAsync();
     }

@@ -168,9 +168,7 @@ public sealed partial class WGWarmthSystem : SharedWGWarmthSystem
             ? (int) MathF.Round(TemperatureHelpers.KelvinToCelsius(mix.Temperature))
             : null;
         var open = IsOpen(body, xform, out var wetting, out var wind);
-        if (_liquids.Immersion(body, out var fraction) is { } bath &&
-            !(_inventory.TryGetSlotEntity(body, "outerClothing", out var suit) && HasComp<PressureProtectionComponent>(suit) &&
-              _inventory.TryGetSlotEntity(body, "head", out var helmet) && HasComp<PressureProtectionComponent>(helmet)))
+        if (_liquids.Immersion(body, out var fraction) is { } bath && !Sealed(body))
         {
             wetting = MathF.Max(wetting, fraction * 0.25f);
             var delta = Math.Clamp((bath - temperature.CurrentTemperature) * 0.004f, -0.5f, 0.5f);
@@ -255,6 +253,23 @@ public sealed partial class WGWarmthSystem : SharedWGWarmthSystem
     }
 
     /// <summary>Soaks the body in the open while it rains or snows; otherwise dries it, faster under cover or by a fire.</summary>
+    private bool Sealed(EntityUid body) =>
+        _inventory.TryGetSlotEntity(body, "outerClothing", out var suit) && HasComp<PressureProtectionComponent>(suit) &&
+        _inventory.TryGetSlotEntity(body, "head", out var helmet) && HasComp<PressureProtectionComponent>(helmet);
+
+    /// <summary>A full 20-unit splash wets an exposed body as much as four seconds of full immersion.</summary>
+    public void Splash(EntityUid body, float units)
+    {
+        if (units <= 0 || !HasComp<MobStateComponent>(body) || !HasComp<TemperatureComponent>(body) || Sealed(body))
+            return;
+
+        var comp = EnsureComp<WGWarmthComponent>(body);
+        var before = comp.Wetness;
+        comp.Wetness = MathF.Min(1f, before + units / 20f);
+        if (Quantize(before) != Quantize(comp.Wetness))
+            Dirty(body, comp);
+    }
+
     private bool UpdateWetness(EntityUid body, WGWarmthComponent comp, TransformComponent xform, bool open,
         float wetting, float seconds)
     {

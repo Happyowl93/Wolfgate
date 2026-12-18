@@ -80,7 +80,12 @@ public sealed class WGChemicalProjectorSystem : EntitySystem
             }
 
             var direct = dose.SplitSolution(FixedPoint2.FromCents(dose.Volume.Value * 7 / 10));
+            // Only the unbroken jet has enough pressure to scour the surface.
+            if (direct.Volume == direct.GetTotalPrototypeQuantity("Water"))
+                _coats.Wash(target, direct.Volume.Float() * 0.17f);
             _splash.Contact(shooter, target, direct, ent.Owner);
+            if (!TerminatingOrDeleted(target))
+                _coats.PressureBurn(target, direct);
             if (face != Vector2.Zero && !TerminatingOrDeleted(target))
                 _coats.Face(target, face);
         }

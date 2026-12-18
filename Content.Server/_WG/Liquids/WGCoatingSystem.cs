@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Server.Destructible;
 using Content.Server._WG.GroundCover;
+using Content.Server._WG.Warmth;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Clothing.Components;
@@ -31,6 +32,7 @@ public sealed partial class WGCoatingSystem : EntitySystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IGameTiming _time = default!;
+    [Dependency] private WGWarmthSystem _warmth = default!;
     [Dependency] private WGLiquidSystem _water = default!;
     [Dependency] private WGSeaSpillSystem _sea = default!;
     [Dependency] private WGBasinSystem _pools = default!;
@@ -111,6 +113,7 @@ public sealed partial class WGCoatingSystem : EntitySystem
         {
             SwapTracks(uid, equipping ? uid : item, equipping ? item : uid);
             RefreshGrip(uid);
+            Refresh(uid);
         }
         if (slot is "outerClothing" or "jumpsuit" && !TerminatingOrDeleted(uid))
             Refresh(uid);
@@ -231,6 +234,7 @@ public sealed partial class WGCoatingSystem : EntitySystem
     private void Rinse(EntityUid target, float dose)
     {
         var uid = Surface(target);
+        _warmth.Splash(target, dose);
         WashResidue(target, dose * 0.12f);
         WashAcid(uid, dose * 0.12f);
         var stain = CompOrNull<WGCoatingComponent>(uid)?.Own ?? default;
@@ -273,13 +277,29 @@ public sealed partial class WGCoatingSystem : EntitySystem
 
     private void Refresh(EntityUid uid)
     {
-        if (!XenoAcid(uid))
-            Show(uid, SurfaceMark(Surface(uid)));
+        RefreshAppearance(uid);
+        if (!HasComp<ClothingComponent>(uid))
+            return;
+
+        var wearer = Transform(uid).ParentUid;
+        if (HasComp<MobStateComponent>(wearer) && Sole(wearer) == uid && !TerminatingOrDeleted(wearer))
+            RefreshAppearance(wearer);
+    }
+
+    private void RefreshAppearance(EntityUid uid)
+    {
+        var stain = XenoAcid(uid) ? CompOrNull<WGCoatingComponent>(uid)?.Visible ?? default : SurfaceMark(Surface(uid));
+        Show(uid, stain);
     }
 
     private void Show(EntityUid uid, WGStain stain)
     {
-        if (stain.Coverage <= 0)
+        var boots = Color.Transparent;
+        if (HasComp<MobStateComponent>(uid) && _inventory.TryGetSlotEntity(uid, "shoes", out var sole) &&
+            SurfaceMark(sole.Value) is { Finish: WGFinish.Blood, Coverage: > 0 } blood)
+            boots = blood.Tint.WithAlpha(blood.Coverage);
+
+        if (stain.Coverage <= 0 && boots.A <= 0)
         {
             if (!TryComp<WGCoatingComponent>(uid, out var existing))
                 return;
@@ -290,8 +310,9 @@ public sealed partial class WGCoatingSystem : EntitySystem
             }
         }
         var comp = EnsureComp<WGCoatingComponent>(uid);
-        if (comp.Visible == stain)
+        if (comp.Visible == stain && comp.BootBlood == boots)
             return;
+        comp.BootBlood = boots;
         ForgetDry(uid);
         comp.Visible = stain;
         if (stain.Coverage > 0)

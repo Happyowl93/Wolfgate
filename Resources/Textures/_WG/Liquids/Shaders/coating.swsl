@@ -5,6 +5,8 @@ uniform highp vec2 sprite_px;
 uniform highp vec4 sprite_box;
 uniform highp vec4 tint;
 uniform highp vec2 face;
+uniform highp vec4 boot_blood;
+uniform highp vec2 boot_up;
 uniform highp float coverage;
 uniform highp float seed;
 uniform highp float finish;
@@ -56,8 +58,8 @@ highp vec3 blood(highp vec2 p, highp vec4 src) {
     // Preserve the sprite's dark outlines and folds. Wet highlights take their colour from the blood.
     highp float value = dot(src.rgb, vec3(0.30, 0.55, 0.15)) / max(src.a, 0.01);
     highp float shine = wet * step(0.78, grain) * step(-1.6, rim) * 0.22;
-    highp vec3 pigment = tint.rgb * (0.32 + value * 0.94 + shine) * mix(vec3(0.64, 0.50, 0.42), vec3(1.0), wet);
-    highp float opacity = (0.53 + 0.23 * coverage) * (0.52 + 0.48 * smoothstep(0.0, 0.08, value));
+    highp vec3 pigment = tint.rgb * (0.40 + value * 0.88 + shine) * mix(vec3(0.64, 0.50, 0.42), vec3(1.0), wet);
+    highp float opacity = (0.61 + 0.23 * coverage) * (0.65 + 0.35 * smoothstep(0.0, 0.08, value));
     return mix(src.rgb, pigment * src.a, opacity * stain);
 }
 
@@ -80,9 +82,18 @@ highp float acidPatch(highp vec2 p, highp vec3 spot) {
     return max(core, drops) * amount;
 }
 
-highp vec3 chassisSpit(highp vec2 pixel, highp vec4 src) {
-    highp vec2 p = floor(vec2(dot(pixel, entity_axis), dot(pixel, vec2(-entity_axis.y, entity_axis.x))));
-    highp float amount = max(acidPatch(p, spot_a), max(acidPatch(p, spot_b), acidPatch(p, spot_c)));
+highp vec3 acidFilm(highp vec2 pixel, highp vec4 src) {
+    highp vec2 p = floor(pixel);
+    highp float amount;
+    if (spot_a.z > 0.0) {
+        p = floor(vec2(dot(pixel, entity_axis), dot(pixel, vec2(-entity_axis.y, entity_axis.x))));
+        amount = max(acidPatch(p, spot_a), max(acidPatch(p, spot_b), acidPatch(p, spot_c)));
+    } else {
+        // Keep a small splash legible and put the core just inside the struck edge.
+        highp vec2 offset = face * min(sprite_px * 0.28, vec2(10.0));
+        offset += floor((fract(seed * vec2(0.37, 0.79)) - 0.5) * 5.0);
+        amount = acidPatch(p, vec3(offset / 32.0, 1.0));
+    }
     if (amount <= 0.0 || src.a <= 0.01)
         return src.rgb;
 
@@ -107,10 +118,7 @@ highp vec3 coating(highp vec2 p, highp vec4 src) {
     highp float edge = min(blot(p, coverage), blot(p + vec2(13.0, 4.0), coverage * 0.72));
     highp float mask = max(1.0 - step(0.0, edge + (grain - 0.5) * 1.4), step(1.0 - 0.20 * coverage, grain));
     if (dot(face, face) > 0.0) {
-        highp float streak = speck(vec2(p.x, seed));
-        highp float reach = smoothstep(-0.15, 0.34, side + (streak - 0.5) * 0.22);
-        highp float drip = step(0.87, streak) * step(0.5, fract((p.y + floor(phase * 5.0)) / 13.0 + streak)) * wet;
-        mask = max(mask, drip) * reach;
+        mask *= smoothstep(-0.15, 0.34, side + (grain - 0.5) * 0.16);
     }
     highp float lightness = dot(src.rgb, vec3(0.30, 0.55, 0.15));
     highp vec3 ink = tint.rgb * (0.46 + lightness * 0.78);
@@ -119,17 +127,6 @@ highp vec3 coating(highp vec2 p, highp vec4 src) {
     if (finish == 2.0) {
         strength = 0.25 * wet;
         ink = mix(src.rgb * 0.68, tint.rgb, 0.32);
-    } else if (finish == 3.0) {
-        // Each bead grows, catches the light on its rim and pops at a different time.
-        highp vec2 cell = floor(p / 5.0);
-        highp float age = fract(speck(cell + seed) - phase * 1.35);
-        highp vec2 center = vec2(1.0 + floor(speck(cell) * 3.0), 1.0 + floor(age * 2.0));
-        highp float radius = 0.45 + 1.3 * age;
-        highp float edgeDist = length(mod(p, 5.0) - center) - radius;
-        highp float rim = (1.0 - step(0.52, abs(edgeDist))) * (1.0 - step(0.86, age));
-        strength = (0.32 + 0.11 * coverage) * wet;
-        glint = (0.38 * glint + rim * 1.65) * wet;
-        mask *= wet;
     } else if (finish == 4.0) {
         ink += vec3(0.12, 0.04, 0.16) * grain;
     } else if (finish == 6.0) {
@@ -148,10 +145,20 @@ void fragment() {
     highp vec4 src = texture2D(TEXTURE, UV);
     highp vec2 pixel = ((UV2 - sprite_box.xy) / sprite_box.zw - 0.5) * sprite_px;
     // Clyde inlines this body before the framebuffer write. Every finish must reach it.
-    highp vec3 rgb;
-    if (spot_a.z > 0.0)
-        rgb = chassisSpit(pixel, src);
-    else
+    highp vec3 rgb = src.rgb;
+    if (spot_a.z > 0.0 || finish == 3.0)
+        rgb = acidFilm(pixel, src);
+    else if (coverage > 0.0)
         rgb = finish == 1.0 ? blood(floor(pixel), src) : coating(floor(pixel), src);
+
+    if (boot_blood.a > 0.0 && src.a > 0.01) {
+        highp vec2 local = pixel / max(sprite_px, vec2(1.0));
+        highp float height = dot(local, boot_up) + 0.5;
+        highp float grain = speck(floor(pixel));
+        highp float stain = 1.0 - smoothstep(0.05, 0.22, height + (grain - 0.5) * 0.15);
+        highp float value = dot(rgb, vec3(0.30, 0.55, 0.15)) / src.a;
+        highp vec3 pigment = boot_blood.rgb * (0.52 + 0.68 * value + 0.22 * grain);
+        rgb = mix(rgb, pigment * src.a, stain * sqrt(boot_blood.a));
+    }
     COLOR = vec4(rgb, src.a);
 }

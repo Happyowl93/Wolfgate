@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Numerics;
 using Content.Server._WG.Liquids;
+using Content.Server.Atmos.Components;
 using Content.Server.Weapons.Ranged.Systems;
 using Content.Shared._WG.Liquids;
 using Content.Shared._WG.Vehicles.Hardpoint;
@@ -33,6 +34,74 @@ public sealed class ChemicalProjectorTest
         var shot = take.Ammo[0].Entity!.Value;
         Assert.That(em.HasComponent<SolutionContainerManagerComponent>(shot), Is.False);
         return shot;
+    }
+
+    [Test]
+    public async Task FullTankAgainstUnprotectedHuman()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var point = (await pair.CreateTestMap()).GridCoords;
+        var em = server.EntMan;
+        var target = EntityUid.Invalid;
+        var gun = EntityUid.Invalid;
+        await server.WaitAssertion(() =>
+        {
+            target = em.SpawnAttachedTo("MobHuman", point);
+            em.RemoveComponent<BarotraumaComponent>(target);
+            gun = em.SpawnAttachedTo("WGChemicalProjectorMilitary", point.Offset(Vector2.UnitX * 4));
+        });
+
+        float Burn() => em.GetComponent<DamageableComponent>(target).Damage.DamageDict["Caustic"].Float();
+        for (var i = 0; i < 20; i++)
+        {
+            await server.WaitAssertion(() =>
+            {
+                var shot = Round(em, gun, point);
+                var hit = new ProjectileHitEvent(new DamageSpecifier(), target);
+                em.EventBus.RaiseLocalEvent(shot, ref hit);
+                if (i == 0)
+                    Assert.That(em.GetComponent<WGAcidFilmComponent>(target).Remaining.Float(), Is.EqualTo(0.88f).Within(0.01));
+            });
+            await server.WaitRunTicks(pair.SecondsToTicks(1f / 3));
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            TestContext.Out.WriteLine($"DOSE last {Burn()}");
+            Assert.That(Burn(), Is.InRange(40f, 60f));
+        });
+        await server.WaitRunTicks(pair.SecondsToTicks(9f));
+        await server.WaitAssertion(() =>
+        {
+            TestContext.Out.WriteLine($"DOSE end {Burn()}");
+            Assert.That(Burn(), Is.InRange(40f, 75f));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task DirectWaterJetScoursAWholeStain()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var point = (await pair.CreateTestMap()).GridCoords;
+        var em = server.EntMan;
+        await server.WaitAssertion(() =>
+        {
+            var target = em.SpawnAttachedTo("MobHuman", point);
+            var gun = em.SpawnAttachedTo("WGChemicalProjector", point.Offset(Vector2.UnitX * 4));
+            var coats = server.System<WGCoatingSystem>();
+            coats.Stain(target, Color.Red, WGFinish.Blood, 1f);
+            server.System<WGSplashSystem>().Contact(null, target, new Solution("Water", 3.5f));
+            Assert.That(em.GetComponent<WGCoatingComponent>(target).Visible.Finish, Is.EqualTo(WGFinish.Blood));
+            coats.Stain(target, Color.Red, WGFinish.Blood, 1f);
+            var shot = Round(em, gun, point);
+            var hit = new ProjectileHitEvent(new DamageSpecifier(), target);
+            em.EventBus.RaiseLocalEvent(shot, ref hit);
+            Assert.That(em.GetComponent<WGCoatingComponent>(target).Visible.Finish, Is.EqualTo(WGFinish.Water));
+        });
+        await pair.CleanReturnAsync();
     }
 
     [Test]

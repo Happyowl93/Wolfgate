@@ -106,6 +106,28 @@ public sealed partial class WGCoatingSystem
         return true;
     }
 
+    /// <summary>Spend three quarters of the incoming acid on direct contact with a body. The rest can be rinsed off.</summary>
+    internal void PressureBurn(EntityUid target, Solution hit)
+    {
+        if (!HasComp<MobStateComponent>(target))
+            return;
+
+        var surface = Surface(target);
+        if (!TryComp<WGAcidFilmComponent>(surface, out var film) || film.Applied != _time.CurTime)
+            return;
+
+        var dose = FixedPoint2.FromCents(hit.GetTotalPrototypeQuantity(film.Reagent.ID).Value * 3 / 4);
+        if (dose <= 0 || dose >= film.Remaining)
+            return;
+
+        film.Remaining -= dose;
+        film.Mark = film.Mark with { Coverage = Math.Min(1f, film.Remaining.Float() / 18f) };
+        Refresh(surface);
+        if (surface != target)
+            Refresh(target);
+        Corrode(surface, target, film, dose, direct: true);
+    }
+
     /// <summary>Locate the wet film on the hull without adding a second corrosion effect.</summary>
     internal void MarkAcidImpact(EntityUid target, EntityUid source)
     {
@@ -210,11 +232,11 @@ public sealed partial class WGCoatingSystem
         return scale > 0f || HasComp<ItemComponent>(uid);
     }
 
-    private void Corrode(EntityUid uid, EntityUid target, WGAcidFilmComponent film, FixedPoint2 dose)
+    private void Corrode(EntityUid uid, EntityUid target, WGAcidFilmComponent film, FixedPoint2 dose, bool direct = false)
     {
         var rate = film.Burn.Damage.DamageDict["Caustic"].Float();
         var residual = Chemistry.Reagents.GetValueOrDefault(film.Reagent.ID)?.Residual ?? 0;
-        var ramp = 0.7f + (AcidTicks - film.Ticks) * 0.2f;
+        var ramp = direct ? 1f : 0.7f + (AcidTicks - film.Ticks) * 0.2f;
         var amount = Math.Min(4f, dose.Float() * (residual > 0 ? residual : rate) * ramp);
         if (amount <= 0 || _specializations.BlocksTouch(target, film.Reagent))
             return;
@@ -238,7 +260,7 @@ public sealed partial class WGCoatingSystem
         }
         if (!HasComp<MobStateComponent>(target) || !TryComp<ReactiveComponent>(target, out var reactive) ||
             reactive.ReactiveGroups == null || !reactive.ReactiveGroups.TryGetValue("Acidic", out var methods) ||
-            !methods.Contains(ReactionMethod.Touch) || HasActiveBurn(target))
+            !methods.Contains(ReactionMethod.Touch) || !direct && HasActiveBurn(target))
             return;
 
         var args = new EntityEffectReagentArgs(target, EntityManager, null, null,

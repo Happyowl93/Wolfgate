@@ -8,13 +8,23 @@
 </Box>
 
 ## Building a pool
-Print recessed tiles and lay them edge to edge. Each square holds 1,000 units. Nine squares take 4,500 units to fill halfway.
+Print recessed pool tiles at a cutter machine and lay them edge to edge. Each square holds 1,000 units. Nine squares take 4,500 units to fill halfway.
 
 Click the floor with an open bucket to pour its contents. An empty bucket draws from the pool. You can draw at the far end as soon as the water reaches it. Anything you add mixes throughout the pool. Watch the rim when you top it up.
 
 A full pool takes stamina to swim in. You can only dive to the seabed from the open sea. A drain fitted in the pool empties it. Rain fills uncovered pools. To fish through lake ice, work a hole with a pickaxe or a prying tool.
 
 Clean water rinses blood from your boots and stops you tracking it across the floor. Wade deeper to wash your outer clothing. Swim for a few seconds to rinse your gloves and anything in your hands.
+
+## Chemical projectors
+<Box>
+<GuideEntityEmbed Entity="WGChemicalProjector"/>
+<GuideEntityEmbed Entity="WGChemicalProjectorMilitary"/>
+</Box>
+
+A spray bottle spreads mist across a path. A projector delivers a focused jet to the first obstacle or the point you aim at. Each shot costs five units. Keep clear of the splash where it lands.
+
+Use pure water to pressure-wash a surface with a direct hit. A heavy splash can leave you soaked for minutes. Direct acid hits burn immediately. Rinse the surface or remove contaminated clothing to stop the remaining acid from burning you.
 
 ## Crossing Neris
 Land on the grassy island at the centre of Neris. Cross the beach and wade over pale sand and rocky reefs. The dark channels and trenches beyond the reef are deep enough to swim in.

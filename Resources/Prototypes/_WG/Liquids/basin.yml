@@ -22,3 +22,13 @@
   id: WGBasinTile
   parent: BaseTileRecipe
   result: WGBasinTile
+
+- type: entity
+  id: WGBasinFill
+  parent: MarkerBase
+  components:
+  - type: Sprite
+    layers:
+    - state: green
+      color: "#68DAFF"
+  - type: WGBasinFill

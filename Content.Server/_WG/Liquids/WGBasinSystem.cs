@@ -4,6 +4,7 @@ using Content.Server.Fluids.EntitySystems;
 using Content.Shared._WG.Liquids;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Chemistry.Reagent;
 using Content.Shared.FixedPoint;
 using Content.Shared.Fluids.Components;
 using Content.Shared.Maps;
@@ -14,6 +15,17 @@ using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.Liquids;
+
+/// <summary>One mapper marker fills the connected bed once, after its walls have initialized.</summary>
+[RegisterComponent]
+public sealed partial class WGBasinFillComponent : Component
+{
+    /// <summary>Reagent prototype to fill the pool with on map initialization.</summary>
+    [DataField] public ProtoId<ReagentPrototype> Reagent = "Water";
+
+    /// <summary>Share of the total capacity to fill, from zero to one.</summary>
+    [DataField] public float Fraction = 1f;
+}
 
 /// <summary>Connected beds with a single reaction location per filled basin.</summary>
 [RegisterComponent]
@@ -51,6 +63,7 @@ public sealed partial class WGBasinSystem : EntitySystem
     [Dependency] private PuddleSystem _puddles = default!;
 
     private static readonly Vector2i[] Neighbours = { Vector2i.Up, Vector2i.Right, Vector2i.Down, Vector2i.Left };
+    private readonly Queue<Entity<WGBasinFillComponent>> _fills = new();
     private readonly HashSet<EntityUid> _rebuild = new();
     private readonly List<(EntityUid Grid, WGBasin Basin)> _updates = new();
     private readonly HashSet<(EntityUid Grid, WGBasin Basin)> _levels = new();
@@ -62,6 +75,7 @@ public sealed partial class WGBasinSystem : EntitySystem
     {
         base.Initialize();
         InitializeWeather();
+        SubscribeLocalEvent<WGBasinFillComponent, MapInitEvent>((Entity<WGBasinFillComponent> ent, ref MapInitEvent _) => _fills.Enqueue(ent));
         SubscribeLocalEvent<AirtightChanged>(OnSeal);
         SubscribeLocalEvent<WGBasinTransferEvent>(OnTransfer);
         SubscribeLocalEvent<WGBasinGridComponent, TileChangedEvent>(OnTiles);
@@ -112,9 +126,11 @@ public sealed partial class WGBasinSystem : EntitySystem
     }
 
     /// <summary>Consume a spill on a recessed floor. Only the excess crosses the rim.</summary>
-    public bool TryPour(TileRef tile, Solution input)
+    public bool TryPour(TileRef tile, Solution input) => input.Volume > 0 && Fill(tile, input, null);
+
+    private bool Fill(TileRef tile, Solution input, WGBasinFillComponent? marker)
     {
-        if (input.Volume <= 0 || _turf.GetContentTileDefinition(tile).WGBasinDepth <= 0 ||
+        if (_turf.GetContentTileDefinition(tile).WGBasinDepth <= 0 ||
             !TryComp<MapGridComponent>(tile.GridUid, out var map))
             return false;
 
@@ -130,6 +146,13 @@ public sealed partial class WGBasinSystem : EntitySystem
         }
 
         var filled = basin.Mix.Volume > 0;
+        if (marker != null)
+        {
+            if (filled)
+                return false;
+            input.AddReagent(marker.Reagent, basin.Capacity * Math.Min(marker.Fraction, 1f));
+        }
+
         _solutions.ForceAddSolution(basin.Holder, input);
         Settle(grid, state, basin, batch: filled);
         return true;
@@ -339,6 +362,18 @@ public sealed partial class WGBasinSystem : EntitySystem
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
+        while (_fills.TryDequeue(out var marker))
+        {
+            if (TerminatingOrDeleted(marker))
+                continue;
+            var xf = Transform(marker);
+            if (marker.Comp.Fraction > 0 && _proto.HasIndex(marker.Comp.Reagent) &&
+                xf.GridUid is { } grid && TryComp<MapGridComponent>(grid, out var map) &&
+                _map.TryGetTileRef(grid, map, xf.Coordinates, out var tile))
+                Fill(tile, new Solution(), marker.Comp);
+            QueueDel(marker);
+        }
+
         UpdateRain();
         _updates.AddRange(_levels);
         _levels.Clear();

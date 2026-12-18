@@ -1,6 +1,6 @@
 ent-WGChemicalProjector = industrial chemical projector
-    .desc = A refillable sprayer with a corrosion-resistant tank. Fires 5 units up to seven tiles. Comes filled with water.
+    .desc = Fires a focused 5-unit jet up to seven tiles. A direct hit with pure water pressure-washes surface stains. Comes filled with water.
 ent-WGChemicalProjectorMilitary = military chemical projector
-    .desc = A rapid-fire chemical projector with a nine-tile reach. Ships loaded with sulfuric acid. Keep clear of the splash.
+    .desc = Fires pressurized jets up to nine tiles. Direct hits drive acid into exposed tissue. Ships loaded with sulfuric acid. Keep clear of the splash.
 ent-WGChemicalGlob = chemical glob
     .desc = A glob of pressurized liquid.

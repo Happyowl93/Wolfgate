@@ -1,6 +1,8 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Numerics;
+using System.IO;
+using Robust.Shared.EntitySerialization.Systems;
 using Content.Server._WG.Liquids;
 using Content.Server.Fluids.EntitySystems;
 using Content.Shared._Mono.Tiles;
@@ -20,6 +22,68 @@ namespace Content.IntegrationTests.Tests._WG.Liquids;
 [TestOf(typeof(WGBasinSystem))]
 public sealed class BasinTest
 {
+    [Test]
+    public async Task MarkerFillsEachConnectedPoolOnce()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var destination = await pair.CreateTestMap();
+        var em = server.EntMan;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var loader = server.System<MapLoaderSystem>();
+        var pools = server.System<WGBasinSystem>();
+        var loadedGrid = EntityUid.Invalid;
+        var separate = new Vector2i(3, 0);
+        await server.WaitAssertion(() =>
+        {
+            maps.CreateMap(out var source, runMapInit: false);
+            var grid = maps.CreateGridEntity(source);
+            EntityUid Place(Vector2i at) => em.SpawnAttachedTo("WGBasinFill", maps.GridTileToLocal(grid, grid.Comp, at));
+            // Keep the beds on one physical grid, divided by a dry tile.
+            var bed = new Tile(tiles["WGBasin"].TileId);
+            maps.SetTiles(grid, grid.Comp, new List<(Vector2i, Tile)>
+            {
+                (Vector2i.Zero, bed),
+                (Vector2i.Right, bed),
+                (new Vector2i(2, 0), new Tile(tiles["FloorSteel"].TileId)),
+                (separate, bed),
+            });
+            var fill = em.GetComponent<WGBasinFillComponent>(Place(Vector2i.Zero));
+            fill.Reagent = "Blood";
+            fill.Fraction = 0.75f;
+            Place(separate);
+            using var writer = new StringWriter();
+            Assert.That(loader.TrySaveGrid(grid.Owner, writer));
+            Assert.That(writer.ToString(), Does.Contain("WGBasinFill").And.Contain("Blood"));
+            maps.DeleteMap(source);
+            using var reader = new StringReader(writer.ToString());
+            Assert.That(loader.TryLoadGrid(destination.MapId, reader, "mapped-pool", out var loaded,
+                offset: new Vector2(30, 30)));
+            loadedGrid = loaded!.Value.Owner;
+        });
+        await server.WaitRunTicks(3);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(em.EntityExists(loadedGrid));
+            var mix = pools.Contents(loadedGrid, Vector2i.Right);
+            Assert.That(mix, Is.Not.Null);
+            Assert.That(mix!.Volume.Float(), Is.EqualTo(1500f));
+            Assert.That(mix.GetTotalPrototypeQuantity("Blood").Float(), Is.EqualTo(1500f));
+            var water = pools.Contents(loadedGrid, separate);
+            Assert.That(water, Is.Not.Null);
+            Assert.That(water!.GetTotalPrototypeQuantity("Water").Float(), Is.EqualTo(1000f));
+            var children = em.GetComponent<TransformComponent>(loadedGrid).ChildEnumerator;
+            while (children.MoveNext(out var child))
+                Assert.That(em.HasComponent<WGBasinFillComponent>(child), Is.False);
+            em.SpawnAttachedTo("WGBasinFill", new EntityCoordinates(loadedGrid, 1.5f, 0.5f));
+        });
+        await server.WaitRunTicks(2);
+        await server.WaitAssertion(() =>
+            Assert.That(pools.Contents(loadedGrid, Vector2i.Right)!.Volume.Float(), Is.EqualTo(1500f)));
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task CatwalkRemovalAndPumpThresholdRefreshStationarySwimmer()
     {

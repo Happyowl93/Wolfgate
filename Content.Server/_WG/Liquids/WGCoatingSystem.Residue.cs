@@ -160,7 +160,23 @@ public sealed partial class WGCoatingSystem
             return;
 
         var sole = Sole(mob);
-        if (sole != mob && absorbed > 0)
+        if (sole != mob && profile.Finish == WGFinish.Blood)
+        {
+            // A full sole still picks up a surface smear, without draining the puddle again.
+            var old = CompOrNull<WGCoatingComponent>(sole)?.Own ?? default;
+            var coverage = Math.Min(0.8f, amount * 0.16f);
+            if (old.Finish != WGFinish.Blood || old.Coverage < coverage || old.WetUntil <= _time.CurTime)
+            {
+                var coat = EnsureComp<WGCoatingComponent>(sole);
+                coat.Reagent = id;
+                coat.IgnitionHeat = 0;
+                coat.Own = new WGStain(dose.GetColor(_proto).WithAlpha(1f), WGFinish.Blood,
+                    old.Finish == WGFinish.Blood ? Math.Max(coverage, old.Coverage) : coverage,
+                    old.Coverage > 0 ? old.Seed : _random.NextFloat(1, 100), _time.CurTime + FootPrintsSystem.WGStainLifetime);
+                Refresh(sole);
+            }
+        }
+        else if (sole != mob && absorbed > 0)
             Stain(sole, dose.GetColor(_proto), profile.Finish, Math.Min(0.6f, absorbed / 12f), id);
         if (profile.Friction == 1 && profile.Speed == 1 || HasComp<NoSlipComponent>(sole) && profile.Friction < 1)
             return;

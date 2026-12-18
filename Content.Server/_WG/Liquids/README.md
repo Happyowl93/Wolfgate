@@ -24,8 +24,18 @@ on the surface. It cannot provide air underwater or inside a flooded room.
 Water exchanges heat with swimmers. A pressure suit with a matching protective helmet
 prevents this direct exposure. Finite baths use the solution temperature.
 
-Print recessed tiles, lay them edge to edge, then use an open bucket on the floor. A filled vessel pours
+Print recessed pool tiles at the cutter machine, lay them edge to edge, then use an open bucket. A filled vessel pours
 and an empty one draws. A 3 by 3 bed holds 9,000 units. The Homestead guide covers filling and rescue.
+
+For a mapped pool, paint `WGBasin` floors. Put one `WGBasinFill` marker on an open tile in
+each connected bed. Before initializing the map, edit its `WGBasinFill` component in server
+View Variables. Set `Reagent` to an exact reagent prototype ID such as `Water`, `Blood` or
+`SulfuricAcid`, and `Fraction` to a share of capacity. Save the uninitialized map with the marker.
+The defaults give a full water pool. A fraction of 0.5 gives a half-full wading pool.
+Four-way neighbours share one mixture. The marker fills an empty bed once and disappears.
+Additional markers in the same bed cannot top it up or mix in other chemicals.
+Keep the fraction at 1 for swimming. Only open sea supports a separate diving level.
+
 Admins can use `wgliquid` at their feet or `wgliquid x y` on the current grid. `wgliquid sample`
 logs 300 tick intervals, total server allocations and outbound bytes, plus the number of
 liquid snapshots sent to clients. The same sample counts occupant queries, basin cells settled,
@@ -48,6 +58,11 @@ open ground releases the full dose there. Only the landing tile receives runoff.
 A wall takes the hit on its near face. Acid marks the impact on vehicle hulls
 and mechs. Repeated hits build up the film, which can be washed off.
 Vehicle damage follows the normal frame and hardpoint rules.
+
+A direct pure-water jet scours a full surface stain in one hit. A direct acid jet
+on a character spends three quarters of its contact dose immediately. The remainder
+stays on the outer layer. Protection still applies. Splash, mist and hits on
+structures use ordinary contact and corrosion.
 
 ## Sprays and stains
 
@@ -102,6 +117,10 @@ Carrying stains the outer layer. Surgery through an open incision stains the sur
 or exposed clothing. Active bleeding supplies fresh blood. Existing smears transfer a
 diminishing fraction with their original drying time. Dried blood stays put.
 
+A splash adds one twentieth of the water dose reaching the character to body wetness.
+Five units dampen an exposed character and twenty fully soak them. The surface sheen
+lasts nine seconds. Body wetness dries at the same rate as after a swim.
+
 Soaked characters drip the colour of the visible liquid. Rain and snow also cause
 dripping, and swimmers drip for nine seconds after leaving deep liquid. Nearby clients
 draw up to 128 drops with fading marks underfoot. These marks last six seconds and
@@ -116,7 +135,8 @@ remove wound residue. Frayed clothing passes up to 25% more residual damage.
 Oil and space lube reduce traction. Space glue slows walking and running. Remove
 or clean the affected shoes. Shoes and bare feet absorb up to 5 units from puddles
 until washed or dry. Saturated soles still leave prints and react to slippery or sticky spills.
-Examine affected footwear to check the soles. Unused prints follow the shoes between wearers.
+Blood can still smear the outside of saturated shoes without taking more liquid.
+The worn boots show this stain independently of the torso. Examine footwear to check the soles. Unused prints follow the shoes between wearers.
 Picking up a wet bloody or oily item transfers a smear to gloves or exposed clothing.
 Capsaicin briefly blurs unprotected eyes.
 Fuel and napalm use ordinary fire stacks. Heat ignites wet incendiary residue on
