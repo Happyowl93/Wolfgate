@@ -121,7 +121,11 @@ public sealed partial class FootPrintsSystem : EntitySystem
         if (dragging)
         {
             if (comp.DraggingDecals.Count > 0)
-                Place(comp, grid, _random.Pick(comp.DraggingDecals), position, delta.ToAngle() + DragRotationOffset);
+            {
+                // A drag mark covers most of a tile. Lay it behind the body so adjacent strokes can overlap.
+                var centre = position - delta.Normalized() * Math.Min(0.25f, delta.Length() * 0.5f);
+                Place(comp, grid, _random.Pick(comp.DraggingDecals), centre, delta.ToAngle() + DragRotationOffset, 0.34f);
+            }
         }
         else if (PickStep(ent) is { } step)
         {
@@ -150,13 +154,13 @@ public sealed partial class FootPrintsSystem : EntitySystem
         return ent.Comp.RightStep ? ent.Comp.RightBareDecal : ent.Comp.LeftBareDecal;
     }
 
-    private void Place(FootPrintsComponent comp, EntityUid grid, ProtoId<DecalPrototype> decal, Vector2 position, Angle rotation)
+    private void Place(FootPrintsComponent comp, EntityUid grid, ProtoId<DecalPrototype> decal, Vector2 position, Angle rotation, float opacity = 1f)
     {
         if (_decals.GetDecalsInRange(grid, position, NearbyRange, placed => IsPrint(comp, placed.Id)).Count >= MaxPrintsNearby)
             return;
 
         var coords = new EntityCoordinates(grid, position + DecalCenterOffset);
-        _decals.TryAddDecal(decal, coords, out _, comp.PrintsColor, rotation, cleanable: true);
+        _decals.TryAddDecal(decal, coords, out _, comp.PrintsColor.WithAlpha(comp.PrintsColor.A * opacity), rotation, cleanable: true);
     }
 
     private static bool IsPrint(FootPrintsComponent comp, string decal)

@@ -87,7 +87,7 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
         var grid = xform.GridUid;
         var angle = ResolveAngle(direction);
         var tiles = spec.GetDistance(severity);
-        _coats.Stain(body, color, WGFinish.Blood, 0.12f * tiles);
+        _coats.Stain(body, color, WGFinish.Blood, 0.085f * tiles);
 
         if ((grid ?? xform.MapUid) is not { } parent)
             return null;
@@ -285,12 +285,17 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
         var color = spray.Color;
         var size = grid.Comp.TileSize;
         var (landing, wall, reach, wings) = _splash.StainLine(grid, body, spray.Origin / size,
-            step * spray.Distance, color, WGFinish.Blood, 0.16f * spray.Distance, spray.Slash);
+            step * spray.Distance, color, WGFinish.Blood, 0.065f * spray.Distance, spray.Slash);
         spray.Wings = wings * size;
         // Open space stops surface contact, but only a solid face clips the animation.
         spray.Distance = (wall ? reach : spray.Distance) * size;
-        _pending.Add(new PendingSplat(spec, grid.Owner, landing, wall, wall ? _splash.Blocker(grid, landing) : null,
-            -step, color, _timing.CurTime + spec.Travel));
+        var target = wall ? _splash.Blocker(grid, landing) : null;
+        if (wall && target == null)
+            return;
+
+        var offset = spray.Origin / size + step * reach - ((Vector2) landing + new Vector2(0.5f));
+        _pending.Add(new PendingSplat(spec, grid.Owner, landing, target, -step, offset,
+            color, _timing.CurTime + spec.Travel));
     }
 
     /// <summary>Do not paint a replacement wall or a door that opened during the flight.</summary>
@@ -299,15 +304,15 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
         if (!TryComp(splat.Grid, out MapGridComponent? grid))
             return;
 
-        if (!splat.Wall)
+        if (splat.Target is not { } wall)
         {
             PlaceFloor(splat, grid);
             return;
         }
 
-        if (splat.Target is not { } wall || _splash.Blocker((splat.Grid, grid), splat.Tile) != wall)
+        if (_splash.Blocker((splat.Grid, grid), splat.Tile) != wall)
             return;
-        _coats.Stain(wall, splat.Color, WGFinish.Blood, 0.5f);
+        _coats.Stain(wall, splat.Color, WGFinish.Blood, 0.28f);
         _coats.Face(wall, splat.Normal);
     }
 
@@ -317,8 +322,9 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
             _turf.IsSpace(_map.GetTileRef(splat.Grid, grid, splat.Tile)))
             return;
 
-        // Decals stack invisibly and never expire, so the cap matters more here than on the wall.
-        var bounds = Box2.FromDimensions((Vector2) splat.Tile, Vector2.One);
+        // Decal coordinates are the lower corner. Count by centre so a jittered mark still owns its tile.
+        var tile = (Vector2) splat.Tile;
+        var bounds = Box2.CenteredAround(tile, Vector2.One);
         var already = 0;
         foreach (var (_, decal) in _decals.GetDecalsIntersecting(splat.Grid, bounds))
         {
@@ -329,11 +335,16 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
         if (already >= splat.Spec.MaxPerTile)
             return;
 
-        _decals.TryAddDecal(_random.Pick(splat.Spec.FloorDecals),
-            new EntityCoordinates(splat.Grid, splat.Tile),
-            out _,
-            splat.Color,
-            cleanable: true);
+        // Vary the landing by a few native pixels. Keep quarter turns sharp on the pixel grid.
+        var jitter = new Vector2(_random.Next(-3, 4), _random.Next(-3, 4));
+        var pixels = Vector2.Clamp(splat.Offset * 12f + jitter, new Vector2(-7), new Vector2(7));
+        var position = tile + new Vector2(MathF.Round(pixels.X), MathF.Round(pixels.Y)) / 32f;
+        var art = _random.Pick(splat.Spec.FloorDecals);
+        var tint = splat.Color.WithAlpha(_random.NextFloat(0.48f, 0.7f));
+        var rotation = Angle.FromDegrees(90 * _random.Next(4));
+        // The decal system rejects an anchor over space, even with its centre on the deck.
+        if (!_decals.TryAddDecal(art, new EntityCoordinates(splat.Grid, position), out _, tint, rotation, cleanable: true))
+            _decals.TryAddDecal(art, new EntityCoordinates(splat.Grid, tile), out _, tint, rotation, cleanable: true);
     }
 
     /// <summary>
@@ -350,9 +361,9 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
         WolfmedHitSplatterSpec Spec,
         EntityUid Grid,
         Vector2i Tile,
-        bool Wall,
         EntityUid? Target,
         Vector2 Normal,
+        Vector2 Offset,
         Color Color,
         TimeSpan At);
 }

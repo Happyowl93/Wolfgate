@@ -187,6 +187,7 @@ public sealed class BloodTrailTest
                 else
                 {
                     Assert.That(dragMarks, Is.GreaterThan(1));
+                    Assert.That(placed.All(mark => mark.Color?.A is > 0f and <= 0.35f), Is.True);
                     Assert.That(footsteps, Is.Zero);
                 }
 

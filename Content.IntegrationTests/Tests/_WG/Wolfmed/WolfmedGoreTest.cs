@@ -323,7 +323,7 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
                 "the grid-relative angle cancels the ship's quarter turn.");
         });
 
-        await Pair.RunTicksSync(20);
+        await Pair.RunTicksSync(10);
 
         await Pair.Client.WaitAssertion(() =>
         {
@@ -398,7 +398,8 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             var gore = entities.System<WolfmedGoreSystem>();
             var profile = entities.System<WolfmedWoundSfxSystem>().Profile!;
             var body = entities.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid, 0.5f, 1.5f));
-            gore.TrySpawnSplatter(body, profile.HitSplatter, Vector2.UnitX, FixedPoint2.New(5));
+            for (var i = 0; i < 5; i++)
+                gore.TrySpawnSplatter(body, profile.HitSplatter, Vector2.UnitX, FixedPoint2.New(5));
         });
 
         await Pair.RunTicksSync(120);
@@ -407,7 +408,7 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
         {
             var profile = entities.System<WolfmedWoundSfxSystem>().Profile!;
             var decals = entities.System<DecalSystem>()
-                .GetDecalsIntersecting(map.Grid.Owner, Box2.FromDimensions(new Vector2(1, 1), Vector2.One))
+                .GetDecalsIntersecting(map.Grid.Owner, Box2.CenteredAround(new Vector2(1, 1), Vector2.One))
                 .Where(entry => profile.HitSplatter.FloorDecals.Contains(entry.Decal.Id))
                 .ToList();
 
@@ -415,7 +416,10 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             Assert.Multiple(() =>
             {
                 Assert.That(decals[0].Decal.Cleanable, Is.True, "space cleaner has to take it.");
-                Assert.That(decals[0].Decal.Color, Is.EqualTo(colour), "and it has to be the right colour.");
+                var mark = decals[0].Decal;
+                Assert.That(mark.Color!.Value.WithAlpha(1f), Is.EqualTo(colour.WithAlpha(1f)));
+                Assert.That(mark.Color.Value.A, Is.InRange(0.47f, 0.71f));
+                Assert.That((mark.Coordinates - Vector2.One).Length(), Is.LessThan(0.32f));
             });
         });
 

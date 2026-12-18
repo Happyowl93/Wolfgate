@@ -71,10 +71,13 @@ public sealed partial class WGSplashOverlay : Overlay
             var t = (float) elapsed.TotalSeconds / spray.Travel;
             var rotation = _transform.GetWorldRotation(xf);
             var angle = rotation + new Angle(spray.Angle);
-            var position = origin + angle.ToVec() * (t * spray.Distance);
-            var frame = _sprites.GetFrame(art, elapsed, false);
-            var size = new Vector2(frame.Width, frame.Height) / 32f;
-            handle.DrawTextureRect(frame, new Box2Rotated(Box2.CenteredAround(position, size), angle, position), spray.Color);
+            // The eleven artwork frames span 1.1 s. Play the full sequence over the flight.
+            var position = origin + angle.ToVec() * (t * (1.45f - 0.45f * t) * spray.Distance);
+            position.Y += 0.48f * t * (1f - t);
+            var frame = _sprites.GetFrame(art, TimeSpan.FromSeconds(1.1 * t), false);
+            var size = new Vector2(frame.Width, frame.Height) / 32f * Math.Clamp(0.45f + 0.15f * spray.Distance, 0.45f, 0.9f);
+            var color = spray.Color.WithAlpha(0.9f * (1f - t * t * t));
+            handle.DrawTextureRect(frame, new Box2Rotated(Box2.CenteredAround(position, size), angle, position), color);
             if (spray.Return != Vector2.Zero && t < 0.48f)
                 Flecks(handle, origin, rotation.RotateVec(spray.Return), spray.Color, t / 0.48f);
             if (spray.Slash)
@@ -87,12 +90,14 @@ public sealed partial class WGSplashOverlay : Overlay
 
     private static void Flecks(DrawingHandleWorld handle, Vector2 origin, Vector2 vector, Color color, float t)
     {
-        for (var i = 0; i < 7; i++)
+        if (vector.LengthSquared() < 0.01f)
+            return;
+        for (var i = 0; i < 5; i++)
         {
             var offset = new Vector2(-vector.Y, vector.X) * (0.12f * MathF.Sin(i * 4f));
             var position = origin + (vector * (1f - 0.09f * i) + offset) * t;
             position.Y += (1f - t) * (0.14f + t * 0.6f);
-            handle.DrawRect(Box2.CenteredAround(position, new Vector2((i % 2 + 1) / 32f)), color.WithAlpha(1f - t * t));
+            handle.DrawRect(Box2.CenteredAround(position, new Vector2((i == 1 ? 2f : 1f) / 32f)), color.WithAlpha(0.8f * (1f - t * t)));
         }
     }
 

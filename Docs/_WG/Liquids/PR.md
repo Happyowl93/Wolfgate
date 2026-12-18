@@ -96,6 +96,7 @@ There is no general vertical flow solver or continuous pressure simulation.
 - tweak: Acid can eat into clothing and cause deep chemical burns. Rinse promptly or remove the affected clothing.
 - add: Bleeding hits stain melee weapons and gloves. Slashes throw a wider spray and close shots can splash blood back onto the shooter.
 - add: Pulling a weapon out of a bleeding victim can spray blood.
+- tweak: Blood sprays land faster, with lighter drag trails and fewer overlapping floor stains.
 - add: Sprays coat walls, windows, doors and loose items. Xenonid acid bubbles until it is removed.
 - add: Oily shoes lose grip and glue slows you down. Wet blood and oil can rub off on gloves.
 - add: Heat can ignite fuel and thermite on susceptible surfaces. Capsaicin irritates unprotected eyes.

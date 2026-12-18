@@ -33,7 +33,9 @@ of a bleeding host can also throw a small spray.
 
 Nearby clients animate up to 64 blood sprays. The server traces each path once,
 coats each bystander once per spray, and checks that the original wall still blocks
-the path at landing. Wall stains remain until washed. Floor splats use capped decals.
+the path at landing. Wall stains remain until washed. Each tile holds one translucent
+combat splat, offset from its centre and rotated in quarter turns. Blood on sprites
+uses a clustered mask with tinted highlights, separate from the chemical sheen.
 
 Click yourself with a spray bottle or use it in hand to apply one dose. Use space
 cleaner to remove a stain. Water, showers, rain and immersion also wash stains away.
