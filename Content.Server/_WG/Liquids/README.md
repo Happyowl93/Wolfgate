@@ -338,6 +338,10 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
 - `WGLiquidVisualsSystem` measures wading depth from the feet and uses the sprite's vertical
   scale for the floating waterline. The renderer follows cosmetic pixel shifts. Contact and
   breathing depend on the character's actual tile. Height changes appearance only.
+  Loose objects get a temporary client shader target on contact. Non-buoyant cargo sinks visually
+  in pools over 0.46 seconds. Buoyant items bob, using the same flotation rule as the server.
+  Incoming bodies throw droplets and ripples coloured by the local liquid. Wakes, impacts and
+  brief seabed descents share a 128-cue limit. None of these effects creates an entity.
 - `WGLiquidImmersionSystem` fades one local water loop between beach, shallows and open sea.
   Submersion muffles spatial sounds. Global cues and sounds attached to the listener stay clear.
   The loop follows the ambience slider. Existing internals supply the breathing sound.
@@ -425,6 +429,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Client/_WG/Liquids/WGLiquidImmersionSystem.cs`](../../../Content.Client/_WG/Liquids/WGLiquidImmersionSystem.cs)
 - [`Content.Client/_WG/Liquids/WGLiquidNetworkSystem.cs`](../../../Content.Client/_WG/Liquids/WGLiquidNetworkSystem.cs)
 - [`Content.Client/_WG/Liquids/WGLiquidVisualsSystem.cs`](../../../Content.Client/_WG/Liquids/WGLiquidVisualsSystem.cs)
+- [`Content.Client/_WG/Liquids/WGLiquidVisualsSystem.Objects.cs`](../../../Content.Client/_WG/Liquids/WGLiquidVisualsSystem.Objects.cs)
 - [`Content.Client/_WG/Liquids/WGOceanOverlay.cs`](../../../Content.Client/_WG/Liquids/WGOceanOverlay.cs)
 - [`Content.Client/_WG/Liquids/WGSplashOverlay.cs`](../../../Content.Client/_WG/Liquids/WGSplashOverlay.cs)
 - [`Content.Client/_WG/Liquids/WGWakeOverlay.cs`](../../../Content.Client/_WG/Liquids/WGWakeOverlay.cs)
@@ -504,9 +509,11 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 ## Non-modular edits
 
 - [`Content.Client/_Mono/Tiles/TileEntityShaderSystem.cs`](../../../Content.Client/_Mono/Tiles/TileEntityShaderSystem.cs)
+  - release transient water shaders
   - identify the water pass even when clothing also has a coating
   - screen Y alone vanishes when the camera rotates a quarter turn
   - allow water to coexist with coating and shield passes
+  - release the water pass when a loose object leaves the pool
   - leave other passes intact on leaving the water
   - empty basins and dry floors leave the sprite alone
 - [`Content.Client/_Mono/Water/WaterOverlay.cs`](../../../Content.Client/_Mono/Water/WaterOverlay.cs)
@@ -564,6 +571,8 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Resources/Prototypes/Recipes/Lathes/Packs/engineering.yml`](../../../Resources/Prototypes/Recipes/Lathes/Packs/engineering.yml): print bilge pump boards at a circuit imprinter
 - [`Resources/Prototypes/Recipes/Lathes/Packs/tiles.yml`](../../../Resources/Prototypes/Recipes/Lathes/Packs/tiles.yml): fabricate recessed pool floors
 - [`Resources/Textures/_Mono/Shaders/submerged.swsl`](../../../Resources/Textures/_Mono/Shaders/submerged.swsl)
+  - bob and sink loose objects without moving hitboxes
+  - vertical travel relative to the surface
   - retain coverage on the premultiplied post-shader target
   - confine the highlight to the swimmer's silhouette
 - [`Resources/Textures/_Mono/Shaders/water.swsl`](../../../Resources/Textures/_Mono/Shaders/water.swsl)

@@ -95,7 +95,8 @@ These client captures show the reef, the pontoon and an underwater dive.
     off-world. Disconnect the power, wait for the station batteries to drain and try again.
 14. Pick up the vest and flippers at the pontoon. Compare stamina with and without each,
     and swim past the reef into a trench. Check the current by examining yourself.
-15. Drop a plank, a closed empty water bottle and a full water bottle offshore. Uncap the
+15. Throw a crowbar into a coloured pool. Check the tinted impact, sinking and underwater sprite.
+    Pick it back up and check that the hand icon is dry. Drop a plank, a closed empty water bottle and a full water bottle offshore. Uncap the
     empty bottle. Watch which objects sink. Check the pump impeller and flood warnings on a ship.
 
 ## Breaking changes
@@ -132,6 +133,7 @@ There is no general vertical flow solver or continuous pressure simulation.
 - tweak: Click yourself with a spray bottle or use it in hand to spray yourself. Space cleaner removes stains.
 - add: Print recessed tiles to build pools. Fill them with buckets or rain and empty them with a floor drain.
 - add: Swim over Neris's reefs, leave a glowing wake at night and dive to the flooded wreck.
+- add: Objects splash into pools, sink through coloured liquid or bob on the surface if buoyant.
 - add: Walk the sandy shores of Neris. Dive to recover items lost in deep water.
 - add: Hear the surf fade as you dive, swim through schools of fish and leave wet prints on the beach.
 - add: Land sealed ships on deep water. Close bulkheads and pump out flooding to keep the ship afloat.

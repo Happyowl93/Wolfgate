@@ -18,19 +18,8 @@ using Robust.Shared.Physics.Events;
 
 namespace Content.Server._WG.Liquids;
 
-/// <summary>Loose objects with this component float on the surface of an ocean.</summary>
-[RegisterComponent]
-public sealed partial class WGBuoyantComponent : Component
-{
-    /// <summary>Optional bottle reservoir. Only closed containers with trapped air float.</summary>
-    [DataField] public string? Reservoir;
-    internal bool LiftBag;
-}
-
 public sealed partial class WGOceanSystem
 {
-    [Dependency] private OpenableSystem _caps = default!;
-    [Dependency] private SharedSolutionContainerSystem _bottles = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     private readonly HashSet<Entity<PhysicsComponent>> _nearbyBodies = new();
     private HashSet<EntityUid> _pendingSinks = new();
@@ -75,14 +64,6 @@ public sealed partial class WGOceanSystem
         _nearbyBodies.Clear();
     }
 
-    private bool Floats(EntityUid uid)
-    {
-        if (!TryComp<WGBuoyantComponent>(uid, out var item))
-            return _water.Supported(uid);
-        return item.Reservoir is not { } name || _caps.IsClosed(uid) &&
-            _bottles.TryGetSolution(uid, name, out _, out var mix) && mix.Volume < mix.MaxVolume * 0.5f;
-    }
-
     private void OnBuoyancyLost(Entity<WGBuoyantComponent> ent, ref ComponentShutdown args)
     {
         if (!TerminatingOrDeleted(ent.Owner))
@@ -117,7 +98,7 @@ public sealed partial class WGOceanSystem
         {
             if (TerminatingOrDeleted(uid) || !TryComp<PhysicsComponent>(uid, out var body) ||
                 body.BodyType is not (BodyType.Dynamic or BodyType.KinematicController) ||
-                HasComp<MapGridComponent>(uid) || Floats(uid) ||
+                HasComp<MapGridComponent>(uid) || _water.Floats(uid) ||
                 HasComp<ThrownItemComponent>(uid) || HasComp<InputMoverComponent>(uid) && _mobs.IsAlive(uid) ||
                 TryComp<BuckleComponent>(uid, out var buckle) && buckle.Buckled ||
                 TryComp<CEZPhysicsComponent>(uid, out var z) && !z.Fallable)

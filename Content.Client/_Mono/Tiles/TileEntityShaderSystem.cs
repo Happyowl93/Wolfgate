@@ -34,6 +34,7 @@ public sealed partial class TileEntityShaderSystem : EntitySystem
 
         SubscribeLocalEvent<TileShaderTargetComponent, BeforePostShaderRenderEvent>(OnBeforeRender);
         SubscribeLocalEvent<TileShaderTargetComponent, EntityTerminatingEvent>(OnTerminating);
+        SubscribeLocalEvent<TileShaderTargetComponent, ComponentShutdown>(OnWaterExit); // WOLFGATE(Liquids): release transient water shaders
     }
 
     private void OnBeforeRender(Entity<TileShaderTargetComponent> ent, ref BeforePostShaderRenderEvent args)
@@ -174,6 +175,21 @@ public sealed partial class TileEntityShaderSystem : EntitySystem
 
         owned.Instance.Dispose();
     }
+
+    // WOLFGATE(Liquids) START: release the water pass when a loose object leaves the pool
+    private void OnWaterExit(Entity<TileShaderTargetComponent> ent, ref ComponentShutdown args)
+    {
+        if (!_instances.TryGetValue(ent.Owner, out var owned))
+            return;
+        if (TryComp<SpriteComponent>(ent, out var sprite))
+            Release(ent.Owner, sprite, owned.Instance);
+        else
+        {
+            _instances.Remove(ent.Owner);
+            owned.Instance.Dispose();
+        }
+    }
+    // WOLFGATE END
 
     private void Release(EntityUid uid, SpriteComponent sprite, ShaderInstance instance)
     {

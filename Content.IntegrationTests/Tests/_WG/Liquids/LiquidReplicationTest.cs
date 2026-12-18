@@ -5,6 +5,7 @@ using System.Numerics;
 using Robust.Shared.Serialization;
 using Robust.Client.Graphics;
 using Robust.Shared.Timing;
+using WGLiquidVisualsSystem = Content.Client._WG.Liquids.WGLiquidVisualsSystem;
 using WGLiquidImmersionSystem = Content.Client._WG.Liquids.WGLiquidImmersionSystem;
 using Content.IntegrationTests.Pair;
 using Content.Shared.CCVar;
@@ -370,6 +371,79 @@ public sealed class LiquidReplicationTest
         });
         await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, null));
         await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task LooseObjectsEnterAndLeavePools()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var client = pair.Client;
+        var map = await pair.CreateTestMap();
+        var grid = map.Grid;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var water = server.System<WGLiquidSystem>();
+        var transform = server.System<SharedTransformSystem>();
+        EntityUid user = default, tool = default, plank = default;
+        var pool = maps.GridTileToLocal(grid, grid.Comp, Vector2i.Zero);
+        var deck = maps.GridTileToLocal(grid, grid.Comp, Vector2i.Right);
+        await server.WaitPost(() =>
+        {
+            GroundCover.GroundCoverTest.LayOpenGround(pair, grid);
+            maps.SetTile(grid, Vector2i.Zero, new Tile(tiles["WGBasin"].TileId));
+            var gravity = server.EntMan.EnsureComponent<GravityComponent>(grid);
+            gravity.Enabled = gravity.Inherent = true;
+            server.EntMan.Dirty(grid, gravity);
+            user = server.EntMan.SpawnAttachedTo("MobHuman", deck);
+            plank = server.EntMan.SpawnAttachedTo("MaterialWoodPlank1", pool);
+            tool = server.EntMan.SpawnAttachedTo("Crowbar", deck);
+            water.SetColumn(grid, Vector2i.Zero, new WGLiquidColumn(1f, 0f, Color.Yellow, false));
+            server.PlayerMan.SetAttachedEntity(pair.Player!, user);
+        });
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        var wood = client.EntMan.GetEntity(server.EntMan.GetNetEntity(plank));
+        var iron = client.EntMan.GetEntity(server.EntMan.GetNetEntity(tool));
+        async Task Check(bool wetWood, bool wetIron)
+        {
+            await pair.RunTicksSync(12);
+            await client.WaitAssertion(() =>
+            {
+                client.System<WGLiquidVisualsSystem>().FrameUpdate(0f);
+                client.System<Content.Client._Mono.Tiles.TileEntityShaderSystem>().FrameUpdate(0f);
+                var sprites = client.System<SpriteSystem>();
+                Assert.That(client.System<WGLiquidSystem>().Floats(wood), Is.True);
+                Assert.That(client.System<WGLiquidSystem>().Floats(iron), Is.False);
+                Assert.That(sprites.HasPostShader(wood, "TileEntityShader"), Is.EqualTo(wetWood));
+                Assert.That(sprites.HasPostShader(iron, "TileEntityShader"), Is.EqualTo(wetIron));
+                Assert.That(client.EntMan.HasComponent<Content.Shared._Mono.Tiles.TileShaderTargetComponent>(iron), Is.EqualTo(wetIron));
+            });
+        }
+        await Check(true, false);
+        await server.WaitPost(() => server.System<Content.Shared.Throwing.ThrowingSystem>()
+            .TryThrow(tool, -Vector2.UnitX, 2f, compensateFriction: true));
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        await server.WaitAssertion(() => Assert.That(water.Contact(tool).Depth, Is.EqualTo(1f)));
+        await Check(true, true);
+        await server.WaitPost(() => transform.SetCoordinates(tool, deck));
+        await Check(true, false);
+        await server.WaitPost(() => water.SetColumn(grid, Vector2i.Zero, new WGLiquidColumn(1f, 0f, Color.Yellow, false, Frozen: true)));
+        await Check(false, false);
+        await server.WaitPost(() => water.SetColumn(grid, Vector2i.Zero, new WGLiquidColumn(1f, 0f, Color.Yellow, false)));
+        await Check(true, false);
+        await server.WaitPost(() => water.SetColumn(grid, Vector2i.Zero, default));
+        await Check(false, false);
+        await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, null));
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public void SplashSizeRespondsToSpeedSizeAndDepth()
+    {
+        var dropped = WGLiquidVisualsSystem.ImpactSize(Vector2.One, 0f, 1f);
+        Assert.That(WGLiquidVisualsSystem.ImpactSize(Vector2.One, 7f, 1f), Is.GreaterThan(dropped));
+        Assert.That(WGLiquidVisualsSystem.ImpactSize(Vector2.One * 2f, 0f, 1f), Is.GreaterThan(dropped));
+        Assert.That(WGLiquidVisualsSystem.ImpactSize(Vector2.One, 0f, 0.1f), Is.LessThan(dropped));
     }
 
     [Test]

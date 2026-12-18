@@ -47,11 +47,18 @@ public sealed partial class WaterOverlay
             var order = a.Sprite.Comp.DrawDepth.CompareTo(b.Sprite.Comp.DrawDepth);
             return order != 0 ? order : b.Xf.LocalPosition.Y.CompareTo(a.Xf.LocalPosition.Y);
         });
+        var visuals = _entManager.System<Content.Client._WG.Liquids.WGLiquidVisualsSystem>();
         var old = handle.Modulate;
         foreach (var (sprite, xf, depth) in _wgVisible)
         {
             var clarity = Math.Clamp(1f - depth * 0.075f, 0.38f, 0.92f);
             var position = xf.LocalPosition;
+            var falling = visuals.Descending(sprite.Owner);
+            if (falling > 0f)
+            {
+                position += (-eye).RotateVec(Vector2.UnitY) * (0.18f * falling * falling);
+                clarity += (1f - clarity) * falling;
+            }
             var tint = new Color(0.52f + 0.38f * clarity, 0.9f, 1f, clarity);
             if (_entManager.TryGetComponent<PointLightComponent>(sprite.Owner, out var light) && light.AddToTree)
             {

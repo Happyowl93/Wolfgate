@@ -16,6 +16,7 @@ light_mode unshaded;
 
 uniform highp float PIXELS_PER_TILE;
 uniform highp float GROUND;
+uniform highp float WG_VERTICAL_OFFSET; // WOLFGATE(Liquids): bob and sink loose objects without moving hitboxes
 uniform highp vec4 TILE_RECT;
 
 // How far up from the bottom of the sprite the liquid comes, in tiles.
@@ -95,6 +96,7 @@ void fragment()
 
     // Back out of tiles into UV to actually move the sample.
     highp vec2 sampleUv = uv;
+    sampleUv.y -= WG_VERTICAL_OFFSET * PIXELS_PER_TILE * TEXTURE_PIXEL_SIZE.y; // WOLFGATE(Liquids): vertical travel relative to the surface
     sampleUv.x += ripple * WAVE_AMPLITUDE * submerged * depth * PIXELS_PER_TILE * TEXTURE_PIXEL_SIZE.x;
 
     // Refraction can push the sample off the render target. Zeroing rather than clamping keeps the

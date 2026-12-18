@@ -1,3 +1,6 @@
+using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Nutrition.EntitySystems;
+using Robust.Shared.GameStates;
 using Content.Shared._WG.GroundCover;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Gravity;
@@ -19,6 +22,17 @@ using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._WG.Liquids;
+
+/// <summary>Loose objects with this component float on a liquid surface.</summary>
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+public sealed partial class WGBuoyantComponent : Component
+{
+    /// <summary>Optional bottle reservoir. Only closed containers with trapped air float.</summary>
+    [DataField, AutoNetworkedField] public string? Reservoir;
+
+    /// <summary>Only attached bags can be cut away by the server.</summary>
+    public bool LiftBag;
+}
 
 /// <summary>Visible water column above a tile, in metres relative to the rim.</summary>
 [Serializable, Robust.Shared.Serialization.NetSerializable]
@@ -60,6 +74,8 @@ public readonly record struct WGLiquidContactEvent(WGLiquidColumn Column);
 /// <summary>Reads actual terrain and local changes on the grid the traveller stands on.</summary>
 public sealed partial class WGLiquidSystem : EntitySystem
 {
+    [Dependency] private OpenableSystem _caps = default!;
+    [Dependency] private SharedSolutionContainerSystem _bottles = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
@@ -193,6 +209,15 @@ public sealed partial class WGLiquidSystem : EntitySystem
             _movement.RefreshMovementSpeedModifiers(uid);
     }
 
+    /// <summary>Both ocean transfers and the visible waterline use the same flotation rule.</summary>
+    public bool Floats(EntityUid uid)
+    {
+        if (!TryComp<WGBuoyantComponent>(uid, out var item))
+            return Supported(uid);
+        return item.Reservoir is not { } name || _caps.IsClosed(uid) &&
+            _bottles.TryGetSolution(uid, name, out _, out var mix) && mix.Volume < mix.MaxVolume * 0.5f;
+    }
+
     /// <summary>A worn flotation vest supports the head even after incapacitation.</summary>
     public bool Supported(EntityUid uid) => HasComp<InventoryComponent>(uid) &&
         _inventory.TryGetSlotEntity(uid, "outerClothing", out var suit) &&
@@ -263,6 +288,9 @@ public sealed partial class WGLiquidSystem : EntitySystem
                 new Vector2i(Math.Max(area.High.X, cell.X), Math.Max(area.High.Y, cell.Y)));
     }
 
+    /// <summary>Client visuals can refresh loose objects in the same batched areas as movers.</summary>
+    public event Action<EntityCoordinates, float>? SurfaceChanged;
+
     /// <summary>One lookup per changed chunk, with a tight radius for isolated edits.</summary>
     private void RefreshOccupants()
     {
@@ -273,8 +301,9 @@ public sealed partial class WGLiquidSystem : EntitySystem
             var centre = low + (high - low) / 2;
             var radius = ((System.Numerics.Vector2) (high - centre)).Length() + 0.8f;
             _occupants.Clear();
-            _lookup.GetEntitiesInRange(_map.GridTileToLocal(uid, grid, centre), radius * grid.TileSize,
-                _occupants, LookupFlags.Dynamic);
+            var at = _map.GridTileToLocal(uid, grid, centre);
+            SurfaceChanged?.Invoke(at, radius * grid.TileSize);
+            _lookup.GetEntitiesInRange(at, radius * grid.TileSize, _occupants, LookupFlags.Dynamic);
             OccupantQueries++;
             foreach (var ent in _occupants)
             {

@@ -37,6 +37,7 @@ public sealed partial class WGLiquidVisualsSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        InitializeObjects();
         SubscribeNetworkEvent<WGSplashdownEvent>(OnSplashdown);
         _overlays.AddOverlay(_wake = new WGWakeOverlay());
         SubscribeLocalEvent<TileShaderTargetComponent, MoveEvent>(OnStep);
@@ -45,6 +46,7 @@ public sealed partial class WGLiquidVisualsSystem : EntitySystem
 
     public override void Shutdown()
     {
+        _liquids.SurfaceChanged -= OnSurfaceChanged;
         _overlays.RemoveOverlay<WGWakeOverlay>();
         base.Shutdown();
     }
@@ -82,7 +84,8 @@ public sealed partial class WGLiquidVisualsSystem : EntitySystem
 
     private void OnStep(Entity<TileShaderTargetComponent> ent, ref MoveEvent ev)
     {
-        if (ev.NewPosition.Position.Floored() == ev.OldPosition.Position.Floored() ||
+        if (!_immersed.ContainsKey(ent) || !HasComp<InputMoverComponent>(ent) ||
+            ev.NewPosition.Position.Floored() == ev.OldPosition.Position.Floored() ||
             _liquids.Contact(ent) is not { Depth: > 0 } water)
             return;
         var glow = 0f;
@@ -110,15 +113,22 @@ public sealed partial class WGLiquidVisualsSystem : EntitySystem
             args.Shader.SetParameter("GROUND", -height * 0.5f - bounds.Center.Y);
         }
 
+        args.Shader.SetParameter("TINT", water.Tint);
+        args.Shader.SetParameter("SURFACE_COLOR", Color.InterpolateBetween(water.Tint, Color.White, 0.56f).WithAlpha(0.8f));
+        if (_immersed.TryGetValue(ent, out var entry) && !HasComp<Content.Shared.Mobs.Components.MobStateComponent>(ent))
+        {
+            ObjectWaterline(ent, entry, water, height, ref args);
+            return;
+        }
+
+        args.Shader.SetParameter("WG_VERTICAL_OFFSET", 0f);
         var reserve = TryComp<StaminaComponent>(ent, out var stamina)
             ? WGSwimming.Reserve(stamina) / Math.Max(1f, stamina.CritThreshold) : 1f;
         if (water.Depth >= 0.45f && _liquids.Supported(ent.Owner))
             reserve = 1f;
         args.Shader.SetParameter("SUBMERGE_HEIGHT", WGSwimming.Waterline(water.Depth, height, reserve, _liquids.HeadUnder(ent.Owner, water)));
-        args.Shader.SetParameter("TINT", water.Tint);
         args.Shader.SetParameter("TINT_STRENGTH", 0.48f);
         args.Shader.SetParameter("SUBMERGED_ALPHA", 0.58f);
         args.Shader.SetParameter("WAVE_AMPLITUDE", 0.017f);
-        args.Shader.SetParameter("SURFACE_COLOR", Color.InterpolateBetween(water.Tint, Color.White, 0.56f).WithAlpha(0.8f));
     }
 }
