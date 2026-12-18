@@ -30,6 +30,9 @@ public sealed partial class WGOceanLayerComponent : Component
     /// <summary>Radius reserved for visiting hulls.</summary>
     public float LandingRadius;
 
+    /// <summary>Shoreline extensions and offshore islands from the surface recipe.</summary>
+    public System.Numerics.Vector2[] IslandOffsets = Array.Empty<System.Numerics.Vector2>();
+
     /// <summary>Local centre of the landing site on both maps.</summary>
     public System.Numerics.Vector2 LandingCentre;
 
@@ -92,6 +95,7 @@ public sealed partial class WGOceanSystem : EntitySystem
             ocean.AutoTerrain = floor.AutoTerrain = args.Surface;
         ocean.LandingCentre = floor.LandingCentre = args.Centre;
         ocean.LandingRadius = floor.LandingRadius = args.Surface.LandingIsland;
+        ocean.IslandOffsets = floor.IslandOffsets = args.Surface.IslandOffsets;
         floor.Other = args.Ground;
         floor.Submerged = true;
         args.Lower.Add(below);
@@ -102,7 +106,7 @@ public sealed partial class WGOceanSystem : EntitySystem
     {
         if (ent.Comp.Submerged && ent.Comp.AutoTerrain != null)
             return;
-        _biome.WgLandingIsland(ent.Owner, ent.Comp.LandingCentre, ent.Comp.LandingRadius, ent.Comp.Submerged);
+        _biome.WgLandingIsland(ent.Owner, ent.Comp.LandingCentre, ent.Comp.LandingRadius, ent.Comp.Submerged, ent.Comp.IslandOffsets);
     }
 
     /// <summary>Mirror brush strokes on existing terrain without loading a chunk or overwriting a custom floor.</summary>

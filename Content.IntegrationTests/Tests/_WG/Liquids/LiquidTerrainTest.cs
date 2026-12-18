@@ -75,7 +75,11 @@ public sealed class LiquidTerrainTest
                 template == "WGBenthic" ? "WGArchipelago" : template);
             biomes.EnsurePlanet(id, proto, 20260913);
             if (template is "WGArchipelago" or "WGBenthic")
-                biomes.WgLandingIsland(id, System.Numerics.Vector2.Zero, 32, false);
+            {
+                var surface = server.ResolveDependency<IPrototypeManager>()
+                    .Index<Content.Shared._WG.Planets.WGPlanetSurfacePrototype>("WGSurfaceNeris");
+                biomes.WgLandingIsland(id, System.Numerics.Vector2.Zero, surface.LandingIsland, false, surface.IslandOffsets);
+            }
             if (template == "WGBenthic")
             {
                 var biome = em.GetComponent<BiomeComponent>(id);

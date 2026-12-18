@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Shared._DV.Planet;
 using Robust.Shared.Prototypes;
 
@@ -20,4 +21,8 @@ public sealed partial class WGPlanetSurfacePrototype
     /// <summary>Radius of dry terrain reserved for landing, in tiles.</summary>
     [DataField]
     public float LandingIsland;
+
+    /// <summary>Additional island centres in tiles relative to the landing site, in site placement order.</summary>
+    [DataField]
+    public Vector2[] IslandOffsets = Array.Empty<Vector2>();
 }

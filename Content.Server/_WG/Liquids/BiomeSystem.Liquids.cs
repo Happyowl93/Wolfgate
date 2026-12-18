@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Numerics;
 using Content.Shared.Maps;
 using Content.Shared.Parallax.Biomes;
 using Content.Shared.Parallax.Biomes.Layers;
@@ -29,7 +30,7 @@ public sealed partial class BiomeSystem
     }
 
     /// <summary>Add concentric terrain bands to this map's recipe before radar takes its copy.</summary>
-    public void WgLandingIsland(EntityUid uid, System.Numerics.Vector2 centre, float radius, bool below)
+    public void WgLandingIsland(EntityUid uid, Vector2 centre, float radius, bool below, Vector2[] islands)
     {
         if (radius <= 0 || !TryComp<BiomeComponent>(uid, out var biome))
             return;
@@ -42,11 +43,19 @@ public sealed partial class BiomeSystem
 
         void Band(float extra, string id)
         {
+            // Lay all reefs before any sand so overlapping islands share a continuous beach.
+            Add(centre, radius + extra, id);
+            foreach (var offset in islands)
+                Add(centre + offset, 10f + extra, id);
+        }
+
+        void Add(Vector2 at, float size, string id)
+        {
             biome.Layers.Add(new BiomeTileLayer
             {
                 Tile = id,
-                WGIslandCentre = centre,
-                WGIslandRadius = radius + extra,
+                WGIslandCentre = at,
+                WGIslandRadius = size,
             });
         }
     }

@@ -1,4 +1,4 @@
-# A freshwater archipelago. All bands use the same height field, highest first when read in reverse.
+# Only the islands specified by the surface rise above this height field.
 - type: biomeTemplate
   id: WGArchipelago
   layers:
@@ -16,12 +16,4 @@
   - !type:BiomeTileLayer
     tile: WGSeaShallows
     threshold: 0.59
-    noise: { seed: 71, noiseType: OpenSimplex2, frequency: 0.012 }
-  - !type:BiomeTileLayer
-    tile: WGBeachSand
-    threshold: 0.7
-    noise: { seed: 71, noiseType: OpenSimplex2, frequency: 0.012 }
-  - !type:BiomeTileLayer
-    tile: FloorGrass
-    threshold: 0.8
     noise: { seed: 71, noiseType: OpenSimplex2, frequency: 0.012 }

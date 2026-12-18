@@ -27,10 +27,10 @@
       # WOLFGATE END
       angle: 4.6
 
-    # WOLFGATE(Liquids) START: Neris sits between the southern orbit wells
+    # WOLFGATE(Liquids) START: Neris lies between Aerumna and Thrascias, clear of the Wilds
     - planet: WGPlanetNeris
       distance: 10800
-      angle: 5.52
+      angle: 4.05
     # WOLFGATE END
 
     # WOLFGATE(Planets) START: quarantined biothreat world, unsanctioned.

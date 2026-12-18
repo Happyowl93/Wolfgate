@@ -161,7 +161,7 @@ entities disappear before the next sample. An idle ocean must have no recurring 
   weather ripples, irregular foam, coloured water opacity, swimming sounds and seeded currents.
 - [x] Phase 3. Add flotation gear, fin and armour effects, selective loose-item buoyancy,
   timed crossings, liquid readings, thermal contact, breach spray and crew alerts.
-- [x] Place a powered radio station outside the landing circle and schedule surface and seabed
+- [x] Place the standard repairable comms outpost outside the landing circle and schedule surface and seabed
   wildlife through the existing population manager.
 - [ ] Playtest the new diving time, visibility in rain and alarm cadence with a crew.
   Repeat the live-world measurements with the relay and more encounters.

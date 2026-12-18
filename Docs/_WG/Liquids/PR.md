@@ -13,7 +13,7 @@ control corrosion and grip. Xenonid attacks keep their existing damage and wipes
 The [terrain measurements](BENCHMARKS.md) show 7,170 fewer peak entities on Asclepiu at
 radius 256 and 14,392 fewer at 384. Its settled entity count after stashing stayed the same.
 Neris terrain generated zero entities in the isolated benchmark. The live world also loads
-four small grids, their equipment and local wildlife. Preloading still costs time.
+four small grids, the standard comms outpost, their equipment and local wildlife. Preloading still costs time.
 
 Each recessed floor holds 1,000 units. The ocean provides unlimited fresh water. Local
 contamination affects touch and colour until it disperses. Drawing from the sea still
@@ -50,9 +50,11 @@ These client captures show the reef, the pontoon and an underwater dive.
 
 1. Enable `wg.planet_networks` and `wg.planet_preload`. On an empty development map run
    `wgplanet spawn WGSurfaceNeris`. Check the dry landing area at (0, 0) and the
-   landing circle on the planet scan. Find the pontoon at the logged Neris harbour. Run `wgliquid`
+   landing circle on the planet scan. Check for two offshore islands and a comms signal just
+   north of the circle. Repair the wrecked mast and check surface and seabed radio coverage.
+   Find the pontoon at the logged Neris harbour. Run `wgliquid`
    on a beach, in water and on a deck. Compare depths and movement. Use `wgliquid sample`
-   to log 300 tick intervals and total bytes sent. Walk north to the sand near (0, 36).
+   to log 300 tick intervals and total bytes sent. Walk east to the sand near (36, 0).
    Check the wet edge as waves recede and compare it with the deck at the pontoon.
    Walk back onto the beach. Watch your prints fade, then move inland until the surf fades.
 2. Fill an empty bucket in the sea. Pour into one corner of a three-by-three recessed floor.
@@ -106,7 +108,7 @@ There is no general vertical flow solver or continuous pressure simulation.
 **Changelog**
 
 :cl:
-- add: Neris has a powered coastal radio station, reef fish, trench predators and new seabed habitats.
+- add: Find Neris between Aerumna and Thrascias. Repair the comms outpost north of the landing zone and explore its two offshore islands, reefs and trenches.
 - add: Find flippers and a flotation vest at the pontoon. Examine yourself in water to check depth, temperature and currents.
 - add: Flooding ships warn the crew as the water rises. Bilge pumps show when they are draining.
 - tweak: Deeper dives take longer. Immersion affects body temperature and chemical baths keep reacting with exposed skin.

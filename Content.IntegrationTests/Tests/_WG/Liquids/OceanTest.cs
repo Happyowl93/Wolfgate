@@ -7,6 +7,9 @@ using Robust.Client.Graphics;
 using Content.IntegrationTests.Tests._WG.Planets;
 using Content.Server._WG.Liquids;
 using Content.Server._WG.PlanetComms;
+using Content.Server._WG.PlanetPois;
+using Content.Server.Construction;
+using Content.Shared._FarHorizons.StarSystem.Prototypes;
 using Content.Server._WG.Planets;
 using Content.Server.Body.Systems;
 using Content.Server.Parallax;
@@ -58,16 +61,23 @@ public sealed class OceanTest
             var proto = server.ResolveDependency<IPrototypeManager>().Index(Islands);
             biomes.EnsurePlanet(uid, proto, seed);
             var biome = server.EntMan.GetComponent<BiomeComponent>(uid);
-            var dry = 0;
+            var prototypes = server.ResolveDependency<IPrototypeManager>();
+            var surface = prototypes.Index(Neris);
+            var body = prototypes.Index<StarSystemPrototype>("SystemKyphrus").Planets.Single(p => p.Planet == surface.PlanetType);
+            var centre = new Vector2(System.MathF.Cos(body.Angle), System.MathF.Sin(body.Angle)) * body.Distance;
+            Assert.That(Vector2.Distance(centre, new Vector2(9088, -7552)), Is.GreaterThan(surface.OrbitRange + 3000f),
+                "Keep the orbit well away from the Wilds beacon and surrounding asteroids.");
+            biomes.WgLandingIsland(uid, centre, surface.LandingIsland, false, surface.IslandOffsets);
+            var dry = new HashSet<Vector2i>();
             var beach = false;
             var turf = server.System<TurfSystem>();
-            for (var x = -128; x < 128; x += 2)
-            for (var y = -128; y < 128; y += 2)
+            for (var x = -surface.Radius; x < surface.Radius; x += 2)
+            for (var y = -surface.Radius; y < surface.Radius; y += 2)
             {
-                var cell = new Vector2i(x, y);
+                var cell = centre.Floored() + new Vector2i(x, y);
                 if (biomes.WgIsWater((uid, biome), cell))
                     continue;
-                dry++;
+                dry.Add(cell);
                 if (!biomes.WgIsWater((uid, biome), cell + Vector2i.Right))
                     continue;
 
@@ -75,7 +85,28 @@ public sealed class OceanTest
                 biomes.TryGetBiomeTile(cell, biome.Layers, biome.Seed, (Entity<MapGridComponent>?) null, out var sand);
                 Assert.That(turf.GetContentTileDefinition(sand!.Value).ID, Is.EqualTo("WGBeachSand"), $"Coast at {cell}");
             }
-            Assert.That(dry, Is.InRange(50, 5000));
+            // Count connected land masses at the same two-tile spacing used for sampling.
+            var sizes = new List<int>();
+            var queue = new Queue<Vector2i>();
+            var steps = new[] { Vector2i.Up, Vector2i.Down, Vector2i.Right, Vector2i.Left };
+            while (dry.Count > 0)
+            {
+                var before = dry.Count;
+                queue.Enqueue(dry.First());
+                while (queue.TryDequeue(out var at))
+                {
+                    if (!dry.Remove(at))
+                        continue;
+                    foreach (var step in steps)
+                        queue.Enqueue(at + step * 2);
+                }
+                sizes.Add((before - dry.Count) * 4);
+            }
+            sizes.Sort();
+            Assert.That(sizes, Has.Count.EqualTo(3), "One landing island and two offshore islands.");
+            Assert.That(sizes[0], Is.InRange(800, 1300));
+            Assert.That(sizes[1], Is.InRange(800, 1300));
+            Assert.That(sizes[2], Is.InRange(5000, 6500));
             Assert.That(beach, Is.True);
         });
         await pair.CleanReturnAsync();
@@ -1047,9 +1078,10 @@ public sealed class OceanTest
                 foreach (var direction in new[] { Vector2i.Up, Vector2i.Right, Vector2i.Down, Vector2i.Left })
                 {
                     var distance = 31;
-                    while (distance < 45 && !biomes.WgIsWater((ground, biome), direction * distance))
+                    var limit = direction == Vector2i.Up ? 65 : 45;
+                    while (distance < limit && !biomes.WgIsWater((ground, biome), direction * distance))
                         distance++;
-                    Assert.That(distance, Is.LessThan(45));
+                    Assert.That(distance, Is.LessThan(limit));
                     biomes.TryGetBiomeTile(direction * (distance - 1), biome.Layers, biome.Seed,
                         (Entity<MapGridComponent>?) null, out var shore);
                     Assert.That(turf.GetContentTileDefinition(shore!.Value).ID, Is.EqualTo("WGBeachSand"));
@@ -1204,9 +1236,25 @@ public sealed class OceanTest
                 for (var x = -64; x <= 64; x += 8)
                 for (var y = -64; y <= 64; y += 8)
                     biomes.WgLoadStairsLanding((ground, biome, grid), new Vector2i(x, y));
-                levels.PlaceSites(ground, Vector2.Zero, 80);
+                biomes.WgLoadStairsLanding((ground, biome, grid), new Vector2i(-108, 68));
+                levels.PlaceSites(ground, Vector2.Zero, 256);
                 var sites = em.GetComponent<WGOceanLayerComponent>(ground).Sites;
                 Assert.That(sites.Keys, Is.EquivalentTo(new[] { "shelter", "pontoon", "wreck", "relay", "habitat" }));
+                var outpost = em.GetComponent<WGPlanetPoiComponent>(ground).Sites.Single();
+                Assert.That(em.GetComponent<WGPoiSignalComponent>(outpost.Signal).Ground, Is.EqualTo(ground));
+                Assert.That(outpost.Expeditions, Is.False);
+                var relay = sites["relay"];
+                foreach (var tile in maps.GetAllTiles(relay, em.GetComponent<MapGridComponent>(relay)))
+                {
+                    var point = tile.GridIndices + transform.GetWorldPosition(relay).Floored();
+                    Assert.That(point.Y, Is.GreaterThan(32));
+                    Assert.That(biomes.WgIsWater((ground, biome), point), Is.False, $"Wet outpost at {point}");
+                }
+                Assert.That(server.System<WGPlanetCommsSystem>().IsCommsUp(ground), Is.False);
+                Assert.That(server.System<WGPlanetCommsSystem>().IsCommsUp(below), Is.False);
+                var mast = em.EntityQuery<WGMassTransceiverComponent>().Single(r => em.GetComponent<TransformComponent>(r.Owner).GridUid == relay);
+                Assert.That(em.GetComponent<MetaDataComponent>(mast.Owner).EntityPrototype?.ID, Is.EqualTo("WGMassTransceiverBroken"));
+                Assert.That(server.System<ConstructionSystem>().ChangeNode(mast.Owner, null, "working"), Is.True);
                 var wreck = sites["wreck"];
                 var pier = sites["pontoon"];
                 Assert.That(em.GetComponent<TransformComponent>(wreck).MapUid, Is.EqualTo(below));

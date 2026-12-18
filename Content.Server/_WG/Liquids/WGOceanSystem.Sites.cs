@@ -1,9 +1,12 @@
+using System.Linq;
 using System.Numerics;
+using Content.Server._WG.PlanetPois;
 using Content.Server._WG.Planets;
 using Content.Server._WG.Planets.Bounds;
 using Robust.Shared.Map;
 using Content.Server.Shuttles.Components;
 using Content.Shared._CE.ZLevels.Core.Components;
+using Content.Shared._WG.PlanetPois;
 using Content.Shared._WG.Planets;
 using Content.Shared.Gravity;
 using Content.Shared.Parallax.Biomes;
@@ -17,7 +20,8 @@ namespace Content.Server._WG.Liquids;
 
 public sealed partial class WGOceanSystem
 {
-    [Dependency] private ITileDefinitionManager _siteTiles = default!;
+    private const string Outpost = "/Maps/_WG/PlanetComms/comms_outpost.yml";
+    [Dependency] private WGPlanetPoiSystem _pois = default!;
     [Dependency] private WGFloodSystem _flood = default!;
     [Dependency] private WGPlanetFaunaSystem _fauna = default!;
     [Dependency] private MapLoaderSystem _loader = default!;
@@ -59,6 +63,24 @@ public sealed partial class WGOceanSystem
         var nearby = new List<Entity<MapGridComponent>>();
         Vector2i? harbour = null;
         Vector2i? island = null;
+        // Keep the south gates facing the landing zone. The mapped yard spans [-4,14) x [-5,10).
+        foreach (var offset in sea.IslandOffsets)
+        {
+            var at = (centre + offset).Floored();
+            if (offset.Length() + 13f >= radius)
+                continue;
+            if (!sea.Sites.ContainsKey("relay") && offset.Y >= sea.LandingRadius + 9f && Clear(at, 9, 8, false))
+            {
+                Place("relay", at - new Vector2i(5, 2));
+                continue;
+            }
+            if (island == null && Clear(at, 3, 3, false))
+                island = at;
+        }
+
+        if (sea.IslandOffsets.Length > 0 && !sea.Sites.ContainsKey("relay"))
+            Log.Warning($"No dry comms outpost site near {centre} on {ToPrettyString(uid)}");
+
         for (var r = 0; r < radius - 13f && (harbour == null || island == null); r += 4)
         for (var x = -r; x <= r; x += 4)
         for (var y = -r; y <= r; y += 4)
@@ -68,25 +90,12 @@ public sealed partial class WGOceanSystem
             var at = origin + new Vector2i(x, y);
             if (harbour == null && Clear(at, 13, 6, true))
                 harbour = at;
-            if (island == null && Vector2.Distance(centre, at) >= sea.LandingRadius + 5f && Clear(at, 3, 3, false))
+            if (island == null && Vector2.Distance(centre, at) >= sea.LandingRadius + 12f && Clear(at, 3, 3, false))
                 island = at;
         }
 
         if (island is { } land)
             Place("shelter", land);
-        // The coastal strip lies outside the guaranteed landing circle. Keep the standard power and repair chain.
-        if (sea.LandingRadius > 0)
-        {
-            foreach (var dir in new[] { Vector2i.Right, Vector2i.Left, Vector2i.Up, Vector2i.Down })
-            {
-                var pad = origin + dir * ((int) sea.LandingRadius + 4);
-                if (!Clear(pad, 3, 2, false))
-                    continue;
-                PlaceRelay(pad);
-                break;
-            }
-        }
-
         if (harbour is not { } dock)
         {
             Log.Warning($"No deep harbour near {centre} on {ToPrettyString(uid)}");
@@ -143,47 +152,34 @@ public sealed partial class WGOceanSystem
             }
         }
 
-        void PlaceRelay(Vector2i at)
-        {
-            var relay = _map.CreateGridEntity(Transform(uid).MapID);
-            _transform.SetLocalPosition(relay.Owner, at);
-            var tile = new Tile(_siteTiles["FloorSteel"].TileId);
-            for (var x = -3; x <= 2; x++)
-            for (var y = -2; y <= 1; y++)
-                _map.SetTile(relay, new Vector2i(x, y), tile);
-            var gravity = EnsureComp<GravityComponent>(relay);
-            gravity.Enabled = gravity.Inherent = true;
-            Dirty(relay, gravity);
-            EnsureComp<CEZMappingAnchorGridComponent>(relay);
-            _physics.SetBodyType(relay, BodyType.Static);
-            _meta.SetEntityName(relay, Loc.GetString("wg-neris-relay"));
-            sea.Sites["relay"] = relay;
-
-            void Fit(string id, int x, int y) =>
-                SpawnAtPosition(id, _map.GridTileToLocal(relay, relay.Comp, new Vector2i(x, y)));
-            for (var x = 0; x <= 2; x++)
-                Fit("CableHV", x, -1);
-            Fit("CableHV", 2, 0);
-            Fit("CableMV", 2, 0);
-            Fit("CableMV", 1, 0);
-            for (var x = -2; x <= 1; x++)
-                Fit("CableApcExtension", x, 0);
-            Fit("GeneratorRTG", 0, -1);
-            Fit("GeneratorRTG", 2, -1);
-            Fit("SubstationWallBasic", 2, 0);
-            Fit("APCBasic", 1, 0);
-            Fit("WGMassTransceiver", -2, 0);
-        }
-
         void Place(string name, Vector2i at, bool under = false)
         {
-            var path = new ResPath($"/Maps/_WG/Liquids/{name}.yml");
+            var path = new ResPath(name == "relay" ? Outpost : $"/Maps/_WG/Liquids/{name}.yml");
             if (!_loader.TryLoadGrid(Transform(under ? sea.Other : uid).MapID, path, out var loaded, offset: at))
                 return;
 
             var hull = loaded.Value.Owner;
             sea.Sites[name] = hull;
-            _meta.SetEntityName(hull, Loc.GetString($"wg-liquids-{name}"));
+            var title = name == "relay" ? "wg-poi-comms-outpost" : $"wg-liquids-{name}";
+            _meta.SetEntityName(hull, Loc.GetString(title));
+            if (name == "relay" && TryComp<WGPlanetLayerComponent>(uid, out var layer) &&
+                TryGetEntity(layer.Network, out var network) && TryComp<WGPlanetNetworkComponent>(network, out var planet))
+            {
+                var record = EnsureComp<WGPlanetPoiComponent>(uid);
+                var site = at + new Vector2i(5, 2);
+                record.Sites.Add(new WGPlanetPoiSite
+                {
+                    Name = title,
+                    MapPath = Outpost,
+                    Origin = at,
+                    Bounds = new Box2i(at + new Vector2i(-4, -5), at + new Vector2i(14, 10)),
+                    TileCount = _map.GetAllTiles(hull, loaded.Value.Comp).Count(),
+                    Connection = WGPlanetPoiConnection.Isolated,
+                    Expeditions = false,
+                    Signal = _pois.SpawnSignal(uid, planet.OrbitMap, site, title),
+                });
+                record.NetworkReady = true;
+            }
             var gravity = EnsureComp<GravityComponent>(hull);
             gravity.Enabled = true;
             gravity.Inherent = true;

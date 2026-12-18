@@ -1,8 +1,10 @@
 # Liquids
 
-Neris is a freshwater archipelago with a diveable seabed. Fly there in Kyphrus with planet networks enabled,
-or run `wgplanet spawn WGSurfaceNeris` on a development server. Land on the dry central island.
-The coastal radio station outside the landing circle powers a repairable mass transceiver for both layers.
+Neris is a freshwater world between Aerumna and Thrascias, southwest of Kyphrus. Fly there with planet networks enabled,
+or run `wgplanet spawn WGSurfaceNeris` on a development server. Land on the central island.
+Walk north to the standard comms outpost. Repair its wrecked mass transceiver with five steel sheets,
+a screwdriver and a welder to restore radio on both layers and earn the usual restoration bounty.
+Two smaller islands lie northwest and southeast. The northwest island has a refuge.
 The wooden pontoon has a lift bag, flotation vest, flippers, fishing gear and breathing supplies. Bring internals to reach the flooded wreck
 eight tiles east of the pontoon. In deep water use the arrow on the action bar or right-click yourself to dive or surface.
 
@@ -187,7 +189,11 @@ Start with [WGSurfaceNeris](../../../Resources/Prototypes/_WG/Liquids/neris.yml)
 `automaticSeabed: true` on a `wgPlanetSurface` with its lower level free. Use direct
 `BiomeTileLayer` entries with a full base layer as in
 [WGArchipelago](../../../Resources/Prototypes/_WG/Liquids/archipelago.yml).
-The bottom follows the same seed, thresholds and landing island. Only terrain is copied.
+Set `landingIsland` to the radius of the clear landing circle. Each `islandOffsets` entry adds an island
+about 36 tiles across relative to the centre. Overlapping shores join. Neris uses the first offset to
+extend the north shore for the outpost, whose south gate faces the landing circle. The first other
+clear island gets the refuge. The bottom follows the same seed, thresholds and island shapes.
+Only terrain is copied.
 Use `seabed:` alone to supply an independent underwater planet.
 
 | Surface brush | Generated bottom |
@@ -551,7 +557,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
   - hold the mover inside the pool until the rim climb completes
 - [`Content.Shared/Parallax/Biomes/SharedBiomeSystem.cs`](../../../Content.Shared/Parallax/Biomes/SharedBiomeSystem.cs): the chart and streamed chunks share the landing island
 - [`Resources/Prototypes/_DEN/Tiles/floor.yml`](../../../Resources/Prototypes/_DEN/Tiles/floor.yml): let pool floors retain finite mixtures
-- [`Resources/Prototypes/_FarHorizons/Space/systems.yml`](../../../Resources/Prototypes/_FarHorizons/Space/systems.yml): Neris sits between the southern orbit wells
+- [`Resources/Prototypes/_FarHorizons/Space/systems.yml`](../../../Resources/Prototypes/_FarHorizons/Space/systems.yml): Neris lies between Aerumna and Thrascias, clear of the Wilds
 - [`Resources/Prototypes/Entities/Clothing/Shoes/misc.yml`](../../../Resources/Prototypes/Entities/Clothing/Shoes/misc.yml): configure swimming and buoyancy
 - [`Resources/Prototypes/Entities/Objects/Consumable/Drinks/drinks_bottles.yml`](../../../Resources/Prototypes/Entities/Objects/Consumable/Drinks/drinks_bottles.yml): configure swimming and buoyancy
 - [`Resources/Prototypes/Entities/Objects/Materials/materials.yml`](../../../Resources/Prototypes/Entities/Objects/Materials/materials.yml): configure swimming and buoyancy

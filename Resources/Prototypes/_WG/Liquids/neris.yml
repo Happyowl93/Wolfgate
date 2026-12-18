@@ -25,6 +25,8 @@
   ground: WGNerisSurface
   automaticSeabed: true
   landingIsland: 32
+  # The first island joins the north shore for the comms outpost. The other two stand offshore.
+  islandOffsets: ["0,42", "-108,68", "122,-78"]
   seed: 20260913
   radius: 256
   airLayers: 3
@@ -54,6 +56,12 @@
   orbitComponents:
   - type: MapLight
     ambientLightColor: "#2A3340"
+
+# Pay the usual comms restoration bounty without posting land hunts at sea.
+- type: wgPlanetWarrantWorld
+  id: WGSurfaceNeris
+  minWarrants: 0
+  maxWarrants: 0
 
 - type: planet
   id: WGNerisSurface
