@@ -58,7 +58,13 @@ public sealed class NumobLoadProfileTest
     [TestCase(100, true)]
     [TestCase(200, false)]
     [TestCase(200, true)]
-    public async Task ProfileMobs(int count, bool fight)
+    public Task ProfileMobs(int count, bool fight) => MeasureMobs(count, fight, true);
+
+    /// <summary>Compare the cost of the same population after the last player leaves the map.</summary>
+    [Test]
+    public Task ProfileEmptyMap() => MeasureMobs(100, false, false);
+
+    private async Task MeasureMobs(int count, bool fight, bool watched)
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
         var server = pair.Server;
@@ -84,10 +90,13 @@ public sealed class NumobLoadProfileTest
             // stands at the top edge with no faction, so no mob takes him for a hostile.
             var factions = server.System<NpcFactionSystem>();
             var godmode = server.System<GodmodeSystem>();
-            var player = entMan.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid, new Vector2(0.5f, Height / 2 - 1.5f)));
-            factions.ClearFactions(player);
-            godmode.EnableGodmode(player);
-            server.PlayerMan.SetAttachedEntity(pair.Player!, player);
+            if (watched)
+            {
+                var player = entMan.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid, new Vector2(0.5f, Height / 2 - 1.5f)));
+                factions.ClearFactions(player);
+                godmode.EnableGodmode(player);
+                server.PlayerMan.SetAttachedEntity(pair.Player!, player);
+            }
 
             // Two blocks 6 tiles apart, in sight of each other when they fight; ten abreast past 100 mobs, so every mob
             // stays on the deck and within the player's wake range.
@@ -112,7 +121,7 @@ public sealed class NumobLoadProfileTest
         });
 
         await server.WaitRunTicks(WarmTicks);
-        await Measure(pair, mobs, $"{count} mobs, {(fight ? "fighting" : "idle")}", null, fight);
+        await Measure(pair, mobs, $"{count} mobs, {(!watched ? "empty map" : fight ? "fighting" : "idle")}", null, fight);
 
         await server.WaitPost(() =>
         {
