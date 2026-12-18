@@ -117,6 +117,7 @@ public sealed partial class WaterOverlay : GridOverlay
 
         handle.UseShader(null);
         WgDrawFlora(args); // WOLFGATE(Liquids): draw plants on this grid before decks and characters
+        WgDrawSeabedEntities(handle, args.WorldAABB, args.Viewport.Eye?.Rotation ?? Angle.Zero); // WOLFGATE(Liquids): show loose cargo and swimmers beneath open water
         handle.SetTransform(Matrix3x2.Identity);
 
         RequiresFlush = true;
@@ -128,6 +129,9 @@ public sealed partial class WaterOverlay : GridOverlay
         // WOLFGATE(Liquids) START: light on the bottom has no shoreline foam
         // var mask = SideMask(grid, tileRef.GridIndices);
         var mask = _wgDepth < 0f ? 0f : SideMask(grid, tileRef.GridIndices);
+        // Keep the low eight coast bits. Natural beaches meet the water without a raised rim.
+        if (_wgDepth == 0f || _wgDepth > 0f && _wgTiles.GetContentTileDefinition(tileRef).WGSeabedTile != null)
+            mask += 256f;
         // WOLFGATE END
 
         _vertices.Add(Vertex(local.BottomLeft, tileSize, mask));

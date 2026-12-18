@@ -184,7 +184,9 @@ void fragment()
     // A dark lip hard against the edge reads as the water sitting below the surrounding floor,
     // which is what makes a flat tile look inset rather than painted on.
     highp float rim = 1.0 - smoothstep(0.0, EDGE_WIDTH, edge);
-    water *= mix(1.0, EDGE_DARKEN, rim);
+    // WOLFGATE(Liquids): only recessed pools and built edges have a dark lip
+    if (UV.x < 255.5)
+        water *= mix(1.0, EDGE_DARKEN, rim);
 
     // WOLFGATE(Liquids) START: spend the shoreline noise samples only near land
     highp float foam = 0.0;
@@ -224,7 +226,9 @@ void fragment()
     highp float opacity = mix(0.52, 0.74, smoothstep(0.0, 0.34, metres)) + deep * 0.12;
     highp float murk = smoothstep(0.1, 0.5, dye.r - dye.b);
     opacity = min(0.94, opacity + murk * 0.18 + WG_RAIN * 0.09);
-    COLOR = UV.y < 0.0 ? bedLight : vec4(water.rgb, mix(opacity, 1.0, max(foam, shine)));
+    // Blend over the change of floor texture on both sides of the moving wash.
+    highp float join = UV.x > 255.5 ? 1.0 - smoothstep(0.0, 0.12, edge) : 0.0;
+    COLOR = UV.y < 0.0 ? bedLight : vec4(water.rgb, mix(opacity, 1.0, max(join, max(foam, shine))));
 
     // Dry sand keeps its grains and scattered stones. A wider damp band remains between waves.
     if (UV.y == 0.0)
@@ -237,8 +241,8 @@ void fragment()
         highp float shells = step(0.95, fleck) * smoothstep(0.5, 0.77, grain);
         highp vec4 beach = vec4(mix(sand, vec3(1.0, 0.94, 0.70), shells),
                                 0.26 + 0.09 * grain + 0.08 * fleck + 0.33 * shells);
-        beach = mix(beach, vec4(water.rgb, 0.74), wash);
-        COLOR = mix(beach, FOAM_COLOR, foam);
+        beach = mix(beach, vec4(water.rgb, mix(0.74, 1.0, join)), wash);
+        COLOR = beach;
     }
     // WOLFGATE END
 }

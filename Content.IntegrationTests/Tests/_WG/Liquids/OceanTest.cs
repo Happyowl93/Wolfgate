@@ -1,6 +1,9 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Numerics;
+using System.Linq;
+using Moq;
+using Robust.Client.Graphics;
 using Content.IntegrationTests.Tests._WG.Planets;
 using Content.Server._WG.Liquids;
 using Content.Server._WG.PlanetComms;
@@ -199,6 +202,133 @@ public sealed class OceanTest
             em.EventBus.RaiseLocalEvent(passenger, ref dry);
             Assert.That(dry.Gas, Is.Null);
         });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task SurfaceSeesSunkenFlareAndDiverStandsInShallows()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var client = pair.Client;
+        var em = server.EntMan;
+        var maps = server.System<SharedMapSystem>();
+        var levels = server.System<WGOceanSystem>();
+        var biomes = server.System<BiomeSystem>();
+        var layers = new List<EntityUid>();
+        var cell = new Vector2i(64, 64);
+        EntityUid ground = default, bed = default, swimmer = default, flare = default;
+        NetEntity surfaceNet = default, flareNet = default, hiddenNet = default;
+        // The integration pool normally replicates every entity, masking cross-level visibility bugs.
+        await server.WaitPost(() => server.CfgMan.SetCVar(Robust.Shared.CVars.NetPVS, true));
+        await pair.RunTicksSync(2);
+        await PlanetFixture.EnableFeature(pair);
+        try
+        {
+            await server.WaitAssertion(() =>
+            {
+                var proto = server.ResolveDependency<IPrototypeManager>().Index(Neris);
+                var built = server.System<WGPlanetNetworkSystem>().BuildNetwork(proto, Vector2.Zero, "Neris", null);
+                var network = em.GetComponent<WGPlanetNetworkComponent>(built!.Value);
+                layers.AddRange(network.Layers);
+                ground = layers[0];
+                bed = network.LowerLayers[0];
+                var grid = em.GetComponent<MapGridComponent>(ground);
+                var tiles = server.ResolveDependency<ITileDefinitionManager>();
+                biomes.WgLoadStairsLanding((ground, em.GetComponent<BiomeComponent>(ground), grid), cell);
+                maps.SetTile(ground, grid, cell, new Tile(tiles["WGSea"].TileId));
+                maps.SetTile(ground, grid, cell + Vector2i.Right, new Tile(tiles["WGSeaReef"].TileId));
+                maps.SetTile(ground, grid, cell + Vector2i.Left, new Tile(tiles["WGSeaShallows"].TileId));
+                maps.SetTile(ground, grid, cell + Vector2i.Up, new Tile(tiles["WGBeachSand"].TileId));
+                Assert.That(tiles["WGSeaShallows"].EdgeSpritePriority,
+                    Is.GreaterThanOrEqualTo(tiles["WGBeachSand"].EdgeSpritePriority));
+                var point = maps.GridTileToLocal(ground, grid, cell);
+                swimmer = em.SpawnAttachedTo("MobHuman", point);
+                flare = em.SpawnAttachedTo("FlareActivated", point);
+                surfaceNet = em.GetNetEntity(ground);
+                flareNet = em.GetNetEntity(flare);
+                var lower = em.GetComponent<MapGridComponent>(bed);
+                biomes.WgLoadStairsLanding((bed, em.GetComponent<BiomeComponent>(bed), lower), cell);
+                hiddenNet = em.GetNetEntity(em.SpawnAttachedTo("Crowbar", maps.GridTileToLocal(bed, lower, cell + Vector2i.Up)));
+                server.PlayerMan.SetAttachedEntity(pair.Player!, swimmer);
+            });
+            await pair.RunTicksSync(pair.SecondsToTicks(1.5f));
+            await client.WaitAssertion(() =>
+            {
+                var entities = client.EntMan;
+                var surface = entities.GetEntity(surfaceNet);
+                var levelsClient = client.System<Content.Shared._CE.ZLevels.Core.EntitySystems.CESharedZLevelsSystem>();
+                Assert.That(levelsClient.TryMapDown(surface, out var bottom), Is.True);
+                Assert.That(entities.HasComponent<WGSwimBelowComponent>(bottom.Owner), Is.True);
+                Assert.That(entities.TryGetEntity(hiddenNet, out _), Is.False, "Land must hide the lower level.");
+                Assert.That(entities.TryGetEntity(flareNet, out var item), Is.True);
+                var sprite = entities.GetComponent<Robust.Client.GameObjects.SpriteComponent>(item!.Value);
+                Assert.That(sprite.AddToTree, Is.True);
+                Assert.That(entities.GetComponent<TransformComponent>(item.Value).ParentUid, Is.EqualTo(bottom.Owner));
+                Entity<MapGridComponent> map = (surface, entities.GetComponent<MapGridComponent>(surface));
+                var overlay = client.ResolveDependency<IOverlayManager>().GetOverlay<Content.Client._Mono.Water.WaterOverlay>();
+                var world = new Mock<DrawingHandleWorld>(new object[] { null! });
+                var previous = overlay.Grid;
+                try
+                {
+                    overlay.Grid = map;
+                    overlay.WgDrawSeabedEntities(world.Object, Box2.CenteredAround(cell, new Vector2(6f)), Angle.Zero);
+                    Assert.That(world.Invocations.Any(i => i.Method.Name == nameof(DrawingHandleWorld.DrawTextureRect)), Is.True);
+                    Assert.That(world.Invocations.Any(i => i.Method.Name == nameof(DrawingHandleWorld.DrawCircle)), Is.True);
+                    Assert.That(world.Object.Modulate, Is.EqualTo(Color.White));
+                }
+                finally
+                {
+                    overlay.Grid = previous;
+                }
+                var water = client.System<WGLiquidSystem>();
+                Assert.That(water.SeabedViewDepth(map, cell), Is.EqualTo(3f));
+                Assert.That(water.SeabedViewDepth(map, cell + Vector2i.Up), Is.Zero);
+            });
+            await server.WaitAssertion(() =>
+            {
+                var transform = server.System<SharedTransformSystem>();
+                var lower = em.GetComponent<MapGridComponent>(bed);
+                var top = em.GetComponent<MapGridComponent>(ground);
+                Assert.That(em.GetComponent<TransformComponent>(flare).MapUid, Is.EqualTo(bed));
+                foreach (var direction in new[] { Vector2i.Left, Vector2i.Right })
+                {
+                    transform.SetCoordinates(swimmer, maps.GridTileToLocal(ground, top, cell));
+                    Assert.That(levels.TryCross(swimmer, false), Is.True);
+                    levels.Update(0f);
+                    Assert.That(em.GetComponent<TransformComponent>(swimmer).MapUid, Is.EqualTo(bed));
+                    var shallow = cell + direction;
+                    var wall = em.SpawnAttachedTo("WallReinforced", maps.GridTileToLocal(ground, top, shallow));
+                    transform.SetCoordinates(swimmer, maps.GridTileToLocal(bed, lower, shallow));
+                    levels.Update(0f);
+                    Assert.That(em.GetComponent<TransformComponent>(swimmer).MapUid, Is.EqualTo(bed));
+                    em.DeleteEntity(wall);
+                    transform.SetCoordinates(swimmer, maps.GridTileToLocal(bed, lower, cell));
+                    levels.Update(0f);
+                    transform.SetCoordinates(swimmer, maps.GridTileToLocal(bed, lower, shallow));
+                    levels.Update(0f);
+                    Assert.That(em.GetComponent<TransformComponent>(swimmer).MapUid, Is.EqualTo(ground));
+                    Assert.That(em.GetComponent<TransformComponent>(swimmer).LocalPosition.Floored(), Is.EqualTo(shallow));
+                    Assert.That(levels.TryCross(swimmer, false), Is.False);
+                }
+
+                // Reaching the reef on foot must not make its specimens inaccessible.
+                var tiles = server.ResolveDependency<ITileDefinitionManager>();
+                var reef = Vector2i.Zero;
+                maps.SetTile(ground, top, reef, new Tile(tiles["WGSeaReef"].TileId));
+                transform.SetCoordinates(swimmer, maps.GridTileToLocal(ground, top, reef));
+                Assert.That(levels.TryGather(swimmer, ground, reef), Is.True);
+                Assert.That(em.GetComponent<WGHarvestedBedComponent>(bed).Picked.Contains(reef), Is.True);
+                Assert.That(levels.TryGather(swimmer, ground, reef), Is.False);
+                server.PlayerMan.SetAttachedEntity(pair.Player!, null);
+            });
+        }
+        finally
+        {
+            await server.WaitPost(() => server.CfgMan.SetCVar(Robust.Shared.CVars.NetPVS, false));
+            if (layers.Count > 0)
+                await PlanetFixture.Teardown(pair, layers);
+        }
         await pair.CleanReturnAsync();
     }
 

@@ -98,14 +98,15 @@ public sealed partial class WGOceanSystem
     private void OnDiveVerb(Entity<InputMoverComponent> ent, ref GetVerbsEvent<Verb> args)
     {
         if (args.User != ent.Owner || !args.CanInteract || !args.CanAccess ||
-            !TryComp<WGOceanLayerComponent>(Transform(ent).GridUid, out var layer) ||
-            !layer.Submerged && !CanDive(ent.Owner))
+            !TryComp<WGOceanLayerComponent>(Transform(ent).ParentUid, out var layer))
             return;
 
         var uid = ent.Owner;
         var ascending = layer.Submerged;
-        if (ascending)
-            AddGatherVerb(uid, args);
+        AddGatherVerb(uid, args);
+        if (!ascending && !CanDive(uid))
+            return;
+
         args.Verbs.Add(new Verb
         {
             Text = Loc.GetString(ascending ? "wg-liquids-surface-verb" : "wg-liquids-dive"),

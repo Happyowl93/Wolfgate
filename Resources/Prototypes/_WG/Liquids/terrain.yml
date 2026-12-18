@@ -52,6 +52,8 @@
 - type: tile
   id: WGSeaShallows
   wgSeabedTile: WGSandBed
+  # The water pass draws the beach wash. Suppress the inherited desert edge on these tiles.
+  edgeSpritePriority: 3
   parent: FloorWater
   weedsSpreadable: false
   name: wg-liquids-shallows

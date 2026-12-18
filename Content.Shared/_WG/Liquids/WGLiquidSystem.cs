@@ -133,6 +133,15 @@ public sealed partial class WGLiquidSystem : EntitySystem
             : default;
     }
 
+    /// <summary>Depth above an exposed seabed position. Solid terrain, other grids and pools have no view.</summary>
+    public float SeabedViewDepth(Entity<MapGridComponent> surface, Vector2i cell)
+    {
+        if (!_map.TryGetTile(surface.Comp, cell, out var tile) || tile.IsEmpty)
+            return 0f;
+        var def = _turf.GetContentTileDefinition(tile);
+        return def.WGSeabedTile != null ? def.WGLiquidDepth : 0f;
+    }
+
     /// <summary>Exposed straps reparent passengers without enclosing them.</summary>
     private bool Exposed(EntityUid uid, TransformComponent xform, EntityUid grid) =>
         xform.ParentUid == grid ||

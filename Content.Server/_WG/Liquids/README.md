@@ -228,7 +228,10 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   per bed are mirrored to the surface. Only collecting a sample creates an item.
 - The landing island is part of both terrain recipes after biome initialization. Radar samples the
   same surface. Sand, reef, channel and trench share sprite variants with the bed at 0.25, 0.85,
-  3 and 8 metres. The overlay shows generated terrain. Moving objects on the other map stay hidden.
+  3 and 8 metres. The surface shows exposed seabed sprites with depth-dependent tint.
+  `WGSeabedViewSystem` samples a 32-tile square around each surface observer four times a second.
+  It adds up to 64 existing bodies to normal visibility checks, excluding inventory contents
+  and the interiors of submerged grids. Lit flares cast a local glow in the water pass.
 - `WGBeachSand` uses the existing sand variants on both the landing island and the outer
   islands. The water batch draws damp sand and wash on the land side of the coastline.
 - `WGOceanSystem.Sinking` checks loose bodies after movement and landing. Below a metre,
@@ -238,7 +241,8 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   supported by a vest. Cargo on the pontoon and anchored catwalks stays dry.
 - `WGOceanSystem.Actions` grants a swimmer one reusable action when they reach deep water on
   Neris. The icon and tooltip change underwater. Leaving the water removes the action from the bar.
-  A full inland pool costs stamina but never offers a dive.
+  A diver entering a sand or reef tile shallower than one metre stands up automatically if
+  the surface is clear. A full inland pool costs stamina but never offers a dive.
   The action stays in the character's container for reuse. No swim hotkeys are registered.
 - `WGLiquidVisualsSystem` measures wading depth from the feet and uses the sprite's vertical
   scale for the floating waterline. The renderer follows cosmetic pixel shifts. Contact and
@@ -295,6 +299,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Salvage.cs`](WGOceanSystem.Salvage.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Sinking.cs`](WGOceanSystem.Sinking.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Sites.cs`](WGOceanSystem.Sites.cs)
+- [`Content.Server/_WG/Liquids/WGSeabedViewSystem.cs`](WGSeabedViewSystem.cs)
 - [`Content.Server/_WG/Liquids/WGSeaSpillSystem.cs`](WGSeaSpillSystem.cs)
 - [`Content.Server/_WG/Liquids/WGSplashSystem.cs`](WGSplashSystem.cs)
 
@@ -317,6 +322,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 ### Client
 
 - [`Content.Client/_WG/Liquids/WaterOverlay.Flora.cs`](../../../Content.Client/_WG/Liquids/WaterOverlay.Flora.cs)
+- [`Content.Client/_WG/Liquids/WaterOverlay.Seabed.cs`](../../../Content.Client/_WG/Liquids/WaterOverlay.Seabed.cs)
 - [`Content.Client/_WG/Liquids/WGCoatingVisualsSystem.cs`](../../../Content.Client/_WG/Liquids/WGCoatingVisualsSystem.cs)
 - [`Content.Client/_WG/Liquids/WGCoatingVisualsSystem.Drips.cs`](../../../Content.Client/_WG/Liquids/WGCoatingVisualsSystem.Drips.cs)
 - [`Content.Client/_WG/Liquids/WGLiquidImmersionSystem.cs`](../../../Content.Client/_WG/Liquids/WGLiquidImmersionSystem.cs)
@@ -412,6 +418,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
   - clip the existing batch to the wet parts of this grid
   - draw the actual column in the existing water batch
   - draw plants on this grid before decks and characters
+  - show loose cargo and swimmers beneath open water
   - light on the bottom has no shoreline foam
   - adjoining depths share a shoreline
   - UV.y carries signed depth alongside each tile tint
@@ -453,6 +460,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Resources/Textures/_Mono/Shaders/water.swsl`](../../../Resources/Textures/_Mono/Shaders/water.swsl)
   - use local precipitation over open ocean
   - grid-locked, pixel-sized caustics over the matching bed sprite
+  - only recessed pools and built edges have a dark lip
   - spend the shoreline noise samples only near land
   - scalloped wash breaks up into drifting clusters of bubbles
   - let the bed show through clear water

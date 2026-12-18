@@ -40,7 +40,7 @@ public sealed partial class WGOceanSystem
         var xf = Transform(uid);
         var grid = xf.ParentUid;
         var cell = xf.LocalPosition.Floored();
-        if (Specimen(grid, cell) == null)
+        if (Specimen(uid, grid, cell) == null)
             return;
         args.Verbs.Add(new Verb
         {
@@ -51,13 +51,18 @@ public sealed partial class WGOceanSystem
         });
     }
 
-    private string? Specimen(EntityUid bed, Vector2i cell)
+    private string? Specimen(EntityUid user, EntityUid bed, Vector2i cell)
     {
         if (!TryComp<MapGridComponent>(bed, out var grid) || !_map.TryGetTile(grid, cell, out var tile) ||
             TryComp<WGHarvestedBedComponent>(bed, out var state) &&
             (state.Picked.Count >= 128 || state.Picked.Contains(cell)))
             return null;
-        return WGSeabed.Yield(WGSeabed.Select(_turf.GetContentTileDefinition(tile).ID, cell, out var seed), seed);
+        var def = _turf.GetContentTileDefinition(tile);
+        // Once the bottom is within standing reach, the swimmer is on the surface grid.
+        if (!HasComp<WGSwimBelowComponent>(bed) &&
+            (def.WGSeabedTile == null || _water.Contact(user) is not { Infinite: true, Depth: > 0f and < WGSwimming.MinimumDepth }))
+            return null;
+        return WGSeabed.Yield(WGSeabed.Select(def.WGSeabedTile?.Id ?? def.ID, cell, out var seed), seed);
     }
 
     private void OnGather(Entity<InputMoverComponent> ent, ref WGGatherEvent args)
@@ -73,8 +78,8 @@ public sealed partial class WGOceanSystem
     {
         var xf = Transform(user);
         if (xf.ParentUid != bed || xf.LocalPosition.Floored() != cell ||
-            !TryComp<WGOceanLayerComponent>(bed, out var layer) || !layer.Submerged ||
-            TerminatingOrDeleted(layer.Other) || Specimen(bed, cell) is not { } item)
+            !TryComp<WGOceanLayerComponent>(bed, out var layer) ||
+            TerminatingOrDeleted(layer.Other) || Specimen(user, bed, cell) is not { } item)
             return false;
 
         MarkBed(bed, cell, true);

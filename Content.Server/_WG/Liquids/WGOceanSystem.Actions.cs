@@ -21,7 +21,8 @@ public sealed partial class WGOceanSystem
 {
     [Dependency] private SharedActionsSystem _actions = default!;
     private static readonly EntProtoId SwimAction = "WGActionSwim";
-    private readonly HashSet<EntityUid> _changedSwimmers = new();
+    private HashSet<EntityUid> _changedSwimmers = new();
+    private HashSet<EntityUid> _checkingSwimmers = new();
 
     private void InitializeSwimAction()
     {
@@ -52,12 +53,23 @@ public sealed partial class WGOceanSystem
 
     private void UpdateSwimActions()
     {
-        foreach (var uid in _changedSwimmers)
+        if (_changedSwimmers.Count == 0)
+            return;
+
+        // Crossing changes parents and queues a fresh movement notification.
+        (_checkingSwimmers, _changedSwimmers) = (_changedSwimmers, _checkingSwimmers);
+        foreach (var uid in _checkingSwimmers)
         {
-            if (!TerminatingOrDeleted(uid) && HasComp<ActorComponent>(uid))
-                RefreshSwimAction(uid);
+            if (TerminatingOrDeleted(uid) || !HasComp<ActorComponent>(uid))
+                continue;
+            var xf = Transform(uid);
+            if (HasComp<WGSwimBelowComponent>(xf.ParentUid) && !HasComp<WGAquaticComponent>(uid) &&
+                _turf.TryGetTileRef(xf.Coordinates, out var tile) &&
+                _turf.GetContentTileDefinition(tile.Value).WGBedDepth is > 0f and < WGSwimming.MinimumDepth)
+                TryCross(uid, ascending: true);
+            RefreshSwimAction(uid);
         }
-        _changedSwimmers.Clear();
+        _checkingSwimmers.Clear();
     }
 
     /// <summary>Grant a native action only where the swimmer can change levels.</summary>

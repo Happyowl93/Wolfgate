@@ -17,7 +17,7 @@ A full pool takes stamina to swim in. You can only dive to the seabed from the o
 ## Crossing Neris
 Land on the grassy island at the centre of Neris. Cross the beach and wade over pale sand and rocky reefs. The dark channels and trenches beyond the reef are deep enough to swim in.
 
-You can pick up dropped gear while wading. In deep water, most loose gear sinks. Watch where it lands and dive there to get it back.
+You can pick up dropped gear while wading. In deep water, most loose gear sinks. Watch for its outline through the water and dive to get it back. A lit flare on the seabed can mark the spot.
 
 Treading water costs stamina even when you stay still. Watch your stamina and how high the water rises around your shoulders. Get back to the shallows before you run out of strength. Without an air supply you will start to drown.
 
@@ -31,9 +31,9 @@ Look for the wooden pontoon offshore. Rest on the deck, fish from the edge or pi
 <GuideEntityEmbed Entity="OxygenTankFilled"/>
 </Box>
 
-Fit your mask and switch on internals before you leave the surface. In deep water, look for the down arrow on your action bar. Use it to dive. Underwater, the arrow points up. Hover over it to check the depth. Move clear of the pontoon and shore before using it to surface. You can also right-click yourself to swim up or down.
+Fit your mask and switch on internals before you leave the surface. In deep water, look for the down arrow on your action bar. Use it to dive. Underwater, the arrow points up. Hover over it to check the depth. Move clear of the pontoon before using it to surface. Swim onto a shallow reef or sandbar and you stand up automatically if the water above you is clear. You can also right-click yourself to swim up or down.
 
-Follow schools of fish around the reef. Stand over shells, seaweed or coral and right-click yourself to gather a specimen. Leave the patch to regrow for five minutes. Watch for chemical clouds in the current. Fresh blood attracts trench predators.
+Follow schools of fish around the reef. While diving or wading, stand over shells, seaweed or coral and right-click yourself to gather a specimen. Leave the patch to regrow for five minutes. Watch for chemical clouds in the current. Fresh blood attracts trench predators.
 
 ## Recovering cargo
 <Box>
