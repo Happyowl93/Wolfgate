@@ -58,6 +58,26 @@ public sealed partial class WGContractSystem
             case "rook":
                 Tell(who, RookReply(who));
                 break;
+            case "skimmer":
+                if (!RookCustomer(mob, CaseStanding))
+                {
+                    Tell(who, Loc.GetString("wg-wire-standing"));
+                    return;
+                }
+
+                if (_hands.GetActiveItem(mob) is not { } chips || !TryComp<StackComponent>(chips, out var payment)
+                    || payment.StackTypeId != "Telecrystal" || payment.Count < 8 || !_stacks.Use(chips, 8, payment))
+                {
+                    Tell(who, Loc.GetString("wg-wire-cost"));
+                    return;
+                }
+
+                _hands.PickupOrDrop(mob, SpawnAtPosition("WGBlackwireSkimmer", Transform(mob).Coordinates));
+                _adminLog.Add(LogType.Action, LogImpact.Low, $"{ToPrettyString(mob):player} spent 8 TC on Blackwire");
+                break;
+            case "launder":
+                StartLaundering(ent.Owner, mob, who);
+                break;
             case "order":
                 if (!RookCustomer(mob, CaseStanding))
                 {

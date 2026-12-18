@@ -135,6 +135,14 @@
     response: wg-hollow-order-reply
     action: Hollow
     argument: order
+  - prompt: wg-wire-buy
+    response: wg-wire-buy-reply
+    action: Hollow
+    argument: skimmer
+  - prompt: wg-wire-redeem
+    response: wg-wire-redeem-reply
+    action: Hollow
+    argument: launder
 
 - type: entity
   id: WGHollowFixer

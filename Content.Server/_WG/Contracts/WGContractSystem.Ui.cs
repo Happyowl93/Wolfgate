@@ -468,7 +468,9 @@ public sealed partial class WGContractSystem
                 view.Location = StationName(contract.Home);
                 if (active)
                     view.Coordinates = ResponseLocation(contract)?.Position;
-                if (Opponent(contract) is { } source && Objective(source) is WGContractRecovery)
+                if (contract.Prototype == WireRecovery)
+                    view.Objectives.Add(new WGContractObjectiveView(Loc.GetString("wg-wire-return", ("home", view.Location)), false));
+                else if (Opponent(contract) is { } source && Objective(source) is WGContractRecovery)
                     view.Objectives.Add(new WGContractObjectiveView(Loc.GetString("wg-hollow-return", ("home", view.Location)), false));
                 else
                     view.Objectives.Add(new WGContractObjectiveView(Loc.GetString("wg-hollow-response-progress",

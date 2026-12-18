@@ -58,6 +58,8 @@ public sealed partial class WGContractSystem
     /// <summary>Never expose the signers or the Grail. Track the hull, wreck or seized cargo.</summary>
     private MapCoordinates? ResponseLocation(WGContract job)
     {
+        if (job.Prototype == WireRecovery)
+            return WireFor(job)?.Ping;
         if (Opponent(job) is not { } source)
             return null;
 
@@ -91,6 +93,12 @@ public sealed partial class WGContractSystem
     /// <summary>Guard the live target or physically return marked evidence. A stolen crate cannot earn guard time.</summary>
     private void CheckResponse(WGContract job)
     {
+        if (job.Prototype == WireRecovery)
+        {
+            CheckWireRecovery(job);
+            return;
+        }
+
         if (Opponent(job) is not { } source || job.User is not { } user || Conflicted(user, source))
         {
             Void(job, "wg-hollow-cancel");

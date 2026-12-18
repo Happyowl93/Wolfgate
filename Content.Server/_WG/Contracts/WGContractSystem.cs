@@ -84,6 +84,7 @@ public sealed partial class WGContractSystem : EntitySystem
         base.Initialize();
         SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
         InitializeUnderground();
+        InitializeBlackwire();
         InitializeObjectives();
         InitializeUi();
         InitializePersistence();
@@ -100,6 +101,8 @@ public sealed partial class WGContractSystem : EntitySystem
     private void OnRoundRestart(RoundRestartCleanupEvent ev)
     {
         _contacts.Clear();
+        _wires.Clear();
+        _skimmed.Clear();
         _repeats.Clear();
         _privateOffers.Clear();
         _contracts.Clear();
@@ -143,6 +146,7 @@ public sealed partial class WGContractSystem : EntitySystem
         if (now >= _nextCheck)
         {
             _nextCheck = now + CheckInterval;
+            UpdateWires(now);
             CheckActive(now);
             UpdateRecalls(now);
             UpdateLoaners(now);
@@ -213,7 +217,9 @@ public sealed partial class WGContractSystem : EntitySystem
             return Loc.GetString("wg-hollow-vagrants");
         if (proto.Contractor == Fixer && ActiveForCrew(who.User).Any(PrivateJob))
             return Loc.GetString("wg-hollow-busy");
-        if (proto.Objective is WGContractResponse && (Opponent(contract) is not { } target || Conflicted(who.User, target)))
+        if (proto.Objective is WGContractResponse && (contract.Prototype == WireRecovery
+                ? !CanRecoverWire(contract, who.User)
+                : Opponent(contract) is not { } target || Conflicted(who.User, target)))
             return Loc.GetString("wg-hollow-conflict");
         if (!OfferedTo(contract, who))
             return Loc.GetString("wg-contract-error-gone");
@@ -387,6 +393,8 @@ public sealed partial class WGContractSystem : EntitySystem
         StartDepth(contract);
         if (contract.Signatures != null)
             PostResponse(contract);
+        else if (WireFor(contract) is { } wire)
+            contract.Deadline = wire.Expires;
         else if (Opponent(contract) is { } source)
             contract.Deadline = source.Deadline;
 

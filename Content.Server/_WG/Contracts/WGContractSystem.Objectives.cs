@@ -408,7 +408,9 @@ public sealed partial class WGContractSystem
         switch (Objective(contract))
         {
             case WGContractResponse:
-                return Opponent(contract) is { Status: WGContractStatus.Active };
+                return contract.Prototype == WireRecovery
+                    ? contract.User is { } responder && CanRecoverWire(contract, responder)
+                    : Opponent(contract) is { Status: WGContractStatus.Active };
             case WGContractFence:
                 return true;
             case WGContractCourier courier:

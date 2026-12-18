@@ -440,6 +440,8 @@ the carrier. The client joins the two through `WGContractInbox`.
 - [`Content.Server/_WG/Contracts/WGContractSystem.Admin.cs`](WGContractSystem.Admin.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Api.cs`](WGContractSystem.Api.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Areas.cs`](WGContractSystem.Areas.cs)
+- [`Content.Server/_WG/Contracts/WGContractSystem.Blackwire.cs`](WGContractSystem.Blackwire.cs)
+- [`Content.Server/_WG/Contracts/WGContractSystem.BlackwireSettlement.cs`](WGContractSystem.BlackwireSettlement.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.CallIns.cs`](WGContractSystem.CallIns.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Caverns.cs`](WGContractSystem.Caverns.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Contacts.cs`](WGContractSystem.Contacts.cs)
@@ -477,6 +479,7 @@ the carrier. The client joins the two through `WGContractInbox`.
 
 ### Shared
 
+- [`Content.Shared/_WG/Contracts/WGBlackwireEvents.cs`](../../../Content.Shared/_WG/Contracts/WGBlackwireEvents.cs)
 - [`Content.Shared/_WG/Contracts/WGContractAdminMessages.cs`](../../../Content.Shared/_WG/Contracts/WGContractAdminMessages.cs)
 - [`Content.Shared/_WG/Contracts/WGContractCallInPrototype.cs`](../../../Content.Shared/_WG/Contracts/WGContractCallInPrototype.cs)
 - [`Content.Shared/_WG/Contracts/WGContractCareerPrototype.cs`](../../../Content.Shared/_WG/Contracts/WGContractCareerPrototype.cs)

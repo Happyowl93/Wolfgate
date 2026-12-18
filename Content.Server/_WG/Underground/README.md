@@ -10,6 +10,14 @@ The active contract on the PDA shows the parcel's location while it is at the pi
 
 The shipyard requires Rook standing for the Excelsior (250), Bluefin (750), Mudskipper (1750) and Lurker (3500). The shipyard shows each viewer their own standing and the required rank. Locked ships can still be previewed. Contractor hull rules apply before payment, including used hulls with a known design and Grail voucher redemptions. Those hulls stay on the Syndicate shipyard list and have no faction access requirement. Their airlocks use ordinary ship access, including after repairs. Buying one grants no Underground ID access or Godfather privileges. The Grail has no faction requisitions or command console. The standard Codespeak translator listing costs 10 TC and is open to all buyers.
 
+## Blackwire
+
+Rook sells a skimmer for 8 TC at Trusted standing. A Vagrant activates it with another crew's issued PDA in the other hand. A 30-second read consumes the reader, raises Customs heat and creates a transferable token. The bank alerts the owner directly. A powered ATM's context menu starts a five-minute reversal.
+
+WGContractSystem.Blackwire reserves 10% of available character funds between 100,000 and one million, 15% between one and five million, then 20% above five million. Existing holds and account savings are excluded. One successful read per victim account per shift is allowed even if the hold is later released.
+
+WGContractSystem.BlackwireSettlement posts a Marshal response with 15% base pay. The responder gets a position rounded to 100 metres every 45 seconds, every 30 at 250,000 and every 15 at one million. The original crews cannot claim it. Hand delivery to Central, token loss, expiry at 15 minutes or reversal releases the hold. After two minutes another Vagrant can spend 15 seconds presenting the token to Rook. The shared V.NET transfer commits both balances and the 15% fee together. Server logs identify the original reader and final recipient.
+
 ## Private contracts
 
 Rook has 22 templates. The seven circulating offers draw from 20 templates, including two distinct starter jobs where available and at most one premium bounty. The second vault order is a follow-up. Dead letter is an Inner Circle commission. At 3500 standing Rook also passes on the coordinates of an available freight run. At 250 standing Rook can reserve a spare job for 15 minutes, once per half hour.
@@ -34,22 +42,26 @@ Admins can use `contractlist` to inspect jobs and `contractpost WGContractHollow
 
 ### Server
 
+- [`Content.Server/_WG/Underground/WGBlackwireComponents.cs`](WGBlackwireComponents.cs)
 - [`Content.Server/_WG/Underground/WGHollowComponents.cs`](WGHollowComponents.cs)
 - [`Content.Server/_WG/Underground/WGHollowStandingCondition.cs`](WGHollowStandingCondition.cs)
 
 ### Integration tests
 
+- [`Content.IntegrationTests/Tests/_WG/Underground/BlackwireTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Underground/BlackwireTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Underground/GrailShipAccessTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Underground/GrailShipAccessTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Underground/GrailShipPurchaseTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Underground/GrailShipPurchaseTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Underground/HollowTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Underground/HollowTest.cs)
 
 ### Prototypes
 
+- [`Resources/Prototypes/_WG/Underground/blackwire.yml`](../../../Resources/Prototypes/_WG/Underground/blackwire.yml)
 - [`Resources/Prototypes/_WG/Underground/cantina.yml`](../../../Resources/Prototypes/_WG/Underground/cantina.yml)
 - [`Resources/Prototypes/_WG/Underground/contracts.yml`](../../../Resources/Prototypes/_WG/Underground/contracts.yml)
 
 ### Localization
 
+- [`Resources/Locale/en-US/_WG/Underground/blackwire.ftl`](../../../Resources/Locale/en-US/_WG/Underground/blackwire.ftl)
 - [`Resources/Locale/en-US/_WG/Underground/cantina.ftl`](../../../Resources/Locale/en-US/_WG/Underground/cantina.ftl)
 - [`Resources/Locale/en-US/_WG/Underground/contracts.ftl`](../../../Resources/Locale/en-US/_WG/Underground/contracts.ftl)
 
