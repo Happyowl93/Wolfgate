@@ -32,6 +32,22 @@ liquid snapshots sent to clients. The same sample counts occupant queries, basin
 hull cells scanned, skipped plumes, active and dried coatings, contaminated sea cells and the oldest wait for drift.
 Examine a powered bilge pump at close range to check its intake and any known route to outside water.
 
+## Chemical projectors
+
+Order the industrial projector from the engineering market. It starts with water
+and fires up to seven tiles. The Underground armory sells a restricted military
+model with a nine-tile range, automatic fire and a load of sulfuric acid.
+Both hold 100 units. Drain and refill them like other chemical containers.
+A full tank gives 20 shots of 5 units. Keep clear of the splash when firing close up.
+
+The solution ammo provider puts the actual mixture on each glob. No extra solution
+entity travels with it. `WGChemicalProjectorSystem` spends 70% on a direct hit
+and sends the remainder through `WGSplashSystem` within one tile. A shot reaching
+open ground releases the full dose there. Only the landing tile receives runoff.
+A wall takes the hit on its near face. Acid marks the impact on vehicle hulls
+and mechs. Repeated hits build up the film, which can be washed off.
+Vehicle damage follows the normal frame and hardpoint rules.
+
 ## Sprays and stains
 
 Spray a bottle or extinguisher toward a target, swing an open bucket with a wide attack,
@@ -310,6 +326,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Server/_WG/Liquids/WGBasinSystem.cs`](WGBasinSystem.cs)
 - [`Content.Server/_WG/Liquids/WGBasinSystem.Weather.cs`](WGBasinSystem.Weather.cs)
 - [`Content.Server/_WG/Liquids/WGBilgePumpSystem.cs`](WGBilgePumpSystem.cs)
+- [`Content.Server/_WG/Liquids/WGChemicalProjectorSystem.cs`](WGChemicalProjectorSystem.cs)
 - [`Content.Server/_WG/Liquids/WGCoatingSystem.Acid.cs`](WGCoatingSystem.Acid.cs)
 - [`Content.Server/_WG/Liquids/WGCoatingSystem.Cleaning.cs`](WGCoatingSystem.Cleaning.cs)
 - [`Content.Server/_WG/Liquids/WGCoatingSystem.Contact.cs`](WGCoatingSystem.Contact.cs)
@@ -364,6 +381,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 
 - [`Content.IntegrationTests/Tests/_WG/Liquids/BasinTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/BasinTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Liquids/BloodContactTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/BloodContactTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Liquids/ChemicalProjectorTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/ChemicalProjectorTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Liquids/LiquidReplicationTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/LiquidReplicationTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Liquids/LiquidTerrainTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/LiquidTerrainTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Liquids/OceanTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/OceanTest.cs)
@@ -384,11 +402,13 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Resources/Prototypes/_WG/Liquids/guidebook.yml`](../../../Resources/Prototypes/_WG/Liquids/guidebook.yml)
 - [`Resources/Prototypes/_WG/Liquids/marine.yml`](../../../Resources/Prototypes/_WG/Liquids/marine.yml)
 - [`Resources/Prototypes/_WG/Liquids/neris.yml`](../../../Resources/Prototypes/_WG/Liquids/neris.yml)
+- [`Resources/Prototypes/_WG/Liquids/projector.yml`](../../../Resources/Prototypes/_WG/Liquids/projector.yml)
 - [`Resources/Prototypes/_WG/Liquids/terrain.yml`](../../../Resources/Prototypes/_WG/Liquids/terrain.yml)
 
 ### Localization
 
 - [`Resources/Locale/en-US/_WG/Liquids/liquids.ftl`](../../../Resources/Locale/en-US/_WG/Liquids/liquids.ftl)
+- [`Resources/Locale/en-US/_WG/Liquids/projector.ftl`](../../../Resources/Locale/en-US/_WG/Liquids/projector.ftl)
 
 ### Textures
 
@@ -474,6 +494,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
   - replace the water feature before it can spawn
   - update the chunk's water in one tile change
   - let natural lakes and their winter ice unload
+- [`Content.Server/Weapons/Ranged/Systems/GunSystem.Solution.cs`](../../Weapons/Ranged/Systems/GunSystem.Solution.cs): carry a sealed dose on the projectile without a child solution entity
 - [`Content.Shared/_Mono/Tiles/TileReagentSystem.cs`](../../../Content.Shared/_Mono/Tiles/TileReagentSystem.cs): finite pools transfer their actual contents
 - [`Content.Shared/Chemistry/ReactiveSystem.cs`](../../../Content.Shared/Chemistry/ReactiveSystem.cs): expose the outside of the target once before individual reagent effects
 - [`Content.Shared/Parallax/Biomes/SharedBiomeSystem.cs`](../../../Content.Shared/Parallax/Biomes/SharedBiomeSystem.cs): the chart and streamed chunks share the landing island

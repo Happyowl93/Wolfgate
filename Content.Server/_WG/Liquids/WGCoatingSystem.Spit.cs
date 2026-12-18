@@ -1,9 +1,6 @@
 using System.Numerics;
 using Content.Server._WG.Xenonids.Acid;
 using Content.Shared._WG.Liquids;
-using Content.Shared._WG.Vehicles.Hardpoint;
-using Content.Shared.Mech.Components;
-using Content.Shared.Vehicle.Components;
 using Content.Shared._WG.Xenonids;
 using Content.Shared._WG.Xenonids.Acid;
 using Content.Shared._WG.Xenonids.Projectile;
@@ -150,8 +147,7 @@ public sealed partial class WGCoatingSystem
         var side = incoming.LengthSquared() > 0.001f
             ? (-_transform.GetWorldRotation(grid)).RotateVec(-incoming.Normalized())
             : Vector2.UnitY;
-        if (HasComp<WGMachineAcidComponent>(uid) || HasComp<MechComponent>(uid) ||
-            HasComp<HardpointSlotsComponent>(uid) || HasComp<VehicleComponent>(uid))
+        if (HasComp<WGMachineAcidComponent>(uid) || Chassis(uid))
         {
             var local = ImpactPoint(uid, shot.Owner);
             origin = _map.WorldToLocal(grid, map, Vector2.Transform(local, _transform.GetWorldMatrix(uid)));

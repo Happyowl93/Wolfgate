@@ -12,7 +12,6 @@ using Content.Shared.Inventory.Events;
 using Content.Shared.Inventory;
 using Content.Shared.Item;
 using Content.Shared.Maps;
-using Content.Shared.Mech.Components;
 using Content.Shared.Mobs.Components;
 using Content.Shared._WG.Liquids;
 using Content.Shared._WG.Vehicles.Hardpoint;
@@ -78,7 +77,7 @@ public sealed partial class WGCoatingSystem : EntitySystem
     }
 
     /// <summary>Exposed bodies, items and solid fixtures can carry a persistent mark.</summary>
-    public bool CanCoat(EntityUid uid) => HasComp<MobStateComponent>(uid) || HasComp<MechComponent>(uid) ||
+    public bool CanCoat(EntityUid uid) => HasComp<MobStateComponent>(uid) || Chassis(uid) ||
         HasComp<HardpointIntegrityComponent>(uid) || HasComp<ClothingComponent>(uid) ||
         HasComp<ItemComponent>(uid) || HasComp<DamageableComponent>(uid) && (Transform(uid).Anchored || HasComp<DestructibleComponent>(uid));
 

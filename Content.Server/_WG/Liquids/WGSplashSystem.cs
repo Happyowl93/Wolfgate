@@ -71,11 +71,13 @@ public sealed partial class WGSplashSystem : EntitySystem
     }
 
     /// <summary>Apply a measured touch dose once, including a deliberate point-blank spray.</summary>
-    public void Contact(EntityUid? user, EntityUid target, Solution dose)
+    public void Contact(EntityUid? user, EntityUid target, Solution dose, EntityUid? impact = null)
     {
         if (user is { } actor)
             _logs.Add(LogType.Landed, $"{ToPrettyString(actor):user} splashed {SharedSolutionContainerSystem.ToPrettyString(dose):solution} onto {ToPrettyString(target):target}");
         _reactive.DoEntityReaction(target, dose, ReactionMethod.Touch);
+        if (impact is { } source && !TerminatingOrDeleted(target))
+            _coats.MarkAcidImpact(target, source);
     }
 
     /// <summary>Combine residue with a new deposit without repeating its tile reactions.</summary>
@@ -141,6 +143,8 @@ public sealed partial class WGSplashSystem : EntitySystem
         public readonly List<EntityUid> Targets = new();
         public readonly List<Vector2> Ends = new();
         public FixedPoint2? ContactLimit;
+        public bool Projected;
+        public EntityUid? Direct;
         public Vector2i? Wall;
         public int Weight;
 
@@ -153,6 +157,8 @@ public sealed partial class WGSplashSystem : EntitySystem
             Nearby.Clear();
             Targets.Clear();
             Ends.Clear();
+            Projected = false;
+            Direct = null;
             Wall = null;
             ContactLimit = null;
             Weight = Rays = 0;
@@ -202,7 +208,7 @@ public sealed partial class WGSplashSystem : EntitySystem
 
     /// <summary>Reserve the centre for the main spill. The incoming velocity biases the surrounding splash.</summary>
     public bool TryImpact(EntityUid source, EntityCoordinates coordinates, Solution liquid, EntityUid? user,
-        bool sound, out EntityUid puddle, out bool created)
+        bool sound, out EntityUid puddle, out bool created, bool projected = false, EntityUid? direct = null)
     {
         puddle = EntityUid.Invalid;
         created = false;
@@ -213,12 +219,17 @@ public sealed partial class WGSplashSystem : EntitySystem
         var at = tile.Value.GridIndices;
         var start = _map.WorldToLocal(grid, map, _transform.ToMapCoordinates(coordinates).Position) / map.TileSize;
         var burst = Rent();
+        burst.Projected = projected;
+        burst.Direct = direct;
         burst.Traversed.Add(at);
         Add(burst, at, 12);
-        var velocity = CompOrNull<PhysicsComponent>(source)?.LinearVelocity ?? Vector2.Zero;
-        velocity = (-_transform.GetWorldRotation(grid)).RotateVec(velocity);
-        var bias = velocity.LengthSquared() > 0.1f ? velocity.Normalized() * Math.Min(0.65f, velocity.Length() / 12f) : Vector2.Zero;
-        var radius = Math.Clamp(MathF.Sqrt(liquid.Volume.Float()) * 0.14f, 0.6f, 1.65f);
+        var bias = Vector2.Zero;
+        if (!projected && TryComp<PhysicsComponent>(source, out var body) && body.LinearVelocity.LengthSquared() > 0.1f)
+        {
+            var velocity = (-_transform.GetWorldRotation(grid)).RotateVec(body.LinearVelocity);
+            bias = velocity.Normalized() * Math.Min(0.65f, velocity.Length() / 12f);
+        }
+        var radius = projected ? 1f : Math.Clamp(MathF.Sqrt(liquid.Volume.Float()) * 0.14f, 0.6f, 1.65f);
         var paths = _turf.IsTileBlocked(tile.Value, CollisionGroup.Impassable) ? 0 : 8;
         for (var i = 0; i < paths; i++)
         {
@@ -269,7 +280,10 @@ public sealed partial class WGSplashSystem : EntitySystem
             burst.Rays += weight;
             if (burst.Wall is { } wall)
                 burst.Impacts[wall] = burst.Impacts.GetValueOrDefault(wall) + weight;
-            Add(burst, cell, weight);
+            // Projector droplets touch nearby targets, but a trace of tile-prying acid
+            // on each ray would let a single round strip nine floor tiles.
+            if (!burst.Projected)
+                Add(burst, cell, weight);
             burst.Ends.Add(end * grid.Comp.TileSize);
         }
         return cell;
@@ -337,7 +351,7 @@ public sealed partial class WGSplashSystem : EntitySystem
                 LookupFlags.Uncontained & ~LookupFlags.Sensors, grid.Comp);
         foreach (var uid in burst.Nearby)
         {
-            if (uid == source || TerminatingOrDeleted(uid) || !HasComp<ReactiveComponent>(uid) && !_coats.CanCoat(uid))
+            if (uid == source || uid == burst.Direct || TerminatingOrDeleted(uid) || !HasComp<ReactiveComponent>(uid) && !_coats.CanCoat(uid))
                 continue;
             if (Transform(uid).GridUid == grid.Owner)
                 burst.Targets.Add(uid);
@@ -373,7 +387,7 @@ public sealed partial class WGSplashSystem : EntitySystem
             {
                 if (share <= 0 || TerminatingOrDeleted(target))
                     continue;
-                Contact(user, target, liquid.SplitSolution(share));
+                Contact(user, target, liquid.SplitSolution(share), burst.Projected ? source : null);
             }
         }
 
@@ -384,10 +398,10 @@ public sealed partial class WGSplashSystem : EntitySystem
             var dose = FixedPoint2.FromCents((int) ((long) budget * weight / (4 * burst.Rays)));
             if (dose <= 0)
                 continue;
-            if (Blocker(grid, cell) is not { } uid)
+            if (Blocker(grid, cell) is not { } uid || uid == burst.Direct)
                 continue;
             var side = start - ((Vector2) cell + new Vector2(0.5f));
-            Contact(user, uid, liquid.SplitSolution(dose));
+            Contact(user, uid, liquid.SplitSolution(dose), burst.Projected ? source : null);
             if (!TerminatingOrDeleted(uid) && side.LengthSquared() > 0.001f)
                 _coats.Face(uid, side.Normalized());
         }

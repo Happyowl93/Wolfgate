@@ -1,4 +1,6 @@
 using Content.Server.EntityEffects.Effects;
+using Content.Shared._WG.Vehicles.Hardpoint;
+using Content.Shared.Vehicle.Components;
 using Content.Shared.Body.Systems;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Reaction;
@@ -87,6 +89,7 @@ public sealed partial class WGCoatingSystem
         var film = EnsureComp<WGAcidFilmComponent>(surface);
         if (film.Ticks == 0)
             film.Next = _time.CurTime + AcidInterval;
+        var impacts = film.Reagent == acid ? film.Mark.Impacts : null;
         if (film.Reagent == acid)
             dose += film.Remaining;
         film.Applied = _time.CurTime;
@@ -96,12 +99,27 @@ public sealed partial class WGCoatingSystem
         film.Ticks = AcidTicks;
         film.Mark = new WGStain(mix.GetColor(_proto).WithAlpha(1f), WGFinish.Acid,
             Math.Min(1f, film.Remaining.Float() / 18f), film.Mark.Coverage > 0 ? film.Mark.Seed : _random.NextFloat(1, 100),
-            film.Next + AcidInterval * (AcidTicks - 1));
+            film.Next + AcidInterval * (AcidTicks - 1), Impacts: impacts);
         Refresh(surface);
         if (target != surface)
             Refresh(target);
         return true;
     }
+
+    /// <summary>Locate the wet film on the hull without adding a second corrosion effect.</summary>
+    internal void MarkAcidImpact(EntityUid target, EntityUid source)
+    {
+        if (!TryComp<WGAcidFilmComponent>(target, out var film) || film.Applied != _time.CurTime ||
+            !Chassis(target) || TerminatingOrDeleted(source))
+            return;
+
+        var marks = HitPatch(film.Mark.Impacts ?? new WGSpitPattern(), ImpactPoint(target, source) * 0.86f);
+        film.Mark = film.Mark with { Impacts = marks };
+        Refresh(target);
+    }
+
+    private bool Chassis(EntityUid uid) => HasComp<MechComponent>(uid) || HasComp<VehicleComponent>(uid) ||
+        HasComp<HardpointSlotsComponent>(uid) && HasComp<HardpointIntegrityComponent>(uid);
 
     /// <summary>A worn garment exposes its current wearer. A detached garment spends its dose on itself.</summary>
     private EntityUid ContactTarget(EntityUid surface)
@@ -183,7 +201,7 @@ public sealed partial class WGCoatingSystem
     }
 
     private bool Susceptible(EntityUid uid) => HasComp<DamageableComponent>(uid) &&
-        (HasComp<ItemComponent>(uid) || HasComp<MechComponent>(uid) || IsSusceptibleStructure(uid));
+        (HasComp<ItemComponent>(uid) || Chassis(uid) || IsSusceptibleStructure(uid));
 
     private void Corrode(EntityUid uid, EntityUid target, WGAcidFilmComponent film, FixedPoint2 dose)
     {
@@ -197,7 +215,8 @@ public sealed partial class WGCoatingSystem
         if (!HasComp<MobStateComponent>(uid) && Susceptible(uid))
         {
             // Steel's flat impact reduction would absorb every pulse. Only opted-in structures bypass it.
-            var scale = CorrosionRate(uid);
+            // The vehicle damage event distributes heat to installed hardpoints and the frame.
+            var scale = Chassis(uid) ? 0f : CorrosionRate(uid);
             var structure = scale > 0f;
             if (structure)
                 amount *= scale;
