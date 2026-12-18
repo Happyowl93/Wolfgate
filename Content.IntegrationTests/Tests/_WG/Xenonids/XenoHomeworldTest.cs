@@ -762,13 +762,14 @@ public sealed class XenoHomeworldTest
         var server = pair.Server;
         var entities = server.EntMan;
         var map = await pair.CreateTestMap();
-        Entity<HiveComponent> hive = default;
+        EntityUid hiveId = default;
         await server.WaitAssertion(() =>
         {
             Floor(server, map.Grid, 8);
             entities.EnsureComponent<WGWildHiveRangeComponent>(map.MapUid);
             var queen = entities.SpawnEntity("CMXenoQueen", map.GridCoords);
-            hive = server.System<WGXenoHiveBootstrapSystem>().EnsureDefaultHive();
+            var hive = server.System<WGXenoHiveBootstrapSystem>().EnsureDefaultHive();
+            hiveId = hive.Owner;
             Assert.That(hive.Comp.BurrowedLarva, Is.Zero);
             server.System<SharedXenoHiveSystem>().ChangeBurrowedLarva(hive, 1);
             server.PlayerMan.SetAttachedEntity(pair.Player!, queen);
@@ -776,15 +777,17 @@ public sealed class XenoHomeworldTest
         await pair.RunSeconds(2);
         await server.WaitAssertion(() =>
         {
-            Assert.That(hive.Comp.BurrowedLarva, Is.EqualTo(2));
+            var hive = entities.GetComponent<HiveComponent>(hiveId);
+            Assert.That(hive.BurrowedLarva, Is.EqualTo(2));
             server.PlayerMan.SetAttachedEntity(pair.Player!, entities.SpawnEntity("MobObserver", map.GridCoords));
-            Assert.That(server.System<SharedXenoHiveSystem>().JoinBurrowedLarva(hive, pair.Player!), Is.True);
-            Assert.That(hive.Comp.BurrowedLarva, Is.EqualTo(1));
+            Assert.That(server.System<SharedXenoHiveSystem>().JoinBurrowedLarva((hiveId, hive), pair.Player!), Is.True);
+            Assert.That(hive.BurrowedLarva, Is.EqualTo(1));
             var successor = entities.SpawnEntity("CMXenoQueen", map.GridCoords);
             server.PlayerMan.SetAttachedEntity(pair.Player!, successor);
         });
         await pair.RunSeconds(2);
-        await server.WaitAssertion(() => Assert.That(hive.Comp.BurrowedLarva, Is.EqualTo(1)));
+        await server.WaitAssertion(() =>
+            Assert.That(entities.GetComponent<HiveComponent>(hiveId).BurrowedLarva, Is.EqualTo(1)));
         await pair.CleanReturnAsync();
     }
 
