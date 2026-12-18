@@ -6,8 +6,10 @@ The coastal radio station outside the landing circle powers a repairable mass tr
 The wooden pontoon has a lift bag, flotation vest, flippers, fishing gear and breathing supplies. Bring internals to reach the flooded wreck
 eight tiles east of the pontoon. In deep water use the arrow on the action bar or right-click yourself to dive or surface.
 
-Eight tiles west of the pontoon, the flooded research station has a salvage crate, an inflatable
-door and a powered bilge pump. Pull the crate clear before sealing the south entrance.
+Eight tiles west of the pontoon, the research station has a breach in its southwest wall.
+Seal it with the folded inflatable door. Enter through the red southeast airlock.
+Close the outer door and wait for the chamber pump to stop before opening the inner door.
+Both doors require a click. Check the lab with the gas analyzer before disconnecting internals.
 Use the lift bag on loose gear or closed, unoccupied cargo on the seabed under open water.
 Cut the bag away on deck. Drying a room does not replenish oxygen.
 
@@ -177,7 +179,10 @@ For a base, load a separate grid on the seabed map with `ForceAnchor` on the gri
 Use ordinary floors, airtight walls, a two-door airlock and a bilge pump in each compartment.
 Exposed seats provide no protection from drowning. Keep the landing clear on both sides
 of a dive, including the tile under anyone you are pulling.
-Provide breathable air with normal atmospherics. A bare seabed tile stays underwater
+Flooding overlays the deck without displacing atmospheric gas. The bilge pump removes
+liquid only. Neris uses nitrogen at about 180 kPa outside on the seabed. A breach can
+leave a room oxygen-poor after draining. Use normal atmospherics to restore breathable air.
+A bare seabed tile stays underwater
 even when surrounded by walls. The Neris wreck shows a breached grid in `WGOceanSystem.Sites`.
 
 ## Storage and simulation
@@ -234,6 +239,8 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   `WGSeabedViewSystem` samples a 32-tile square around each surface observer four times a second.
   It adds up to 64 existing bodies to normal visibility checks, excluding inventory contents
   and the interiors of submerged grids. Lit flares cast a local glow in the water pass.
+  `WaterOverlay.Seabed` projects submerged grids through open water using their solid
+  tiles as a roof silhouette. It needs no roof entities or extra interior visibility.
 - `WGBeachSand` uses the existing sand variants on both the landing island and the outer
   islands. The water batch draws damp sand and wash on the land side of the coastline.
 - `WGOceanSystem.Sinking` checks loose bodies after movement and landing. Below a metre,

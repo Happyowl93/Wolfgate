@@ -21,6 +21,8 @@ using Robust.Shared.Timing;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Maps;
+using Content.Shared.Doors.Components;
+using Content.Shared.Doors.Systems;
 using Content.Shared.Gravity;
 using Content.Shared.Inventory;
 using Content.Shared.Throwing;
@@ -294,7 +296,7 @@ public sealed class OceanTest
         var layers = new List<EntityUid>();
         var cell = new Vector2i(64, 64);
         EntityUid ground = default, bed = default, swimmer = default, flare = default;
-        NetEntity surfaceNet = default, flareNet = default, hiddenNet = default;
+        NetEntity surfaceNet = default, flareNet = default, hiddenNet = default, interiorNet = default;
         // The integration pool normally replicates every entity, masking cross-level visibility bugs.
         await server.WaitPost(() => server.CfgMan.SetCVar(Robust.Shared.CVars.NetPVS, true));
         await pair.RunTicksSync(2);
@@ -325,6 +327,15 @@ public sealed class OceanTest
                 flareNet = em.GetNetEntity(flare);
                 var lower = em.GetComponent<MapGridComponent>(bed);
                 biomes.WgLoadStairsLanding((bed, em.GetComponent<BiomeComponent>(bed), lower), cell);
+                var roof = cell + new Vector2i(2, 0);
+                maps.SetTile(ground, grid, roof, new Tile(tiles["WGSea"].TileId));
+                maps.SetTile(ground, grid, roof + Vector2i.Up, new Tile(tiles["WGBeachSand"].TileId));
+                var station = maps.CreateGridEntity(em.GetComponent<TransformComponent>(bed).MapID);
+                server.System<SharedTransformSystem>().SetLocalPosition(station.Owner, roof);
+                em.EnsureComponent<Content.Server._NF.Shuttles.Components.ForceAnchorComponent>(station.Owner);
+                maps.SetTile(station, Vector2i.Zero, new Tile(tiles["FloorSteel"].TileId));
+                maps.SetTile(station, Vector2i.Up, new Tile(tiles["FloorSteel"].TileId));
+                interiorNet = em.GetNetEntity(em.SpawnAttachedTo("Crowbar", maps.GridTileToLocal(station.Owner, station.Comp, Vector2i.Zero)));
                 hiddenNet = em.GetNetEntity(em.SpawnAttachedTo("Crowbar", maps.GridTileToLocal(bed, lower, cell + Vector2i.Up)));
                 server.PlayerMan.SetAttachedEntity(pair.Player!, swimmer);
             });
@@ -337,6 +348,7 @@ public sealed class OceanTest
                 Assert.That(levelsClient.TryMapDown(surface, out var bottom), Is.True);
                 Assert.That(entities.HasComponent<WGSwimBelowComponent>(bottom.Owner), Is.True);
                 Assert.That(entities.TryGetEntity(hiddenNet, out _), Is.False, "Land must hide the lower level.");
+                Assert.That(entities.TryGetEntity(interiorNet, out _), Is.False, "The roof must not reveal cabin contents.");
                 Assert.That(entities.TryGetEntity(flareNet, out var item), Is.True);
                 var sprite = entities.GetComponent<Robust.Client.GameObjects.SpriteComponent>(item!.Value);
                 Assert.That(sprite.AddToTree, Is.True);
@@ -349,6 +361,10 @@ public sealed class OceanTest
                 {
                     overlay.Grid = map;
                     overlay.WgDrawSeabedEntities(world.Object, Box2.CenteredAround(cell, new Vector2(6f)), Angle.Zero);
+                    var hull = client.ResolveDependency<Robust.Client.ResourceManagement.IResourceCache>()
+                        .GetResource<Robust.Client.ResourceManagement.TextureResource>("/Textures/Tiles/hull.png").Texture;
+                    Assert.That(world.Invocations.Count(i => i.Method.Name == nameof(DrawingHandleWorld.DrawTextureRectRegion) &&
+                        ReferenceEquals(i.Arguments[0], hull)), Is.EqualTo(1), "Only the half of the grid below water should show.");
                     Assert.That(world.Invocations.Any(i => i.Method.Name == nameof(DrawingHandleWorld.DrawTextureRect)), Is.True);
                     Assert.That(world.Invocations.Any(i => i.Method.Name == nameof(DrawingHandleWorld.DrawCircle)), Is.True);
                     Assert.That(world.Object.Modulate, Is.EqualTo(Color.White));
@@ -917,6 +933,10 @@ public sealed class OceanTest
         var cargo = EntityUid.Invalid;
         var bag = EntityUid.Invalid;
         var below = EntityUid.Invalid;
+        EntityUid lab = default, outer = default, inner = default;
+        var bilge = new Vector2i(-2, 0);
+        var chamber = new Vector2i(3, -4);
+        var doors = server.System<SharedDoorSystem>();
         await PlanetFixture.EnableFeature(pair);
         try
         {
@@ -1193,6 +1213,7 @@ public sealed class OceanTest
                 Assert.That(comms.IsCommsUp(ground), Is.True, "Neris relay needs a live power circuit.");
                 Assert.That(comms.IsCommsUp(below), Is.True);
                 var habitat = sites["habitat"];
+                lab = habitat;
                 var hull = em.GetComponent<MapGridComponent>(habitat);
                 Assert.That(em.GetComponent<TransformComponent>(habitat).MapUid, Is.EqualTo(below));
                 var pumps = em.EntityQueryEnumerator<WGBilgePumpComponent, ApcPowerReceiverComponent, TransformComponent>();
@@ -1204,8 +1225,12 @@ public sealed class OceanTest
                 }
                 Assert.That(powered, Is.True, "The lab's pump needs a powered APC.");
                 var flood = server.System<WGFloodSystem>();
-                var bilge = new Vector2i(-2, 0);
                 Assert.That(flood.Pump(habitat, bilge, 1), Is.Not.Null);
+                var atmos = server.System<Content.Server.Atmos.EntitySystems.AtmosphereSystem>();
+                var gas = atmos.GetTileMixture(habitat, below, bilge)!;
+                var pressure = gas.Pressure;
+                var oxygen = gas.GetMoles(Gas.Oxygen);
+                TestContext.Out.WriteLine($"Flooded lab at five seconds: {pressure} kPa, {oxygen} mol oxygen, {gas.GetMoles(Gas.Nitrogen)} mol nitrogen.");
                 em.SpawnAttachedTo("InflatableDoor", maps.GridTileToLocal(habitat, hull, new Vector2i(-2, -3)));
                 flood.Wake(habitat);
                 for (var i = 0; i < 100; i++)
@@ -1214,6 +1239,20 @@ public sealed class OceanTest
                     server.System<WGBilgePumpSystem>().Step();
                 }
                 Assert.That(flood.Pump(habitat, bilge, 1), Is.Null);
+                gas = atmos.GetTileMixture(habitat, below, bilge)!;
+                Assert.That(gas.Pressure, Is.EqualTo(pressure));
+                Assert.That(gas.GetMoles(Gas.Oxygen), Is.EqualTo(oxygen));
+
+                EntityUid Gate(int y) => maps.GetAnchoredEntities(habitat, hull, new Vector2i(2, y))
+                    .Single(uid => em.HasComponent<DoorComponent>(uid));
+                outer = Gate(-6);
+                inner = Gate(-3);
+                foreach (var gate in new[] { outer, inner })
+                {
+                    Assert.That(em.GetComponent<DoorComponent>(gate).BumpOpen, Is.False);
+                    Assert.That(em.GetComponent<ApcPowerReceiverComponent>(gate).Powered, Is.True);
+                }
+                Assert.That(doors.TryOpen(outer), Is.True);
                 var dock = em.GetComponent<TransformComponent>(sites["pontoon"]).LocalPosition;
                 var viewers = new[] { new EntityCoordinates(below, dock) };
                 server.System<WGPlanetFaunaSystem>().RefreshPopulation(viewers);
@@ -1228,6 +1267,38 @@ public sealed class OceanTest
                     }
                 }
                 Assert.That(fish, Is.InRange(1, 4), "A diver should activate a bounded underwater encounter.");
+            });
+
+            await server.WaitRunTicks(pair.SecondsToTicks(1.5f));
+            await server.WaitAssertion(() =>
+            {
+                var flood = server.System<WGFloodSystem>();
+                for (var i = 0; i < 16; i++)
+                    flood.Step();
+                Assert.That(flood.Pump(lab, chamber, 1), Is.Not.Null);
+                Assert.That(flood.Pump(lab, bilge, 1), Is.Null, "The closed inner door keeps the lab dry.");
+                Assert.That(doors.TryClose(outer), Is.True);
+            });
+            await server.WaitRunTicks(pair.SecondsToTicks(1.5f));
+            await server.WaitAssertion(() =>
+            {
+                var flood = server.System<WGFloodSystem>();
+                var pumps = server.System<WGBilgePumpSystem>();
+                for (var i = 0; i < 16; i++)
+                {
+                    flood.Step();
+                    pumps.Step();
+                }
+                Assert.That(flood.Pump(lab, chamber, 1), Is.Null);
+                Assert.That(doors.TryOpen(inner), Is.True);
+            });
+            await server.WaitRunTicks(pair.SecondsToTicks(1.5f));
+            await server.WaitAssertion(() =>
+            {
+                var flood = server.System<WGFloodSystem>();
+                for (var i = 0; i < 16; i++)
+                    flood.Step();
+                Assert.That(flood.Pump(lab, bilge, 1), Is.Null);
             });
         }
         finally

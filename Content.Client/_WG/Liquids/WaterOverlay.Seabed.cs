@@ -3,12 +3,16 @@ using Content.Shared._CE.ZLevels.Core.EntitySystems;
 using Content.Shared._WG.Liquids;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
+using Robust.Client.ResourceManagement;
 using Robust.Shared.Map.Components;
 
 namespace Content.Client._Mono.Water;
 
 public sealed partial class WaterOverlay
 {
+    [Dependency] private IResourceCache _wgResources = default!;
+    private List<Entity<MapGridComponent>> _wgHulls = new();
+    private Texture? _wgHull;
     private readonly HashSet<EntityUid> _wgBelow = new();
     private readonly List<(Entity<SpriteComponent> Sprite, TransformComponent Xf, float Depth)> _wgVisible = new();
 
@@ -20,6 +24,7 @@ public sealed partial class WaterOverlay
             !_entManager.HasComponent<WGSwimBelowComponent>(bed.Owner))
             return;
 
+        WgDrawHulls(handle, bounds, bed.Owner);
         _wgBelow.Clear();
         _lookup.GetEntitiesIntersecting(bed.Owner, bounds, _wgBelow, LookupFlags.Uncontained | LookupFlags.Approximate);
         foreach (var uid in _wgBelow)
@@ -64,5 +69,56 @@ public sealed partial class WaterOverlay
             handle.Modulate = old;
         }
         _wgVisible.Clear();
+    }
+
+    /// <summary>Project only a submerged grid's solid footprint. Its occupants stay hidden from surface observers.</summary>
+    private void WgDrawHulls(DrawingHandleWorld handle, Box2 bounds, EntityUid bed)
+    {
+        _wgHulls.Clear();
+        var map = _entManager.GetComponent<TransformComponent>(bed).MapID;
+        _mapSystem.FindGridsIntersecting(map, bounds, ref _wgHulls, approx: true, includeMap: false);
+        if (_wgHulls.Count == 0)
+            return;
+
+        _wgHull ??= _wgResources.GetResource<TextureResource>("/Textures/Tiles/hull.png").Texture;
+        foreach (var grid in _wgHulls)
+        {
+            var matrix = _xformSystem.GetWorldMatrix(grid.Owner);
+            var size = grid.Comp.TileSize;
+            handle.SetTransform(matrix);
+            var tiles = _mapSystem.GetTilesEnumerator(grid, grid.Comp, bounds, ignoreEmpty: true);
+            while (tiles.MoveNext(out var tile))
+            {
+                var def = _wgTiles.GetContentTileDefinition(tile);
+                if (def.MapAtmosphere || def.Transparent || def.WGLiquidDepth > 0f)
+                    continue;
+
+                var at = tile.GridIndices;
+                var box = new Box2(at * size, (at + Vector2i.One) * size);
+                var cell = Vector2.Transform(box.Center, matrix).Floored();
+                var depth = _wgWater.SeabedViewDepth(Grid, cell);
+                if (depth <= 0f)
+                    continue;
+
+                var clarity = Math.Clamp(1f - 0.075f * depth, 0.38f, 0.92f);
+                var shade = new Color(0.52f + 0.38f * clarity, 0.9f, 1f, clarity);
+                handle.DrawTextureRect(_wgHull, box, shade);
+
+                // Keep a narrow shaded rim at the hull edge and around breaches.
+                var rim = new Color(0.04f, 0.15f, 0.22f, clarity);
+                const float edge = 0.12f;
+                if (Open(at + Vector2i.Left))
+                    handle.DrawRect(new Box2(box.Left, box.Bottom, box.Left + edge, box.Top), rim);
+                if (Open(at + Vector2i.Right))
+                    handle.DrawRect(new Box2(box.Right - edge, box.Bottom, box.Right, box.Top), rim);
+                if (Open(at + Vector2i.Down))
+                    handle.DrawRect(new Box2(box.Left, box.Bottom, box.Right, box.Bottom + edge), rim);
+                if (Open(at + Vector2i.Up))
+                    handle.DrawRect(new Box2(box.Left, box.Top - edge, box.Right, box.Top), rim);
+            }
+
+            bool Open(Vector2i at) => !_mapSystem.TryGetTile(grid.Comp, at, out var tile) || tile.IsEmpty;
+        }
+        handle.SetTransform(Matrix3x2.Identity);
     }
 }
