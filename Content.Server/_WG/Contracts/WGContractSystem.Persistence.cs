@@ -178,6 +178,7 @@ public sealed partial class WGContractSystem
         }
 
         PayRetainers(holder);
+        RefreshHullProgress(holder);
         _dirty = true;
     }
 

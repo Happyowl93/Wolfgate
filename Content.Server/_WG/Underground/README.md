@@ -8,7 +8,7 @@ Ask Reeva at Central's salvage stall for directions or take Mara Vale's delivery
 
 The active contract on the PDA shows the parcel's location while it is at the pickup station. Once the parcel leaves, the same field shows the centre of the Grail. The station stays unlabelled on radar.
 
-The shipyard requires Rook standing for the Excelsior (250), Bluefin (750), Mudskipper (1750) and Lurker (3500). Contractor hull rules apply before payment, including used hulls with a known design and Grail voucher redemptions. Those hulls stay on the Syndicate shipyard list and have no faction access requirement. Their airlocks use ordinary ship access, including after repairs. Buying one grants no Underground ID access or Godfather privileges. The Grail has no faction requisitions or command console. The standard Codespeak translator listing costs 10 TC and is open to all buyers.
+The shipyard requires Rook standing for the Excelsior (250), Bluefin (750), Mudskipper (1750) and Lurker (3500). The shipyard shows each viewer their own standing and the required rank. Locked ships can still be previewed. Contractor hull rules apply before payment, including used hulls with a known design and Grail voucher redemptions. Those hulls stay on the Syndicate shipyard list and have no faction access requirement. Their airlocks use ordinary ship access, including after repairs. Buying one grants no Underground ID access or Godfather privileges. The Grail has no faction requisitions or command console. The standard Codespeak translator listing costs 10 TC and is open to all buyers.
 
 ## Private contracts
 
@@ -40,6 +40,7 @@ Admins can use `contractlist` to inspect jobs and `contractpost WGContractHollow
 ### Integration tests
 
 - [`Content.IntegrationTests/Tests/_WG/Underground/GrailShipAccessTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Underground/GrailShipAccessTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Underground/GrailShipPurchaseTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Underground/GrailShipPurchaseTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Underground/HollowTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Underground/HollowTest.cs)
 
 ### Prototypes

@@ -349,6 +349,18 @@ public sealed class WGContractBoardStateMessage(WGContractBoardState state) : Bo
 [Serializable, NetSerializable]
 public sealed class WGContractRefreshMessage : BoundUserInterfaceMessage;
 
+/// <summary>Requests the buyer's own standing when the Grail window opens.</summary>
+[Serializable, NetSerializable]
+public sealed class WGRookHullRequest : BoundUserInterfaceMessage;
+
+/// <summary>Private progress and locked vessels for one shipyard viewer.</summary>
+[Serializable, NetSerializable]
+public sealed class WGRookHullState : BoundUserInterfaceMessage
+{
+    public readonly Dictionary<string, string> Progress = new();
+    public readonly HashSet<string> Locked = new();
+}
+
 [Serializable, NetSerializable]
 public sealed class WGContractAcceptMessage(int id, bool joinCrew = false) : BoundUserInterfaceMessage
 {

@@ -1,4 +1,6 @@
 using Content.Server._WG.Underground;
+using Content.Shared._NF.Shipyard;
+using Content.Shared._NF.Shipyard.Components;
 using Content.Shared._WG.Contracts;
 using Content.Shared.Store.Components;
 
@@ -33,6 +35,49 @@ public sealed partial class WGContractSystem
             3 => "wg-hollow-associate",
             _ => "wg-hollow-outsider",
         });
+    }
+
+    private void OnRookHullRequest(Entity<ShipyardConsoleComponent> ent, ref WGRookHullRequest args)
+    {
+        if (args.UiKey is not ShipyardConsoleUiKey.Syndicate || !_ui.IsUiOpen(ent.Owner, args.UiKey, args.Actor))
+            return;
+
+        if (HolderOf(args.Actor) is { } holder && !_loaded.Contains(holder))
+            EnsureLoaded(holder);
+
+        SendHullProgress(ent.Owner, args.Actor);
+    }
+
+    /// <summary>Refresh an open shipyard after loading standing or earning a new rank.</summary>
+    private void RefreshHullProgress(WGContractHolder holder)
+    {
+        if (MobOf(holder) is not { } buyer)
+            return;
+
+        foreach (var (console, key) in _ui.GetActorUis(buyer))
+        {
+            if (key is ShipyardConsoleUiKey.Syndicate)
+                SendHullProgress(console, buyer);
+        }
+    }
+
+    private void SendHullProgress(EntityUid console, EntityUid buyer)
+    {
+        var state = new WGRookHullState();
+        var holder = HolderOf(buyer);
+        var loading = holder is { } who && !_loaded.Contains(who);
+        var points = holder is { } user ? Standing(user, Fixer) : 0;
+        foreach (var (vessel, needed) in _proto.Index<WGContractorPrototype>(Fixer).Hulls)
+        {
+            state.Progress[vessel] = loading
+                ? Loc.GetString("wg-contract-record-loading")
+                : Loc.GetString("wg-hollow-hull-progress", ("rank", RankLabel(Fixer, RankOf(needed))),
+                    ("current", points), ("needed", needed));
+            if (loading || holder == null || points < needed)
+                state.Locked.Add(vessel);
+        }
+
+        _ui.ServerSendUiMessage(console, ShipyardConsoleUiKey.Syndicate, state, buyer);
     }
 
     /// <summary>A signer must wait before taking the same job again.</summary>

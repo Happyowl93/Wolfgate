@@ -495,6 +495,7 @@ the carrier. The client joins the two through `WGContractInbox`.
 - [`Content.Client/_WG/Contracts/Admin/WGContractAdminClientSystem.cs`](../../../Content.Client/_WG/Contracts/Admin/WGContractAdminClientSystem.cs)
 - [`Content.Client/_WG/Contracts/Admin/WGContractAdminWindow.cs`](../../../Content.Client/_WG/Contracts/Admin/WGContractAdminWindow.cs)
 - [`Content.Client/_WG/Contracts/ContractsUi.cs`](../../../Content.Client/_WG/Contracts/ContractsUi.cs)
+- [`Content.Client/_WG/Contracts/ShipyardConsoleMenu.Contracts.cs`](../../../Content.Client/_WG/Contracts/ShipyardConsoleMenu.Contracts.cs)
 - [`Content.Client/_WG/Contracts/WGContractBoardBoundUserInterface.cs`](../../../Content.Client/_WG/Contracts/WGContractBoardBoundUserInterface.cs)
 - [`Content.Client/_WG/Contracts/WGContractBoardWindow.cs`](../../../Content.Client/_WG/Contracts/WGContractBoardWindow.cs)
 - [`Content.Client/_WG/Contracts/WGContractCoda.cs`](../../../Content.Client/_WG/Contracts/WGContractCoda.cs)
@@ -609,6 +610,10 @@ the carrier. The client joins the two through `WGContractInbox`.
 
 ## Non-modular edits
 
+- [`Content.Client/_NF/Shipyard/BUI/ShipyardConsoleBoundUserInterface.cs`](../../../Content.Client/_NF/Shipyard/BUI/ShipyardConsoleBoundUserInterface.cs)
+  - request the viewer's standing after the window opens
+  - standing is private to the buyer
+- [`Content.Client/_NF/Shipyard/UI/ShipyardConsoleMenu.xaml.cs`](../../../Content.Client/_NF/Shipyard/UI/ShipyardConsoleMenu.xaml.cs): show Rook's standing requirement
 - [`Content.Server.Database/Model.cs`](../../../Content.Server.Database/Model.cs)
   - standing with contractors
   - how far each character is through each story

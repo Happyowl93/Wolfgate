@@ -1,4 +1,6 @@
 wg-hollow-fixer = Ellis Rook
+wg-hollow-hull-progress = Rook requires {$rank} · Your standing {$current} / {$needed}
+wg-hollow-hull-locked = Locked
 wg-hollow-fixer-desc = Sign in person at the Filthy Grail. Your rank with Rook determines which jobs and night window stock you can take.
 wg-hollow-employer = the Round Table factors
 wg-hollow-last-order = Mara Vale

@@ -20,6 +20,7 @@ public sealed partial class WGContractSystem
 
     private void InitializeUi()
     {
+        SubscribeLocalEvent<Content.Shared._NF.Shipyard.Components.ShipyardConsoleComponent, WGRookHullRequest>(OnRookHullRequest);
         SubscribeLocalEvent<WGContractBoardComponent, BoundUIOpenedEvent>(OnBoardOpened);
         SubscribeLocalEvent<WGContractBoardComponent, WGContractRefreshMessage>(OnRefresh);
         SubscribeLocalEvent<WGContractBoardComponent, WGContractAcceptMessage>(OnAccept);

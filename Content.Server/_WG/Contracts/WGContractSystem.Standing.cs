@@ -101,6 +101,8 @@ public sealed partial class WGContractSystem
             // Before it is loaded the standing held is only this round's change, so ranks reached can't be told.
             SettleFavours(holder, contractor, standing[contractor]);
             SaveStanding(holder, contractor);
+            if (contractor == Fixer)
+                RefreshHullProgress(holder);
         }
         else
             _ = LoadStanding(holder); // A failed or missed load: merge this change with the stored row and save it.
