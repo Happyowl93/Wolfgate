@@ -345,3 +345,23 @@ layer without creating or deleting entities. Loading took 1,283 ms on the surfac
 and 1,208 ms on the seabed. The same run recorded 1.12 ms for the 128 rinses,
 1.31 ms for the 128 sprays and 15.16 ms for the flood and pump loop. The rinse
 burst again serialized to 320 bytes. This terrain sample excludes fauna and sites.
+
+### Projectors and obstruction checks
+
+A single-worker Release repeat on 18 December 2026 ran the stress filters above plus
+`SprayAndImpact`. All 13 cases passed. These are individual observations on a shared
+development machine. They do not measure client frame time.
+
+| Work | Elapsed | Allocated on server thread | New entities |
+|---|---:|---:|---:|
+| 128 rinses | 1.17 ms | 2,088 B | 0 |
+| 128 immediate combat contacts | 0.99 ms | 148,392 B | 0 |
+| 120 flood steps and 60 draws | 7.05 ms | 603,224 B | Unmeasured |
+| Neris surface, 206,592 tiles | 1,198.7 ms | 69,136,152 B | 0 |
+| Neris seabed, 206,592 tiles | 1,120.1 ms | 60,189,696 B | 0 |
+
+The terrain cases exclude fauna and sites. The 128-step footprint routes allocated
+12,184 B at the tile centre and 11,536 B near the edge. A 10-unit water spray into an
+existing basin created one sound entity. The wall case created three entities including
+the puddle and its solution. `CatwalkRemovalAndPumpThresholdRefreshStationarySwimmer`
+checks that pumping a flat basin down from 0.99 m to 0.98 m causes no occupant lookup.

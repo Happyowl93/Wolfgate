@@ -15,6 +15,8 @@ using Content.Server._WG.Liquids;
 using Content.Shared._WG.Liquids;
 using Content.Shared.Chemistry;
 using Content.Shared.Chemistry.Components;
+using Content.Shared.Chemistry.EntitySystems;
+using Robust.Client.GameObjects;
 using Content.Shared.Chemistry.Reaction;
 using Content.Shared.Gravity;
 using Robust.Shared.GameObjects;
@@ -28,6 +30,103 @@ namespace Content.IntegrationTests.Tests._WG.Liquids;
 [TestOf(typeof(WGLiquidNetworkSystem))]
 public sealed class LiquidReplicationTest
 {
+    [Test]
+    public async Task ProjectorGaugeTracksRefill()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var client = pair.Client;
+        var scene = await pair.CreateTestMap();
+        var em = server.EntMan;
+        var solutions = server.System<SharedSolutionContainerSystem>();
+        var gun = EntityUid.Invalid;
+        var viewer = EntityUid.Invalid;
+        var expected = Color.White;
+        await server.WaitPost(() =>
+        {
+            viewer = em.SpawnAttachedTo("MobHuman", scene.GridCoords);
+            gun = em.SpawnAttachedTo("WGChemicalProjectorMilitary", scene.GridCoords);
+        });
+        await pair.RunTicksSync(3);
+        await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, viewer));
+        await pair.RunTicksSync(15);
+        var net = em.GetNetEntity(gun);
+        void Check(string? fill)
+        {
+            var uid = client.EntMan.GetEntity(net);
+            var sprite = client.EntMan.GetComponent<SpriteComponent>(uid);
+            var sprites = client.System<SpriteSystem>();
+            Assert.That(sprites.LayerGetRsiState((uid, sprite), 0).Name, Is.EqualTo("military"));
+            Assert.That(sprites.LayerMapTryGet((uid, sprite), SolutionContainerLayers.Fill, out var index, false));
+            Assert.That(sprite[index].Visible, Is.EqualTo(fill != null));
+            if (fill == null)
+                return;
+            Assert.That(sprites.LayerGetRsiState((uid, sprite), index).Name, Is.EqualTo(fill));
+            Assert.That(sprite[index].Color, Is.EqualTo(expected));
+        }
+
+        var proto = server.ResolveDependency<Robust.Shared.Prototypes.IPrototypeManager>();
+        await server.WaitPost(() => expected = new Solution("SulfuricAcid", 100).GetColor(proto));
+        await client.WaitAssertion(() => Check("fill-4"));
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(solutions.TryGetSolution(gun, "chamber", out var chamber, out _));
+            solutions.SplitSolution(chamber!.Value, 100);
+        });
+        await pair.RunTicksSync(10);
+        await client.WaitAssertion(() => Check(null));
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(solutions.TryGetSolution(gun, "chamber", out var chamber, out _));
+            var mix = new Solution("Water", 50);
+            expected = mix.GetColor(proto);
+            solutions.TryAddSolution(chamber!.Value, mix);
+        });
+        await pair.RunTicksSync(10);
+        await client.WaitAssertion(() => Check("fill-2"));
+        await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, null));
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task SeatedListenerHearsFloodAndRecovery()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var client = pair.Client;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var maps = server.System<SharedMapSystem>();
+        var em = server.EntMan;
+        var passenger = EntityUid.Invalid;
+        await server.WaitAssertion(() =>
+        {
+            GroundCover.GroundCoverTest.LayOpenGround(pair, grid);
+            var gravity = em.EnsureComponent<GravityComponent>(grid);
+            gravity.Enabled = gravity.Inherent = true;
+            em.Dirty(grid, gravity);
+            var pos = maps.GridTileToLocal(grid, grid.Comp, Vector2i.Zero);
+            var chair = em.SpawnAttachedTo("ChairWood", pos);
+            passenger = em.SpawnAttachedTo("MobHuman", pos);
+            Assert.That(server.System<Content.Shared.Buckle.SharedBuckleSystem>().TryBuckle(passenger, passenger, chair));
+            server.System<WGLiquidSystem>().SetColumn(grid, Vector2i.Zero, new WGLiquidColumn(1f, 1f, Color.Blue, false));
+        });
+        await pair.RunTicksSync(3);
+        await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, passenger));
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        var viewer = client.EntMan.GetEntity(em.GetNetEntity(passenger));
+        await client.WaitAssertion(() =>
+        {
+            var listener = client.System<WGLiquidImmersionSystem>();
+            Assert.That(listener.Sample(viewer).Submerged, Is.Positive);
+            Assert.That(listener.SurfOcclusion, Is.Positive);
+        });
+        await server.WaitPost(() => server.System<WGLiquidSystem>().SetColumn(grid, Vector2i.Zero, default));
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        await client.WaitAssertion(() => Assert.That(client.System<WGLiquidImmersionSystem>().SurfOcclusion, Is.Zero));
+        await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, null));
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task CoastAndSeabedShareOneLocalLoop()
     {

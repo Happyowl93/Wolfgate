@@ -3,10 +3,15 @@
   parent: BaseItem
   components:
   - type: Sprite
-    sprite: Objects/Weapons/Guns/Basic/spraynozzle.rsi
-    state: icon
+    sprite: _WG/Liquids/projector.rsi
+    layers:
+    - state: industrial
+    - state: fill-4
+      map: ["enum.SolutionContainerLayers.Fill"]
+      visible: false
   - type: Item
-    sprite: Objects/Weapons/Guns/Basic/spraynozzle.rsi
+    sprite: _WG/Liquids/projector.rsi
+    heldPrefix: industrial
     size: Normal
   - type: Gun
     fireRate: 2
@@ -25,6 +30,10 @@
     proto: WGChemicalGlob
   - type: AmmoCounter
   - type: Appearance
+  - type: SolutionContainerVisuals
+    solutionName: chamber
+    maxFillLevels: 4
+    fillBaseName: fill-
   - type: SolutionContainerManager
     solutions:
       chamber:
@@ -55,11 +64,15 @@
   parent: WGChemicalProjector
   components:
   - type: Sprite
-    sprite: Objects/Weapons/Guns/Cannons/syringe_gun.rsi
-    state: syringe_gun
-    color: "#b8ec9c"
+    sprite: _WG/Liquids/projector.rsi
+    layers:
+    - state: military
+    - state: fill-4
+      map: ["enum.SolutionContainerLayers.Fill"]
+      visible: false
   - type: Item
-    sprite: Objects/Weapons/Guns/Cannons/syringe_gun.rsi
+    sprite: _WG/Liquids/projector.rsi
+    heldPrefix: military
     size: Large
   - type: Gun
     fireRate: 3
@@ -116,8 +129,8 @@
 - type: cargoProduct
   id: WGChemicalProjector
   icon:
-    sprite: Objects/Weapons/Guns/Basic/spraynozzle.rsi
-    state: icon
+    sprite: _WG/Liquids/projector.rsi
+    state: industrial
   product: WGChemicalProjector
   cost: 4000
   category: cargoproduct-category-name-engineering
@@ -126,8 +139,8 @@
 - type: cargoProduct
   id: WGChemicalProjectorMilitary
   icon:
-    sprite: Objects/Weapons/Guns/Cannons/syringe_gun.rsi
-    state: syringe_gun
+    sprite: _WG/Liquids/projector.rsi
+    state: military
   product: WGChemicalProjectorMilitary
   cost: 18000
   category: cargoproduct-category-name-armory

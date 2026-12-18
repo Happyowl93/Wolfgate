@@ -16,7 +16,9 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
     [Dependency] private TurfSystem _turf = default!;
 
     private readonly Dictionary<EntityUid, Dictionary<Vector2i, bool>> _terrain = new();
-    private readonly HashSet<NetEntity> _missing = new();
+    private const int MissingLimit = 1024;
+    private readonly Dictionary<NetEntity, LinkedListNode<NetEntity>> _missing = new();
+    private readonly LinkedList<NetEntity> _waiting = new();
     private readonly bool[] _present = new bool[WGSnowCover.ChunkArea];
     private readonly Dictionary<EntityUid, Dictionary<Vector2i, byte[]>> _received = new();
 
@@ -60,19 +62,32 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
         return cached[index] = false;
     }
 
+    /// <summary>Never let obsolete grid IDs prevent a newly missed snapshot from being retried.</summary>
+    private void Remember(NetEntity grid)
+    {
+        if (_missing.ContainsKey(grid))
+            return;
+        if (_missing.Count >= MissingLimit)
+        {
+            _missing.Remove(_waiting.First!.Value);
+            _waiting.RemoveFirst();
+        }
+        _missing.Add(grid, _waiting.AddLast(grid));
+    }
+
     private void OnShutdown(Entity<WGLiquidSurfaceComponent> ent, ref ComponentShutdown args)
     {
         _received.Remove(ent.Owner);
-        if (ent.Comp.Columns.Count > 0 && _missing.Count < 1024)
-            _missing.Add(GetNetEntity(ent));
+        if (ent.Comp.Columns.Count > 0)
+            Remember(GetNetEntity(ent));
     }
 
     private void OnSnapshot(WGLiquidChunkMessage message)
     {
         if (!TryGetEntity(message.Grid, out var uid) || !TryComp<MapGridComponent>(uid, out var grid))
         {
-            if (message.Cells.Length > 0 && _missing.Count < 1024)
-                _missing.Add(message.Grid);
+            if (message.Cells.Length > 0)
+                Remember(message.Grid);
             return;
         }
 
@@ -112,7 +127,9 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
         if (_missing.Count == 0)
             return;
         var grid = GetNetEntity(args.EntityUid);
-        if (_missing.Remove(grid))
-            RaiseNetworkEvent(new WGLiquidResyncMessage { Grid = grid });
+        if (!_missing.Remove(grid, out var node))
+            return;
+        _waiting.Remove(node);
+        RaiseNetworkEvent(new WGLiquidResyncMessage { Grid = grid });
     }
 }

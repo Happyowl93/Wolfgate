@@ -17,6 +17,7 @@ using Content.Shared.Maps;
 using Content.Shared.Physics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
@@ -47,6 +48,8 @@ public sealed partial class WGSplashSystem : EntitySystem
     private const int RetainedBursts = 4;
     private readonly Stack<Burst> _bursts = new();
     private readonly Burst _marks = new();
+    private const int BarrierMask = (int) (CollisionGroup.Impassable | CollisionGroup.InteractImpassable);
+    private readonly HashSet<EntityUid> _obstacles = new();
 
     public override void Initialize()
     {
@@ -230,7 +233,7 @@ public sealed partial class WGSplashSystem : EntitySystem
             bias = velocity.Normalized() * Math.Min(0.65f, velocity.Length() / 12f);
         }
         var radius = projected ? 1f : Math.Clamp(MathF.Sqrt(liquid.Volume.Float()) * 0.14f, 0.6f, 1.65f);
-        var paths = _turf.IsTileBlocked(tile.Value, CollisionGroup.Impassable) ? 0 : 8;
+        var paths = Blocked((grid, map), at) ? 0 : 8;
         for (var i = 0; i < paths; i++)
         {
             var dir = Angle.FromDegrees(i * 45).ToVec();
@@ -280,8 +283,7 @@ public sealed partial class WGSplashSystem : EntitySystem
             burst.Rays += weight;
             if (burst.Wall is { } wall)
                 burst.Impacts[wall] = burst.Impacts.GetValueOrDefault(wall) + weight;
-            // Projector droplets touch nearby targets, but a trace of tile-prying acid
-            // on each ray would let a single round strip nine floor tiles.
+            // Projector droplets touch nearby targets, but runoff stays on the landing tile.
             if (!burst.Projected)
                 Add(burst, cell, weight);
             burst.Ends.Add(end * grid.Comp.TileSize);
@@ -300,7 +302,7 @@ public sealed partial class WGSplashSystem : EntitySystem
             return true;
         if (!_map.TryGetTileRef(grid, grid.Comp, at, out var tile) || tile.Tile.IsEmpty || _turf.IsSpace(tile))
             return corner;
-        if (!_turf.IsTileBlocked(tile, CollisionGroup.Impassable))
+        if (!Blocked(grid, at))
             return true;
         burst.Wall = at;
         burst.Blocked.Add(at);
@@ -331,13 +333,41 @@ public sealed partial class WGSplashSystem : EntitySystem
         return (wall ?? last, wall != null, reach, wings);
     }
 
+    /// <summary>Closed doors block interaction even when they are transparent or unwelded.</summary>
+    private bool Barrier(EntityUid uid)
+    {
+        if (!TryComp<PhysicsComponent>(uid, out var body) || !body.CanCollide ||
+            (body.CollisionLayer & BarrierMask) == 0 || !TryComp<FixturesComponent>(uid, out var fixtures))
+            return false;
+
+        foreach (var fixture in fixtures.Fixtures.Values)
+        {
+            if (fixture.Hard && (fixture.CollisionLayer & BarrierMask) != 0)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>Use the grid-local lookup buffer for each newly visited cell, including moving obstacles.</summary>
+    private bool Blocked(Entity<MapGridComponent> grid, Vector2i cell)
+    {
+        _obstacles.Clear();
+        _lookup.GetLocalEntitiesIntersecting(grid, cell, _obstacles, -0.025f * grid.Comp.TileSize,
+            LookupFlags.Dynamic | LookupFlags.Static, grid.Comp);
+        foreach (var uid in _obstacles)
+        {
+            if (Barrier(uid))
+                return true;
+        }
+        return false;
+    }
+
     /// <summary>Resolve the actual solid face for both chemical spray and blood.</summary>
     public EntityUid? Blocker(Entity<MapGridComponent> grid, Vector2i cell)
     {
         foreach (var uid in _map.GetAnchoredEntities(grid.Owner, grid.Comp, cell))
         {
-            if (TryComp<PhysicsComponent>(uid, out var body) && body.CanCollide &&
-                (body.CollisionLayer & (int) CollisionGroup.Impassable) != 0 && _coats.CanCoat(uid))
+            if (Barrier(uid) && _coats.CanCoat(uid))
                 return uid;
         }
         return null;

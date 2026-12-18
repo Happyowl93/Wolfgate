@@ -21,6 +21,51 @@ namespace Content.IntegrationTests.Tests._WG.Liquids;
 public sealed class BasinTest
 {
     [Test]
+    public async Task CatwalkRemovalAndPumpThresholdRefreshStationarySwimmer()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var em = server.EntMan;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var water = server.System<WGLiquidSystem>();
+        var pools = server.System<WGBasinSystem>();
+        var swimmer = EntityUid.Invalid;
+        var bridge = EntityUid.Invalid;
+        await server.WaitAssertion(() =>
+        {
+            maps.SetTile(grid, Vector2i.Zero, new Tile(tiles["WGBasin"].TileId));
+            var gravity = em.EnsureComponent<Content.Shared.Gravity.GravityComponent>(grid);
+            gravity.Enabled = gravity.Inherent = true;
+            pools.TryPour(maps.GetTileRef(grid, grid.Comp, Vector2i.Zero), new Solution("Water", 1000));
+            var pos = maps.GridTileToLocal(grid, grid.Comp, Vector2i.Zero);
+            bridge = em.SpawnAttachedTo("Catwalk", pos);
+            swimmer = em.SpawnAttachedTo("MobHuman", pos);
+        });
+        await server.WaitRunTicks(5);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(water.IsWet(swimmer), Is.False);
+            em.DeleteEntity(bridge);
+        });
+        await server.WaitRunTicks(5);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(water.Swimming(swimmer));
+            pools.Draw(grid, Vector2i.Zero, 10);
+            water.Update(0f);
+            Assert.That(water.Swimming(swimmer), Is.False);
+            var queries = water.OccupantQueries;
+            pools.Draw(grid, Vector2i.Zero, 10);
+            water.Update(0f);
+            Assert.That(water.OccupantQueries, Is.EqualTo(queries));
+            Assert.That(water.Contact(swimmer).Depth, Is.EqualTo(0.98f).Within(0.001f));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task SealedRim()
     {
         await using var pair = await PoolManager.GetServerClient();

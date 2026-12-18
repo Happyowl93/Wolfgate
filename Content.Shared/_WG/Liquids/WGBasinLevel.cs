@@ -5,51 +5,57 @@ using Robust.Shared.Map;
 namespace Content.Shared._WG.Liquids;
 
 /// <summary>One reagent unit covers a square metre to a depth of one millimetre.</summary>
-public static class WGBasinLevel
+public sealed class WGBasinLevel
 {
-    /// <summary>Waterline in metres relative to the rim. A lower bed fills first.</summary>
-    public static double Surface(IEnumerable<int> beds, FixedPoint2 volume)
+    // Deepest first. The number of distinct tile depths is normally one or two.
+    private readonly List<(int Depth, int Count)> _steps = new();
+
+    /// <summary>A flat bed has no shelves that can run dry before the basin empties.</summary>
+    public bool Uniform => _steps.Count <= 1;
+
+    /// <summary>Register one bed tile during discovery.</summary>
+    public void Add(int depth)
     {
-        var deepest = 0;
-        var shallowest = int.MaxValue;
-        var count = 0;
-        foreach (var bed in beds)
+        var i = 0;
+        while (i < _steps.Count && _steps[i].Depth > depth)
+            i++;
+        if (i < _steps.Count && _steps[i].Depth == depth)
+            _steps[i] = (depth, _steps[i].Count + 1);
+        else
+            _steps.Insert(i, (depth, 1));
+    }
+
+    /// <summary>Detach a tile when a grid split moves part of the reservoir.</summary>
+    public void Remove(int depth)
+    {
+        for (var i = 0; i < _steps.Count; i++)
         {
-            deepest = Math.Max(deepest, bed);
-            shallowest = Math.Min(shallowest, bed);
-            count++;
-        }
-
-        if (count == 0)
-            return 0f;
-        if (deepest == shallowest)
-            return Math.Min(0, volume.Value / (100d * count) - deepest) / 1000d;
-
-        var low = -deepest;
-        var high = 0;
-        while (high - low > 1)
-        {
-            var mid = low + (high - low) / 2;
-            long total = 0;
-            foreach (var bed in beds)
-                total += Math.Max(0, bed + mid);
-
-            if (total * 100 <= volume.Value)
-                low = mid;
-            else
-                high = mid;
-        }
-
-        var wet = 0;
-        var left = (long) volume.Value;
-        foreach (var bed in beds)
-        {
-            if (bed + low < 0)
+            if (_steps[i].Depth != depth)
                 continue;
-            wet++;
-            left -= (bed + low) * 100L;
+            if (_steps[i].Count == 1)
+                _steps.RemoveAt(i);
+            else
+                _steps[i] = (depth, _steps[i].Count - 1);
+            return;
         }
-        return Math.Min(0f, low + left / (100d * wet)) / 1000d;
+    }
+
+    /// <summary>Fill each shelf up to the next one, retaining fractional units until the final division.</summary>
+    public double Surface(FixedPoint2 volume)
+    {
+        var left = (long) volume.Value;
+        var area = 0;
+        for (var i = 0; i < _steps.Count; i++)
+        {
+            var (depth, count) = _steps[i];
+            area += count;
+            var next = i + 1 < _steps.Count ? _steps[i + 1].Depth : 0;
+            var layer = 100L * area * (depth - next);
+            if (left <= layer)
+                return (left / (100d * area) - depth) / 1000d;
+            left -= layer;
+        }
+        return 0d;
     }
 }
 

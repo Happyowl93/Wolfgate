@@ -30,7 +30,8 @@ internal sealed class WGBasin
     public readonly Dictionary<Vector2i, int> Beds = new();
     public Entity<SolutionComponent> Holder;
     public FixedPoint2 Capacity;
-    public bool Uniform = true;
+    public readonly WGBasinLevel Level = new();
+    public bool Contaminated;
     public Solution Mix => Holder.Comp.Solution;
 }
 
@@ -86,7 +87,6 @@ public sealed partial class WGBasinSystem : EntitySystem
     {
         var pending = new Queue<Vector2i>();
         var basin = new WGBasin();
-        var firstDepth = Bed(grid, start);
         pending.Enqueue(start);
         while (pending.TryDequeue(out var at))
         {
@@ -99,7 +99,7 @@ public sealed partial class WGBasinSystem : EntitySystem
             state.Cells.Add(at, basin);
             state.Beds.Add(at);
             basin.Beds.Add(at, depth);
-            basin.Uniform &= depth == firstDepth;
+            basin.Level.Add(depth);
             basin.Capacity += FixedPoint2.New(depth);
             foreach (var dir in Neighbours)
                 pending.Enqueue(at + dir);
@@ -149,9 +149,9 @@ public sealed partial class WGBasinSystem : EntitySystem
             surface.Columns.GetValueOrDefault(at).Flood)
             return null;
         // Deferred irregular pools can expose or submerge a shelf between two withdrawals.
-        if (!basin.Uniform && _levels.Contains((uid, basin)))
+        if (!basin.Level.Uniform && _levels.Contains((uid, basin)))
         {
-            if (basin.Beds[at] / 1000d + WGBasinLevel.Surface(basin.Beds.Values, basin.Mix.Volume) <= 0)
+            if (basin.Beds[at] / 1000d + basin.Level.Surface(basin.Mix.Volume) <= 0)
                 return null;
         }
         else if (!surface.Columns.ContainsKey(at))
@@ -220,7 +220,12 @@ public sealed partial class WGBasinSystem : EntitySystem
             return;
         }
         _levels.Remove((grid.Owner, basin));
-        var level = WGBasinLevel.Surface(basin.Beds.Values, FixedPoint2.Min(basin.Capacity, basin.Mix.Volume));
+        var level = basin.Level.Surface(basin.Mix.Volume);
+        // SetColumn already wakes movers at immersion thresholds. A same-colour contaminant
+        // needs a first contact too. Subsequent exposures sample the live mixture.
+        var contaminated = basin.Mix.Volume > basin.Mix.GetTotalPrototypeQuantity("Water");
+        var changed = contaminated != basin.Contaminated;
+        basin.Contaminated = contaminated;
         var tint = basin.Mix.Volume > 0 ? basin.Mix.GetColor(_proto).WithAlpha(1f) : Color.Transparent;
         SettledCells += basin.Beds.Count;
         foreach (var (cell, bed) in basin.Beds)
@@ -228,7 +233,7 @@ public sealed partial class WGBasinSystem : EntitySystem
             var depth = (float) Math.Max(0, bed / 1000d + level);
             var column = basin.Mix.Volume <= 0 || depth <= 0 ? default : new WGLiquidColumn(depth, (float) level, tint, false);
             _flood.SetBedColumn(grid, cell, column);
-            if (depth > 0)
+            if (changed && depth > 0)
                 _water.RefreshTile(grid, cell);
             if (basin.Mix.Volume == 0)
                 state.Cells.Remove(cell);
@@ -368,7 +373,7 @@ public sealed partial class WGBasinSystem : EntitySystem
         {
             _levels.Remove((grid.Owner, source));
             var shares = new Dictionary<WGBasin, double>();
-            var level = WGBasinLevel.Surface(source.Beds.Values, source.Mix.Volume);
+            var level = source.Level.Surface(source.Mix.Volume);
             double total = 0;
             foreach (var (cell, depth) in source.Beds)
             {

@@ -142,8 +142,9 @@ public sealed class ChemicalProjectorTest
         await pair.CleanReturnAsync();
     }
 
-    [Test]
-    public async Task SplashTouchesBystanderButOnlyPriesLandingTile()
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task OnlyAFullLandingDosePriesTheTile(bool bystander)
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
@@ -159,7 +160,7 @@ public sealed class ChemicalProjectorTest
             for (var y = -1; y <= 1; y++)
                 maps.SetTile(grid, new Vector2i(x, y), new Tile(steel));
             var pos = maps.GridTileToLocal(grid, grid.Comp, Vector2i.Zero);
-            var mob = em.SpawnAttachedTo("MobHuman", pos.Offset(Vector2.UnitX));
+            var mob = bystander ? em.SpawnAttachedTo("MobHuman", pos.Offset(Vector2.UnitX)) : EntityUid.Invalid;
             var gun = em.SpawnAttachedTo("WGChemicalProjector", pos.Offset(Vector2.UnitX * 3));
             Assert.That(solutions.TryGetSolution(gun, "chamber", out var chamber, out _));
             solutions.SplitSolution(chamber!.Value, 100);
@@ -167,8 +168,10 @@ public sealed class ChemicalProjectorTest
             var shot = Round(em, gun, pos);
             var stop = new ProjectileFixedDistanceStopEvent();
             em.EventBus.RaiseLocalEvent(shot, ref stop);
-            Assert.That(em.HasComponent<WGAcidFilmComponent>(mob));
-            Assert.That(maps.GetTileRef(grid, grid.Comp, Vector2i.Zero).Tile.TypeId, Is.Not.EqualTo(steel));
+            if (bystander)
+                Assert.That(em.HasComponent<WGAcidFilmComponent>(mob));
+            var pried = maps.GetTileRef(grid, grid.Comp, Vector2i.Zero).Tile.TypeId != steel;
+            Assert.That(pried, Is.EqualTo(!bystander));
             Assert.That(maps.GetTileRef(grid, grid.Comp, Vector2i.Right).Tile.TypeId, Is.EqualTo(steel));
             Assert.That(maps.GetTileRef(grid, grid.Comp, Vector2i.Left).Tile.TypeId, Is.EqualTo(steel));
         });

@@ -70,7 +70,7 @@ public sealed partial class WGLiquidImmersionSystem : EntitySystem
             return default;
 
         var xform = Transform(uid);
-        if (xform.GridUid is not { } grid || xform.ParentUid != grid ||
+        if (xform.GridUid is not { } grid || !_liquids.Exposed(uid, xform, grid) ||
             !_turf.TryGetTileRef(xform.Coordinates, out var tile))
             return default;
 

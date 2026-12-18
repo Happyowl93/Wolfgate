@@ -176,8 +176,6 @@ public sealed partial class WGCoatingSystem
         hit = hit with { CausticExposure = film.Exposure };
     }
 
-    private bool IsSusceptibleStructure(EntityUid uid) => CorrosionRate(uid) > 0f;
-
     private float CorrosionRate(EntityUid uid)
     {
         if (MetaData(uid).EntityPrototype is not { } prototype)
@@ -200,8 +198,17 @@ public sealed partial class WGCoatingSystem
         return total > 0 ? sum / total : 0f;
     }
 
-    private bool Susceptible(EntityUid uid) => HasComp<DamageableComponent>(uid) &&
-        (HasComp<ItemComponent>(uid) || Chassis(uid) || IsSusceptibleStructure(uid));
+    /// <summary>Resolve the material multiplier once per hit. Vehicle heat uses normal hardpoint routing.</summary>
+    private bool Susceptible(EntityUid uid, out float scale)
+    {
+        scale = 0f;
+        if (!HasComp<DamageableComponent>(uid))
+            return false;
+        if (Chassis(uid))
+            return true;
+        scale = CorrosionRate(uid);
+        return scale > 0f || HasComp<ItemComponent>(uid);
+    }
 
     private void Corrode(EntityUid uid, EntityUid target, WGAcidFilmComponent film, FixedPoint2 dose)
     {
@@ -212,11 +219,9 @@ public sealed partial class WGCoatingSystem
         if (amount <= 0 || _specializations.BlocksTouch(target, film.Reagent))
             return;
 
-        if (!HasComp<MobStateComponent>(uid) && Susceptible(uid))
+        if (!HasComp<MobStateComponent>(uid) && Susceptible(uid, out var scale))
         {
             // Steel's flat impact reduction would absorb every pulse. Only opted-in structures bypass it.
-            // The vehicle damage event distributes heat to installed hardpoints and the frame.
-            var scale = Chassis(uid) ? 0f : CorrosionRate(uid);
             var structure = scale > 0f;
             if (structure)
                 amount *= scale;

@@ -49,6 +49,10 @@ public sealed partial class WGLiquidSurfaceComponent : Component
 [ByRefEvent]
 public readonly record struct WGColumnChangedEvent(Vector2i Cell, WGLiquidColumn Column);
 
+/// <summary>Loose objects may have lost their support on this tile.</summary>
+[ByRefEvent]
+public readonly record struct WGBridgeRemovedEvent(EntityCoordinates Position);
+
 /// <summary>Raised on a mover when its immersion changes.</summary>
 [ByRefEvent]
 public readonly record struct WGLiquidContactEvent(WGLiquidColumn Column);
@@ -84,6 +88,7 @@ public sealed partial class WGLiquidSystem : EntitySystem
         SubscribeLocalEvent<DidEquipEvent>(ev => GearChanged(ev.Equipee));
         SubscribeLocalEvent<DidUnequipEvent>(ev => GearChanged(ev.Equipee));
         SubscribeLocalEvent<TileChangedEvent>(OnTiles);
+        SubscribeLocalEvent<TagComponent, AnchorStateChangedEvent>(OnBridgeChanged);
         SubscribeLocalEvent<WGSnowFootstepEvent>(OnFootstep);
         SubscribeLocalEvent<InputMoverComponent, PhysicsBodyStatusChangedEvent>(OnAir);
         SubscribeLocalEvent<InputMoverComponent, WeightlessnessChangedEvent>(OnGravity);
@@ -147,7 +152,7 @@ public sealed partial class WGLiquidSystem : EntitySystem
     }
 
     /// <summary>Exposed straps reparent passengers without enclosing them.</summary>
-    private bool Exposed(EntityUid uid, TransformComponent xform, EntityUid grid) =>
+    public bool Exposed(EntityUid uid, TransformComponent xform, EntityUid grid) =>
         xform.ParentUid == grid ||
         TryComp<BuckleComponent>(uid, out var buckle) && buckle.BuckledTo == xform.ParentUid &&
         Transform(xform.ParentUid).ParentUid == grid;
@@ -211,6 +216,22 @@ public sealed partial class WGLiquidSystem : EntitySystem
         return water.Depth >= 0.45f && _mobs.IsIncapacitated(uid) ||
                water.Depth >= WGSwimming.MinimumDepth && TryComp<StaminaComponent>(uid, out var stamina) &&
                WGSwimming.Reserve(stamina) <= 0f;
+    }
+
+    /// <summary>A stationary mover can gain or lose support on any liquid grid.</summary>
+    private void OnBridgeChanged(Entity<TagComponent> ent, ref AnchorStateChangedEvent args)
+    {
+        var xf = args.Transform;
+        if (!_tags.HasTag(ent.Comp, Catwalk) || xf.GridUid is not { } grid ||
+            !TryComp<MapGridComponent>(grid, out var map))
+            return;
+
+        RefreshTile((grid, map), _map.TileIndicesFor(grid, map, xf.Coordinates));
+        if (!args.Anchored)
+        {
+            var removed = new WGBridgeRemovedEvent(xf.Coordinates);
+            RaiseLocalEvent(grid, ref removed);
+        }
     }
 
     private void OnTiles(ref TileChangedEvent args)

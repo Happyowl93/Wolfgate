@@ -51,6 +51,69 @@ namespace Content.IntegrationTests.Tests._WG.Liquids;
 [TestFixture]
 public sealed class SplashTest
 {
+    [Test]
+    public async Task AirlocksStopMistUntilOpened()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var em = server.EntMan;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var solutions = server.System<SharedSolutionContainerSystem>();
+        var doors = server.System<Content.Shared.Doors.Systems.SharedDoorSystem>();
+        var targets = new List<EntityUid>();
+        EntityCoordinates Pos(int x, int y) => maps.GridTileToLocal(grid, grid.Comp, new Vector2i(x, y));
+        void Spray(int y, string reagent)
+        {
+            var user = em.SpawnAttachedTo("MobHuman", Pos(0, y));
+            var item = em.SpawnAttachedTo("SprayBottleWater", Pos(0, y));
+            Assert.That(solutions.TryGetSolution(item, "spray", out var sol, out var contents));
+            solutions.SplitSolution(sol!.Value, contents!.Volume);
+            solutions.TryAddSolution(sol.Value, new Solution(reagent, 10));
+            server.System<SpraySystem>().Spray((item, em.GetComponent<SprayComponent>(item)), user,
+                server.System<SharedTransformSystem>().ToMapCoordinates(Pos(3, y)));
+            Assert.That(contents.Volume.Float(), Is.Zero);
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            var steel = tiles["FloorSteel"].TileId;
+            for (var x = 0; x <= 4; x++)
+            for (var y = 0; y <= 7; y++)
+                maps.SetTile(grid, new Vector2i(x, y), new Tile(steel));
+            foreach (var id in new[] { "Airlock", "AirlockGlass" })
+            {
+                var y = targets.Count * 2;
+                var door = em.SpawnAttachedTo(id, Pos(2, y));
+                var target = em.SpawnAttachedTo("MobHuman", Pos(3, y));
+                targets.Add(target);
+                Spray(y, "Water");
+                Assert.That(em.HasComponent<WGCoatingComponent>(target), Is.False);
+                Assert.That(em.GetComponent<WGCoatingComponent>(door).Visible.Face.X, Is.LessThan(-0.9f));
+                doors.StartOpening(door);
+            }
+
+            foreach (var (row, reagent) in new[] { (4, "FluorosulfuricAcid"), (6, "ChlorineTrifluoride") })
+            {
+                Spray(row, reagent);
+                var stripped = Enumerable.Range(1, 3).Count(x =>
+                    maps.GetTileRef(grid, grid.Comp, new Vector2i(x, row)).Tile.TypeId != steel);
+                Assert.That(stripped, Is.EqualTo(1));
+            }
+        });
+        await server.WaitRunTicks(pair.SecondsToTicks(1));
+        await server.WaitAssertion(() =>
+        {
+            for (var i = 0; i < targets.Count; i++)
+            {
+                Spray(i * 2, "Water");
+                Assert.That(em.HasComponent<WGCoatingComponent>(targets[i]));
+            }
+        });
+        await pair.CleanReturnAsync();
+    }
+
     /// <summary>Clyde inlines fragment() into main before writing COLOR to the framebuffer.</summary>
     [Test]
     public async Task CoatingCannotSkipSpriteOutput()

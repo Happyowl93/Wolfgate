@@ -16,14 +16,35 @@ public sealed class BasinLevelTest
     [TestCase(2000, 0f)]
     public void Stepped(int volume, float expected)
     {
-        Assert.That(WGBasinLevel.Surface(new[] { 1000, 500 }, FixedPoint2.New(volume)),
+        var bed = new WGBasinLevel();
+        bed.Add(500);
+        bed.Add(1000);
+        Assert.That(bed.Surface(FixedPoint2.New(volume)),
             Is.EqualTo(expected).Within(0.000001));
+    }
+
+    [Test]
+    public void SplitAcrossRepeatedShelves()
+    {
+        var bed = new WGBasinLevel();
+        foreach (var depth in new[] { 250, 1000, 500, 1000, 500 })
+            bed.Add(depth);
+        Assert.That(bed.Surface(2000), Is.EqualTo(-0.25d));
+        bed.Remove(1000);
+        Assert.That(bed.Surface(1250), Is.EqualTo(-0.25d));
+        bed.Remove(1000);
+        bed.Remove(250);
+        Assert.That(bed.Uniform);
+        Assert.That(bed.Surface(500), Is.EqualTo(-0.25d));
     }
 
     [Test]
     public void Flat()
     {
-        Assert.That(WGBasinLevel.Surface(new[] { 1000, 1000, 1000 }, FixedPoint2.FromCents(1)),
+        var bed = new WGBasinLevel();
+        for (var i = 0; i < 3; i++)
+            bed.Add(1000);
+        Assert.That(bed.Surface(FixedPoint2.FromCents(1)),
             Is.EqualTo(-0.999996667f).Within(0.0000001));
     }
 }

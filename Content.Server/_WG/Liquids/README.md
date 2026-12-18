@@ -38,6 +38,7 @@ Order the industrial projector from the engineering market. It starts with water
 and fires up to seven tiles. The Underground armory sells a restricted military
 model with a nine-tile range, automatic fire and a load of sulfuric acid.
 Both hold 100 units. Drain and refill them like other chemical containers.
+The sight glass shows four fill levels and takes its colour from the mixture.
 A full tank gives 20 shots of 5 units. Keep clear of the splash when firing close up.
 
 The solution ammo provider puts the actual mixture on each glob. No extra solution
@@ -53,6 +54,9 @@ Vehicle damage follows the normal frame and hardpoint rules.
 Spray a bottle or extinguisher toward a target, swing an open bucket with a wide attack,
 or throw a spillable container. A direct click keeps the usual small contact dose. On a
 grid, the first solid face stops each ray and catches a quarter of its remaining dose.
+Closed airlocks, including glass ones, stop sprays. Opening the door lets a spray through.
+A tile needs at least 5 units of fluorosulfuric acid or chlorine trifluoride in one
+dose to strip the floor. Smaller splashes can still injure a bystander.
 Liquid left after contact can clean tiles, enter a pool, mix
 with a sea patch or collect on the floor. In space, sprayers keep their vapor projectiles.
 
@@ -216,13 +220,16 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   `Contact` checks the traveller's own grid, gravity, airborne status and catwalks. The client draws a
   water batch and a bounded ring buffer of wakes. Generated lakes have paired ice terrain.
 - `WGBasinSystem` discovers four-way connected recessed tiles on first fill. One active pool owns one
-  solution entity. Bed edits and seal changes rebuild only adjoining pools. One unit covers one tile to a depth of one millimetre. The waterline solver uses
-  integer millimetres plus a fractional remainder. A split assigns volume by wet depth and gives the
+  solution entity. Bed edits and seal changes rebuild only adjoining pools. One unit covers
+  one tile to a depth of one millimetre. The waterline solver counts tiles at each depth
+  and fills each shelf in turn, retaining fractional units. A split assigns volume by wet depth and gives the
   last portion the rounding remainder. Detached beds transfer once per destination. Pools
   larger than 16 tiles combine repeated updates to their level and tint until the next system
   update. First fill, emptying, overflow and chemical transfers remain immediate.
-  Changes share one occupant query per affected 16 by 16 chunk. A change to the mixture
-  refreshes contact even when its visible tint and level stay the same.
+  Changes share one occupant query per affected 16 by 16 chunk. Crossing a movement or
+  immersion threshold wakes stationary swimmers, as does a change between clean and
+  contaminated liquid, even when the colour stays the same. Removing a catwalk also
+  refreshes the old contact. Ongoing exposure samples the live solution.
   An enclosed rim retains excess volume until an outlet opens. A rim open to space drains.
   Ordinary puddles retain their mopping and evaporation systems.
 - `WGSeaSpillSystem` tracks at most 512 local patches, with a 200-unit limit per patch. Every second,
@@ -252,7 +259,8 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   chunks of the viewer, at most four times a second. Nearby viewers share a snapshot per
   chunk version. Each snapshot stores each distinct liquid column once. A wet cell uses one
   byte for its tile index and one for its column index. A client clears missing cells on
-  replacement. Ordinary water uses tile replication.
+  replacement. Ordinary water uses tile replication. The client remembers the last 1,024
+  outstanding grid IDs for snapshots received before the grid itself.
   The client caches which terrain chunks need the overlay, invalidates a chunk when its tiles
   change and includes replicated pools and floods even on previously dry terrain.
 - `WGOceanSystem` pairs the CE levels and places the radio station, island refuge, pontoon, station and wreck.
@@ -413,6 +421,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 ### Textures
 
 - [`Resources/Textures/_WG/Liquids/bilge.rsi/`](../../../Resources/Textures/_WG/Liquids/bilge.rsi/)
+- [`Resources/Textures/_WG/Liquids/projector.rsi/`](../../../Resources/Textures/_WG/Liquids/projector.rsi/)
 - [`Resources/Textures/_WG/Liquids/seabed.rsi/`](../../../Resources/Textures/_WG/Liquids/seabed.rsi/)
 - [`Resources/Textures/_WG/Liquids/Shaders/coating.swsl`](../../../Resources/Textures/_WG/Liquids/Shaders/coating.swsl)
 - [`Resources/Textures/_WG/Liquids/Tiles/attributions.yml`](../../../Resources/Textures/_WG/Liquids/Tiles/attributions.yml)
@@ -476,6 +485,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
   - coat only this item during its draw
   - use the normal sprite draw without a pooled post-shader target
 - [`Content.Server/Body/Systems/RespiratorSystem.cs`](../../Body/Systems/RespiratorSystem.cs): submerged swimmers can spend stamina to hold their current breath
+- [`Content.Server/Chemistry/TileReactions/PryTileReaction.cs`](../../Chemistry/TileReactions/PryTileReaction.cs): require a full dose on this tile before dismantling it
 - [`Content.Server/Fluids/EntitySystems/DrainSystem.cs`](../../Fluids/EntitySystems/DrainSystem.cs): a floor drain fitted in a basin draws from its shared volume first
 - [`Content.Server/Fluids/EntitySystems/PuddleSystem.cs`](../../Fluids/EntitySystems/PuddleSystem.cs)
   - split a single impact across reachable surfaces and targets

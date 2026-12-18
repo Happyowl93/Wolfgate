@@ -9,7 +9,6 @@ using Content.Shared.Nutrition.EntitySystems;
 using Content.Shared.Inventory.Events;
 using Content.Shared.Mobs;
 using Content.Shared.Movement.Components;
-using Content.Shared.Tag;
 using Content.Shared.Throwing;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -33,14 +32,13 @@ public sealed partial class WGOceanSystem
     [Dependency] private OpenableSystem _caps = default!;
     [Dependency] private SharedSolutionContainerSystem _bottles = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
-    [Dependency] private TagSystem _tags = default!;
     private readonly HashSet<Entity<PhysicsComponent>> _nearbyBodies = new();
     private HashSet<EntityUid> _pendingSinks = new();
     private HashSet<EntityUid> _checkingSinks = new();
 
     private void InitializeSinking()
     {
-        SubscribeLocalEvent<TagComponent, AnchorStateChangedEvent>(OnBridgeChanged);
+        SubscribeLocalEvent<WGOceanLayerComponent, WGBridgeRemovedEvent>(OnBridgeRemoved);
         SubscribeLocalEvent<WGBuoyantComponent, SolutionContainerChangedEvent>((Entity<WGBuoyantComponent> ent, ref SolutionContainerChangedEvent args) =>
         {
             if (args.SolutionId == ent.Comp.Reservoir && HasComp<WGOceanLayerComponent>(Transform(ent).ParentUid))
@@ -63,19 +61,10 @@ public sealed partial class WGOceanSystem
         SubscribeLocalEvent<PhysicsComponent, MobStateChangedEvent>(OnContactChanged);
     }
 
-    /// <summary>A stationary object needs a new contact check when the deck under it disappears.</summary>
-    private void OnBridgeChanged(Entity<TagComponent> ent, ref AnchorStateChangedEvent args)
+    private void OnBridgeRemoved(Entity<WGOceanLayerComponent> ent, ref WGBridgeRemovedEvent args)
     {
-        var xform = args.Transform;
-        if (xform.GridUid is not { } grid || !TryComp<WGOceanLayerComponent>(grid, out var sea) ||
-            sea.Submerged || !_tags.HasTag(ent.Comp, "Catwalk") || !TryComp<MapGridComponent>(grid, out var mapGrid))
-            return;
-
-        _water.RefreshTile((grid, mapGrid), xform.LocalPosition.Floored());
-        if (args.Anchored)
-            return;
-
-        QueueUnsupported(xform.Coordinates, grid);
+        if (!ent.Comp.Submerged)
+            QueueUnsupported(args.Position, ent.Owner);
     }
 
     private void QueueUnsupported(EntityCoordinates coordinates, EntityUid grid)

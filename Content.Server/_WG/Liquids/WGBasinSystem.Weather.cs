@@ -122,7 +122,7 @@ public sealed partial class WGBasinSystem
         TryComp<MapGridComponent>(args.OldGrid, out var grid);
         foreach (var (basin, cells) in moved)
         {
-            var level = WGBasinLevel.Surface(basin.Beds.Values, basin.Mix.Volume);
+            var level = basin.Level.Surface(basin.Mix.Volume);
             var shares = new Dictionary<WGBasin, double>();
             foreach (var cell in cells)
             {
@@ -133,6 +133,7 @@ public sealed partial class WGBasinSystem
                 changed.Add(dest);
                 shares[dest] = shares.GetValueOrDefault(dest) + Math.Max(0, depth + 1000d * level);
                 basin.Beds.Remove(oldCell);
+                basin.Level.Remove(depth);
                 old.Cells.Remove(oldCell);
                 old.Beds.Remove(oldCell);
                 if (grid != null)

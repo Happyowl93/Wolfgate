@@ -56,7 +56,7 @@ public sealed partial class WGCoatingSystem
         if (profile == null || _specializations.BlocksTouch(uid, _proto.Index<ReagentPrototype>(id)))
             return;
 
-        if (profile.Incendiary > 0 && Susceptible(uid) && !HasComp<FlammableComponent>(uid) &&
+        if (profile.Incendiary > 0 && Susceptible(uid, out _) && !HasComp<FlammableComponent>(uid) &&
             TryComp<WGCoatingComponent>(uid, out var coat))
             coat.IgnitionHeat = Math.Min(40f, coat.IgnitionHeat + profile.Incendiary * dose);
 
@@ -198,13 +198,13 @@ public sealed partial class WGCoatingSystem
     private void OnHeated(EntityUid uid, WGCoatingComponent coat, ref BeforeDamageChangedEvent args)
     {
         if (args.Cancelled || args.Damage.DamageDict.GetValueOrDefault("Heat") <= 0 ||
-            coat.IgnitionHeat <= 0 || coat.Own.WetUntil <= _time.CurTime || !Susceptible(uid))
+            coat.IgnitionHeat <= 0 || coat.Own.WetUntil <= _time.CurTime || !Susceptible(uid, out var scale))
             return;
         var heat = coat.IgnitionHeat;
         coat.IgnitionHeat = 0;
         WashStain(uid, uid, 1f);
         _damage.TryChangeDamage(uid, new DamageSpecifier { DamageDict = { ["Heat"] = heat } },
-            ignoreResistances: IsSusceptibleStructure(uid));
+            ignoreResistances: scale > 0f);
     }
 
     private void WashResidue(EntityUid uid, float strength, Immersion water = default, bool fromPuddle = false)
