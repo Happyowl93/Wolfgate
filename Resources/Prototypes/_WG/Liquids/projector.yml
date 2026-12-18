@@ -89,6 +89,7 @@
         - ReagentId: SulfuricAcid
           Quantity: 100
   - type: Contraband
+    severity: Class3General
   - type: StaticPrice
     price: 2500
 
