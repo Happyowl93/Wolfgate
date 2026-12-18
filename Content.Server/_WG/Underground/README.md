@@ -8,7 +8,7 @@ Ask Reeva at Central's salvage stall for directions or take Mara Vale's delivery
 
 The active contract on the PDA shows the parcel's location while it is at the pickup station. Once the parcel leaves, the same field shows the centre of the Grail. The station stays unlabelled on radar.
 
-The Underground shipyard console beside the civilian one sells the Excelsior, Mudskipper, Bluefin and Lurker to anyone with an ID and enough credits. Those hulls stay on the Syndicate shipyard list and have no faction access requirement. Buying one grants no Underground ID access or Godfather privileges. The Grail has no faction requisitions or command console. The standard Codespeak translator listing costs 10 TC and is open to all buyers.
+The Underground shipyard console beside the civilian one sells the Excelsior, Mudskipper, Bluefin and Lurker to anyone with an ID and enough credits. Those hulls stay on the Syndicate shipyard list and have no faction access requirement. Their airlocks use ordinary ship access, including after repairs. Buying one grants no Underground ID access or Godfather privileges. The Grail has no faction requisitions or command console. The standard Codespeak translator listing costs 10 TC and is open to all buyers.
 
 ## Private contracts
 
@@ -35,6 +35,7 @@ Admins can use `contractlist` to inspect jobs and `contractpost WGContractHollow
 
 ### Integration tests
 
+- [`Content.IntegrationTests/Tests/_WG/Underground/GrailShipAccessTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Underground/GrailShipAccessTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Underground/HollowTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Underground/HollowTest.cs)
 
 ### Prototypes
