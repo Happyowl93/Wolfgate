@@ -1,4 +1,12 @@
+using Content.Shared._WG.RMCCore.Map;
 using Content.Shared._WG.Vehicles.Base;
+using Content.Shared._WG.Xenonids.Hive;
+using Content.Shared._WG.Xenonids.Projectile;
+using Content.Shared.Tag;
+using Content.Shared.Vehicle.Components;
+using Robust.Shared.Maths;
+using Robust.Shared.Physics.Events;
+using Robust.Shared.Prototypes;
 using Content.Shared._WG.Vehicles.Hardpoint;
 using Content.Shared.Damage;
 using Content.Shared.DoAfter;
@@ -10,17 +18,26 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._WG.Xenonids.Acid;
 
-/// <summary>Charged spit coats the chassis it hits.</summary>
+/// <summary>Corrosive projectiles leave a removable film on solid targets.</summary>
 [RegisterComponent]
 public sealed partial class WGMachineAcidOnHitComponent : Component;
 
-/// <summary>One removable coating, with eight damage ticks and a generation for delayed cleaning.</summary>
+/// <summary>Acid splatters and gas coat vehicles on contact. Gas also reaches adjacent wall faces.</summary>
+[RegisterComponent]
+public sealed partial class WGAcidContactComponent : Component
+{
+    [DataField] public bool Gas;
+}
+
+/// <summary>One eight-second coating with a generation for delayed cleaning.</summary>
 [RegisterComponent, AutoGenerateComponentPause]
 public sealed partial class WGMachineAcidComponent : Component
 {
     [AutoPausedField] public TimeSpan NextTick;
     public int TicksLeft = 8;
     public int Generation;
+    public EntityUid? Source;
+    public bool Wall;
 }
 
 /// <summary>Finishes wiping the original coating off the outside of a chassis.</summary>
@@ -34,13 +51,23 @@ public abstract partial class SharedXenoAcidSystem
 {
     [Dependency] private RMCVehicleSystem _vehicles = default!;
 
+    [Dependency] private TagSystem _tags = default!;
+    [Dependency] private SharedXenoHiveSystem _hive = default!;
+    [Dependency] private RMCMapSystem _map = default!;
+
+    private static readonly Direction[] Sides = { Direction.North, Direction.East, Direction.South, Direction.West };
+    private static readonly ProtoId<TagPrototype> WallTag = "Wall";
     private int _acidGeneration;
     private const float MachineDamage = 4.5f;
+    private const int WallPulseInterval = 4;
+    private const float WallDamage = 36f;
     private static readonly TimeSpan MachineInterval = TimeSpan.FromSeconds(1);
 
     private void InitializeMachineAcid()
     {
-        SubscribeLocalEvent<WGMachineAcidOnHitComponent, ProjectileHitEvent>(OnMachineHit);
+        SubscribeLocalEvent<WGMachineAcidOnHitComponent, ProjectileHitEvent>(OnMachineHit, after: [typeof(XenoProjectileSystem)]);
+        SubscribeLocalEvent<WGAcidContactComponent, StartCollideEvent>(OnAcidContact);
+        SubscribeLocalEvent<WGAcidContactComponent, MapInitEvent>(OnGasInit);
         SubscribeLocalEvent<WGMachineAcidComponent, GetVerbsEvent<Verb>>(OnCleanMachineVerb);
         SubscribeLocalEvent<WGMachineAcidComponent, WGCleanMachineAcidEvent>(OnCleanMachine);
     }
@@ -48,26 +75,68 @@ public abstract partial class SharedXenoAcidSystem
     private void OnMachineHit(Entity<WGMachineAcidOnHitComponent> ent, ref ProjectileHitEvent args)
     {
         if (!args.Handled)
-            CoatMachine(args.Target);
+            CoatSurface(args.Target, ent.Owner);
     }
 
-    /// <summary>Hits during the coating neither stack nor extend it.</summary>
-    public void CoatMachine(EntityUid target)
+    private void OnAcidContact(Entity<WGAcidContactComponent> ent, ref StartCollideEvent args)
     {
-        if (_net.IsClient || TerminatingOrDeleted(target) || HasComp<WGMachineAcidComponent>(target))
+        // Ordinary buckle vehicles already take the gas's own vehicle damage.
+        if (ent.Comp.Gas && HasComp<VehicleComponent>(args.OtherEntity))
             return;
 
-        EntityUid? driver;
-        if (TryComp<MechComponent>(target, out var mech))
-            driver = mech.PilotSlot.ContainedEntity;
-        else if (HasComp<HardpointSlotsComponent>(target) && HasComp<HardpointIntegrityComponent>(target))
-            driver = HasComp<RMCVehicleComponent>(target) ? _vehicles.GetOperatorOrNull(target) : null;
-        else
+        CoatSurface(args.OtherEntity, ent.Owner);
+    }
+
+    private void OnGasInit(Entity<WGAcidContactComponent> ent, ref MapInitEvent args)
+    {
+        if (_net.IsClient || !ent.Comp.Gas)
             return;
 
-        var acid = AddComp<WGMachineAcidComponent>(target);
-        acid.Generation = ++_acidGeneration;
-        acid.NextTick = _timing.CurTime + MachineInterval;
+        // Static gas and walls never generate collision events against each other.
+        foreach (var direction in Sides)
+        {
+            var anchored = _map.GetAnchoredEntitiesEnumerator(ent.Owner, direction);
+            while (anchored.MoveNext(out var uid))
+            {
+                if (IsAcidWall(uid))
+                    CoatSurface(uid, ent.Owner);
+            }
+        }
+    }
+
+    /// <summary>The server additionally checks for a destruction threshold on the wall.</summary>
+    protected virtual bool IsAcidWall(EntityUid uid) => Transform(uid).Anchored && _tags.HasTag(uid, WallTag);
+
+    /// <summary>Restrict ranged corrosion to exposed chassis and damageable walls, never general scenery or inventory.</summary>
+    public bool IsAcidSurface(EntityUid target)
+    {
+        if (TerminatingOrDeleted(target) || HasComp<XenoComponent>(target) ||
+            TryComp<CorrodibleComponent>(target, out var rules) && !rules.IsCorrodible)
+            return false;
+
+        return (HasComp<HardpointSlotsComponent>(target) && HasComp<HardpointIntegrityComponent>(target) ||
+                HasComp<DamageableComponent>(target) &&
+                (HasComp<MechComponent>(target) || HasComp<VehicleComponent>(target) || IsAcidWall(target))) &&
+               !_container.IsEntityInContainer(target);
+    }
+
+    /// <summary>Hits during the coating neither stack nor extend it. A deliberate wall melt takes precedence.</summary>
+    public void CoatSurface(EntityUid target, EntityUid? source = null)
+    {
+        if (_net.IsClient || HasComp<WGMachineAcidComponent>(target) || !IsAcidSurface(target) ||
+            IsMelted(target) || source is { } attacker && _hive.FromSameHive(attacker, target))
+            return;
+
+        var acid = new WGMachineAcidComponent
+        {
+            Source = source,
+            Wall = IsAcidWall(target),
+            Generation = ++_acidGeneration,
+            NextTick = _timing.CurTime + MachineInterval,
+        };
+        AddComp(target, acid);
+        EntityUid? driver = TryComp<MechComponent>(target, out var mech) ? mech.PilotSlot.ContainedEntity :
+            HasComp<RMCVehicleComponent>(target) ? _vehicles.GetOperatorOrNull(target) : null;
         if (driver is { } pilot)
             _popup.PopupEntity(Loc.GetString("wg-xeno-machine-acid-warning"), pilot, pilot, PopupType.LargeCaution);
     }
@@ -101,7 +170,7 @@ public abstract partial class SharedXenoAcidSystem
         RemComp<WGMachineAcidComponent>(ent);
     }
 
-    /// <summary>Use the mech's normal armor and pilot damage rules or the vehicle's frame integrity.</summary>
+    /// <summary>Use normal armour and pilot rules for mechs, frame integrity for vehicles and structural pulses for walls.</summary>
     private void UpdateMachineAcid(TimeSpan now)
     {
         var query = EntityQueryEnumerator<WGMachineAcidComponent>();
@@ -111,10 +180,16 @@ public abstract partial class SharedXenoAcidSystem
                 continue;
 
             acid.NextTick += MachineInterval;
-            if (HasComp<MechComponent>(uid))
-                _damageable.TryChangeDamage(uid, new DamageSpecifier { DamageDict = { ["Heat"] = MachineDamage } });
-            else
+            if (acid.Wall)
+            {
+                // Steel walls absorb the first 10/20/30 points of each hit, depending on tier.
+                if (acid.TicksLeft % WallPulseInterval == 0)
+                    _damageable.TryChangeDamage(uid, new DamageSpecifier { DamageDict = { ["Structural"] = WallDamage } });
+            }
+            else if (HasComp<HardpointSlotsComponent>(uid))
                 _hardpoints.DamageHardpoint(uid, uid, MachineDamage);
+            else
+                _damageable.TryChangeDamage(uid, new DamageSpecifier { DamageDict = { ["Heat"] = MachineDamage } });
 
             if (--acid.TicksLeft == 0)
                 RemCompDeferred<WGMachineAcidComponent>(uid);

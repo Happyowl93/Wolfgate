@@ -160,6 +160,8 @@
   name: shotgun spit
   categories: [ HideSpawnMenu ]
   components:
+  - type: WGMachineAcidOnHit
+  - type: WGSpitSplash
   - type: Sprite
     sprite: _WG/Xenonids/Objects/Xeno/xeno_projectiles.rsi
     layers:
@@ -242,6 +244,8 @@
   name: glob of acid gas
   categories: [ HideSpawnMenu ]
   components:
+  - type: WGMachineAcidOnHit
+  - type: WGSpitSplash
   - type: Sprite
     sprite: _WG/Xenonids/Objects/Xeno/xeno_projectiles.rsi
     layers:
@@ -358,6 +362,7 @@
   id: XenoAcidBallSpitProjectile
   categories: [ HideSpawnMenu ]
   components:
+  - type: WGMachineAcidOnHit
   - type: Sprite
     sprite: _WG/Xenonids/Objects/Xeno/xeno_projectiles.rsi
     layers:
@@ -402,6 +407,7 @@
   id: XenoSpitProjectilePraetorianWarden
   categories: [ HideSpawnMenu ]
   components:
+  - type: WGMachineAcidOnHit
   - type: Sprite
     sprite: _WG/Xenonids/Objects/Xeno/xeno_projectiles.rsi
     layers:

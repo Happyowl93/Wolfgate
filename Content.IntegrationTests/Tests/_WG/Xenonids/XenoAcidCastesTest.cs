@@ -92,7 +92,7 @@ public sealed class XenoAcidCastesTest
             ent.EventBus.RaiseLocalEvent(spitter, acid);
             Assert.That(acid.Handled);
             if (coatDuringAction)
-                ent.System<SharedXenoAcidSystem>().CoatMachine(tank);
+                ent.System<SharedXenoAcidSystem>().CoatSurface(tank);
         });
 
         // After the shortened action, before the first coating tick.

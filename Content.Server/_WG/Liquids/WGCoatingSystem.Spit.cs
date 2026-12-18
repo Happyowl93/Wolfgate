@@ -3,6 +3,7 @@ using Content.Server._WG.Xenonids.Acid;
 using Content.Shared._WG.Liquids;
 using Content.Shared._WG.Vehicles.Hardpoint;
 using Content.Shared.Mech.Components;
+using Content.Shared.Vehicle.Components;
 using Content.Shared._WG.Xenonids;
 using Content.Shared._WG.Xenonids.Acid;
 using Content.Shared._WG.Xenonids.Projectile;
@@ -51,7 +52,7 @@ public sealed partial class WGCoatingSystem
                 return;
 
             var stain = new WGStain(Spit, WGFinish.Acid, 0.85f, _random.NextFloat(1, 100), TimeSpan.MaxValue);
-            if (ent.Comp is WGMachineAcidComponent)
+            if (ent.Comp is WGMachineAcidComponent acid)
             {
                 // Contact acid has no projectile. A direct hit supplies its actual location after startup.
                 stain = stain with { Coverage = 0.25f, Impacts = new WGSpitPattern() };
@@ -60,6 +61,13 @@ public sealed partial class WGCoatingSystem
                     if (coat.Own.WetUntil > _time.CurTime)
                         stain = stain with { Impacts = coat.Own.Impacts, Seed = coat.Own.Seed, Coverage = coat.Own.Coverage };
                     coat.Own = default;
+                }
+
+                // Projectile impacts are marked by OnSpit after the hit resolves.
+                if (acid.Source is { } source && !HasComp<WGSpitSplashComponent>(source))
+                {
+                    var marks = HitPatch(stain.Impacts!, ImpactPoint(ent.Owner, source) * 0.86f);
+                    stain = stain with { Impacts = marks, Coverage = Strength(marks) };
                 }
             }
             Show(ent, stain);
@@ -71,8 +79,17 @@ public sealed partial class WGCoatingSystem
         });
     }
 
+    private Vector2 ImpactPoint(EntityUid uid, EntityUid source)
+    {
+        var local = Vector2.Transform(_transform.GetWorldPosition(source), _transform.GetInvWorldMatrix(uid));
+        var bounds = _lookup.GetAABBNoContainer(uid, Vector2.Zero, Angle.Zero);
+        return Vector2.Clamp(local, bounds.BottomLeft, bounds.TopRight);
+    }
+
+    private static float Strength(WGSpitPattern marks) => Math.Max(marks.A.Z, Math.Max(marks.B.Z, marks.C.Z));
+
     /// <summary>Only the cosmetic pattern stacks. The xenonid ability owns the damage and wipe timer.</summary>
-    private void MarkChassis(EntityUid uid, Vector2 point)
+    private void MarkImpact(EntityUid uid, Vector2 point)
     {
         var active = HasComp<WGMachineAcidComponent>(uid);
         var old = CompOrNull<WGCoatingComponent>(uid)?.Visible ?? default;
@@ -81,7 +98,7 @@ public sealed partial class WGCoatingSystem
 
         var existing = old.WetUntil > _time.CurTime ? old.Impacts : null;
         var marks = HitPatch(existing ?? new WGSpitPattern(), point);
-        var amount = Math.Max(marks.A.Z, Math.Max(marks.B.Z, marks.C.Z));
+        var amount = Strength(marks);
         var seed = existing == null ? _random.NextFloat(1, 100) : old.Seed;
         var mark = new WGStain(Spit, active ? WGFinish.Acid : WGFinish.Spatter, amount, seed,
             active ? TimeSpan.MaxValue : _time.CurTime + TimeSpan.FromSeconds(9), Impacts: marks);
@@ -127,14 +144,13 @@ public sealed partial class WGCoatingSystem
         var side = incoming.LengthSquared() > 0.001f
             ? (-_transform.GetWorldRotation(grid)).RotateVec(-incoming.Normalized())
             : Vector2.UnitY;
-        if (HasComp<MechComponent>(uid) || HasComp<HardpointSlotsComponent>(uid))
+        if (HasComp<WGMachineAcidComponent>(uid) || HasComp<MechComponent>(uid) ||
+            HasComp<HardpointSlotsComponent>(uid) || HasComp<VehicleComponent>(uid))
         {
-            var local = Vector2.Transform(_transform.GetWorldPosition(shot.Owner), _transform.GetInvWorldMatrix(uid));
-            var bounds = _lookup.GetAABBNoContainer(uid, Vector2.Zero, Angle.Zero);
-            local = Vector2.Clamp(local, bounds.BottomLeft, bounds.TopRight);
+            var local = ImpactPoint(uid, shot.Owner);
             origin = _map.WorldToLocal(grid, map, Vector2.Transform(local, _transform.GetWorldMatrix(uid)));
             // Pull the stain slightly inside the collision edge so it lands on opaque armour.
-            MarkChassis(uid, local * 0.86f);
+            MarkImpact(uid, local * 0.86f);
         }
         else if (xf.Anchored)
         {
