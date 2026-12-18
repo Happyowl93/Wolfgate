@@ -23,7 +23,9 @@ In `WolfmedConsciousnessSystem.Trauma.cs`, physical wounds count in full while o
 when stabilized. Burns use their own progression.
 The worst injury on each part counts most. Brain or core damage, poor circulation and fluid loss compound it.
 Organic bodies use `wolfmed.trauma_threshold` (180 by default). Mechanical chassis get 15 extra points
-(195 by default). Setting the threshold to zero disables both. Trauma normally stops holding a patient
+(195 by default). A body larger than its species multiplies either by its size toughness (CharacterSize), up to
+about 1.26 at 200% scale, and each of its wounds bleeds up to 10% faster. Setting the threshold
+to zero disables both. Trauma normally stops holding a patient
 unconscious below `wolfmed.trauma_recovery` (70% of their threshold). No new death timer runs.
 `WolfmedCombatRecoveryTest` compares suit and medication combinations and checks sensor privacy.
 Three M-10 Synth controls take twelve 20-point blunt torso impacts and one 25-point impact, one second apart.
@@ -87,6 +89,7 @@ Skipped ("dirty-disposed").
 - [`Content.Server/_WG/Wolfmed/Autodoc/AutodocSystem.Voice.cs`](Autodoc/AutodocSystem.Voice.cs)
 - [`Content.Server/_WG/Wolfmed/Body/MetabolizerSystem.Breath.cs`](Body/MetabolizerSystem.Breath.cs)
 - [`Content.Server/_WG/Wolfmed/Body/WolfmedMissingEarsComponent.cs`](Body/WolfmedMissingEarsComponent.cs)
+- [`Content.Server/_WG/Wolfmed/Body/WolfmedMissingEyesComponent.cs`](Body/WolfmedMissingEyesComponent.cs)
 - [`Content.Server/_WG/Wolfmed/Body/WolfmedMissingTongueComponent.cs`](Body/WolfmedMissingTongueComponent.cs)
 - [`Content.Server/_WG/Wolfmed/Body/WolfmedOpticsSystem.cs`](Body/WolfmedOpticsSystem.cs)
 - [`Content.Server/_WG/Wolfmed/Body/WolfmedOrganConsequenceSystem.cs`](Body/WolfmedOrganConsequenceSystem.cs)
@@ -1367,6 +1370,7 @@ Skipped ("dirty-disposed").
 - [`Content.Server/Explosion/EntitySystems/ExplosionSystem.Processing.cs`](../../Explosion/EntitySystems/ExplosionSystem.Processing.cs)
   - HOOK 22
   - HOOK 22 - wound hosts split the blast across their limbs; everyone else falls through unchanged.
+- [`Content.Server/Fluids/EntitySystems/AbsorbentSystem.cs`](../../Fluids/EntitySystems/AbsorbentSystem.cs): a mop used on a wall, window or door washes the blood off it
 - [`Content.Server/Ghost/GhostSystem.cs`](../../Ghost/GhostSystem.cs)
   - M1a: honest endings
   - M1a: a wound host's own ghost command opens Wolfmed's honest dialog instead (plan 5.4):
@@ -1706,7 +1710,9 @@ Skipped ("dirty-disposed").
 - [`Content.Shared/_Shitmed/Targeting/SharedTargetingSystem.cs`](../../../Content.Shared/_Shitmed/Targeting/SharedTargetingSystem.cs): Wolfmed snapshot/targeting needs a single-bit check; copied from Onyx's SharedTargetingSystem.
 - [`Content.Shared/_White/Standing/SharedLayingDownSystem.cs`](../../../Content.Shared/_White/Standing/SharedLayingDownSystem.cs): surgery needs the patient down, and a ship that lost gravity still has casualties
 - [`Content.Shared/Armor/SharedArmorSystem.cs`](../../../Content.Shared/Armor/SharedArmorSystem.cs): HOOK 10
-- [`Content.Shared/Bed/Sleep/SleepingSystem.cs`](../../../Content.Shared/Bed/Sleep/SleepingSystem.cs): playtest 5, a body that died asleep stayed stunned and knocked down once revived.
+- [`Content.Shared/Bed/Sleep/SleepingSystem.cs`](../../../Content.Shared/Bed/Sleep/SleepingSystem.cs)
+  - a client catching up on old damage woke a body the server still has asleep
+  - playtest 5, a body that died asleep stayed stunned and knocked down once revived.
 - [`Content.Shared/Body/Part/BodyPartComponent.cs`](../../../Content.Shared/Body/Part/BodyPartComponent.cs): HOOK 21 - P3-4 Option B needs AfterAutoHandleStateEvent on detached parts.
 - [`Content.Shared/Body/Systems/SharedBodySystem.Parts.cs`](../../../Content.Shared/Body/Systems/SharedBodySystem.Parts.cs)
   - playtest 2, a wound host with no working leg drags itself on its arms.

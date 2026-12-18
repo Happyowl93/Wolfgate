@@ -27,8 +27,17 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>Runs ship targeting only while a living gunner operates an available console.</summary>
-public sealed partial class WGGunnerDutySystem : EntitySystem
+public sealed partial class WGGunnerDutySystem : EntitySystem, IWGCrewConsoleDuty
 {
+    string IWGCrewConsoleDuty.Duty => WGCrewDuties.Gunnery;
+    string IWGCrewConsoleDuty.ConsoleKey => ConsoleKey;
+    string IWGCrewConsoleDuty.CoordinatesKey => CoordinatesKey;
+    bool IWGCrewConsoleDuty.TryFindConsole(EntityUid mob, bool any, out EntityUid console) => TryFindConsole(mob, out console);
+    bool IWGCrewConsoleDuty.TakeConsole(EntityUid mob, EntityUid console) => TryTakeConsole(mob, console);
+    bool IWGCrewConsoleDuty.AtConsole(EntityUid mob) => TryComp<WGGunnerDutyComponent>(mob, out var duty) && duty.AtConsole;
+    bool IWGCrewConsoleDuty.KeepsOnFailure(EntityUid mob) => true;
+    void IWGCrewConsoleDuty.ReleaseConsole(EntityUid mob) => Release(mob);
+
     [Dependency] private WGCrewAlertSystem _alerts = default!;
     [Dependency] private WGHackHarpoonSystem _hack = default!;
     [Dependency] private WGCrewSparedSystem _spared = default!;
@@ -41,6 +50,7 @@ public sealed partial class WGGunnerDutySystem : EntitySystem
     [Dependency] private ShipTargetingSystem _targeting = default!;
     [Dependency] private PowerReceiverSystem _power = default!;
     [Dependency] private NPCCombatSystem _npcCombat = default!;
+    [Dependency] private Content.Server._WG.Numob.NumobSystem _numob = default!;
     [Dependency] private NpcFactionSystem _factions = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
@@ -63,14 +73,14 @@ public sealed partial class WGGunnerDutySystem : EntitySystem
     private readonly Dictionary<EntityUid, (TimeSpan Next, EntityUid? Target)> _selections = new();
     private readonly HashSet<EntityUid> _driven = new();
 
-    /// <summary>How often a gunner shares his guns out among his targets.</summary>
+    /// <summary>How often a gunner shares its guns out among its targets.</summary>
     private static readonly TimeSpan BatteryInterval = TimeSpan.FromSeconds(1);
 
-    /// <summary>The most ships one gunner fires on at once, and the guns he wants on each before he takes on another.</summary>
+    /// <summary>The most ships one gunner fires on at once, and the guns it wants on each before it takes on another.</summary>
     private const int MaxTargets = 4;
     private const int GunsPerTarget = 2;
 
-    /// <summary>Per gunner: his guns, shared out among the ships he fires on. The first is the one he chose.</summary>
+    /// <summary>Per gunner: its guns, shared out among the ships it fires on. The first is the one it chose.</summary>
     private readonly Dictionary<EntityUid, (TimeSpan Next, List<(EntityUid Target, List<EntityUid> Guns)> Groups)> _batteries = new();
 
     public override void Initialize()
@@ -135,9 +145,18 @@ public sealed partial class WGGunnerDutySystem : EntitySystem
     public bool TryTakeConsole(EntityUid mob, EntityUid console)
     {
         if (!TryComp<WGGunnerDutyComponent>(mob, out var duty) || Transform(mob).GridUid is not { } grid
-            || !_npcCombat.CanNpcShoot(mob) || HasComp<ActorComponent>(mob) || !Usable(console, grid, mob)
-            || !_interaction.InRangeUnobstructed(mob, console))
+            || HasComp<ActorComponent>(mob))
             return false;
+
+        var refused = !_npcCombat.CanNpcShoot(mob) ? "cannot-attack"
+            : !Usable(console, grid, mob) ? "unusable"
+            : !_interaction.InRangeUnobstructed(mob, console) ? "out-of-reach"
+            : null;
+        if (refused != null)
+        {
+            _numob.TraceNote(mob, "console-refused", $"{GetNetEntity(console).Id} {refused}");
+            return false;
+        }
         if (duty.AtConsole && duty.Console is { } previous && previous != console
             && _occupants.TryGetValue(previous, out var holder) && holder == mob)
             _occupants.Remove(previous);
@@ -145,7 +164,6 @@ public sealed partial class WGGunnerDutySystem : EntitySystem
         duty.AtConsole = true;
         _occupants[console] = mob;
         EntityManager.System<WGCrewRoutineSystem>().Face(mob, console);
-        EntityManager.System<WGCrewSpeechSystem>().Say(mob, "gunnery");
         return true;
     }
 
@@ -272,19 +290,19 @@ public sealed partial class WGGunnerDutySystem : EntitySystem
         }
     }
 
-    /// <summary>The costlier checks that a gunner still holds his post, run at the selection pace.</summary>
+    /// <summary>The costlier checks that a gunner still holds its post, run at the selection pace.</summary>
     private bool HoldsPost(EntityUid uid, WGGunnerDutyComponent duty, HTNComponent htn, EntityUid console, EntityUid grid, TimeSpan now)
     {
         duty.NextPostCheck = now + SelectionInterval;
         return _npcCombat.CanNpcShoot(uid) && Usable(console, grid, uid) && _interaction.InRangeUnobstructed(uid, console)
-               && (htn.Plan is not { } plan || plan.Tasks.Any(task => task.Operator is WGTakeGunneryOperator));
+               && (htn.Plan is not { } plan || plan.Tasks.Any(task => task.Operator is WGTakeConsoleOperator { Console: WGCrewConsole.Gunnery }));
     }
 
     /// <summary>Where the guns are laid on a ship, in its own frame: off it by the gunner's error, and well clear for a warning shot.</summary>
     internal Vector2 Lay(EntityUid grid, EntityUid target, WGGunnerDutyComponent duty)
     {
         if (!_alerts.IsWarningShot(grid, target))
-            return duty.AimError;
+            return duty.AimError + (duty.Focus == target && duty.AimPoint is { } part ? part : Vector2.Zero);
 
         var hull = CompOrNull<MapGridComponent>(target)?.LocalAABB ?? default;
         var from = Vector2.Transform(_transform.GetWorldPosition(grid), _transform.GetInvWorldMatrix(target));
@@ -379,7 +397,7 @@ public sealed partial class WGGunnerDutySystem : EntitySystem
         return groups;
     }
 
-    /// <summary>The ships a gunner is firing on right now, his chosen target first, with the guns on each.</summary>
+    /// <summary>The ships a gunner is firing on right now, its chosen target first, with the guns on each.</summary>
     public IReadOnlyList<(EntityUid Target, List<EntityUid> Guns)> Batteries(EntityUid gunner)
     {
         return _batteries.TryGetValue(gunner, out var battery) ? battery.Groups : Array.Empty<(EntityUid, List<EntityUid>)>();
@@ -387,7 +405,8 @@ public sealed partial class WGGunnerDutySystem : EntitySystem
 
     /// <summary>
     /// The nearest live threat in reach: an assigned target, or a ship that attacked, a hostile docker or a hostile
-    /// faction. Ships that fired on this one come before intruders a patrol zone merely reported.
+    /// faction. Ships that fired on this one come before intruders a patrol zone merely reported, and the pack's
+    /// target before any other but a nearer ship firing on this one.
     /// </summary>
     private EntityUid? SelectTarget(EntityUid uid, EntityUid grid, WGCrewComponent crew, WGGunnerDutyComponent duty,
         MapCoordinates here)
@@ -395,16 +414,33 @@ public sealed partial class WGGunnerDutySystem : EntitySystem
         EntityUid? best = null;
         var bestDistance = float.MaxValue;
         var bestZone = false;
+        EntityUid? focus = null;
+        var focusDistance = float.MaxValue;
         if (_objectives.AttackTarget(grid, crew.Group) is { } assigned
             && Engageable(uid, grid, crew, duty, here, assigned, _alerts.IsHostileShip(grid, crew.Group, assigned)) is { } first)
         {
+            // The pack's ship is often the one the crew was sent at, which is no hostile until it fires back.
+            if (assigned == duty.Focus)
+                (focus, focusDistance) = (assigned, first);
             best = assigned;
             bestDistance = first;
         }
+
+        // A ship shooting at this one from nearer than the pack's target is answered; the rest of the pack stays on it.
+        EntityUid? shooter = null;
+        var shooterDistance = float.MaxValue;
         foreach (var ship in _alerts.GetHostileShips(grid, crew.Group))
         {
             if (Engageable(uid, grid, crew, duty, here, ship, true) is not { } distance)
                 continue;
+            if (ship == duty.Focus)
+            {
+                (focus, focusDistance) = (ship, distance);
+                continue;
+            }
+
+            if (_alerts.FiredShipGuns(grid, crew.Group, ship) && distance < shooterDistance)
+                (shooter, shooterDistance) = (ship, distance);
             var zone = _alerts.IsZoneThreat(grid, crew.Group, ship);
             var better = best == null || (!zone && bestZone) || (zone == bestZone && distance < bestDistance);
             if (!better)
@@ -413,6 +449,9 @@ public sealed partial class WGGunnerDutySystem : EntitySystem
             bestDistance = distance;
             bestZone = zone;
         }
+
+        if (focus != null)
+            return shooter != null && shooterDistance < focusDistance ? shooter : focus;
         return best;
     }
 

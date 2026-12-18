@@ -416,6 +416,7 @@
     premium: 0
     goods:
     - entity: ClothingHeadHatUtilityTsfmc
+      exact: true
       count: 1, 1
 
 - type: wgContract

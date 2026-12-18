@@ -206,7 +206,7 @@ eggs), dormant eggs in clusters inside them, and thicker drone, runner and spitt
 (`WGFaunaAerumnaHive`). These wild xenos are AI-only. Ghosts can take members of a wild hive's brood.
 The wild weeds (`WGXenoWeedsWild`, `_WG/Xenonids/Wild`) never spread and any hive's own weeds replace them. A wild
 egg (`WGXenoEggWild`) comes grown and opens for whoever walks up to it, like any egg, so it is the real infection; it never turns fragile.
-Aerumna's living hives grow in its cavern, each by a mouth with a resin spire on its lip (`_WG/Xenonids/Wild`). Mouths to
+Aerumna's living hives grow in its cavern. A resin spire marks each hive mouth after maturation (`_WG/Xenonids/Wild`). Mouths to
 the cavern may open on hive ground but never through a wall, door or egg.
 
 Fervidus is black basalt cut by lava channels. Lava has a crust of cooled ash rock round it (the lava noise at a lower
@@ -298,6 +298,7 @@ left dirty, and built again when someone comes near or a path is asked for acros
 - [`Content.Server/_WG/Planets/Flight/ThrusterSystem.WGAtmosphere.cs`](Flight/ThrusterSystem.WGAtmosphere.cs)
 - [`Content.Server/_WG/Planets/Flight/ThrusterSystem.WGCrashThrust.cs`](Flight/ThrusterSystem.WGCrashThrust.cs)
 - [`Content.Server/_WG/Planets/Flight/ThrusterSystem.WGPowerPulses.cs`](Flight/ThrusterSystem.WGPowerPulses.cs)
+- [`Content.Server/_WG/Planets/Flight/WGAirborneDampingSystem.cs`](Flight/WGAirborneDampingSystem.cs)
 - [`Content.Server/_WG/Planets/Flight/WGAtmosphereThrusterComponent.cs`](Flight/WGAtmosphereThrusterComponent.cs)
 - [`Content.Server/_WG/Planets/Flight/WGCrashApcFaultComponent.cs`](Flight/WGCrashApcFaultComponent.cs)
 - [`Content.Server/_WG/Planets/Flight/WGCrashApcFaultSystem.cs`](Flight/WGCrashApcFaultSystem.cs)
@@ -537,6 +538,7 @@ left dirty, and built again when someone comes near or a path is asked for acros
 - [`Content.IntegrationTests/Tests/_WG/Planets/PullPointerTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/PullPointerTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Planets/SectorBodyPinTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/SectorBodyPinTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Planets/SetDownTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/SetDownTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Planets/StraightAscentTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/StraightAscentTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Planets/StructuralCrashTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/StructuralCrashTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Planets/TerrainArrivalLoadTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/TerrainArrivalLoadTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Planets/TerrainAtmosphereTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/TerrainAtmosphereTest.cs)

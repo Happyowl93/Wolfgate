@@ -162,6 +162,9 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
 
         var name = vessel.Name;
 
+        if (voucher is null && WgHullLocked(shipyardConsoleUid, player, vessel, component)) // WOLFGATE(Contracts): faction flagships wait for standing with the faction's board, unless a voucher already paid for one
+            return; // WOLFGATE(Contracts)
+
         if (vessel.Price <= 0)
             return;
 
@@ -1294,7 +1297,9 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         var shipName = GetFullName(deed);
 
         // Remove the deed component from the ID card
+        var wgUnassigned = new _WG.Shipyard.ShipDeedUnassignedEvent(deed.ShuttleUid.Value, player); // WOLFGATE(RoundSetup): read before the deed goes
         RemComp<ShuttleDeedComponent>(targetId);
+        RaiseLocalEvent(ref wgUnassigned); // WOLFGATE(RoundSetup): a crew lets go of a ship its owner unassigned
 
         // Set the cooldown
         cooldown.NextUnassignTime = currentTime + cooldown.CooldownDuration;

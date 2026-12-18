@@ -1,38 +1,25 @@
-using System.Linq;
 using Content.Server._WG.Underground;
 using Content.Shared._WG.Contracts;
 using Content.Shared.Store.Components;
-using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.Contracts;
 
-/// <summary>Rook uses a separate progression from public contractors.</summary>
+/// <summary>Rook's stock and repeat limits for private work.</summary>
 public sealed partial class WGContractSystem
 {
-    private static readonly int[] RookThresholds = { 0, 3, 8, 16, 28 };
     private static readonly TimeSpan RepeatDelay = TimeSpan.FromMinutes(20);
-    private readonly Dictionary<(WGContractHolder, ProtoId<WGContractPrototype>), TimeSpan> _repeats = new();
+    private readonly Dictionary<(WGContractHolder, string), TimeSpan> _repeats = new();
     private readonly Dictionary<WGContractHolder, TimeSpan> _privateOffers = new();
 
-    /// <summary>Tier one stays available below zero so a character can work off a loss.</summary>
-    public static int RookTier(int points) => Math.Max(1, RookThresholds.Count(n => points >= n));
+    /// <summary>Private offers and the first restricted stock open with tier three.</summary>
+    private int PrivateOfferStanding => Rank(RankForTier(3)).From;
 
-    /// <summary>Rank and next unlock shown in the ledger and on the holder's PDA.</summary>
-    private WGContractStandingView RookStanding(WGContractorPrototype contractor, int points, bool present)
+    /// <summary>Rook sells the travelling case with the second band of stock.</summary>
+    private int CaseStanding => Rank(RankForTier(4)).From;
+
+    /// <summary>A signer must wait before taking the same job again.</summary>
+    private string? RepeatRestriction(WGContractHolder who, WGContractPrototype template)
     {
-        var tier = RookTier(points);
-        var rank = points < 0 ? 0 : tier;
-        return new WGContractStandingView(Loc.GetString(contractor.Name), Loc.GetString(contractor.Description),
-            contractor.Color, Loc.GetString($"wg-hollow-rank-{rank}"), points,
-            rank < RookThresholds.Length ? RookThresholds[rank] : null, present);
-    }
-
-    /// <summary>Shared by takers, co-signers and personal offers.</summary>
-    private string? RookRestriction(WGContractHolder who, WGContractPrototype template)
-    {
-        if (RookTier(Standing(who, Fixer)) < template.Tier)
-            return Loc.GetString("wg-hollow-locked", ("points", RookThresholds[template.Tier - 1]));
-
         var remaining = _repeats.GetValueOrDefault((who, template.ID)) - _timing.CurTime;
         return remaining > TimeSpan.Zero
             ? Loc.GetString("wg-hollow-repeat", ("minutes", (int) Math.Ceiling(remaining.TotalMinutes)))
@@ -51,10 +38,10 @@ public sealed partial class WGContractSystem
 
             var points = price.Int() switch
             {
-                >= 70 => RookThresholds[4],
-                >= 40 => RookThresholds[3],
-                >= 25 => RookThresholds[2],
-                _ => RookThresholds[1],
+                >= 70 => Rank(FirstLookRank()).From,
+                >= 40 => Rank(RankForTier(5)).From,
+                >= 25 => CaseStanding,
+                _ => PrivateOfferStanding,
             };
             listing.Conditions ??= new();
             listing.Conditions.Add(new WGHollowStandingCondition { Points = points });

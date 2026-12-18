@@ -24,6 +24,8 @@ public sealed partial class WGContractSystem
         SubscribeLocalEvent<WGContractBoardComponent, WGContractRefreshMessage>(OnRefresh);
         SubscribeLocalEvent<WGContractBoardComponent, WGContractAcceptMessage>(OnAccept);
         SubscribeLocalEvent<WGContractBoardComponent, WGContractAbandonMessage>(OnBoardAbandon);
+        SubscribeLocalEvent<WGContractBoardComponent, WGContractFavourMessage>(OnBoardFavour);
+        SubscribeLocalEvent<WGContractBoardComponent, WGContractCallInMessage>(OnBoardCallIn);
         SubscribeLocalEvent<WGContractCartridgeComponent, CartridgeUiReadyEvent>(OnCartridgeReady);
         SubscribeLocalEvent<WGContractCartridgeComponent, CartridgeMessageEvent>(OnCartridgeMessage);
         SubscribeLocalEvent<WGPdaProgramsEvent>(OnPdaPrograms);
@@ -46,8 +48,28 @@ public sealed partial class WGContractSystem
         SendBoard(ent, args.Actor);
     }
 
+    /// <summary>How soon one viewer may ask a board to resend everything; each answer builds their whole state.</summary>
+    private static readonly TimeSpan RefreshCooldown = TimeSpan.FromSeconds(0.25);
+
+    /// <summary>When each viewer last asked a board to refresh.</summary>
+    private readonly Dictionary<EntityUid, TimeSpan> _lastRefresh = new();
+
+    /// <summary>The least time between reads a board view starts for one character, so a failing database isn't asked on every push.</summary>
+    private static readonly TimeSpan ViewReadCooldown = TimeSpan.FromSeconds(10);
+
+    /// <summary>When a board view may next start reading each character's record.</summary>
+    private readonly Dictionary<WGContractHolder, TimeSpan> _viewReads = new();
+
     private void OnRefresh(Entity<WGContractBoardComponent> ent, ref WGContractRefreshMessage args)
     {
+        // Board refresh asks are answered at most four times a second.
+        var now = _timing.CurTime;
+        if (_lastRefresh.TryGetValue(args.Actor, out var last) && now - last < RefreshCooldown)
+            return;
+
+        if (_lastRefresh.Count > 512)
+            _lastRefresh.Clear();
+        _lastRefresh[args.Actor] = now;
         SendBoard(ent, args.Actor);
     }
 
@@ -63,6 +85,22 @@ public sealed partial class WGContractSystem
     {
         if (HolderOf(args.Actor) is { } holder)
             TryAbandon(holder, args.Id);
+
+        SendBoard(ent, args.Actor);
+    }
+
+    private void OnBoardFavour(Entity<WGContractBoardComponent> ent, ref WGContractFavourMessage args)
+    {
+        if (TryFavour(args.Actor, args.Favour, args.Id, args.Contractor, args.Target, ent) is { } error)
+            _popup.PopupEntity(error, ent, args.Actor);
+
+        SendBoard(ent, args.Actor);
+    }
+
+    private void OnBoardCallIn(Entity<WGContractBoardComponent> ent, ref WGContractCallInMessage args)
+    {
+        if (TryCallIn(args.Actor, args.Id) is { } error)
+            _popup.PopupEntity(error, ent, args.Actor);
 
         SendBoard(ent, args.Actor);
     }
@@ -87,6 +125,14 @@ public sealed partial class WGContractSystem
         {
             case WGContractCartridgeAbandonMessage abandon:
                 TryAbandon(holder, abandon.Id);
+                break;
+            case WGContractCartridgeFavourMessage favour:
+                if (TryFavour(args.Actor, favour.Favour, favour.Id, favour.Contractor, favour.Target) is { } refused)
+                    _popup.PopupEntity(refused, args.Actor, args.Actor);
+                break;
+            case WGContractCartridgeCallInMessage callIn:
+                if (TryCallIn(args.Actor, callIn.Id) is { } unanswered)
+                    _popup.PopupEntity(unanswered, args.Actor, args.Actor);
                 break;
             case WGContractCartridgeAcceptMessage accept:
                 if (BoardFor(accept.Id, args.Actor) is not { } board)
@@ -206,7 +252,21 @@ public sealed partial class WGContractSystem
     {
         var company = CompOrNull<CompanyComponent>(viewer)?.CompanyName.Id;
         var holder = HolderOf(viewer);
+        // Whoever reads a board is loaded, if no spawn or attach did it.
+        if (holder is { } reader && _timing.CurTime >= _viewReads.GetValueOrDefault(reader))
+        {
+            if (_viewReads.Count > 512)
+                _viewReads.Clear();
+            _viewReads[reader] = _timing.CurTime + ViewReadCooldown;
+            EnsureLoaded(reader);
+        }
         var state = new WGContractBoardState { CanHold = holder != null };
+        homes ??= ContractorHomes();
+        state.Map = MapContextFor(homes, company);
+        state.ShortHanded = ShortHandedNote(homes);
+        state.SaleDay = SaleDayNote(homes);
+        if (at is { } read && _station.GetOwningStation(read) is { } stationOf)
+            state.Location = StationName(stationOf);
         var crew = holder is { } h ? CrewSlots(h.User) : ((int, int, int)?) null;
 
         foreach (var contract in _contracts.Values.Where(c => c.Status == WGContractStatus.Offered).OrderBy(c => c.Id))
@@ -223,7 +283,24 @@ public sealed partial class WGContractSystem
 
             var view = View(contract);
             view.Locked = Locked(holder, contract, viewer, crew);
-            view.Share = Share(contract, crew?.Item1 ?? 1);
+            view.OnFoot = OnFoot(contract, viewer);
+            view.ShortHanded = contractor.ID == _shortHanded;
+            SetPay(view, contract, crew?.Item1 ?? 1);
+            if (holder is { } taker)
+            {
+                view.Perk = OfferPerk(taker, contract);
+                if (DepositWaived(taker, contract))
+                    view.Deposit = 0;
+
+                // Swapping or holding is for open offers only: not a chapter, a follow-up, or one another's favour holds.
+                if (contract.ReservedFor == null && contract.Story == null && HeldElsewhere(taker, contract) == null)
+                {
+                    view.Favours = Favours(taker, contractor.ID);
+                    view.NoSwap = contract.AdminPosted;
+                }
+                if (contract.HeldFor == taker && _timing.CurTime < contract.HeldUntil)
+                    view.HeldUntil = contract.HeldUntil;
+            }
             state.Offers.Add(view);
         }
 
@@ -235,6 +312,7 @@ public sealed partial class WGContractSystem
         }
 
         state.CrewSize = CrewSize(who.User);
+        state.Character = ShownName(who.Character);
         state.MaxActive = SlotsFor(state.CrewSize);
         state.NextSlotAt = NextSlotAt(state.CrewSize);
         foreach (var contract in ActiveForCrew(who.User).OrderBy(c => c.Deadline))
@@ -242,35 +320,42 @@ public sealed partial class WGContractSystem
             var view = View(contract);
             if (contract.Signatures != null && !contract.Signatures.Contains(who))
                 continue;
-            view.Share = Share(contract, state.CrewSize);
+            SetPay(view, contract, state.CrewSize);
+            view.Perk = OfferPerk(who, contract);
             view.Mine = contract.User == who.User && contract.Character == who.Character;
+            view.OnFoot = OnFoot(contract, viewer);
+            view.Bearing = FootBearing(contract, viewer);
+            view.Extended = contract.Extended;
+            if (view.Mine)
+                view.Favours = Favours(who, _proto.Index(contract.Prototype).Contractor);
             if (!view.Mine)
-                view.Holder = contract.Character;
+                view.Holder = ShownName(contract.Character);
             state.Active.Add(view);
         }
         if (_history.TryGetValue(who, out var history))
             state.History.AddRange(history.Select(View));
 
         state.Owed = _owed.GetValueOrDefault(who);
-        homes ??= ContractorHomes();
         foreach (var contractor in _proto.EnumeratePrototypes<WGContractorPrototype>().OrderBy(c => c.Order))
         {
             if (contractor.ID == Fixer && (!IsIndependent(viewer) || board != HollowBoard && !KnowsHollow(viewer)))
                 continue;
-            var points = Standing(who, contractor.ID);
-            if (contractor.ID == Fixer)
-            {
-                state.Standing.Add(RookStanding(contractor, points, homes.ContainsKey(contractor.ID)));
-                continue;
-            }
-
-            var rank = RankOf(points);
-            state.Standing.Add(new WGContractStandingView(Loc.GetString(contractor.Name), Loc.GetString(contractor.Description),
-                contractor.Color, Loc.GetString(RankName(rank)), points,
-                rank + 1 < RankThresholds.Length ? RankThresholds[rank + 1] : null, homes.ContainsKey(contractor.ID)));
+            state.Standing.Add(StandingView(who, contractor, homes.ContainsKey(contractor.ID), homes, company));
         }
 
+        if (state.Standing.Count > 0)
+            state.Rank = state.Standing.MaxBy(s => s.Points)!.Rank;
+
+        ViewStories(state, who);
+        ViewCallIns(state, who, viewer);
         return state;
+    }
+
+    /// <summary>Whether a contract needs no ship from where the viewer stands: an errand, or work on the world they are on.</summary>
+    private bool OnFoot(WGContract contract, EntityUid viewer)
+    {
+        return Objective(contract) is WGContractErrand or WGContractPests
+               || FieldWorld(contract) is { } world && WorldGround(viewer) == world;
     }
 
     /// <summary>A contract as the UI shows it.</summary>
@@ -282,7 +367,7 @@ public sealed partial class WGContractSystem
         {
             Id = contract.Id,
             Title = Title(contract),
-            Briefing = Loc.GetString(proto.Briefing, Args(contract)),
+            Briefing = contract.CustomBriefing ?? Loc.GetString(proto.Briefing, Args(contract)),
             Contractor = Loc.GetString(contractor.Name),
             ContractorColor = contractor.Color,
             Category = proto.Category,
@@ -297,6 +382,13 @@ public sealed partial class WGContractSystem
                 ("employer", Loc.GetString(contractor.Employer))),
             Requires = proto.Requires.Select(r => Loc.GetString(r.Name)).ToList(),
         };
+
+        if (contract.Story is { } storyId && _proto.TryIndex<WGContractStoryPrototype>(storyId, out var story))
+        {
+            view.Story = Loc.GetString(story.Name);
+            view.Chapter = contract.Chapter + 1;
+            view.Chapters = story.Chapters.Count;
+        }
 
         if (proto.CrewBonus > 0)
             view.CrewBonus = Loc.GetString("wg-contract-crew-bonus", ("percent", (int) Math.Round(proto.CrewBonus * 100)),
@@ -329,7 +421,7 @@ public sealed partial class WGContractSystem
             view.Credits = Loc.GetString("wg-contract-credits", ("amount", proto.Credits), ("credit", credit.Name));
 
         var active = contract.Status == WGContractStatus.Active;
-        switch (proto.Objective)
+        switch (Objective(contract))
         {
             case WGContractFence:
                 view.Site = WGContractSite.Station;
@@ -447,11 +539,12 @@ public sealed partial class WGContractSystem
                     ("target", TargetName(contract)), ("destination", StationName(contract.Destination))), false));
                 break;
             default:
-                ViewOperation(contract, proto.Objective, view, active);
+                if (!ViewErrand(contract, Objective(contract), view, active))
+                    ViewOperation(contract, Objective(contract), view, active);
                 break;
         }
 
-        if (proto.Objective.Planet != null)
+        if (Objective(contract).Planet != null)
         {
             var (site, world) = PlanetNames(contract);
             view.Site = WGContractSite.Planet;
@@ -459,22 +552,39 @@ public sealed partial class WGContractSystem
                 ("active", active && contract.PlanetSite != null));
         }
 
-        if (proto.Objective is WGContractSweep { Planet: not null })
+        if (Objective(contract) is WGContractSweep { Planet: not null })
             view.Location = RoadLocation(contract, active);
 
         // A planetside supply has no site: its goods come from the world and go to its depots.
-        if (proto.Objective is WGContractSupply { Planet: not null } && contract.PlanetGround is { } ground && !TerminatingOrDeleted(ground))
+        if (Objective(contract) is WGContractSupply { Planet: not null } && contract.PlanetGround is { } ground && !TerminatingOrDeleted(ground))
             view.Location = Loc.GetString("wg-contract-location-supply-planet", ("world", Name(ground)));
 
+        view.Map = MapView(contract, proto);
+        view.Hazard = HazardPay(contract);
+        ViewStages(contract, proto, view);
+        // Last, as a target still being searched for hides its coordinates and shows its search circle instead.
+        ViewDepth(contract, proto, view);
         return view;
+    }
+
+    /// <summary>Sets what a crew of a size would be paid for a contract: each one's share, how many share it and the pool.</summary>
+    private void SetPay(WGContractView view, WGContract contract, int crewSize)
+    {
+        var proto = _proto.Index(contract.Prototype);
+        if (PrivateJob(contract))
+            crewSize = contract.Signatures?.Count ?? 1;
+        var size = Shares(proto, crewSize);
+        view.PayCrew = size;
+        // With any raise called in, or what an extraction leaves of it.
+        view.PayPool = CrewPool((int) Math.Round(contract.Reward * contract.PayFactor), proto, size);
+        view.PayEach = view.PayPool / size;
+        view.Share = Share(contract, crewSize);
     }
 
     /// <summary>What a crew of a size would be paid for a contract and each one's share, or null for a lone contractor on solo work.</summary>
     private string? Share(WGContract contract, int crewSize)
     {
         var proto = _proto.Index(contract.Prototype);
-        if (PrivateJob(contract))
-            crewSize = contract.Signatures?.Count ?? 1;
         if (crewSize <= 1 && proto.MinCrew <= 1)
             return null;
 
@@ -485,14 +595,14 @@ public sealed partial class WGContractSystem
 
     public string Title(WGContract contract)
     {
-        return Loc.GetString(_proto.Index(contract.Prototype).Title, Args(contract));
+        return contract.CustomTitle ?? Loc.GetString(_proto.Index(contract.Prototype).Title, Args(contract));
     }
 
     /// <summary>The arguments every title and briefing takes.</summary>
     private (string, object)[] Args(WGContract contract)
     {
         var proto = _proto.Index(contract.Prototype);
-        var goods = proto.Objective is WGContractSupply supply
+        var goods = Objective(contract) is WGContractSupply supply
             ? string.Join(", ", contract.Goods.Select(g => Loc.GetString("wg-contract-goods-entry", ("count", g.Count),
                 ("name", GoodsName(supply.Goods[g.Line])))))
             : string.Empty;

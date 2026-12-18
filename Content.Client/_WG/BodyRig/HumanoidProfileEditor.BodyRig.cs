@@ -11,6 +11,7 @@ namespace Content.Client.Lobby.UI;
 public sealed partial class HumanoidProfileEditor
 {
     private readonly BodyRigStatsPanel _bodyRigStats = new(true);
+    private BodyRigSystem? _watchedBodies;
 
     private void InitializeBodyRig()
     {
@@ -22,6 +23,7 @@ public sealed partial class HumanoidProfileEditor
             Children = { _bodyRigStats },
         });
         BodyRigButton.OnPressed += _ => OpenBodyRig();
+        Markings.OnBodyUnderwearChanged += SetBodyRigUnderwear;
         BodyRigMarkingsNote.SetMessage(FormattedMessage.FromUnformatted(Loc.GetString("wg-body-rig-creator-markings")));
     }
 
@@ -38,15 +40,60 @@ public sealed partial class HumanoidProfileEditor
             ? "wg-body-rig-creator-button-none"
             : "wg-body-rig-creator-button-worn");
         BodyRigMarkingsNote.Visible = Profile?.BodyRig != null && BodyRigButton.Visible;
+        Markings.BodyUnderwear = BodyRigMarkingsNote.Visible ? Profile?.BodyRigUnderwear : null;
         UpdateBodyRigStats();
     }
 
-    /// <summary>Lists, beside the preview, what the character's custom body changes in play.</summary>
+    private void WatchBodyRig()
+    {
+        if (!_entManager.TrySystem(out _watchedBodies))
+            return;
+
+        _watchedBodies.BodyLoaded += OnBodyRigReceived;
+        _watchedBodies.BodyMissing += OnBodyRigReceived;
+        UpdateBodyRigStats();
+    }
+
+    private void UnwatchBodyRig()
+    {
+        if (_watchedBodies == null)
+            return;
+
+        _watchedBodies.BodyLoaded -= OnBodyRigReceived;
+        _watchedBodies.BodyMissing -= OnBodyRigReceived;
+        _watchedBodies = null;
+    }
+
+    private void OnBodyRigReceived(string hash)
+    {
+        if (hash != Profile?.BodyRig)
+            return;
+
+        // A larger canvas can shrink the saved scale before the new sprite is ready.
+        var previous = Profile;
+        UpdateBodyRigStats();
+        if (!ReferenceEquals(previous, Profile))
+            ReloadPreview();
+    }
+
+    /// <summary>Use the same resolved body for both the slider bounds and the preview stats.</summary>
     private void UpdateBodyRigStats()
     {
         var hash = BodyRigButton.Visible ? Profile?.BodyRig : null;
-        BodyRigStatsBox.Visible = hash != null;
-        _bodyRigStats.Show(hash, Profile?.Species.Id ?? string.Empty);
+        BodyRigStatsBox.Visible = Profile != null && (hash != null || _cfgManager.GetCVar(BodyRigCVars.ShapeStats));
+        BodyRigData? rig = null;
+        var bodies = _watchedBodies ?? _entManager.System<BodyRigSystem>();
+        if (hash != null)
+            bodies.TryGetBody(hash, out rig);
+
+        var scale = UpdateSizeControls(rig, hash != null);
+        if (Profile == null || !BodyRigStatsBox.Visible)
+            return;
+
+        if (hash != null && rig == null)
+            _bodyRigStats.ShowPending(bodies.IsMissing(hash));
+        else
+            _bodyRigStats.Show(rig, BodyRigSize.Preview(rig, scale), Profile.Species.Id);
     }
 
     private void OpenBodyRig()
@@ -68,6 +115,16 @@ public sealed partial class HumanoidProfileEditor
         UpdateAugments();
         SetDirty();
         ReloadPreview();
+    }
+
+    private void SetBodyRigUnderwear(bool shown)
+    {
+        if (Profile == null || Profile.BodyRigUnderwear == shown)
+            return;
+
+        Profile = Profile.WithBodyRigUnderwear(shown);
+        SetDirty();
+        ReloadProfilePreview();
     }
 
     /// <summary>Turns a preview dummy that wears a custom body to the preview's facing, so its anchors follow.</summary>

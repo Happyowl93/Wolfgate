@@ -2,7 +2,7 @@
 
 The Filthy Grail is a hidden cantina in the Outer Cloud. Vagrants can visit the bar, find work through the Fixer and spend telecrystals at the market. The station keeps its neutral Reaver flag. Visiting does not enlist a character or put a bounty on them.
 
-Ask Reeva at Central's salvage stall for directions or take Mara Vale's delivery job, Last Orders, from the public board. Mara sells drinks and reports live shortages, inbound freight and the current drop. Ellis Rook offers work beside the ledger and sells a travelling case for 12 TC at eight standing. The ledger, the traders and the introductory delivery give Vagrants market access for this round.
+Ask Reeva at Central's salvage stall for directions or take Mara Vale's delivery job, Last Orders, from the public board. Mara sells drinks and reports live shortages, inbound freight and the current drop. Ellis Rook offers work beside the ledger and sells a travelling case for 12 TC at 750 standing. The ledger, the traders and the introductory delivery give Vagrants market access for this round.
 
 ## Last Orders and access
 
@@ -12,13 +12,13 @@ The Underground shipyard console beside the civilian one sells the Excelsior, Mu
 
 ## Private contracts
 
-The ledger draws on 21 templates for seven circulating offers, including two distinct starter jobs where available and at most one premium bounty. The second vault order is a follow-up. At 3 standing Rook can reserve a spare job for 15 minutes, once per half hour.
+The ledger draws on 21 templates for seven circulating offers, including two distinct starter jobs where available and at most one premium bounty. The second vault order is a follow-up. At 250 standing Rook can reserve a spare job for 15 minutes, once per half hour.
 
-- WGContractSystem.RookStanding handles tier gates and repeat timers. Debtors can take tier 1. Tiers 2 to 5 open at 3, 8, 16 and 28. Each signer waits 20 minutes to repeat a template after completion, failure or abandonment. A voided job costs no standing, deposit or cooldown.
+- Rook uses the shared contract standing table, including rank pay, streaks and deposit waivers. New signers can take tiers 1 and 2. Tiers 3 to 5 open at 250, 750 and 1750. Public referrals cannot buy Rook standing. Each signer waits 20 minutes to repeat a template after completion, failure or abandonment. A voided job costs no standing, deposit or cooldown.
 - WGContractSystem.Underground handles signatures, settlement and the fence. Each template sets the heat added per signer. No single template exceeds the default warrant threshold. The lead receives 1 to 11 TC and any prize. Chute payments count against the fee and still feed the Reaver campaign.
 - Each sealed NPC crate sold at the fence adds 75,000 heat immediately, including sales outside a contract. Settlement deducts only the heat already charged to that signer on that job. Contract heat by tier runs from 60-90k, 100-200k, 180-280k, 300-450k and 550-600k.
 - On tiers 3 through 5, each signer who is already hot with a live Customs warrant when signing earns 10% extra on their final cash share and 1, 2 or 3 personal TC respectively. Advances and deposits earn no bonus. The warrant is based on the share earned, including the bonus.
-- WGContractSystem.Contacts handles trader requests and personal reservations. WGHollowStandingCondition checks restricted listings at display and purchase. The night window inherits the SyndieVend catalogue. On map init, only this machine's listings gain standing requirements of 3, 8, 16 and 28 at base prices of 15, 25, 40 and 70 TC.
+- WGContractSystem.Contacts handles trader requests and personal reservations. WGHollowStandingCondition checks restricted listings at display and purchase. The night window inherits the SyndieVend catalogue. On map init, only this machine's listings gain standing requirements of 250, 750, 1750 and 3500 at base prices of 15, 25, 40 and 70 TC.
 - WGContractSystem.Opportunities checks handoffs to players at staffed ports and tracks individual crates on NPC runs. Under the counter and Second-hand goods use manifest parcels so players can source goods through trade or other RP. Under the counter and Private order require the full original doses in the pens and bricks. The contract system checks them again at delivery.
 
 Admins can use `contractlist` to inspect jobs and `contractpost WGContractHollowNoQuestions` to post a delivery. Check the action log for signers and payouts. Old Underground locks are cleared at login. Legacy role IDs remain available for saved data and have no slots or starting equipment.

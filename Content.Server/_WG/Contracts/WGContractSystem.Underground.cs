@@ -23,14 +23,12 @@ public sealed partial class WGContractSystem
     [Dependency] private SharedJobSystem _jobs = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private WGNarcoticHeatSystem _heat = default!;
-    [Dependency] private WGTradeMarketSystem _market = default!;
 
     private const int FenceHeat = 75_000;
     private const string Fixer = "WGContractorHollow";
     private const string Introduction = "WGContractHollowLastOrder";
     private const string HollowBoard = "Hollow";
     private readonly HashSet<WGContractHolder> _contacts = new();
-    private readonly Dictionary<WGContractHolder, List<(EntProtoId Item, int? Count)>> _unclaimed = new();
 
     private void InitializeUnderground()
     {
@@ -38,6 +36,32 @@ public sealed partial class WGContractSystem
         SubscribeLocalEvent<WGHollowContactComponent, TraderActionEvent>(OnContact);
         SubscribeLocalEvent<WGHollowVendorComponent, MapInitEvent>(OnVendorInit, after: [typeof(StoreSystem)]);
         SubscribeLocalEvent<WGTradeSaleEvent>(OnFreightFenced);
+        SubscribeLocalEvent<WGContractHolderRenamedEvent>(OnSignerRenamed);
+    }
+
+    /// <summary>Signatures and prepaid heat follow the same character as their contract record.</summary>
+    private void OnSignerRenamed(ref WGContractHolderRenamedEvent ev)
+    {
+        var (from, to) = ev;
+        if (_contacts.Remove(from))
+            _contacts.Add(to);
+        MoveKey(_privateOffers, from, to);
+        MovePairs(_repeats, from, to);
+
+        foreach (var job in _contracts.Values)
+        {
+            if (job.Signatures is not { } signed || !signed.Remove(from))
+                continue;
+
+            signed.Add(to);
+            if (job.WantedSigners is { } wanted && wanted.Remove(from))
+                wanted.Add(to);
+            foreach (var (crate, seller) in job.Fenced)
+            {
+                if (seller == from)
+                    job.Fenced[crate] = to;
+            }
+        }
     }
 
     /// <summary>A Vagrant keeps their contacts for this round after visiting or delivering the introduction.</summary>
@@ -63,9 +87,10 @@ public sealed partial class WGContractSystem
             || !_crews.CrewMembers(lead).Contains(who.User) || !IsIndependent(mob))
             return false;
 
+        var template = _proto.Index(job.Prototype);
         var slots = CrewSlots(who.User);
         return slots.Held < slots.Slots && !ActiveForCrew(who.User).Any(PrivateJob)
-            && RookRestriction(who, _proto.Index(job.Prototype)) == null;
+            && RankWith(who, Fixer).Tier >= template.Tier && RepeatRestriction(who, template) == null;
     }
 
     private void OnCrewSignatures(Entity<WGHollowLedgerComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
@@ -173,6 +198,6 @@ public sealed partial class WGContractSystem
                 _hands.PickupOrDrop(mob, SpawnAtPosition(item, Transform(mob).Coordinates));
         }
         else
-            _unclaimed.GetOrNew(holder).Add((item, count));
+            _owedItems.GetOrNew(holder).Add(new WGContractCallInItem { Id = item, Amount = count ?? 1 });
     }
 }

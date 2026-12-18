@@ -57,7 +57,7 @@ public sealed partial class WGContractSystem
                 Tell(who, RookReply(who));
                 break;
             case "order":
-                if (!RookCustomer(mob, RookThresholds[2]))
+                if (!RookCustomer(mob, CaseStanding))
                 {
                     Tell(who, Loc.GetString("wg-hollow-order-standing"));
                     return;
@@ -103,9 +103,9 @@ public sealed partial class WGContractSystem
         return Loc.GetString(points switch
         {
             < 0 => "wg-hollow-owing",
-            < 3 => "wg-hollow-new",
-            < 8 => "wg-hollow-regular",
-            < 16 => "wg-hollow-reliable",
+            _ when points < PrivateOfferStanding => "wg-hollow-new",
+            _ when points < CaseStanding => "wg-hollow-regular",
+            _ when points < Rank(RankForTier(5)).From => "wg-hollow-reliable",
             _ => "wg-hollow-connected",
         }, ("points", points));
     }
@@ -114,11 +114,11 @@ public sealed partial class WGContractSystem
     private string PersonalOffer(WGContractHolder who)
     {
         if (_contracts.Values.FirstOrDefault(c => c.Status == WGContractStatus.Offered && c.ReservedFor == who.User
-            && c.Character == who.Character && PrivateJob(c) && c.Deadline > _timing.CurTime && !LostOpportunity(c)) is { } held)
+            && c.ReservedCharacter == who.Character && PrivateJob(c) && c.Deadline > _timing.CurTime && !LostOpportunity(c)) is { } held)
             return ReservedLine(held);
 
         var standing = Standing(who, Fixer);
-        if (standing < RookThresholds[1])
+        if (standing < PrivateOfferStanding)
             return Loc.GetString("wg-hollow-private-locked");
         if (ActiveForCrew(who.User).Any(PrivateJob))
             return Loc.GetString("wg-hollow-busy");
@@ -131,11 +131,11 @@ public sealed partial class WGContractSystem
             return Loc.GetString("wg-hollow-no-work");
 
         var homes = ContractorHomes();
-        var tier = Math.Min(4, RookTier(standing));
+        var tier = Math.Min(4, RankWith(who, Fixer).Tier);
         var posted = _contracts.Values.Where(PrivateJob).Select(c => c.Prototype.Id).ToHashSet();
         var options = _proto.EnumeratePrototypes<WGContractPrototype>()
             .Where(t => t.Contractor == Fixer && t.Weight > 0 && t.Tier <= tier && t.MinPlayers <= _players.PlayerCount
-                && PresetAllows(t) && !posted.Contains(t.ID) && RookRestriction(who, t) == null)
+                && PresetAllows(t) && !posted.Contains(t.ID) && RepeatRestriction(who, t) == null)
             .ToList();
 
         while (options.Count > 0)
@@ -146,7 +146,7 @@ public sealed partial class WGContractSystem
                 continue;
 
             offer.ReservedFor = who.User;
-            offer.Character = who.Character;
+            offer.ReservedCharacter = who.Character;
             offer.Deadline = now + FollowUpLifetime;
             _contracts.Add(offer.Id, offer);
             _privateOffers[who] = now + TimeSpan.FromMinutes(30);

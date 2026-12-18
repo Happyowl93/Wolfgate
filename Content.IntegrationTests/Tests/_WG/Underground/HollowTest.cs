@@ -9,6 +9,7 @@ using Content.IntegrationTests.Tests._WG.Contracts;
 using Content.IntegrationTests.Tests._WG.TradeGoods;
 using Content.Server._WG.Contracts;
 using Content.Server._WG.Encounters.Components;
+using Content.Server._WG.Encounters.Systems;
 using Content.Server.Store.Systems;
 using Content.Server._WG.RoundSetup;
 using Content.Server._WG.TradeGoods;
@@ -17,6 +18,7 @@ using Content.Server._WG.Traders;
 using Content.Server._WG.WolfChem.Narcotics;
 using Content.Server.Stack;
 using Content.Shared._WG.Contracts;
+using Content.Shared._WG.Encounters;
 using Content.Shared._WG.TradeGoods;
 using Content.Shared._WG.Traders;
 using Content.Shared.Access.Components;
@@ -45,21 +47,6 @@ namespace Content.IntegrationTests.Tests._WG.Underground;
 [TestOf(typeof(WGContractSystem))]
 public sealed class HollowTest
 {
-    [TestCase(-20, 1)]
-    [TestCase(0, 1)]
-    [TestCase(2, 1)]
-    [TestCase(3, 2)]
-    [TestCase(7, 2)]
-    [TestCase(8, 3)]
-    [TestCase(15, 3)]
-    [TestCase(16, 4)]
-    [TestCase(27, 4)]
-    [TestCase(28, 5)]
-    public void RookThresholds(int points, int tier)
-    {
-        Assert.That(WGContractSystem.RookTier(points), Is.EqualTo(tier));
-    }
-
     [Test]
     public async Task PrivateWorkAndSettlement()
     {
@@ -123,6 +110,10 @@ public sealed class HollowTest
             Assert.That(market.SeesUnderground(lead), Is.False);
             intro = contracts.PostOffer("WGContractHollowLastOrder")!;
             Assert.That(contracts.View(intro).Coordinates, Is.Null);
+            Assert.That(contracts.View(intro).Map, Is.Null);
+            var app = contracts.State(lead, pda: true);
+            Assert.That(app.Map!.Stations.Any(s => s.Position.X > 18000), Is.False);
+            Assert.That(app.Standing.Any(s => s.Id == "WGContractorHollow"), Is.False);
             Assert.That(contracts.TryAccept(lead, intro.Id, publicBoard), Is.Null);
             var menus = intro.Items.Single();
             Assert.That(em.HasComponent<ContrabandComponent>(menus), Is.False);
@@ -150,7 +141,9 @@ public sealed class HollowTest
             {
                 Assert.That(contracts.State(partner, pda: true).Active, Is.Empty);
                 Assert.That(contracts.State(lead, pda: true).Active.Single().Id, Is.EqualTo(job.Id));
+                Assert.That(contracts.State(lead, pda: true).Active.Single().PayCrew, Is.EqualTo(1));
                 Assert.That(contracts.Sign(partner, board, job), Is.True);
+                Assert.That(contracts.State(lead, pda: true).Active.Single().PayCrew, Is.EqualTo(2));
                 Assert.That(contracts.Sign(partner, board, job), Is.False);
                 Assert.That(contracts.State(partner, pda: true).Active.Single().Id, Is.EqualTo(job.Id));
                 Assert.That(heat.Heat(partner), Is.Zero);
@@ -173,29 +166,41 @@ public sealed class HollowTest
             Assert.That(em.HasComponent<ActorComponent>(partner), Is.False);
             server.PlayerMan.SetAttachedEntity(guest, partner);
             Assert.That(heat.Heat(partner), Is.Positive, "A reconnect must keep the disconnected signer's heat");
-            Assert.That(contracts.Owed(first), Is.EqualTo(intro.Reward + job.Reward / 2));
-            Assert.That(contracts.Owed(second), Is.EqualTo(job.Reward / 2));
+            // The lead used their newcomer bonus on Last Orders. This is the partner's first job.
+            var newcomer = server.ProtoMan.Index<WGContractStandingPrototype>("WGContractStanding").NewcomerPay;
+            var introPay = intro.Reward + (int) MathF.Round(intro.Reward * newcomer);
+            var partnerPay = job.Reward / 2;
+            if (contracts.IsNewcomer(second, "WGContractorHollow"))
+                partnerPay += (int) MathF.Round(partnerPay * newcomer);
+            Assert.That(contracts.Owed(first), Is.EqualTo(introPay + job.Reward / 2 + job.Reward % 2));
+            Assert.That(contracts.Owed(second), Is.EqualTo(partnerPay));
             Assert.That(TradeTestHelpers.StackOnMap(em, map.MapId, "Telecrystal"), Is.EqualTo(2));
             foreach (var holder in new[] { first, second })
             {
-                Assert.That(contracts.Standing(holder, "WGContractorHollow"), Is.EqualTo(1));
+                Assert.That(contracts.Standing(holder, "WGContractorHollow"), Is.EqualTo(50));
                 Assert.That(heat.Heat(contracts.MobOf(holder)!.Value), Is.Positive);
             }
+
+            var card = contracts.State(lead, pda: true).Standing.Single(s => s.Id == "WGContractorHollow");
+            Assert.That(card.NextRankAt, Is.EqualTo(250));
+            Assert.That(card.Ledger.Single().Points, Is.EqualTo(50));
+            Assert.That(contracts.Streak(first, card.Id), Is.EqualTo(1));
+            Assert.That(contracts.TryFavour(lead, WGContractFavour.Word, 0, "WGContractorCaelPort", card.Id), Is.Not.Null);
 
             var repeat = contracts.PostOffer("WGContractHollowNoQuestions")!;
             Assert.That(contracts.TryAccept(lead, repeat.Id, board), Does.Contain("20 min"));
             Assert.That(contracts.Locked(second, repeat, partner), Does.Contain("20 min"));
             var basic = contracts.PostOffer("WGContractHollowPaperTrail")!;
-            contracts.GrantStanding(first, "WGContractorHollow", -12);
+            contracts.GrantStanding(first, "WGContractorHollow", -100);
             Assert.That(contracts.Locked(first, basic, lead), Is.Null, "A debtor can still work");
-            contracts.GrantStanding(first, "WGContractorHollow", 12);
+            contracts.GrantStanding(first, "WGContractorHollow", 100);
             var premium = contracts.PostOffer("WGContractHollowKingpin")!;
             var listing = contracts.View(premium);
             Assert.That(listing.Location, Does.Contain("NPC").And.Not.Contain("sector radar"));
             Assert.That(listing.Credits, Does.Contain("11 TC").And.Contain("lead only"));
             Assert.That(listing.Briefing, Does.Contain("High heat"));
             Assert.That(contracts.Locked(first, premium, lead), Is.Not.Null);
-            contracts.GrantStanding(first, "WGContractorHollow", 26);
+            contracts.GrantStanding(first, "WGContractorHollow", 1699);
             Assert.That(contracts.Locked(first, premium, lead), Is.Not.Null);
             contracts.GrantStanding(first, "WGContractorHollow", 1);
             Assert.That(contracts.Locked(first, premium, lead), Is.Null);
@@ -226,7 +231,7 @@ public sealed class HollowTest
             Assert.That(freight.Reward, Is.EqualTo(price - 10000));
             Assert.That(heat.Heat(lead), Is.EqualTo(before + 180_000).Within(0.001), "Fence heat counted twice");
             Assert.That(TradeTestHelpers.StackOnMap(em, map.MapId, "Telecrystal"), Is.EqualTo(6));
-            Assert.That(contracts.Standing(second, "WGContractorHollow"), Is.EqualTo(1));
+            Assert.That(contracts.Standing(second, "WGContractorHollow"), Is.EqualTo(50));
 
             // Ordinary freight work leaves room below the warrant line.
             var ring = contracts.PostOffer("WGContractHollowFreightRing")!;
@@ -246,7 +251,7 @@ public sealed class HollowTest
             em.EnsureComponent<WGEncounterGridComponent>(hauler);
             EntityUid LoadFreight()
             {
-                var cargo = em.SpawnEntity("TradeGoodMedicalSupplies", new EntityCoordinates(hauler, 2.5f, 2.5f));
+                var cargo = em.SpawnAttachedTo("TradeGoodMedicalSupplies", new EntityCoordinates(hauler, 2.5f, 2.5f));
                 var stamp = em.GetComponent<WGTradeOriginComponent>(cargo);
                 stamp.Run = em.GetComponent<MetaDataComponent>(hauler).EntityName;
                 stamp.Destination = central;
@@ -279,7 +284,7 @@ public sealed class HollowTest
         await server.WaitAssertion(() =>
         {
             Assert.That(lost.Status, Is.EqualTo(WGContractStatus.Void));
-            Assert.That(contracts.Standing(second, "WGContractorHollow"), Is.EqualTo(1));
+            Assert.That(contracts.Standing(second, "WGContractorHollow"), Is.EqualTo(50));
 
             // No inherited faction restriction or starting currency.
             var window = em.SpawnAttachedTo("WGHollowVendor", new EntityCoordinates(hollow, 4.5f, 3.5f));
@@ -295,6 +300,7 @@ public sealed class HollowTest
             const string translator = "UplinkUndergroundCodespeakTranslatorImplanter";
             var implant = stores.GetAvailableListings(partner, window, store).Single(l => l.ID == translator);
             Assert.That(implant.OriginalCost["Telecrystal"], Is.EqualTo(FixedPoint2.New(10)));
+            contracts.GrantStanding(first, "WGContractorHollow", 3500 - contracts.Standing(first, "WGContractorHollow"));
             Assert.That(stores.GetAvailableListings(lead, window, store).Select(l => l.ID),
                 Is.EquivalentTo(stock.Select(l => l.ID)));
             Assert.That(stores.GetAvailableListings(partner, window, store).Select(l => l.ID),
@@ -304,8 +310,8 @@ public sealed class HollowTest
             static FixedPoint2 Price(ListingData listing) =>
                 listing.OriginalCost.TryGetValue("Telecrystal", out var price) ? price : FixedPoint2.Zero;
 
-            var points = 1;
-            foreach (var (standing, ceiling) in new[] { (1, 15), (3, 25), (8, 40), (16, 70), (28, 0) })
+            var points = 50;
+            foreach (var (standing, ceiling) in new[] { (249, 15), (250, 25), (750, 40), (1750, 70), (3500, 0) })
             {
                 contracts.GrantStanding(second, "WGContractorHollow", standing - points);
                 points = standing;
@@ -316,7 +322,7 @@ public sealed class HollowTest
                 TestContext.Out.WriteLine($"Grail at {standing} standing: {available.Count} listings");
             }
 
-            contracts.GrantStanding(second, "WGContractorHollow", 1 - points);
+            contracts.GrantStanding(second, "WGContractorHollow", 749 - points);
             Assert.That(em.GetComponent<AccessReaderComponent>(window).AccessLists, Is.Empty);
 
             // The Fixer must reject insufficient standing before taking any crystals.
@@ -334,7 +340,7 @@ public sealed class HollowTest
 
             Order();
             Assert.That(em.GetComponent<StackComponent>(chips).Count, Is.EqualTo(13));
-            contracts.GrantStanding(second, "WGContractorHollow", 7);
+            contracts.GrantStanding(second, "WGContractorHollow", 1);
             Order();
             Assert.That(em.GetComponent<StackComponent>(chips).Count, Is.EqualTo(1));
             Order();
@@ -353,7 +359,9 @@ public sealed class HollowTest
             Ask(mara, "drop");
             Ask(fixer, "private");
             Ask(fixer, "private");
-            var reserved = contracts.All.Single(c => c.ReservedFor == second.User);
+            var reserved = contracts.All.Single(c => c.ReservedFor == second.User
+                && server.ProtoMan.Index(c.Prototype).Contractor == "WGContractorHollow");
+            Assert.That(reserved.ReservedCharacter, Is.EqualTo(second.Character));
             Assert.That(contracts.State(lead, "Hollow", at: board).Offers.Any(v => v.Id == reserved.Id), Is.False);
             Assert.That(contracts.State(partner, "Hollow", at: board).Offers.Any(v => v.Id == reserved.Id), Is.True);
             Assert.That(contracts.TryAccept(lead, reserved.Id, board), Is.Not.Null);
@@ -368,6 +376,12 @@ public sealed class HollowTest
                 var supply = contracts.PostOffer(id)!;
                 Assert.That(contracts.ForceAccept(lead, supply.Id, board), Is.True);
                 var parcel = supply.Items.Single();
+                if (goods == "ClothingHeadHatUtilityTsfmc")
+                {
+                    var substitute = em.SpawnAttachedTo("ClothingHeadHatHopcap", new EntityCoordinates(hollow, 2.5f, 3.5f));
+                    contracts.FillParcel(parcel, substitute, lead);
+                    Assert.That(contracts.Packed(supply, parcel).Single(), Is.Zero, "A printed HoP cap is not a marine's cap");
+                }
                 if (goods is "CombatMedipen" or "WGHashBrick")
                 {
                     var solutions = em.System<SharedSolutionContainerSystem>();
@@ -426,7 +440,8 @@ public sealed class HollowTest
             var lobbies = SeedCrew(em.System<WGRoundSetupSystem>(), first.User, second.User);
             try
             {
-                contracts.GrantStanding(second, "WGContractorHollow", 8);
+                // Keep the lead at Senior with a regular run, and the second signer at Contractor.
+                Assert.That(contracts.Streak(first, "WGContractorHollow"), Is.GreaterThanOrEqualTo(3));
                 Assert.That(contracts.ForceAccept(lead, offer.Id, board), Is.True);
                 Assert.That(contracts.Sign(partner, board, offer), Is.True);
                 Assert.That(offer.WantedSigners, Is.EquivalentTo(new[] { first }));
@@ -441,8 +456,10 @@ public sealed class HollowTest
                 Assert.That(offer.Status, Is.EqualTo(WGContractStatus.Completed));
                 Assert.That(heat.Heat(partner), Is.EqualTo(before + 180_000).Within(0.001));
                 var share = offer.Reward / 2;
-                Assert.That(contracts.Owed(first) - owed, Is.EqualTo(share + share / 10));
-                Assert.That(contracts.Owed(second) - otherOwed, Is.EqualTo(share));
+                var leadShare = share + offer.Reward % 2;
+                leadShare += (int) MathF.Round(leadShare * (0.16f + 0.08f));
+                Assert.That(contracts.Owed(first) - owed, Is.EqualTo(leadShare + leadShare / 10));
+                Assert.That(contracts.Owed(second) - otherOwed, Is.EqualTo(share + (int) MathF.Round(share * 0.08f)));
                 Assert.That(TradeTestHelpers.StackOnMap(em, map.MapId, "Telecrystal") - tc, Is.EqualTo(5));
             }
             finally
@@ -452,6 +469,51 @@ public sealed class HollowTest
         });
 
         await server.RemoveAllDummySessions();
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A private NPC target pays through the contract once, without posting a second warrant.</summary>
+    [Test]
+    public async Task PrivateBountySettlement()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var em = server.EntMan;
+        await server.WaitAssertion(() =>
+        {
+            var central = ContractFlowTest.Station(server, map, Vector2.Zero, "Frontier");
+            em.SpawnAttachedTo("WGContractBoard", new EntityCoordinates(ContractFlowTest.Largest(server, central), 3.5f, 2.5f));
+            var port = ContractFlowTest.Station(server, map, new Vector2(19000, 0), "Underground");
+            var grid = ContractFlowTest.Largest(server, port);
+            var board = em.SpawnAttachedTo("WGContractBoardHollow", new EntityCoordinates(grid, 3.5f, 2.5f));
+            var mob = em.SpawnAttachedTo("MobHuman", new EntityCoordinates(grid, 2.5f, 2.5f));
+            var minds = em.System<SharedMindSystem>();
+            var mind = minds.CreateMind(pair.Player!.UserId, "Bounty Hunter");
+            minds.TransferTo(mind.Owner, mob);
+            em.System<SharedRoleSystem>().MindAddJobRole(mind.Owner, silent: true, jobPrototype: SharedGameTicker.FallbackOverflowJob);
+
+            var contracts = em.System<WGContractSystem>();
+            var holder = contracts.HolderOf(mob)!.Value;
+            var bounty = contracts.PostOffer("WGContractHollowBadDebt")!;
+            bounty.Deposit = 0;
+            Assert.That(contracts.TryAccept(mob, bounty.Id, board), Is.Null);
+            contracts.RenameCharacter(holder, "Renamed Hunter");
+            holder = contracts.HolderOf(mob)!.Value;
+            Assert.That(holder.Character, Is.EqualTo("Renamed Hunter"));
+            Assert.That(bounty.Signatures, Does.Contain(holder));
+            var encounter = bounty.EncounterEntity!.Value;
+            Assert.That(em.HasComponent<WGEncounterBountyComponent>(encounter), Is.False);
+            var encounters = em.System<WGEncounterSystem>();
+            encounters.Resolve(encounter, WGEncounterResolution.Destroyed);
+            encounters.Resolve(encounter, WGEncounterResolution.Destroyed);
+            Assert.That(bounty.Status, Is.EqualTo(WGContractStatus.Completed));
+            Assert.That(contracts.Standing(holder, "WGContractorHollow"), Is.EqualTo(100));
+            Assert.That(contracts.Standing(holder, "WGContractorCaelMarshals"), Is.Zero);
+            var newcomer = server.ProtoMan.Index<WGContractStandingPrototype>("WGContractStanding").NewcomerPay;
+            Assert.That(contracts.Owed(holder), Is.EqualTo(bounty.Reward + (int) MathF.Round(bounty.Reward * newcomer)));
+            Assert.That(TradeTestHelpers.StackOnMap(em, map.MapId, "Telecrystal"), Is.EqualTo(3));
+        });
         await pair.CleanReturnAsync();
     }
 

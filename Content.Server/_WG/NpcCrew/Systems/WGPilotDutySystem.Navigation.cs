@@ -67,12 +67,13 @@ public sealed partial class WGPilotDutySystem
 
     private static void UpdateOrbitLimits(WGPilotDutyComponent duty)
     {
+        // A pack's plan may bring a ship inside its profile's minimum for a run; hull clearance still holds it off.
         duty.LoiterRadius = duty.OrbitKind == WGCrewObjectiveKind.Attack
-            ? MathF.Max(duty.RequestedLoiterRadius, duty.Navigation.AttackRange) : duty.RequestedLoiterRadius;
+            ? duty.AttackRadius ?? MathF.Max(duty.RequestedLoiterRadius, duty.Navigation.AttackRange) : duty.RequestedLoiterRadius;
         duty.LoiterSpeed = duty.LoiterSpeedOverride ?? (duty.OrbitKind switch
         {
             WGCrewObjectiveKind.Circle => duty.Navigation.CircleSpeed,
-            WGCrewObjectiveKind.Attack => duty.Navigation.AttackSpeed,
+            WGCrewObjectiveKind.Attack => duty.AttackSpeed ?? duty.Navigation.AttackSpeed,
             _ => duty.Navigation.LoiterSpeed,
         });
     }
@@ -89,8 +90,8 @@ public sealed partial class WGPilotDutySystem
     private static readonly TimeSpan PersonFlightGrace = TimeSpan.FromSeconds(3);
 
     /// <summary>
-    /// Whether a player the crew lets fly is working the controls at a helm of this shuttle; sitting at one doesn't
-    /// count. A boarder at the helm is not yielded to, and his input is averaged with the crewman's as before.
+    /// Whether a player the crew lets fly is working the controls at a shuttle console of this shuttle; sitting at one doesn't
+    /// count. A boarder at the shuttle console is not yielded to, and its input is averaged with the crewman's as before.
     /// </summary>
     private bool PersonFlying(EntityUid crewman, EntityUid shuttle)
     {

@@ -74,6 +74,7 @@ namespace Content.Server.Database
 
         public DbSet<WolfgateGameScore> WolfgateGameScore { get; set; } = null!; // WOLFGATE(GameHub): best level scores
         public DbSet<WolfgateContractStanding> WolfgateContractStanding { get; set; } = null!; // WOLFGATE(Contracts): standing with contractors
+        public DbSet<WolfgateContractStory> WolfgateContractStory { get; set; } = null!; // WOLFGATE(Contracts): how far each character is through each story
         public DbSet<WolfgatePhoto> WolfgatePhoto { get; set; } = null!; // WOLFGATE(Photography): photo images by hash
         public DbSet<WolfgatePhotoAlbum> WolfgatePhotoAlbum { get; set; } = null!; // WOLFGATE(Photography): albums
         // WOLFGATE(Census) START: censuses from the SSymphony panel and the answers to them
@@ -559,6 +560,12 @@ namespace Content.Server.Database
                 .IsUnique();
             // WOLFGATE END
 
+            // WOLFGATE(Contracts) START: one place in each story per character
+            modelBuilder.Entity<WolfgateContractStory>()
+                .HasIndex(s => new { s.PlayerUserId, s.CharacterName, s.Story })
+                .IsUnique();
+            // WOLFGATE END
+
             // WOLFGATE(Companies) START: names and tags are unique; a character's membership goes with the character
             modelBuilder.Entity<WolfgateCompany>()
                 .HasIndex(c => c.Name)
@@ -794,6 +801,9 @@ namespace Content.Server.Database
         // WOLFGATE(BodyRig): hash of the character's custom body; empty for the species' own.
         [Column("body_rig"), MaxLength(64)] public string BodyRig { get; set; } = "";
 
+        // WOLFGATE(BodyRig): whether underwear markings are drawn over the custom body.
+        [Column("body_rig_underwear")] public bool BodyRigUnderwear { get; set; }
+
         // WOLFGATE(MarkingGlow): the markings, eyes and hair made to glow, ;-separated; empty for none.
         [Column("marking_glow")] public string MarkingGlow { get; set; } = "";
 
@@ -819,6 +829,9 @@ namespace Content.Server.Database
 
         // WOLFGATE(ChatFont): the wgChatFont prototype id, empty for the default.
         [Column("chat_font")] public string ChatFont { get; set; } = "";
+
+        // WOLFGATE(ChatFormatting): the colours of the character's speech, hex with commas between, empty for none.
+        [Column("voice_color")] public string VoiceColor { get; set; } = "";
 
         // WOLFGATE(CombatMusic): the combat playlist, comma-separated wgCombatTrack ids, empty for the faction's own.
         [Column("combat_music")] public string CombatMusic { get; set; } = "";
@@ -1100,6 +1113,8 @@ namespace Content.Server.Database
         public List<ServerRoleBan> AdminServerRoleBansLastEdited { get; set; } = null!;
         public List<RoleWhitelist> JobWhitelists { get; set; } = null!;
         public List<CompanyMember> CompanyMembers { get; set; } = null!; // Mono
+
+        public bool ChatStyleBlocked { get; set; } // WOLFGATE(ChatFormatting): staff stopped the player from styling their chat
     }
 
     [Table("whitelist")]
@@ -2349,6 +2364,34 @@ namespace Content.Server.Database
 
         /// <summary>The last round its drift toward neutral was applied in.</summary>
         public int LastRound { get; set; }
+
+        /// <summary>Favours the contractor owes the character, spent on the board.</summary>
+        public int Favours { get; set; }
+
+        /// <summary>The highest standing the character has held, so a rank reached again earns no second favour.</summary>
+        public int Peak { get; set; }
+
+        public DateTime Updated { get; set; }
+    }
+    // WOLFGATE END
+
+    // WOLFGATE(Contracts) START: how many chapters of one contract story a character has finished
+    /// <summary>One character's place in one contract story.</summary>
+    public class WolfgateContractStory
+    {
+        [Key]
+        public int Id { get; set; }
+
+        public Guid PlayerUserId { get; set; }
+
+        [Required, MaxLength(64)]
+        public string CharacterName { get; set; } = "";
+
+        [Required, MaxLength(64)]
+        public string Story { get; set; } = "";
+
+        /// <summary>Chapters finished, in order; the story is done when it equals the story's chapter count.</summary>
+        public int Chapters { get; set; }
 
         public DateTime Updated { get; set; }
     }

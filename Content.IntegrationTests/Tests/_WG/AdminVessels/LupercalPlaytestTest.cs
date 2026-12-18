@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Server._WG.Administration.Systems;
-using Content.Server._WG.GroundFire;
+using Content.Server._WG.Fire;
 using Content.Server._WG.ShipCommand;
 using Content.Server.Power.Components;
 using Content.Server.Station.Components;
@@ -123,6 +123,9 @@ public sealed partial class LupercalPlaytestTest
 
             var door = em.GetComponent<DoorComponent>(gate);
             var partnerDoor = em.GetComponent<DoorComponent>(partner);
+            // A patrol may already have passed through the gate.
+            doorSystem.SetState(gate, DoorState.Closed, door);
+            doorSystem.SetState(partner, DoorState.Closed, partnerDoor);
             Assert.That(em.GetComponent<AirlockComponent>(partner).Powered, Is.True, "Precondition: the partner has power.");
             Assert.That(doorSystem.CanOpen(partner, partnerDoor), Is.True, "Precondition: with both shut, the partner opens.");
             doorSystem.StartOpening(gate, door);

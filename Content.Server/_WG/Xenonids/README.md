@@ -59,19 +59,34 @@ are wild castes too (`WGXeno*Wild`). The planet fauna system strips their ghost 
 cannot supply extra bodies when the brood runs out.
 
 Combat uses the caste and strain thresholds in `Entities/Mobs/Xeno`. `CMArmorSystem` applies fractional penetration
-to the xeno's remaining Brute armor, including stance and facing bonuses. A Defender has 350 health before critical
+to carapace armor against Brute damage and the Heat from energy beams and bolts, including stance and facing
+bonuses. Unarmored castes resist 20% of laser Heat before penetration. Ordinary resin takes normal Heat
+from a laser and still burns at 1.5 times the base rate. Reflective resin keeps its own resistances. A Defender has 350 health before critical
 and 20 armor. Fortifying adds 10 armor and 5 more from the front. Steelcrest can move and gets 5 and 8 instead.
 Runners sprint at 7.5 tiles per second. `XenoBalanceTest` checks damage, movement, healing and sale prices.
 
+### Aerumna's opening
+
+For the first hour of the round (`wg.xeno_hive_maturation_seconds`), wild cores on Aerumna glow violet,
+resist damage and stay off the map. Examine a core for the remaining time. Both hive hunts wait until maturation
+on Aerumna. Built cores remain vulnerable. Players can leave, fight and evolve from the start.
+Wild cores replace one lost body every 90 seconds even under sustained losses. The first player Queen on
+Aerumna brings the default hive's burrowed larva reserve up to two once per round during this window.
+Hearts and blood from xenos killed on the surface or in the cavern during maturation yield 10% of the usual goo.
+The death determines the yield even if the body travels off-world. Research and sale values stay the same.
+
+### Wild hives
+
 Aerumna is the xenos' homeworld. Its wild hives grow in the cavern below (`WGWildHiveDirectorSystem`, on caverns whose
 level adds `WGWildHiveRange`): up to two, each 12 to 30 steps from a cavern mouth other than the gate, with a resin
-spire (`WGHiveMarkerPylon`) on the mouth's lip above and a site signal over the spire on the planet map, a "?" until someone
+spire (`WGHiveMarkerPylon`) on the mouth's lip once mature and a site signal on the planet map, a "?" until someone
 reaches the spire and a hive glyph after. A destroyed hive grows back by an eligible mouth, possibly the same one,
 30 to 45 minutes later. A wild core (`WGHiveCoreXenoWild`, `WGWildHiveSystem`) gains a level every 20 minutes up to 5. While a player is
 within 40 tiles it lays out two eggs and five resin walls per level, plus a pylon at level 3, and lets out its brood:
-one xeno plus one per level, tougher castes from higher levels. Each loss restarts an 8-minute wait for the next
+one xeno plus one per level, tougher castes from higher levels. After maturation, each loss restarts an 8-minute wait for the next
 replacement. The core then raises one xeno every 8 minutes until full. It takes unplayed guards back inside
 2 minutes after the last player leaves. A played xeno keeps its brood slot through caste changes until it dies.
+The core and pylon are mended with plasma like a built hive's.
 Destroyed, it leaves 2 + level jars of royal jelly, a strong brute and burn healer that strains the heart
 (`Spoils/royal_jelly.yml`), and 1 + level chitin chunks; a built core leaves one jar and one or two chunks.
 Ghosts take wild xenos: the core offers one slot per xeno kept inside (`GhostRoleMobSpawner`, the next caste out), and
@@ -84,9 +99,12 @@ infestation bounty (`WGContractMarshalsHiveBounty`, tier 5, four crew) binds any
 or four players in a built hive. The purge adds 24,000 per point up to 15 points. Infestation adds 28,000 per
 point up to 29. Both follow the hive's worth until taken and include the world's hazard pay.
 
-The brood are wild castes (`WGXeno*Wild` in `Xenonids/Wild`) that join no hive and run a guard AI
-(`WGXenoGuardCompound`): they go for anything hostile nearby but never a nested host (`WGTargetNotNestedCon`, and
-`WGXenoGuardSystem` drops a target the moment it is nested), and the AI sleeps when a player takes the body.
+The brood are wild castes (`WGXeno*Wild` in `Xenonids/Wild`) that join no hive. Numob runs them as its
+`WildXenonids` family: they hunt as a hive, drag a downed host to the nearest grown egg and leave it there. They never
+fight a nested host, and leave a downed host that is infected or lying by a grown or opening egg alone until it gets up (see the
+Numob README). With numob off they keep their guard AI (`WGXenoGuardCompound`): anything hostile nearby but never a
+nested host (`WGTargetNotNestedCon`). Either way `WGXenoGuardSystem` drops a target the moment it is nested, and the
+AI sleeps when a player takes the body.
 
 Outsiders move at 90% speed on natural weeds, 80% on ordinary weeds and 65% on hive weeds. An armored outer
 suit raises these to 95%, 85% and 75%. All xenos can heal on wild weeds. Natural patches heal at half rate.
@@ -1777,6 +1795,7 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
 
 ### Docs
 
+- [`Docs/_WG/Xenonids/AERUMNA_BALANCE.md`](../../../Docs/_WG/Xenonids/AERUMNA_BALANCE.md)
 - [`Docs/_WG/Xenonids/component-audit.md`](../../../Docs/_WG/Xenonids/component-audit.md)
 - [`Docs/_WG/Xenonids/port-manifest.md`](../../../Docs/_WG/Xenonids/port-manifest.md)
 - [`Docs/_WG/Xenonids/PORT_BRIEF.md`](../../../Docs/_WG/Xenonids/PORT_BRIEF.md)
@@ -1804,6 +1823,7 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
 - [`Content.Shared/Weapons/Ranged/Components/TargetedProjectileComponent.cs`](../../../Content.Shared/Weapons/Ranged/Components/TargetedProjectileComponent.cs): the xeno projectile system sets the target of its shots
 - [`Resources/keybinds.yml`](../../../Resources/keybinds.yml): RMC's xeno wide swing, xeno rest and resist keys
 - [`Resources/Prototypes/_Mono/ai_factions.yml`](../../../Resources/Prototypes/_Mono/ai_factions.yml): station turrets shoot xenos
+- [`Resources/Prototypes/_Mono/Entities/Objects/Devices/nuke.yml`](../../../Resources/Prototypes/_Mono/Entities/Objects/Devices/nuke.yml): a xeno's acid can't melt a nuke
 - [`Resources/Prototypes/_Mono/Entities/Structures/Machines/shield_generator.yml`](../../../Resources/Prototypes/_Mono/Entities/Structures/Machines/shield_generator.yml): the biodome excites xenonid DNA too
 - [`Resources/Prototypes/_Mono/Entities/Structures/walls.yml`](../../../Resources/Prototypes/_Mono/Entities/Structures/walls.yml)
   - RMC's reinforced wall rule, only very sharp xeno claws break it
@@ -1826,6 +1846,7 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
   - xeno claws get past the flat reductions RMC structures don't have
 - [`Resources/Prototypes/Entities/Structures/Doors/Airlocks/base_structureairlocks.yml`](../../../Resources/Prototypes/Entities/Structures/Doors/Airlocks/base_structureairlocks.yml): sharp xeno claws break any airlock, very sharp ones faster
 - [`Resources/Prototypes/Entities/Structures/Machines/lathe.yml`](../../../Resources/Prototypes/Entities/Structures/Machines/lathe.yml): the egg stasis case
+- [`Resources/Prototypes/Entities/Structures/Machines/nuke.yml`](../../../Resources/Prototypes/Entities/Structures/Machines/nuke.yml): a xeno's acid can't melt a nuke
 - [`Resources/Prototypes/Entities/Structures/Walls/walls.yml`](../../../Resources/Prototypes/Entities/Structures/Walls/walls.yml)
   - RMC's wall rule, sharp xeno claws break it in 20 hits and blunter ones not at all
   - walls hold up resin doors and membranes, as RMC's walls do
