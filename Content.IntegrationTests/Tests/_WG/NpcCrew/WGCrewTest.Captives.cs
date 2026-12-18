@@ -40,6 +40,8 @@ public sealed partial class WGCrewTest
         Server.System<ThirstSystem>().SetThirst(crew, SEntMan.GetComponent<ThirstComponent>(crew), 220f);
         var machine = SEntMan.SpawnEntity("VendingMachineCola", new EntityCoordinates(deck, new Vector2(5.5f, 4.5f)));
         SEntMan.RemoveComponent<ApcPowerReceiverComponent>(machine);
+        // The vendor randomly starts with missing stock. These tests require an available drink.
+        SEntMan.GetComponent<VendingMachineComponent>(machine).Inventory["DrinkColaCan"].Amount = 4;
         return (crew, machine);
     }
 
