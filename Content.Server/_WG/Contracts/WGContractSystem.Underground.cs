@@ -88,9 +88,43 @@ public sealed partial class WGContractSystem
             return false;
 
         var template = _proto.Index(job.Prototype);
-        var slots = CrewSlots(who.User);
-        return slots.Held < slots.Slots && !ActiveForCrew(who.User).Any(PrivateJob)
+        if (job.Prototype == Commission && !RankWith(who, Fixer).FirstLook)
+            return false;
+
+        return (Opponent(job)?.User is not { } rival || !_crews.CrewMembers(rival).Contains(who.User))
+            && RecruitmentOpen(job) && !ActiveForCrew(who.User).Any(PrivateJob)
             && RankWith(who, Fixer).Tier >= template.Tier && RepeatRestriction(who, template) == null;
+    }
+
+    /// <summary>Close recruitment at departure, first objective progress or three minutes after acceptance.</summary>
+    private bool RecruitmentOpen(WGContract job)
+    {
+        if (_timing.CurTime >= job.Accepted + TimeSpan.FromMinutes(3) || job.Delivered > 0
+            || job.CrimeStarted || job.Started || job.Progress > TimeSpan.Zero || job.Recovered || job.Fenced.Count > 0
+            || job.Signatures == null || job.RecruitmentClosed)
+            return false;
+
+        if (job.User is not { } lead || MobOf(new WGContractHolder(lead, job.Character)) is not { } body
+            || !OnStation(body, job.Home))
+            return false;
+
+        return true;
+    }
+
+    /// <summary>Estimate the reader's own share before company fees and optional bonuses.</summary>
+    private void LedgerTerms(WGContractView view, WGContract job, WGContractHolder who, EntityUid mob)
+    {
+        var proto = _proto.Index(job.Prototype);
+        var share = RankPay(who, Fixer, view.PayEach);
+        if (job.WantedSigners?.Contains(who) == true
+            || (view.Status == WGContractStatus.Offered && _heat.WantedByCustoms(mob)))
+            share += WantedBonus(proto, share);
+        var gain = Gain(proto.Tier, RankOf(Standing(who, Fixer)), 0, out _);
+        gain = (int) MathF.Round(gain * (1f + Table.StreakStep * Math.Min(Streak(who, Fixer), Table.StreakSteps)));
+        view.Briefing += "\n" + Loc.GetString("wg-hollow-estimate", ("share", share), ("points", gain), ("heat", CrimeHeat(job, proto)));
+        if (job.Signatures is { } signed)
+            view.Briefing += "\n" + Loc.GetString("wg-hollow-roster",
+                ("names", string.Join(", ", signed.Select(h => ShownName(h.Character)))), ("open", RecruitmentOpen(job)));
     }
 
     private void OnCrewSignatures(Entity<WGHollowLedgerComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
@@ -175,13 +209,24 @@ public sealed partial class WGContractSystem
             return;
         }
 
-        if (contract.Signatures == null || MobOf(member) is not { } body || TerminatingOrDeleted(body))
+        if (contract.Signatures == null)
             return;
 
         var prepaid = contract.Fenced.Values.Count(seller => seller == member) * FenceHeat;
-        var heat = _proto.Index(contract.Prototype).Heat - prepaid;
+        var template = _proto.Index(contract.Prototype);
+        if (template.Victim is { } victim && (contract.Witnessed || contract.FreighterDestroyed
+                || contract.WantedSigners?.Contains(member) == true || template.Tier == 5))
+            AddStanding(member, victim, -25 * template.Tier, Loc.GetString("wg-hollow-evidence-ledger", ("job", Title(contract))));
+
+        var heat = CrimeHeat(contract, template) - prepaid;
         if (heat <= 0)
             return;
+
+        if (MobOf(member) is not { } body || TerminatingOrDeleted(body))
+        {
+            _heat.RecordAbsentSigner(member.User, heat);
+            return;
+        }
 
         _heat.Sold(body, body, Transform(body).GridUid ?? contract.Home, heat,
             "wg-hollow-evidence", ("wg-hollow-heat", "wg-hollow-warrant"), earned);

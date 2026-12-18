@@ -48,6 +48,8 @@ public sealed partial class WGContractSystem
 
         var route = _random.Pick(shipments.Keys.ToList());
         job.Shipment = shipments[route];
+        job.FreightCarrier = route.Grid;
+        job.FreightEncounter = Comp<WGEncounterGridComponent>(route.Grid).Encounter;
         job.FreightRun = Name(route.Grid);
         job.FreightPort = Name(route.Port);
         return true;

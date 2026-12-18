@@ -258,6 +258,9 @@ public sealed class ContractPrototypeTest
 
                 switch (contract.Objective)
                 {
+                    case WGContractResponse:
+                        Check(contract.Weight == 0, id, "response without a live target");
+                        break;
                     case WGContractFence fence:
                         Check(fence.Count > 0, id, "no freight requested");
                         break;

@@ -11,7 +11,7 @@
   price: 100000
   category: Medium
   group: Syndicate # Underground
-# WOLFGATE(Underground) START: open the Underground shipyard to all buyers
+# WOLFGATE(Underground) START: replace Underground faction access with Rook standing
 #  access: Underground
 # WOLFGATE END
   shuttlePath: /SharedMaps/_Mono/Shuttles/Underground/bluefin.yml

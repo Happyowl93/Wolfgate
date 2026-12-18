@@ -270,7 +270,7 @@ public sealed partial class WGContractSystem
         var from = index == 0 ? table.Min : rank.From;
         int? nextAt = index + 1 < table.Ranks.Count ? table.Ranks[index + 1].From : null;
         var view = new WGContractStandingView(Loc.GetString(contractor.Name), Loc.GetString(contractor.Description), contractor.Color,
-            Loc.GetString(rank.Name), points, from, nextAt, present)
+            RankLabel(contractor.ID, index), points, from, nextAt, present)
         {
             Id = contractor.ID,
             MaxFavours = table.MaxFavours,
@@ -282,7 +282,17 @@ public sealed partial class WGContractSystem
             var next = table.Ranks[index + 1];
             var adds = Perks(contractor, next, rank, homes);
             view.Next = Loc.GetString(adds.Count > 0 ? "wg-contract-standing-next" : "wg-contract-standing-next-plain",
-                ("rank", Loc.GetString(next.Name)), ("perks", string.Join(", ", adds)));
+                ("rank", RankLabel(contractor.ID, index + 1)), ("perks", string.Join(", ", adds)));
+        }
+
+        if (contractor.ID == Fixer)
+        {
+            foreach (var (id, needed) in contractor.Hulls.OrderBy(pair => pair.Value))
+            {
+                var vessel = _proto.Index<Content.Shared._NF.Shipyard.Prototypes.VesselPrototype>(id);
+                view.Perks.Add(Loc.GetString("wg-hollow-hull", ("ship", vessel.Name),
+                    ("rank", RankLabel(Fixer, RankOf(needed))), ("points", needed)));
+            }
         }
 
         if (holder is not { } owner)

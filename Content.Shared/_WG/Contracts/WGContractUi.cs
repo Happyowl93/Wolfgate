@@ -66,6 +66,9 @@ public sealed class WGContractView
     /// <summary>Whether the viewer holds it and so may abandon it.</summary>
     public bool Mine;
 
+    /// <summary>In-person invitation to co-sign an active ledger job.</summary>
+    public bool JoinCrew;
+
     /// <summary>Standing it costs with other contractors, in words.</summary>
     public List<string> Harms = new();
 
@@ -347,9 +350,12 @@ public sealed class WGContractBoardStateMessage(WGContractBoardState state) : Bo
 public sealed class WGContractRefreshMessage : BoundUserInterfaceMessage;
 
 [Serializable, NetSerializable]
-public sealed class WGContractAcceptMessage(int id) : BoundUserInterfaceMessage
+public sealed class WGContractAcceptMessage(int id, bool joinCrew = false) : BoundUserInterfaceMessage
 {
     public readonly int Id = id;
+
+    /// <summary>A stale offer cannot be silently converted into a co-signature.</summary>
+    public readonly bool JoinCrew = joinCrew;
 }
 
 [Serializable, NetSerializable]

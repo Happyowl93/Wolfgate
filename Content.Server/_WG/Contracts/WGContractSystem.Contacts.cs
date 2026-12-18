@@ -13,6 +13,8 @@ namespace Content.Server._WG.Contracts;
 /// <summary>Personal replies go to the customer, away from the trader's public speech.</summary>
 public sealed partial class WGContractSystem
 {
+    private const string Commission = "WGContractHollowDeadLetter";
+
     [Dependency] private WGTradeShortageSystem _shortages = default!;
     [Dependency] private WGTradeFreightSystem _freight = default!;
     [Dependency] private WGTradeContrabandSystem _contraband = default!;
@@ -100,6 +102,17 @@ public sealed partial class WGContractSystem
         if (last?.Status is WGContractStatus.Abandoned or WGContractStatus.Failed)
             return Loc.GetString("wg-hollow-failed", ("title", Title(last)), ("points", points));
 
+        if (RankWith(who, Fixer).FirstLook)
+        {
+            var tip = new WGContract();
+            if (PickShipment(tip) && tip.FreightCarrier is { } ship)
+            {
+                var at = _transform.GetWorldPosition(ship);
+                return Loc.GetString("wg-hollow-insider", ("ship", Name(ship)), ("port", tip.FreightPort!),
+                    ("x", (int) at.X), ("y", (int) at.Y));
+            }
+        }
+
         return Loc.GetString(points switch
         {
             < 0 => "wg-hollow-owing",
@@ -138,9 +151,14 @@ public sealed partial class WGContractSystem
                 && PresetAllows(t) && !posted.Contains(t.ID) && RepeatRestriction(who, t) == null)
             .ToList();
 
+        var special = _proto.Index<WGContractPrototype>(Commission);
+        if (RankWith(who, Fixer).FirstLook && !posted.Contains(Commission) && RepeatRestriction(who, special) == null
+            && PresetAllows(special))
+            options.Insert(0, special);
+
         while (options.Count > 0)
         {
-            var template = PickWeighted(options);
+            var template = options[0] == special ? special : PickWeighted(options);
             options.Remove(template);
             if (Build(template, homes, board, now) is not { } offer)
                 continue;

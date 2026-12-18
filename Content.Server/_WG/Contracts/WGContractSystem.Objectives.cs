@@ -407,6 +407,8 @@ public sealed partial class WGContractSystem
         var proto = _proto.Index(contract.Prototype);
         switch (Objective(contract))
         {
+            case WGContractResponse:
+                return Opponent(contract) is { Status: WGContractStatus.Active };
             case WGContractFence:
                 return true;
             case WGContractCourier courier:
@@ -640,6 +642,9 @@ public sealed partial class WGContractSystem
         var proto = _proto.Index(contract.Prototype);
         switch (Objective(contract))
         {
+            case WGContractResponse:
+                CheckResponse(contract);
+                break;
             case WGContractFence:
                 if (contract.Shipment != null && LostOpportunity(contract))
                     Void(contract, "wg-hollow-shipment-gone");
@@ -952,6 +957,9 @@ public sealed partial class WGContractSystem
 
     private void OnEncounterResolved(ref WGEncounterResolvedEvent args)
     {
+        if (args.Resolution == WGEncounterResolution.Destroyed)
+            CheckConvoyLoss(args.Encounter);
+
         var encounter = args.Encounter;
         var contract = _contracts.Values.FirstOrDefault(c => c.EncounterEntity == encounter && c.Status == WGContractStatus.Active);
         if (contract == null)

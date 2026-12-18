@@ -6,7 +6,8 @@ deadline. Faction boards on the Halcyon (TSF), Camelot (USSP and the Viper Group
 Blessing (TSF civilians), the ASF Lantern Post and MMC Hokkaido post work for their own members, paid in faction
 credits on top.
 Vagrants sign private work in person at the [Filthy Grail](../Underground/README.md). Only signers share pay,
-standing, heat and PDA tracking. Rook uses the same ranks and NPC bounty encounters as public contractors.
+standing, heat and PDA tracking. Rook uses the shared standing table and NPC bounty encounters. Private jobs have one slot per signer.
+Marshal responses share targets with eligible private jobs and use the public crew slots. Only one side can collect.
 Supply orders can require an exact item variant or minimum reagent quantities in a named solution.
 The parcel checks these requirements when packing and at turn-in.
 
@@ -447,6 +448,7 @@ the carrier. The client joins the two through `WGContractInbox`.
 - [`Content.Server/_WG/Contracts/WGContractSystem.Depth.cs`](WGContractSystem.Depth.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.DropPods.cs`](WGContractSystem.DropPods.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Errands.cs`](WGContractSystem.Errands.cs)
+- [`Content.Server/_WG/Contracts/WGContractSystem.Evidence.cs`](WGContractSystem.Evidence.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Favours.cs`](WGContractSystem.Favours.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Field.cs`](WGContractSystem.Field.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.FollowUps.cs`](WGContractSystem.FollowUps.cs)
@@ -461,6 +463,7 @@ the carrier. The client joins the two through `WGContractInbox`.
 - [`Content.Server/_WG/Contracts/WGContractSystem.Prices.cs`](WGContractSystem.Prices.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Renames.cs`](WGContractSystem.Renames.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Requirements.cs`](WGContractSystem.Requirements.cs)
+- [`Content.Server/_WG/Contracts/WGContractSystem.Responses.cs`](WGContractSystem.Responses.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Roads.cs`](WGContractSystem.Roads.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.RookStanding.cs`](WGContractSystem.RookStanding.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.SectorStories.cs`](WGContractSystem.SectorStories.cs)
@@ -613,7 +616,7 @@ the carrier. The client joins the two through `WGContractInbox`.
   - one place in each story per character
   - a character's standing with one contractor of the contract board
   - how many chapters of one contract story a character has finished
-- [`Content.Server/_NF/Shipyard/Systems/ShipyardSystem.Consoles.cs`](../../_NF/Shipyard/Systems/ShipyardSystem.Consoles.cs): faction flagships wait for standing with the faction's board, unless a voucher already paid for one
+- [`Content.Server/_NF/Shipyard/Systems/ShipyardSystem.Consoles.cs`](../../_NF/Shipyard/Systems/ShipyardSystem.Consoles.cs)
 - [`Content.Server/Preferences/Managers/ServerPreferencesManager.cs`](../../Preferences/Managers/ServerPreferencesManager.cs)
   - standing and stories follow a renamed character
   - a failed save moves the contract record back to the name the slot keeps

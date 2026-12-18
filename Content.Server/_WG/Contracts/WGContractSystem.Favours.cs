@@ -88,6 +88,9 @@ public sealed partial class WGContractSystem
         if (!_contracts.TryGetValue(id, out var contract))
             return Loc.GetString("wg-contract-error-gone");
 
+        if (Objective(contract) is WGContractResponse)
+            return Loc.GetString("wg-contract-favour-not-open");
+
         var client = _proto.Index(contract.Prototype).Contractor.Id;
         if (client == Fixer && contract.Status == WGContractStatus.Offered
             && (!IsIndependent(mob) || board == null || !AtLedger(mob, board.Value, contract.Home)))
@@ -129,7 +132,7 @@ public sealed partial class WGContractSystem
         if (contract.Status != WGContractStatus.Offered || !OfferedTo(contract, holder))
             return Loc.GetString("wg-contract-error-gone");
 
-        if (contract.ReservedFor != null || contract.Story != null)
+        if (contract.ReservedFor != null || contract.Story != null || Objective(contract) is WGContractResponse)
             return Loc.GetString("wg-contract-favour-not-open");
 
         return HeldElsewhere(holder, contract);
@@ -223,6 +226,8 @@ public sealed partial class WGContractSystem
 
         contract.Extended = true;
         contract.Deadline += TimeSpan.FromMinutes(Table.ExtendMinutes);
+        if (Opponent(contract) is { } response)
+            response.Deadline = contract.Deadline;
         _dirty = true;
         return null;
     }
@@ -233,6 +238,12 @@ public sealed partial class WGContractSystem
         if (!Holds(holder, contract))
             return Loc.GetString("wg-contract-error-gone");
 
+        if (contract.Signatures != null)
+        {
+            ObserveCrime(contract);
+            if (!contract.FreighterDestroyed)
+                ChargeUnfinished(contract);
+        }
         Void(contract, "wg-contract-reason-let-off");
         return null;
     }

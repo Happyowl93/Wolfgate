@@ -7,6 +7,11 @@
   stations: [ Underground ]
   offers: 7
   board: Hollow
+  hulls:
+    WGExcelsior: 250
+    Bluefin: 750
+    Mudskipper: 1750
+    WGLurker: 3500
   order: 90
 
 - type: wgContractor
@@ -78,6 +83,7 @@
 
 - type: wgContract
   id: WGContractHollowDoubleBook
+  victim: WGContractorMMC
   contractor: WGContractorHollow
   category: Delivery
   tier: 1
@@ -140,6 +146,7 @@
 
 - type: wgContract
   id: WGContractHollowSilentPartner
+  victim: WGContractorCaelPort
   contractor: WGContractorHollow
   category: Science
   tier: 2
@@ -195,6 +202,7 @@
 
 - type: wgContract
   id: WGContractHollowInsideJob
+  victim: WGContractorMMC
   contractor: WGContractorHollow
   category: Supply
   tier: 3
@@ -214,6 +222,8 @@
 
 - type: wgContract
   id: WGContractHollowBlackBox
+  victim: WGContractorMMC
+  response: WGContractGrailIntercept
   contractor: WGContractorHollow
   category: Salvage
   tier: 3
@@ -238,6 +248,7 @@
 
 - type: wgContract
   id: WGContractHollowCopyDesk
+  victim: WGContractorMMC
   contractor: WGContractorHollow
   category: Science
   tier: 3
@@ -261,6 +272,8 @@
 
 - type: wgContract
   id: WGContractHollowLooseEnds
+  victim: WGContractorCaelPort
+  response: WGContractGrailGuard
   contractor: WGContractorHollow
   category: Bounty
   tier: 4
@@ -294,6 +307,7 @@
 
 - type: wgContract
   id: WGContractHollowVault
+  victim: WGContractorSevastopol
   contractor: WGContractorHollow
   category: Science
   tier: 4
@@ -318,6 +332,8 @@
 
 - type: wgContract
   id: WGContractHollowVaultKeys
+  victim: WGContractorSevastopol
+  response: WGContractGrailIntercept
   contractor: WGContractorHollow
   category: Salvage
   tier: 4
@@ -344,6 +360,8 @@
 
 - type: wgContract
   id: WGContractHollowKingpin
+  victim: WGContractorCaelMarshals
+  response: WGContractGrailProtect
   contractor: WGContractorHollow
   category: Bounty
   tier: 5
@@ -361,6 +379,8 @@
 
 - type: wgContract
   id: WGContractHollowHighStakes
+  victim: WGContractorCaelMarshals
+  response: WGContractGrailProtect
   contractor: WGContractorHollow
   category: Bounty
   tier: 5
@@ -421,6 +441,8 @@
 
 - type: wgContract
   id: WGContractHollowLostTransit
+  victim: WGContractorMMC
+  response: WGContractGrailFreight
   contractor: WGContractorHollow
   category: Hauling
   tier: 3
@@ -455,3 +477,76 @@
     from: Contractor
     to: Other
     destinations: [ WGContractorCaelPort, WGContractorMMC, WGContractorSevastopol, WGContractorStellarBlessing ]
+
+- type: wgContract
+  id: WGContractGrailGuard
+  contractor: WGContractorCaelMarshals
+  weight: 0
+  category: Escort
+  tier: 2
+  title: wg-hollow-response-guard
+  briefing: wg-hollow-response-guard-brief
+  reward: 48000, 59000
+  minutes: 60
+  objective: !type:WGContractResponse
+
+- type: wgContract
+  id: WGContractGrailProtect
+  contractor: WGContractorCaelMarshals
+  weight: 0
+  category: Escort
+  tier: 2
+  title: wg-hollow-response-protect
+  briefing: wg-hollow-response-protect-brief
+  reward: 48000, 59000
+  minutes: 60
+  objective: !type:WGContractResponse
+
+- type: wgContract
+  id: WGContractGrailIntercept
+  contractor: WGContractorCaelMarshals
+  weight: 0
+  category: Salvage
+  tier: 2
+  title: wg-hollow-response-intercept
+  briefing: wg-hollow-response-intercept-brief
+  reward: 48000, 59000
+  minutes: 60
+  objective: !type:WGContractResponse
+
+- type: wgContract
+  id: WGContractGrailFreight
+  contractor: WGContractorCaelMarshals
+  weight: 0
+  category: Hauling
+  tier: 2
+  title: wg-hollow-response-freight
+  briefing: wg-hollow-response-freight-brief
+  reward: 48000, 59000
+  minutes: 60
+  objective: !type:WGContractResponse
+
+- type: wgContract
+  id: WGContractHollowDeadLetter
+  contractor: WGContractorHollow
+  victim: WGContractorMMC
+  category: Science
+  tier: 5
+  weight: 0
+  title: wg-hollow-dead-letter
+  briefing: wg-hollow-dead-letter-brief
+  reward: 245000, 275000
+  deposit: 8500
+  minutes: 65
+  credits: 9
+  creditEntity: Telecrystal
+  heat: 580000
+  objective: !type:WGContractDownload
+    duration: 360
+    waveInterval: 60
+    waves:
+    - entity: MobCarpSalvage
+      count: 2, 3
+    wrecks:
+    - /Maps/Salvage/medium-crashed-shuttle.yml
+    - /Maps/Salvage/medium-ruined-emergency-shuttle.yml

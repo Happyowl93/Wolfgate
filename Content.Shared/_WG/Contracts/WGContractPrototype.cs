@@ -169,6 +169,14 @@ public sealed partial class WGContractPrototype : IPrototype
     [DataField]
     public int Heat;
 
+    /// <summary>Public response posted only while this private operation is live.</summary>
+    [DataField]
+    public ProtoId<WGContractPrototype>? Response;
+
+    /// <summary>Client that cuts ties with identified participants.</summary>
+    [DataField]
+    public ProtoId<WGContractorPrototype>? Victim;
+
     /// <summary>The stacked entity <see cref="Credits"/> are paid in.</summary>
     [DataField]
     public EntProtoId? CreditEntity;
@@ -262,6 +270,11 @@ public abstract partial class WGContractObjective
     /// <summary>Set on a wreck objective to run it at a site on one of the sector's worlds instead.</summary>
     [DataField]
     public WGContractPlanet? Planet;
+}
+
+/// <summary>Contest a live operation on its original target, without spawning another encounter.</summary>
+public sealed partial class WGContractResponse : WGContractObjective
+{
 }
 
 /// <summary>Sell manifest-sealed NPC freight to the fence at the Filthy Grail.</summary>

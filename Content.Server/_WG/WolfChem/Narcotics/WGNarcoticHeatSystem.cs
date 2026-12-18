@@ -138,6 +138,14 @@ public sealed partial class WGNarcoticHeatSystem : EntitySystem
         }), args.Console, args.Viewer, PopupType.Medium);
     }
 
+    /// <summary>Keep heat on the account even when there is no body for a warrant or a physical sighting.</summary>
+    public void RecordAbsentSigner(NetUserId user, int value)
+    {
+        var record = _sellers.GetOrNew(new SellerKey(user, EntityUid.Invalid));
+        record.Heat = Math.Min(Cooled(record) + value, _cfg.GetCVar(WGNarcoticsCVars.HeatCap));
+        record.LastSale = record.Updated = _timing.CurTime;
+    }
+
     /// <summary>A seller's heat now, in credits of street value.</summary>
     public double Heat(EntityUid seller)
     {

@@ -64,6 +64,8 @@ public sealed partial class WGContractSystem
 
         switch (Objective(contract))
         {
+            case WGContractResponse:
+                return ResponseLocation(contract);
             case WGContractBounty:
             case WGContractEscort:
                 return TargetPosition(contract) is { } target && contract.Site is { } site ? new MapCoordinates(target, site.MapId) : contract.Site;

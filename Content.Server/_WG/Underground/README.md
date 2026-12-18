@@ -8,18 +8,22 @@ Ask Reeva at Central's salvage stall for directions or take Mara Vale's delivery
 
 The active contract on the PDA shows the parcel's location while it is at the pickup station. Once the parcel leaves, the same field shows the centre of the Grail. The station stays unlabelled on radar.
 
-The Underground shipyard console beside the civilian one sells the Excelsior, Mudskipper, Bluefin and Lurker to anyone with an ID and enough credits. Those hulls stay on the Syndicate shipyard list and have no faction access requirement. Their airlocks use ordinary ship access, including after repairs. Buying one grants no Underground ID access or Godfather privileges. The Grail has no faction requisitions or command console. The standard Codespeak translator listing costs 10 TC and is open to all buyers.
+The shipyard requires Rook standing for the Excelsior (250), Bluefin (750), Mudskipper (1750) and Lurker (3500). Contractor hull rules apply before payment, including used hulls with a known design and Grail voucher redemptions. Those hulls stay on the Syndicate shipyard list and have no faction access requirement. Their airlocks use ordinary ship access, including after repairs. Buying one grants no Underground ID access or Godfather privileges. The Grail has no faction requisitions or command console. The standard Codespeak translator listing costs 10 TC and is open to all buyers.
 
 ## Private contracts
 
-The ledger draws on 21 templates for seven circulating offers, including two distinct starter jobs where available and at most one premium bounty. The second vault order is a follow-up. At 250 standing Rook can reserve a spare job for 15 minutes, once per half hour.
+Rook has 22 templates. The seven circulating offers draw from 20 templates, including two distinct starter jobs where available and at most one premium bounty. The second vault order is a follow-up. Dead letter is an Inner Circle commission. At 3500 standing Rook also passes on the coordinates of an available freight run. At 250 standing Rook can reserve a spare job for 15 minutes, once per half hour.
 
 - Rook uses the shared contract standing table, including rank pay, streaks and deposit waivers. New signers can take tiers 1 and 2. Tiers 3 to 5 open at 250, 750 and 1750. Public referrals cannot buy Rook standing. Each signer waits 20 minutes to repeat a template after completion, failure or abandonment. A voided job costs no standing, deposit or cooldown.
-- WGContractSystem.Underground handles signatures, settlement and the fence. Each template sets the heat added per signer. No single template exceeds the default warrant threshold. The lead receives 1 to 11 TC and any prize. Chute payments count against the fee and still feed the Reaver campaign.
-- Each sealed NPC crate sold at the fence adds 75,000 heat immediately, including sales outside a contract. Settlement deducts only the heat already charged to that signer on that job. Contract heat by tier runs from 60-90k, 100-200k, 180-280k, 300-450k and 550-600k.
+- WGContractSystem.Underground handles signatures, settlement and the fence. Each template sets the heat added per signer. Top-tier hits can trigger a warrant on their own. Signers have one private slot each, separate from the public crew limit. The ledger offers a crew invitation until departure, progress or three minutes after acceptance. The lead receives 1 to 11 TC and any prize. Chute payments count against the fee and still feed the Reaver campaign.
+- Each sealed NPC crate sold at the fence adds 75,000 heat immediately, including sales outside a contract. Settlement deducts only the heat already charged to that signer on that job. Base heat by tier runs from 60-90k, 100-200k, 180-280k, 300-450k and 550-600k.
 - On tiers 3 through 5, each signer who is already hot with a live Customs warrant when signing earns 10% extra on their final cash share and 1, 2 or 3 personal TC respectively. Advances and deposits earn no bonus. The warrant is based on the share earned, including the bonus.
-- WGContractSystem.Contacts handles trader requests and personal reservations. WGHollowStandingCondition checks restricted listings at display and purchase. The night window inherits the SyndieVend catalogue. On map init, only this machine's listings gain standing requirements of 250, 750, 1750 and 3500 at base prices of 15, 25, 40 and 70 TC.
+- WGContractSystem.Contacts handles trader requests and personal reservations. WGHollowStandingCondition checks restricted listings at display and purchase. The night window inherits the SyndieVend catalogue. Listings costing 25 TC or more cycle in three groups every half hour, with two groups available at once. On map init, only this machine's listings gain standing requirements of 250, 750, 1750 and 3500 at base prices of 15, 25, 40 and 70 TC.
 - WGContractSystem.Opportunities checks handoffs to players at staffed ports and tracks individual crates on NPC runs. Under the counter and Second-hand goods use manifest parcels so players can source goods through trade or other RP. Under the counter and Private order require the full original doses in the pens and bricks. The contract system checks them again at delivery.
+
+WGContractSystem.Evidence checks witnesses and recorded ship hits. A quiet recovery, courier run or download against a named client incurs 25% less heat. Witnesses add 125,000, as do tier-five hits. Destroying a targeted freighter with combat credit adds 400,000. Identified work costs 25 standing per tier with the affected client. An absent signer keeps account heat even when there is no body for a warrant.
+
+WGContractSystem.Responses pairs Marshal work with a live Rook job. The two sides use the same encounter, evidence or manifest. Winning closes the other assignment before settlement. Public offers and PDA tracking keep the criminal crew's identity private. Neither assignment permits attacking players outside the usual rules.
 
 Admins can use `contractlist` to inspect jobs and `contractpost WGContractHollowNoQuestions` to post a delivery. Check the action log for signers and payouts. Old Underground locks are cleared at login. Legacy role IDs remain available for saved data and have no slots or starting equipment.
 
@@ -54,6 +58,7 @@ Admins can use `contractlist` to inspect jobs and `contractpost WGContractHollow
 
 ## Non-modular edits
 
+- [`Content.Server/_NF/Shipyard/Systems/ShipyardSystem.Consoles.cs`](../../_NF/Shipyard/Systems/ShipyardSystem.Consoles.cs): Rook requires standing even with a voucher
 - [`Resources/Locale/en-US/_Mono/job/department.ftl`](../../../Resources/Locale/en-US/_Mono/job/department.ftl): retire the Underground department description
 - [`Resources/Locale/en-US/_Mono/poi/stations.ftl`](../../../Resources/Locale/en-US/_Mono/poi/stations.ftl): replace the wanted-role notice with the cantina listing
 - [`Resources/Maps/_Mono/POI/underground.yml`](../../../Resources/Maps/_Mono/POI/underground.yml): Refit the southern cantina, private ledger and meeting rooms and remove faction spawns and locks.
@@ -67,8 +72,8 @@ Admins can use `contractlist` to inspect jobs and `contractpost WGContractHollow
 - [`Resources/Prototypes/_Mono/Roles/Jobs/departments.yml`](../../../Resources/Prototypes/_Mono/Roles/Jobs/departments.yml): hide the retired department
 - [`Resources/Prototypes/_Mono/Roles/Jobs/Underground/fugitive.yml`](../../../Resources/Prototypes/_Mono/Roles/Jobs/Underground/fugitive.yml): retain the legacy ID without access, gear or role effects
 - [`Resources/Prototypes/_Mono/Roles/Jobs/Underground/godfather.yml`](../../../Resources/Prototypes/_Mono/Roles/Jobs/Underground/godfather.yml): retain the legacy ID without access, gear or role effects
-- [`Resources/Prototypes/_Mono/Shipyard/Underground/bluefin.yml`](../../../Resources/Prototypes/_Mono/Shipyard/Underground/bluefin.yml): open the Underground shipyard to all buyers
-- [`Resources/Prototypes/_Mono/Shipyard/Underground/mudskipper.yml`](../../../Resources/Prototypes/_Mono/Shipyard/Underground/mudskipper.yml): open the Underground shipyard to all buyers
+- [`Resources/Prototypes/_Mono/Shipyard/Underground/bluefin.yml`](../../../Resources/Prototypes/_Mono/Shipyard/Underground/bluefin.yml): replace Underground faction access with Rook standing
+- [`Resources/Prototypes/_Mono/Shipyard/Underground/mudskipper.yml`](../../../Resources/Prototypes/_Mono/Shipyard/Underground/mudskipper.yml): replace Underground faction access with Rook standing
 - [`Resources/Prototypes/_NF/Maps/debug.yml`](../../../Resources/Prototypes/_NF/Maps/debug.yml): retire Underground spawn slots
 
 <!-- WOLFGATE-GENERATED END -->

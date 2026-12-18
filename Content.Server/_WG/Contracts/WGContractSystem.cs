@@ -213,6 +213,8 @@ public sealed partial class WGContractSystem : EntitySystem
             return Loc.GetString("wg-hollow-vagrants");
         if (proto.Contractor == Fixer && ActiveForCrew(who.User).Any(PrivateJob))
             return Loc.GetString("wg-hollow-busy");
+        if (proto.Objective is WGContractResponse && (Opponent(contract) is not { } target || Conflicted(who.User, target)))
+            return Loc.GetString("wg-hollow-conflict");
         if (!OfferedTo(contract, who))
             return Loc.GetString("wg-contract-error-gone");
 
@@ -232,10 +234,12 @@ public sealed partial class WGContractSystem : EntitySystem
         // began it, whatever their tier.
         var needed = RankForTier(proto.Tier);
         if (rank < needed && !IsSectorCopy(contract) && !contract.FollowUp)
-            return Loc.GetString("wg-contract-locked-rank", ("rank", Loc.GetString(RankName(needed))));
+            return Loc.GetString("wg-contract-locked-rank", ("rank", RankLabel(contractor.ID, needed)));
 
         if (proto.Contractor == Fixer)
         {
+            if (proto.ID == Commission && !Rank(rank).FirstLook)
+                return Loc.GetString("wg-hollow-inner-only");
             if (RepeatRestriction(who, proto) is { } blocked)
                 return blocked;
             if (LostOpportunity(contract))
@@ -244,7 +248,7 @@ public sealed partial class WGContractSystem : EntitySystem
 
         if (HeldForFirstLook(who, contract))
             return Loc.GetString("wg-contract-locked-first-look", ("contractor", Loc.GetString(contractor.Name)),
-                ("rank", Loc.GetString(RankName(FirstLookRank()))));
+                ("rank", RankLabel(contractor.ID, FirstLookRank())));
 
         var (size, slots, held) = crew ?? CrewSlots(who.User);
         if (size < proto.MinCrew)
@@ -253,7 +257,7 @@ public sealed partial class WGContractSystem : EntitySystem
         if (proto.Requires.Count > 0 && (mob is { } carrier ? Missing(carrier, proto) : proto.Requires) is { Count: > 0 } missing)
             return Loc.GetString("wg-contract-locked-requires", ("items", string.Join(", ", missing.Select(r => Loc.GetString(r.Name)))));
 
-        if (held >= slots)
+        if (proto.Contractor != Fixer && held >= slots)
             return Loc.GetString("wg-contract-locked-full", ("max", slots));
 
         // Kept on the board while every site is taken, rather than lost when it fails to start.
@@ -381,6 +385,10 @@ public sealed partial class WGContractSystem : EntitySystem
         if (contract.Signatures != null)
             RecordWantedSigner(contract, holder, mob);
         StartDepth(contract);
+        if (contract.Signatures != null)
+            PostResponse(contract);
+        else if (Opponent(contract) is { } source)
+            contract.Deadline = source.Deadline;
 
         // Read before a parcel is handed over: where the cargo was just left, which a PDA taker may be far from.
         contract.Pickup = contract.Items.Select(item => _station.GetOwningStation(item)).FirstOrDefault(station => station != null);
@@ -388,7 +396,7 @@ public sealed partial class WGContractSystem : EntitySystem
             HandParcel(parcel, mob);
 
         // Only an offer that held one of the contractor's places holds back the next, as in RemoveOffer.
-        if (contract.ReservedFor == null && contract.Story == null && !contract.AdminPosted)
+        if (contract.ReservedFor == null && contract.Story == null && !contract.AdminPosted && Objective(contract) is not WGContractResponse)
             _nextOffer[_proto.Index(contract.Prototype).Contractor] = now + RefillDelay;
 
         _adminLog.Add(LogType.Action, LogImpact.Low,
@@ -546,7 +554,13 @@ public sealed partial class WGContractSystem : EntitySystem
     /// <summary>Closes a live contract, clears what it put in the world and files it in its holder's history.</summary>
     private void End(WGContract contract, WGContractStatus status)
     {
+        if (contract.Signatures != null && status != WGContractStatus.Void)
+            ObserveCrime(contract);
         contract.Status = status;
+        CloseContest(contract);
+        if (contract.Signatures != null && (status is WGContractStatus.Abandoned or WGContractStatus.Failed
+            || status == WGContractStatus.Void && contract.FreighterDestroyed))
+            ChargeUnfinished(contract);
         contract.Ended = _timing.CurTime;
         if (contract.Signatures is { } signed && status != WGContractStatus.Void)
         {
@@ -630,6 +644,14 @@ public sealed partial class WGContractSystem : EntitySystem
             if (contract.Status != WGContractStatus.Active)
                 continue;
 
+            if (contract.Signatures != null && !contract.RecruitmentClosed && !RecruitmentOpen(contract))
+            {
+                contract.RecruitmentClosed = true;
+                _dirty = true;
+            }
+
+            if (contract.Signatures != null)
+                ObserveCrime(contract);
             CheckDepth(contract);
             if (contract.StageDone)
                 NextStage(contract);
@@ -685,7 +707,7 @@ public sealed partial class WGContractSystem : EntitySystem
 
             // Stories, sector events and admin offers don't count against a contractor's offers.
             var posted = _contracts.Values.Count(c => c.Status == WGContractStatus.Offered && c.ReservedFor == null && c.Story == null
-                                                      && !c.AdminPosted && _proto.Index(c.Prototype).Contractor == contractor.ID);
+                                                      && !c.AdminPosted && Objective(c) is not WGContractResponse && _proto.Index(c.Prototype).Contractor == contractor.ID);
             if (posted >= contractor.Offers)
                 continue;
 
@@ -722,6 +744,9 @@ public sealed partial class WGContractSystem : EntitySystem
             .Where(t => t.Contractor == contractor.ID && t.Weight > 0 && t.MinPlayers <= players && PresetAllows(t)
                         && (maxTier is not { } tier || t.Tier <= tier))
             .ToList();
+        if (contractor.ID == Fixer && except is { } replaced)
+            templates.RemoveAll(t => t.ID == replaced.Id);
+
         // Keep a first job in circulation and rotate only one premium offer at a time.
         if (contractor.ID == Fixer)
         {

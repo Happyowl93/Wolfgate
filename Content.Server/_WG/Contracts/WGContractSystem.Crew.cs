@@ -37,11 +37,11 @@ public sealed partial class WGContractSystem
     /// <summary>Members of a player's crew in the round as its members; 1 outside a crew.</summary>
     public int CrewSize(NetUserId user) => Math.Max(1, _crews.CrewInRound(user).Count);
 
-    /// <summary>A player's crew's size in the round, its slots and how many of them are taken.</summary>
+    /// <summary>Shared crew capacity excludes the signer's separate private slot.</summary>
     public (int Size, int Slots, int Held) CrewSlots(NetUserId user)
     {
         var size = CrewSize(user);
-        return (size, SlotsFor(size), ActiveForCrew(user).Count());
+        return (size, SlotsFor(size), ActiveForCrew(user).Count(c => c.Signatures == null));
     }
 
     /// <summary>Live contracts held by anyone in a player's crew, them included.</summary>

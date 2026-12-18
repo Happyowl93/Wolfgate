@@ -722,7 +722,8 @@ public sealed class WGContractDetails : BoxContainer
             {
                 var accept = new WGContractBigButton(true)
                 {
-                    Title = contract.Goal != null ? Loc.GetString("wg-contract-card-join") : Loc.GetString("wg-contract-card-accept"),
+                    Title = contract.JoinCrew ? Loc.GetString("wg-hollow-join")
+                        : contract.Goal != null ? Loc.GetString("wg-contract-card-join") : Loc.GetString("wg-contract-card-accept"),
                 };
                 accept.OnPressed += _ => OnAction?.Invoke(contract);
                 _body.AddChild(accept);

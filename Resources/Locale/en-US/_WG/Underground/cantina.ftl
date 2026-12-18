@@ -1,7 +1,7 @@
 ent-WGContractBoardHollow = Rook's ledger
-    .desc = Vagrants sign here for work. Use the context menu to join a crewmate's job.
+    .desc = Vagrants sign here for work. Open the ledger to join a crewmate before departure.
 ent-WGHollowVendor = night window
-    .desc = Takes telecrystals. Rook keeps extra stock for regulars. Anyone can spend the balance you leave behind.
+    .desc = Takes telecrystals. Stock costing 25 TC or more rotates every 30 minutes. Anyone can spend the balance you leave behind.
 ent-WGHollowCase = Rook's travelling case
     .desc = A spare ID and a voice mask sit under a pair of sunglasses.
 ent-WGHollowBartender = Mara Vale

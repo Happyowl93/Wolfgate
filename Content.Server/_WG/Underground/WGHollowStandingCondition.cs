@@ -11,6 +11,13 @@ public sealed partial class WGHollowStandingCondition : ListingCondition
     [DataField(required: true)]
     public int Points;
 
-    public override bool Condition(ListingConditionArgs args) =>
-        args.EntityManager.System<WGContractSystem>().RookCustomer(WGListingBuyer.Body(args), Points);
+    /// <summary>Only equipment costing 25 TC or more rotates.</summary>
+    [DataField]
+    public bool Rotates;
+
+    public override bool Condition(ListingConditionArgs args)
+    {
+        var jobs = args.EntityManager.System<WGContractSystem>();
+        return (!Rotates || jobs.InStock(args.Listing.ID)) && jobs.RookCustomer(WGListingBuyer.Body(args), Points);
+    }
 }

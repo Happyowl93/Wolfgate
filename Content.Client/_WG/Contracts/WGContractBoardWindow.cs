@@ -30,7 +30,7 @@ public sealed partial class WGContractBoardWindow : FancyWindow
         Favours,
     }
 
-    public event Action<int>? OnAccept;
+    public event Action<int, bool>? OnAccept;
     public event Action<int>? OnAbandon;
 
     /// <summary>A favour spent: on a contract by id, or for a word from one contractor with another, by id.</summary>
@@ -718,7 +718,7 @@ public sealed partial class WGContractBoardWindow : FancyWindow
     {
         if (contract.Status == WGContractStatus.Offered)
         {
-            OnAccept?.Invoke(contract.Id);
+            OnAccept?.Invoke(contract.Id, contract.JoinCrew);
             return;
         }
 

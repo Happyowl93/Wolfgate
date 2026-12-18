@@ -52,6 +52,23 @@ public sealed class WGContract
     /// <summary>Only these characters share private work. Null keeps the ordinary crew rules.</summary>
     public HashSet<WGContractHolder>? Signatures;
 
+    /// <summary>Once the lead leaves the Grail, returning cannot reopen recruitment.</summary>
+    public bool RecruitmentClosed;
+
+    /// <summary>Other side of a live operation. Cleared before either side settles.</summary>
+    public int? Opponent;
+
+    /// <summary>Original NPC freight carrier, even after its crates change hands.</summary>
+    public EntityUid? FreightCarrier;
+
+    /// <summary>The hauler's encounter retains hit credit after the hull is deleted.</summary>
+    public EntityUid? FreightEncounter;
+
+    /// <summary>Evidence collected during this operation.</summary>
+    public bool CrimeStarted;
+    public bool Witnessed;
+    public bool FreighterDestroyed;
+
     /// <summary>Freight already credited against the contract.</summary>
     public readonly Dictionary<EntityUid, WGContractHolder> Fenced = new();
 
