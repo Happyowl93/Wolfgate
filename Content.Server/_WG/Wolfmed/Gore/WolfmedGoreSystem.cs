@@ -333,15 +333,8 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
 
         // Decal coordinates are the lower corner. Count by centre so a jittered mark still owns its tile.
         var tile = (Vector2) splat.Tile;
-        var bounds = Box2.CenteredAround(tile, Vector2.One);
-        var already = 0;
-        foreach (var (_, decal) in _decals.GetDecalsIntersecting(splat.Grid, bounds))
-        {
-            if (decal.Cleanable && splat.Spec.FloorDecals.Contains(decal.Id))
-                already++;
-        }
-
-        if (already >= splat.Spec.MaxPerTile)
+        if (_decals.WGAtDecalLimit(splat.Grid, tile, 0.5f, splat.Spec.MaxPerTile, splat.Spec.FloorDecals,
+                static (ids, decal) => decal.Cleanable && ids.Contains(decal.Id), square: true))
             return;
 
         // Vary the landing by a few native pixels. Keep quarter turns sharp on the pixel grid.

@@ -265,7 +265,12 @@ public sealed class OceanTest
             var chair = em.SpawnAttachedTo("ChairWood", point);
             passenger = em.SpawnAttachedTo("MobHuman", point);
             Assert.That(server.System<Content.Shared.Buckle.SharedBuckleSystem>().TryBuckle(passenger, passenger, chair), Is.True);
+            em.EnsureComponent<WGFloodComponent>(grid);
+            var coats = server.System<WGCoatingSystem>();
+            coats.Stain(passenger, Color.Yellow, WGFinish.Stain, 0.3f);
             water.SetColumn(grid, at, new WGLiquidColumn(1f, 1f, Color.Blue, false));
+            coats.UpdateExposed();
+            Assert.That(em.HasComponent<WGCoatingComponent>(passenger), Is.False);
             Assert.That(water.Contact(passenger).Depth, Is.EqualTo(1f));
             var breath = new InhaleLocationEvent();
             em.EventBus.RaiseLocalEvent(passenger, ref breath);
@@ -383,6 +388,21 @@ public sealed class OceanTest
                 var lower = em.GetComponent<MapGridComponent>(bed);
                 var top = em.GetComponent<MapGridComponent>(ground);
                 Assert.That(em.GetComponent<TransformComponent>(flare).MapUid, Is.EqualTo(bed));
+                var water = server.System<WGLiquidSystem>();
+                var action = em.GetComponent<WGSwimmerActionComponent>(swimmer).Action;
+                Assert.That(action, Is.Not.Null);
+                for (var cycle = 0; cycle < 12; cycle++)
+                {
+                    Assert.That(levels.TryCross(swimmer, false), Is.True);
+                    water.Update(0f);
+                    levels.Update(0f);
+                    Assert.That(em.GetComponent<TransformComponent>(swimmer).MapUid, Is.EqualTo(bed));
+                    Assert.That(levels.TryCross(swimmer, true), Is.True);
+                    water.Update(0f);
+                    levels.Update(0f);
+                    Assert.That(em.GetComponent<TransformComponent>(swimmer).MapUid, Is.EqualTo(ground));
+                    Assert.That(em.GetComponent<WGSwimmerActionComponent>(swimmer).Action, Is.EqualTo(action));
+                }
                 foreach (var direction in new[] { Vector2i.Left, Vector2i.Right })
                 {
                     transform.SetCoordinates(swimmer, maps.GridTileToLocal(ground, top, cell));

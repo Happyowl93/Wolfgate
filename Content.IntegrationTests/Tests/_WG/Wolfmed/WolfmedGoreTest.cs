@@ -400,8 +400,24 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             var gore = entities.System<WolfmedGoreSystem>();
             var profile = entities.System<WolfmedWoundSfxSystem>().Profile!;
             var body = entities.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid, 0.5f, 1.5f));
-            for (var i = 0; i < 5; i++)
-                gore.TrySpawnSplatter(body, profile.HitSplatter, Vector2.UnitX, FixedPoint2.New(5));
+            var created = 0;
+            void Spawned(Entity<MetaDataComponent> ent) => created++;
+            entities.EntityInitialized += Spawned;
+            try
+            {
+                var allocated = System.GC.GetAllocatedBytesForCurrentThread();
+                var start = System.Diagnostics.Stopwatch.GetTimestamp();
+                for (var i = 0; i < 128; i++)
+                    gore.TrySpawnSplatter(body, profile.HitSplatter, Vector2.UnitX, FixedPoint2.New(5));
+                var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(start);
+                var bytes = System.GC.GetAllocatedBytesForCurrentThread() - allocated;
+                TestContext.Out.WriteLine($"128 combat contacts, {elapsed.TotalMilliseconds:F3} ms, {bytes} B on server thread, {created} entities.");
+            }
+            finally
+            {
+                entities.EntityInitialized -= Spawned;
+            }
+            Assert.That(created, Is.Zero);
         });
 
         await Pair.RunTicksSync(120);

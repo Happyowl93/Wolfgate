@@ -10,6 +10,8 @@ puddle on the floor is stained with its color and leaves prints as it moves unti
 walking (bare, shoe or pressure suit), drag marks while crawling, lying down or being hauled around critical or dead. A
 bleeding body picks up blood from its own puddles. Drag marks start at the full contact opacity and fade with each
 stroke. Space cleaner and a wet mop both remove these decals, even on dry tiles.
+`DecalSystem.WGAtDecalLimit` checks neighbouring chunks at the stored decal corner
+and stops at the local limit for footprints, dried blood and combat splatter.
 
 Entry points: `PuddleFootPrintsSystem` stains any mob that starts touching a puddle, and `FootPrintsSystem` places the
 decals from the mob's `MoveEvent`. `FootPrintsSystem.Stain` is the way in for anything else that should leave a trail.
@@ -39,6 +41,7 @@ keep their original colours.
 ### Server
 
 - [`Content.Server/_WG/BloodTrail/AbsorbentSystem.BloodTrail.cs`](AbsorbentSystem.BloodTrail.cs)
+- [`Content.Server/_WG/BloodTrail/DecalSystem.BloodTrail.cs`](DecalSystem.BloodTrail.cs)
 - [`Content.Server/_WG/BloodTrail/FootPrintsComponent.cs`](FootPrintsComponent.cs)
 - [`Content.Server/_WG/BloodTrail/FootPrintsSystem.cs`](FootPrintsSystem.cs)
 - [`Content.Server/_WG/BloodTrail/PuddleFootPrintsSystem.cs`](PuddleFootPrintsSystem.cs)

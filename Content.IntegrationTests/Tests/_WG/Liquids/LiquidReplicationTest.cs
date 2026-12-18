@@ -1,6 +1,8 @@
 #nullable enable
 using System;
 using System.Linq;
+using System.Numerics;
+using Robust.Shared.Serialization;
 using Robust.Client.Graphics;
 using Robust.Shared.Timing;
 using WGLiquidImmersionSystem = Content.Client._WG.Liquids.WGLiquidImmersionSystem;
@@ -8,9 +10,12 @@ using Content.IntegrationTests.Pair;
 using Content.Shared.CCVar;
 using Robust.Shared.Audio.Components;
 using Robust.Shared.Configuration;
+using Content.Server._WG.BloodTrail;
 using Content.Server._WG.Liquids;
 using Content.Shared._WG.Liquids;
+using Content.Shared.Chemistry;
 using Content.Shared.Chemistry.Components;
+using Content.Shared.Chemistry.Reaction;
 using Content.Shared.Gravity;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -110,6 +115,160 @@ public sealed class LiquidReplicationTest
         await pair.RunTicksSync(pair.SecondsToTicks(1));
         await client.WaitAssertion(() => Check(0f));
         await client.WaitPost(() => cfg.SetCVar(CCVars.AmbienceVolume, volume));
+        await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, null));
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Rinses share a plume per cell, never a new dose, even under a burst of simultaneous washes.</summary>
+    [Test]
+    public async Task RinseDispersal()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var client = pair.Client;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var em = server.EntMan;
+        var coats = server.System<WGCoatingSystem>();
+        var sea = server.System<WGSeaSpillSystem>();
+        var pools = server.System<WGBasinSystem>();
+        var cell = Vector2i.Zero;
+        var overlay = client.ResolveDependency<IOverlayManager>().GetOverlay<Content.Client._WG.Liquids.WGSplashOverlay>();
+        EntityCoordinates Pos(Vector2i at) => maps.GridTileToLocal(grid, grid.Comp, at);
+        EntityUid swimmer = default;
+        await server.WaitAssertion(() =>
+        {
+            GroundCover.GroundCoverTest.LayOpenGround(pair, grid);
+            maps.SetTile(grid, cell, new Tile(tiles["WGBasin"].TileId));
+            var gravity = em.EnsureComponent<GravityComponent>(grid);
+            gravity.Enabled = gravity.Inherent = true;
+            em.Dirty(grid, gravity);
+            Assert.That(pools.TryPour(maps.GetTileRef(grid, grid.Comp, cell), new Solution("Water", 1000)));
+            swimmer = em.SpawnAttachedTo("MobHuman", Pos(cell));
+        });
+        await pair.RunTicksSync(3);
+        await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, swimmer));
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        var local = client.EntMan.GetEntity(em.GetNetEntity(grid));
+        await server.WaitAssertion(() =>
+        {
+            var suit = em.SpawnAttachedTo("ClothingOuterCoatLab", Pos(cell));
+            var inv = server.System<Content.Shared.Inventory.InventorySystem>();
+            Assert.That(inv.TryEquip(swimmer, suit, "outerClothing", silent: true, force: true));
+            var gloves = em.SpawnAttachedTo("ClothingHandsGlovesColorBlack", Pos(cell));
+            Assert.That(inv.TryEquip(swimmer, gloves, "gloves", silent: true, force: true));
+            coats.Stain(swimmer, Color.Red, WGFinish.Blood, 0.1f);
+            coats.Stain(gloves, Color.Blue, WGFinish.Oil, 0.3f);
+            coats.Stain(em.SpawnAttachedTo("Crowbar", Pos(cell)), Color.White, WGFinish.Water, 1f);
+            coats.UpdateExposed();
+            Assert.That(em.HasComponent<WGCoatingComponent>(swimmer), Is.False);
+            Assert.That(em.HasComponent<WGCoatingComponent>(suit), Is.False);
+            Assert.That(em.HasComponent<WGCoatingComponent>(gloves), Is.False);
+            Assert.That(pools.Contents(grid, cell)!.GetTotalPrototypeQuantity("Water").Float(), Is.EqualTo(1000f));
+            Assert.That(sea.At(grid, cell), Is.Null);
+            Assert.That(sea.Scent(grid, Vector2.Zero), Is.Null);
+        });
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        await client.WaitAssertion(() =>
+        {
+            var puff = overlay.Plumes.Single(p => p.Grid == local).Puff;
+            Assert.That(puff.Origin.Floored(), Is.EqualTo(cell));
+            Assert.That(puff.Flow, Is.EqualTo(Vector2.Zero));
+            Assert.That(puff.Tint.R, Is.EqualTo(0.25f).Within(0.01f));
+            Assert.That(puff.Tint.B, Is.EqualTo(0.75f).Within(0.01f));
+            Assert.That(puff.Strength, Is.EqualTo(0.58f).Within(0.01f));
+        });
+
+        // Acid washed from a detached item must never become a second chemical exposure.
+        Color acid = default;
+        await server.WaitAssertion(() =>
+        {
+            var tool = em.SpawnAttachedTo("Crowbar", Pos(cell));
+            server.System<ReactiveSystem>().DoEntityReaction(tool,
+                new Solution("FluorosulfuricAcid", 5), ReactionMethod.Touch);
+            acid = em.GetComponent<WGAcidFilmComponent>(tool).Mark.Tint;
+            coats.UpdateExposed();
+            Assert.That(em.HasComponent<WGAcidFilmComponent>(tool), Is.False);
+            var mix = pools.Contents(grid, cell)!;
+            Assert.That(mix.Volume.Float(), Is.EqualTo(1000f));
+            Assert.That(mix.GetTotalPrototypeQuantity("FluorosulfuricAcid").Float(), Is.Zero);
+        });
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        await client.WaitAssertion(() =>
+        {
+            var puffs = overlay.Plumes.Where(p => p.Grid == local).ToArray();
+            Assert.That(puffs, Has.Length.EqualTo(2));
+            Assert.That(puffs.Last().Puff.Tint, Is.EqualTo(acid));
+        });
+
+        await server.WaitAssertion(() =>
+        {
+            var tools = new EntityUid[128];
+            for (var i = 0; i < tools.Length; i++)
+            {
+                var at = new Vector2i(1 + i % 4, i / 4 % 4);
+                if (i < 16)
+                    maps.SetTile(grid, at, new Tile(tiles["WGSea"].TileId));
+                tools[i] = em.SpawnAttachedTo("Crowbar", Pos(at));
+                coats.Stain(tools[i], Color.Yellow, (i / 16 % 3) switch
+                {
+                    0 => WGFinish.Alcohol,
+                    1 => WGFinish.Spatter,
+                    _ => WGFinish.Stain,
+                }, 0.2f);
+            }
+            var created = 0;
+            void Spawned(Entity<MetaDataComponent> ent) => created++;
+            em.EntityInitialized += Spawned;
+            try
+            {
+                var allocated = GC.GetAllocatedBytesForCurrentThread();
+                var start = System.Diagnostics.Stopwatch.GetTimestamp();
+                coats.UpdateExposed();
+                var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(start);
+                var bytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
+                TestContext.Out.WriteLine($"128 rinses, {elapsed.TotalMilliseconds:F3} ms, {bytes} B on server thread, {created} entities.");
+            }
+            finally
+            {
+                em.EntityInitialized -= Spawned;
+            }
+            Assert.That(created, Is.Zero);
+            Assert.That(tools.Any(uid => em.HasComponent<WGCoatingComponent>(uid)), Is.False);
+            Assert.That(sea.Active, Is.Zero);
+        });
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        await client.WaitAssertion(() =>
+        {
+            var burst = overlay.Plumes.Where(p => p.Grid == local && p.Puff.Origin.Floored() != cell).ToArray();
+            Assert.That(burst, Has.Length.EqualTo(8));
+            Assert.That(burst.Select(p => p.Puff.Origin.Floored()).Distinct().Count(), Is.EqualTo(8));
+            using var stream = new System.IO.MemoryStream();
+            var serializer = client.ResolveDependency<IRobustSerializer>();
+            foreach (var (_, puff, _) in burst)
+            {
+                Assert.That(puff.Flow.Length(), Is.EqualTo(1f).Within(0.01f));
+                Assert.That(puff.Tint, Is.EqualTo(Color.Yellow));
+                serializer.Serialize(stream, puff);
+            }
+            TestContext.Out.WriteLine($"Rinse burst sent {burst.Length} events, {stream.Length} B serialized before transport.");
+        });
+        // A coloured puddle can leave only footprints, without a corresponding clothing stain.
+        await server.WaitAssertion(() =>
+        {
+            maps.SetTile(grid, Vector2i.Left, new Tile(tiles["WGSeaShallows"].TileId));
+            coats.WetSoles(swimmer, new Solution("SpaceLube", 5), 5);
+            server.System<FootPrintsSystem>().Stain(swimmer, Color.Green);
+            server.System<SharedTransformSystem>().SetCoordinates(swimmer, Pos(Vector2i.Left));
+        });
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        await client.WaitAssertion(() =>
+        {
+            var trace = overlay.Plumes.Single(p => p.Grid == local && p.Puff.Origin.Floored() == Vector2i.Left);
+            Assert.That(trace.Puff.Tint, Is.EqualTo(Color.Green));
+            Assert.That(trace.Puff.Flow, Is.EqualTo(Vector2.Zero));
+        });
         await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, null));
         await pair.CleanReturnAsync();
     }

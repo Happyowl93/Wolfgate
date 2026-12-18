@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Server.Destructible;
 using Content.Server._WG.GroundCover;
+using Content.Shared.Buckle.Components;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Clothing.Components;
 using Content.Shared.Damage;
@@ -241,17 +242,21 @@ public sealed partial class WGCoatingSystem : EntitySystem
 
     /// <summary>Wash the outside only. Xenonid acid still requires its timed wipe.</summary>
     public void Wash(EntityUid target, float strength = 1f)
+        => Wash(target, strength, default);
+
+    private void Wash(EntityUid target, float strength, Immersion water)
     {
         var uid = Surface(target);
-        WashResidue(target, strength);
-        WashAcid(uid, strength);
-        WashStain(target, uid, strength);
+        WashResidue(target, strength, water);
+        WashAcid(uid, strength, water);
+        WashStain(target, uid, strength, water);
     }
 
-    private void WashStain(EntityUid target, EntityUid uid, float strength)
+    private void WashStain(EntityUid target, EntityUid uid, float strength, Immersion water = default)
     {
         if (!TryComp<WGCoatingComponent>(uid, out var comp) || comp.Own.Coverage <= 0)
             return;
+        Disperse(water, comp.Own, Math.Min(comp.Own.Coverage, strength));
         var left = comp.Own.Coverage - strength;
         comp.IgnitionHeat *= Math.Max(0, left / comp.Own.Coverage);
         comp.Own = left <= 0 ? default : comp.Own with { Coverage = left };
@@ -292,12 +297,12 @@ public sealed partial class WGCoatingSystem : EntitySystem
     /// <summary>Rinse footprints on entry and wake dried gear that normally sleeps in a container.</summary>
     private void OnImmersion(Entity<MobStateComponent> ent, ref WGLiquidContactEvent args)
     {
-        var depth = RinseDepth(ent, args.Column);
-        if (depth <= 0f)
+        var water = RinseWater(ent, args.Column);
+        if (water.Depth <= 0f)
             return;
 
-        WashSoles(ent, 1f);
-        if (depth < WGSwimming.MinimumDepth)
+        WashSoles(ent, 1f, water);
+        if (water.Depth < WGSwimming.MinimumDepth)
             return;
 
         foreach (var item in _inventory.GetHandOrInventoryEntities(ent.Owner, SlotFlags.GLOVES))
@@ -307,25 +312,38 @@ public sealed partial class WGCoatingSystem : EntitySystem
         }
     }
 
+    private readonly record struct Immersion(EntityUid Grid, Vector2 Origin, float Depth, bool OpenSea);
+
+    private void Disperse(Immersion water, WGStain mark, float amount)
+    {
+        if (water.Depth > 0f && mark.Finish != WGFinish.Water &&
+            (!Fades(mark.Finish) || mark.WetUntil > _time.CurTime))
+            _sea.Disperse(water.Grid, water.Origin, water.OpenSea ? water.Depth : 0f, mark.Tint, amount);
+    }
+
     /// <summary>Only clean water rinses. Check sea patches on both levels and the actual mix in a basin.</summary>
-    private float RinseDepth(EntityUid uid, WGLiquidColumn column)
+    private Immersion RinseWater(EntityUid uid, WGLiquidColumn column)
     {
         var xf = Transform(uid);
         var below = HasComp<WGSwimBelowComponent>(xf.ParentUid);
         if ((!below && column.Depth <= 0f) || !_turf.TryGetTileRef(xf.Coordinates, out var tile))
-            return 0f;
+            return default;
 
         var grid = tile.Value.GridUid;
         var at = tile.Value.GridIndices;
         if (below)
-            return _sea.At(grid, at) == null ? WGSwimming.MinimumDepth : 0f;
+            return _sea.At(grid, at) == null
+                ? new Immersion(grid, xf.LocalPosition, WGSwimming.MinimumDepth, true)
+                : default;
 
         var clean = column.Flood
             ? CompOrNull<WGFloodComponent>(grid)?.Reagent == "Water"
             : column.Infinite
                 ? _turf.GetContentTileDefinition(tile.Value).Reagent == "Water" && _sea.At(grid, at) == null
                 : _pools.Contents(grid, at) is { } pool && pool.GetTotalPrototypeQuantity("Water") == pool.Volume;
-        return clean ? column.Depth : 0f;
+        return clean
+            ? new Immersion(grid, _transform.WithEntityId(xf.Coordinates, grid).Position, column.Depth, column.Infinite)
+            : default;
     }
 
     /// <summary>Only exposed gear gets wet. The wearer already handles the outer garment.</summary>
@@ -339,19 +357,19 @@ public sealed partial class WGCoatingSystem : EntitySystem
         if (!shoes && Hands(wearer) != item && !_hands.IsHolding(wearer, item))
             return false;
 
-        var depth = RinseDepth(wearer, _water.Contact(wearer));
-        if (depth <= 0f)
+        var water = RinseWater(wearer, _water.Contact(wearer));
+        if (water.Depth <= 0f)
             return false;
         if (shoes)
         {
-            WashSoles(wearer, 1f);
+            WashSoles(wearer, 1f, water);
             return true;
         }
 
-        if (depth < WGSwimming.MinimumDepth)
+        if (water.Depth < WGSwimming.MinimumDepth)
             return false;
 
-        Wash(item, 0.35f);
+        Wash(item, 0.35f, water);
         return true;
     }
 
@@ -364,6 +382,12 @@ public sealed partial class WGCoatingSystem : EntitySystem
         _next = _time.CurTime + TimeSpan.FromSeconds(2);
         UpdateResidue();
         UpdateDryBlood();
+        UpdateExposed();
+    }
+
+    /// <summary>Wash or dry each exposed surface once, even when the visible garment changes.</summary>
+    internal void UpdateExposed()
+    {
         _exposed.AddRange(_active);
         foreach (var uid in _exposed)
         {
@@ -371,18 +395,18 @@ public sealed partial class WGCoatingSystem : EntitySystem
                 continue;
             if (stain.Own.WetUntil <= _time.CurTime)
                 stain.IgnitionHeat = 0;
-            if (Fades(stain.Visible.Finish))
+            var fades = Fades(stain.Visible.Finish);
+            if (fades && stain.Visible.WetUntil <= _time.CurTime)
             {
-                if (stain.Visible.WetUntil <= _time.CurTime)
-                {
-                    var surface = Surface(uid);
-                    WashStain(uid, surface, 1f);
-                    Refresh(uid);
-                }
+                WashStain(uid, Surface(uid), 1f);
+                Refresh(uid);
                 continue;
             }
+            if (stain.Visible.Finish == WGFinish.Water)
+                continue;
             var xform = Transform(uid);
-            if (xform.ParentUid != xform.GridUid)
+            if (xform.ParentUid != xform.GridUid &&
+                !(TryComp<BuckleComponent>(uid, out var buckle) && buckle.BuckledTo == xform.ParentUid))
             {
                 if (!RinseGear(uid, xform.ParentUid) && stain.Visible.WetUntil <= _time.CurTime)
                     _active.Remove(uid);
@@ -401,9 +425,10 @@ public sealed partial class WGCoatingSystem : EntitySystem
             }
             if (xform.GridUid is not { } grid)
                 continue;
-            if (RinseDepth(uid, _water.Contact(uid)) >= 0.45f)
-                Wash(uid, 0.35f);
-            else if (xform.MapUid is { } map && _weather.GetPrecipitation(map).Rain > 0 &&
+            var water = RinseWater(uid, _water.Contact(uid));
+            if (water.Depth >= 0.45f)
+                Wash(uid, 0.35f, water);
+            else if (!fades && xform.MapUid is { } map && _weather.GetPrecipitation(map).Rain > 0 &&
                      _turf.TryGetTileRef(xform.Coordinates, out var tile) &&
                      _weather.IsOpen(grid, ExposedTile(tile.Value.GridIndices, stain.Visible)))
                 Wash(uid, 0.07f);

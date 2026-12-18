@@ -85,9 +85,15 @@ public sealed class SplashTest
         {
             for (var x = 0; x < 8; x++)
                 maps.SetTile(grid, new Vector2i(x, 0), new Tile(tiles["FloorSteel"].TileId));
-            var user = em.SpawnAttachedTo("MobHuman", Pos(0));
-            victim = em.SpawnAttachedTo("MobHuman", Pos(2));
-            em.RemoveComponent<BarotraumaComponent>(victim);
+            EntityUid Subject(int x)
+            {
+                var mob = em.SpawnAttachedTo("MobHuman", Pos(x));
+                em.RemoveComponent<BarotraumaComponent>(mob);
+                return mob;
+            }
+
+            var user = Subject(0);
+            victim = Subject(2);
             var bottle = em.SpawnAttachedTo("SprayBottle", Pos(0));
             Assert.That(solutions.TryGetSolution(bottle, "spray", out var sol, out _));
             solutions.TryAddSolution(sol!.Value, new Solution("FluorosulfuricAcid", 10));
@@ -101,9 +107,9 @@ public sealed class SplashTest
             em.EventBus.RaiseLocalEvent(victim, examine);
             Assert.That(examine.GetTotalMessage().ToString(), Does.Contain("Acid is bubbling"));
 
-            rinsed = em.SpawnAttachedTo("MobHuman", Pos(4));
-            removed = em.SpawnAttachedTo("MobHuman", Pos(5));
-            protectedMob = em.SpawnAttachedTo("MobHuman", Pos(6));
+            rinsed = Subject(4);
+            removed = Subject(5);
+            protectedMob = Subject(6);
             coat = em.SpawnAttachedTo("ClothingOuterCoatLab", Pos(5));
             var suit = em.SpawnAttachedTo("ClothingOuterEVASuitJanitor", Pos(6));
             Assert.That(inventory.TryEquip(removed, coat, "outerClothing", silent: true, force: true));
@@ -145,7 +151,8 @@ public sealed class SplashTest
             Assert.That(final, Is.EqualTo(8f).Within(0.1f));
             Assert.That(em.HasComponent<WGAcidFilmComponent>(victim), Is.False);
             Assert.That(em.HasComponent<WGCoatingComponent>(victim), Is.False);
-            Assert.That(em.HasComponent<WGCoatingComponent>(coat), Is.False);
+            Assert.That(em.HasComponent<WGAcidFilmComponent>(coat), Is.False);
+            Assert.That(em.TryGetComponent<WGCoatingComponent>(coat, out var residue), Is.False, $"Remaining mark: {residue?.Visible}");
             Assert.That(Burn(removed), Is.LessThanOrEqualTo(afterRemoval));
             Assert.That(Burn(rinsed), Is.LessThanOrEqualTo(afterRinse));
             Assert.That(Burn(protectedMob), Is.Zero);

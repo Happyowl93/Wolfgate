@@ -49,7 +49,8 @@ public sealed partial class PuddleSystem
             var centre = xf.LocalPosition;
             var tint = mix.GetColor(_prototypeManager).WithAlpha(0.65f);
             var coord = new EntityCoordinates(grid, centre - new Vector2(0.5f));
-            if (_dryDecals.GetDecalsInRange(grid, centre, 0.6f, d => d.Id.StartsWith("WGWolfmedBloodFloor", StringComparison.Ordinal)).Count >= 3 ||
+            if (_dryDecals.WGAtDecalLimit(grid, coord.Position, 0.6f, 3, "WGWolfmedBloodFloor",
+                    static (prefix, decal) => decal.Id.StartsWith(prefix, StringComparison.Ordinal)) ||
                 !_dryDecals.TryAddDecal("WGWolfmedBloodFloor1", coord, out var id, tint, _random.NextAngle(), cleanable: true))
                 continue;
             _bloodAge.Track(grid, id, centre, tint);

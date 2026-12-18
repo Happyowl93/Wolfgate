@@ -18,6 +18,14 @@ public sealed partial class WGSplashOverlay : Overlay
     private readonly SpriteSystem _sprites;
     private static readonly ResPath WetArt = new("/Textures/_WG/Liquids/seabed.rsi");
     private readonly Queue<(EntityUid Grid, WGPlumeEvent Puff, TimeSpan Born)> _plumes = new();
+    private const int Lobes = 13;
+    private const int Sides = 10;
+    private readonly DrawVertexUV2DColor[] _cloud = new DrawVertexUV2DColor[Lobes * Sides * 3];
+    private static readonly Vector2[] Rim = MakeRim();
+
+    /// <summary>Recent dispersal effects in grid space.</summary>
+    public IEnumerable<(EntityUid Grid, WGPlumeEvent Puff, TimeSpan Born)> Plumes => _plumes;
+
     private Texture? _impact;
     private Texture? _drop;
     private readonly Queue<(EntityUid Parent, WolfmedSprayEvent Spray, SpriteSpecifier.Rsi Art, TimeSpan Born)> _blood = new();
@@ -71,6 +79,15 @@ public sealed partial class WGSplashOverlay : Overlay
         _plumes.Enqueue((grid, puff, _time.CurTime));
     }
 
+    private static Vector2[] MakeRim()
+    {
+        var rim = new Vector2[Sides + 1];
+        for (var i = 0; i < Sides; i++)
+            rim[i] = new Vector2(MathF.Cos(MathF.Tau * i / Sides), MathF.Sin(MathF.Tau * i / Sides));
+        rim[Sides] = rim[0];
+        return rim;
+    }
+
     private void DrawPlumes(in OverlayDrawArgs args)
     {
         while (_plumes.TryPeek(out var head) && (_time.CurTime - head.Born).TotalSeconds >= 5)
@@ -84,15 +101,26 @@ public sealed partial class WGSplashOverlay : Overlay
             if (!args.WorldAABB.Enlarged(2f).Contains(pos))
                 continue;
             var spread = (0.12f + MathF.Sqrt(Math.Max(0f, t)) * 0.95f) * puff.Strength;
-            var tint = puff.Tint.WithAlpha(0.16f * (1f - t) * (1f - t));
-            for (var i = 0; i < 13; i++)
+            // Fade each lobe out to its rim and submit the entire cloud together.
+            var tint = Color.FromSrgb(puff.Tint).WithAlpha(0.34f * (1f - t) * (1f - t));
+            var clear = tint.WithAlpha(0f);
+            var count = 0;
+            for (var i = 0; i < Lobes; i++)
             {
                 var phase = i * 2.4f + t * (i % 3 - 1);
                 var delta = new Vector2(MathF.Cos(phase), MathF.Sin(phase)) * (spread * i / 12f);
-                var radius = spread * (0.67f - i * 0.032f);
-                args.WorldHandle.DrawCircle(pos + delta, radius, tint);
-                args.WorldHandle.DrawCircle(pos + delta, radius * 0.63f, tint);
+                var radius = spread * (0.84f - i * 0.04f);
+                var center = pos + delta;
+                var edge = new DrawVertexUV2DColor(center + Rim[0] * radius, clear);
+                for (var j = 1; j <= Sides; j++)
+                {
+                    _cloud[count++] = new DrawVertexUV2DColor(center, tint);
+                    _cloud[count++] = edge;
+                    edge = new DrawVertexUV2DColor(center + Rim[j] * radius, clear);
+                    _cloud[count++] = edge;
+                }
             }
+            args.WorldHandle.DrawPrimitives(DrawPrimitiveTopology.TriangleList, Texture.White, _cloud);
         }
     }
 

@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Server.Atmos.Components;
 using Content.Server.Decals;
+using Content.Shared._WG.Liquids;
 using Content.Shared.Decals;
 using Content.Shared.Gravity;
 using Content.Shared.Humanoid;
@@ -22,6 +23,7 @@ namespace Content.Server._WG.BloodTrail;
 /// </summary>
 public sealed partial class FootPrintsSystem : EntitySystem
 {
+    [Dependency] private WGLiquidSystem _water = default!;
     [Dependency] private WGBloodDecalSystem _blood = default!;
     [Dependency] private IGameTiming _time = default!;
     [Dependency] private DecalSystem _decals = default!;
@@ -128,7 +130,8 @@ public sealed partial class FootPrintsSystem : EntitySystem
             return;
 
         comp.StepPos = position;
-        if (!IsGrounded(ent))
+        // The contact event runs after movement. Check the destination before spending the first wet print.
+        if (!IsGrounded(ent) || HasComp<WGSwimBelowComponent>(grid) || _water.Contact(ent).Depth > 0f)
             return;
 
         comp.RightStep = !comp.RightStep;
@@ -171,10 +174,11 @@ public sealed partial class FootPrintsSystem : EntitySystem
 
     private void Place(FootPrintsComponent comp, EntityUid grid, ProtoId<DecalPrototype> decal, Vector2 position, Angle rotation)
     {
-        if (_decals.GetDecalsInRange(grid, position, NearbyRange, placed => IsPrint(comp, placed.Id)).Count >= MaxPrintsNearby)
+        var coords = new EntityCoordinates(grid, position + DecalCenterOffset);
+        if (_decals.WGAtDecalLimit(grid, coords.Position, NearbyRange, MaxPrintsNearby,
+                comp, static (prints, placed) => IsPrint(prints, placed.Id)))
             return;
 
-        var coords = new EntityCoordinates(grid, position + DecalCenterOffset);
         if (_decals.TryAddDecal(decal, coords, out var index, comp.PrintsColor, rotation, cleanable: true) && comp.Tracks.Blood)
             _blood.Track(grid, index, position, comp.PrintsColor);
     }

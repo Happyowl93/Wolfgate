@@ -87,6 +87,8 @@ public sealed class BloodContactTest
             gravity.Enabled = gravity.Inherent = true;
             var pos = maps.GridTileToLocal(grid, grid.Comp, Vector2i.Zero);
             user = em.SpawnAttachedTo("MobHuman", pos);
+            // Vacuum injuries can re-stain the swimmer during the wash.
+            em.RemoveComponent<Content.Server.Atmos.Components.BarotraumaComponent>(user);
             var inventory = server.System<InventorySystem>();
             EntityUid Equip(string id, string slot)
             {
@@ -129,16 +131,23 @@ public sealed class BloodContactTest
                     new Solution(reagent, 1000)));
             if (terrain == "WGSea")
             {
-                // Leave room for drift along the current.
-                for (var x = 1; x <= 16; x++)
-                    maps.SetTile(grid, new Vector2i(x, 0), new Tile(tiles[terrain].TileId));
+                // The current turns as the swimmer drifts east. Keep the whole trajectory in water.
+                var floor = new Tile(tiles[terrain].TileId);
+                var sea = new List<(Vector2i, Tile)>();
+                for (var x = 0; x <= 16; x++)
+                for (var y = -1; y <= 10; y++)
+                    sea.Add((new Vector2i(x, y), floor));
+                maps.SetTiles(grid.Owner, grid.Comp, sea);
             }
         });
         await server.WaitRunTicks(pair.SecondsToTicks(6.5f));
         await server.WaitAssertion(() =>
         {
+            var pos = em.GetComponent<TransformComponent>(user).LocalPosition;
+            if (terrain == "WGSea")
+                Assert.That(server.System<WGLiquidSystem>().Contact(user).Depth, Is.AtLeast(1f), $"Drifted ashore at {pos}");
             foreach (var item in new[] { user, coat, gloves, knife })
-                Assert.That(em.HasComponent<WGCoatingComponent>(item), Is.EqualTo(reagent != "Water"), $"Stain on {item}");
+                Assert.That(em.HasComponent<WGCoatingComponent>(item), Is.EqualTo(reagent != "Water"), $"Stain on {item} at {pos}");
         });
         await pair.CleanReturnAsync();
     }

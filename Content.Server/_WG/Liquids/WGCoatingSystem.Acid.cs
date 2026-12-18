@@ -110,13 +110,15 @@ public sealed partial class WGCoatingSystem
         return HasComp<InventoryComponent>(parent) && Surface(parent) == surface ? parent : surface;
     }
 
-    private void WashAcid(EntityUid surface, float strength)
+    private void WashAcid(EntityUid surface, float strength, Immersion water = default)
     {
         if (!TryComp<WGAcidFilmComponent>(surface, out var film))
             return;
 
         var target = ContactTarget(surface);
-        film.Remaining -= FixedPoint2.New(strength * 20f);
+        var removed = FixedPoint2.Min(film.Remaining, FixedPoint2.New(strength * 20f));
+        Disperse(water, film.Mark, removed.Float() / 18f);
+        film.Remaining -= removed;
         if (film.Remaining <= 0)
             RemComp<WGAcidFilmComponent>(surface);
         else

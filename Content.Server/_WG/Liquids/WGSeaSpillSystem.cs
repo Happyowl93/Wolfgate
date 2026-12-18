@@ -47,6 +47,8 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
     private readonly Queue<(EntityUid Grid, Vector2 Position, TimeSpan Until)> _blood = new();
     private readonly HashSet<Cell> _plumes = new();
     private TimeSpan _plumeTick;
+    private readonly Dictionary<Cell, (Vector2 Origin, float Depth, Color Tint, float Amount)> _rinses = new();
+    private TimeSpan _nextRinse;
 
     /// <summary>Release blood in open water instead of painting a dry impact.</summary>
     public bool Bleed(EntityUid grid, Vector2 origin, Color color, float severity)
@@ -91,19 +93,55 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         }
         if (_plumes.Count >= 48 || !_plumes.Add(new Cell(grid, cell)))
             return;
-        var flow = Flow(grid, cell, depth);
         if (blood)
         {
             if (_blood.Count >= 32)
                 _blood.Dequeue();
             _blood.Enqueue((grid, origin, _time.CurTime + TimeSpan.FromSeconds(10)));
         }
+        SendPlume(grid, origin, depth, color, strength);
+    }
+
+    /// <summary>Blend washed coatings on one tile without adding chemicals or competing with fresh blood for scent.</summary>
+    internal void Disperse(EntityUid grid, Vector2 origin, float currentDepth, Color tint, float amount)
+    {
+        if (amount <= 0f)
+            return;
+
+        var cell = new Cell(grid, origin.Floored());
+        if (_rinses.TryGetValue(cell, out var previous))
+        {
+            var total = previous.Amount + amount;
+            _rinses[cell] = (previous.Origin, previous.Depth,
+                Color.InterpolateBetween(previous.Tint, tint, amount / total), total);
+        }
+        else if (_rinses.Count < 8)
+            _rinses.Add(cell, (origin, currentDepth, tint, amount));
+    }
+
+    /// <summary>Limit rinse traffic independently of spills. Excess stains still wash off.</summary>
+    private void FlushRinses()
+    {
+        if (_rinses.Count == 0 || _time.CurTime < _nextRinse)
+            return;
+
+        _nextRinse = _time.CurTime + TimeSpan.FromSeconds(0.5);
+        foreach (var (cell, rinse) in _rinses)
+        {
+            if (!TerminatingOrDeleted(cell.Grid))
+                SendPlume(cell.Grid, rinse.Origin, rinse.Depth, rinse.Tint, Math.Min(0.8f, 0.18f + rinse.Amount));
+        }
+        _rinses.Clear();
+    }
+
+    private void SendPlume(EntityUid grid, Vector2 origin, float depth, Color color, float strength)
+    {
         RaiseNetworkEvent(new WGPlumeEvent
         {
             Grid = GetNetEntity(grid),
             Origin = origin,
             Tint = color,
-            Flow = flow,
+            Flow = Flow(grid, origin.Floored(), depth),
             Strength = Math.Clamp(strength, 0.28f, 1.3f),
         }, Filter.Pvs(new EntityCoordinates(grid, origin)));
     }
@@ -363,6 +401,7 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
+        FlushRinses();
         if (_time.CurTime < _next || _pending.Count == 0 && _swimmers.Count == 0 && _exposure.Count == 0)
             return;
         _next = _time.CurTime + TimeSpan.FromSeconds(1);

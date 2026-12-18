@@ -207,31 +207,42 @@ public sealed partial class WGCoatingSystem
             ignoreResistances: IsSusceptibleStructure(uid));
     }
 
-    private void WashResidue(EntityUid uid, float strength, bool fromPuddle = false)
+    private void WashResidue(EntityUid uid, float strength, Immersion water = default, bool fromPuddle = false)
     {
         if (strength <= 0)
             return;
 
-        WashSoles(uid, strength, fromPuddle);
+        WashSoles(uid, strength, water, fromPuddle);
         if (RemComp<WGStingingEyesComponent>(uid))
             _vision.UpdateBlurMagnitude(uid);
     }
 
     /// <summary>Rinse the current soles and their prints without washing the rest of the wearer.</summary>
     public void WashSoles(EntityUid uid, float strength, bool fromPuddle = false)
+        => WashSoles(uid, strength, default, fromPuddle);
+
+    private void WashSoles(EntityUid uid, float strength, Immersion water, bool fromPuddle = false)
     {
         var sole = Sole(uid);
         if (!fromPuddle && TryComp<WGSoleWetnessComponent>(sole, out var wet))
         {
-            wet.Absorbed -= PuddleFootPrintsSystem.StainDrain * strength;
+            var rinsed = FixedPoint2.Min(wet.Absorbed, PuddleFootPrintsSystem.StainDrain * strength);
+            // Bare feet and some reagents only leave tracks. Never count the same boot stain twice.
+            if (water.Depth > 0f && wet.DryAt > _time.CurTime &&
+                (sole == uid || !HasComp<WGCoatingComponent>(sole)) &&
+                TryComp<FootPrintsComponent>(uid, out var prints) && prints.PrintsColor.A > 0f &&
+                prints.Tracks.DryAt > _time.CurTime)
+                _sea.Disperse(water.Grid, water.Origin, water.OpenSea ? water.Depth : 0f,
+                    prints.PrintsColor, rinsed.Float() / 18f);
+            wet.Absorbed -= rinsed;
             if (wet.Absorbed <= 0)
                 RemComp<WGSoleWetnessComponent>(sole);
         }
         RemoveGrip(sole);
         if (sole != uid)
         {
-            WashAcid(sole, strength);
-            WashStain(sole, sole, strength);
+            WashAcid(sole, strength, water);
+            WashStain(sole, sole, strength, water);
         }
         WashTracks(sole, strength);
     }

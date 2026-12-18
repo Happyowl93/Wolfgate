@@ -304,3 +304,44 @@ and existing pool are in place before counting starts.
 These counts exclude later puddle spread, evaporation, client rendering and
 the cost of creating a pool's first solution. A separate 40u impact in the same
 test checks the initial puddle count and volume before spread.
+
+## Rinsing, splatter and footprints
+
+To repeat the stress checks after a Release build, run the command below. The larger terrain sample uses a 256-tile radius.
+
+~~~powershell
+$env:WG_LIQUID_RADIUS = '256'
+Tools/_WG/Testing/test.ps1 -NoBuild -Configuration Release -Workers 1 -Integration -Where "test =~ 'ImmersionWashesExposedSurfaces|FluoroSprayBurnsOnlyWhileInContact|PrintsStopPilingUp|RinseDispersal|SplatterLandsOnWallsAndFloorsTest|DrainsShareFloodBudgetAndReachDistantCells|TerrainCost.*WG(Archipelago|Benthic)'"
+~~~
+
+The rinse fixture washes 128 already stained tools on 16 tiles in a single coating update.
+It counts server entity initializations during the wash and checks the plumes on a connected
+client. The payload measurement serializes only the events that reached this client. Grid ID
+size can vary. Transport overhead, the ordinary coating state updates and other clients are
+outside this measurement. The combat fixture counts immediate spray calls, before delayed
+decal placement. The footprint fixture keeps soles stained and walks between two points
+128 times. The control used the same route with the old decal lookup.
+
+One two-worker Release regression run recorded the following server-thread samples.
+Timings include warm-up and vary with other activity.
+
+| Work | Elapsed | Allocated | Result |
+|---|---:|---:|---|
+| 128 rinses | 1.75 ms | 2,088 B | 0 new entities and 8 plumes, 320 B serialized |
+| 128 combat sprays | 0.64 ms | 148,568 B | 0 new entities |
+| 120 flood steps across two hulls with 60 pump draws | 9.77 ms | 780,200 B | Both hulls filled |
+
+On the original footprint route, server-thread allocations fell from 136,664 B to
+11,536 B. At the chunk boundary the old lookup allowed 127 prints to accumulate.
+The new lookup kept both routes within 16 prints and allocated 11,536 B on each.
+
+The renderer submits one triangle list per visible plume. The previous loop drew
+26 circles per plume, each submitting at least 16 triangles individually. These
+are calls into the engine drawing API. Actual GPU draw calls and frame times
+were not measured.
+
+The single-worker repeat loaded, stashed and restored 206,592 tiles on each Neris
+layer without creating or deleting entities. Loading took 1,283 ms on the surface
+and 1,208 ms on the seabed. The same run recorded 1.12 ms for the 128 rinses,
+1.31 ms for the 128 sprays and 15.16 ms for the flood and pump loop. The rinse
+burst again serialized to 320 bytes. This terrain sample excludes fauna and sites.

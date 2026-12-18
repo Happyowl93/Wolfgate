@@ -59,7 +59,9 @@ uses a clustered mask with tinted highlights, separate from the chemical sheen.
 Click yourself with a spray bottle or use it in hand to apply one dose. Use space
 cleaner to remove a stain. Clean puddles and shallows rinse feet and footwear. Water
 at least 0.45 metres deep washes the exposed body or outer garment. Swimming or
-diving also rinses gloves and held items. Showers and rain wash exposed stains.
+diving also rinses gloves and held items. Washed stains leave a brief cloud in their
+own colour. The cloud drifts with ocean currents and stays local in pools and flooded
+rooms. Showers and rain wash exposed stains.
 A charged xenonid hit still needs the timed wipe to stop corrosion.
 
 Click yourself, a character, an item or a stained fixture with a mop, towel or rag. Craft a
@@ -207,6 +209,8 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   the swimmer leaves or the patch disperses. Only exposed swimmers need repeat checks.
   Seabed spills share this budget without adding a surface column. The client animates up to
   32 tinted plumes. Fresh blood leaves a ten-second scent on the same layer.
+  Rinses blend by amount removed per tile, limited to eight tiles per half second.
+  They share the plume renderer and never create reagents, damage or scent.
 - `WGFloodSystem` tracks deck tiles and exposed edges per floating or submerged grid.
   A seal change updates its cell. A floor change also updates the four neighbours.
   Each half second, active grids share 1,024 indexing operations and 64 flood steps in

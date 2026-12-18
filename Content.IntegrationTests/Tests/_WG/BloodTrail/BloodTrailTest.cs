@@ -531,8 +531,9 @@ public sealed class BloodTrailTest
         await pair.CleanReturnAsync();
     }
 
-    [Test]
-    public async Task PrintsStopPilingUp()
+    [TestCase(0.5f)]
+    [TestCase(0.25f)] // The decal corner is in the neighbouring chunk.
+    public async Task PrintsStopPilingUp(float y)
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = false });
         var server = pair.Server;
@@ -548,9 +549,15 @@ public sealed class BloodTrailTest
             var prints = entMan.GetComponent<FootPrintsComponent>(human);
             prints.ColorReduceAlpha = 0f;
 
+            for (var x = 0; x < 3; x++)
+                entMan.System<SharedMapSystem>().SetTile(map.Grid, new Vector2i(x, -1), map.Tile.Tile);
+
             // Pace back and forth inside one tile.
-            for (var i = 0; i < FootPrintsSystem.MaxPrintsNearby * 4; i++)
-                xformSys.SetLocalPosition(human, new Vector2(i % 2 == 0 ? 1.1f : 1.9f, 0.5f));
+            var allocated = System.GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < FootPrintsSystem.MaxPrintsNearby * 16; i++)
+                xformSys.SetLocalPosition(human, new Vector2(i % 2 == 0 ? 1.1f : 1.9f, y));
+            var bytes = System.GC.GetAllocatedBytesForCurrentThread() - allocated;
+            TestContext.Out.WriteLine($"128 steps, y={y}, {bytes} B on server thread.");
 
             Assert.That(decals.GetDecalsIntersecting(map.Grid, Floor), Has.Count.InRange(FootPrintsSystem.MaxPrintsNearby,
                 FootPrintsSystem.MaxPrintsNearby * 2));
