@@ -210,7 +210,7 @@ internal sealed partial class ChatManager : IChatManager
         var clients = _adminManager.ActiveAdmins.Where(p => _adminManager.HasAdminFlag(p, AdminFlags.Adminchat)).Select(p => p.Channel);
         // var clients = _adminManager.ActiveAdmins.Select(p => p.Channel);
         // WOLFGATE END
-        var wrappedMessage = Loc.GetString("chat-manager-send-hook-admin-wrap-message", ("senderName", sender), ("message", FormattedMessage.EscapeText(message)));
+        var wrappedMessage = Loc.GetString("chat-manager-send-hook-admin-wrap-message", ("senderName", sender), ("message", Content.Server._WG.AHelpTickets.AHelpTicketNumberLinks.Link(FormattedMessage.EscapeText(message)))); // WOLFGATE(AHelpTickets): a #12 from Discord admin chat links too
 
         ChatMessageToMany(ChatChannel.AdminChat, message, wrappedMessage, source: EntityUid.Invalid, hideChat: false, recordReplay: false, clients);
         _adminLogger.Add(LogType.Chat, LogImpact.Low, $"Hook admin from {sender}: {message}");
@@ -273,6 +273,8 @@ internal sealed partial class ChatManager : IChatManager
             WgRefuse(player); // WOLFGATE(ChatInput): the sender's client puts the text back
             return;
         }
+
+        using var wgMentions = WgBeginMentions(player, message); // WOLFGATE(StaffMentions): staff pings in OOC, admin and event chat
 
         switch (type)
         {
@@ -343,7 +345,7 @@ internal sealed partial class ChatManager : IChatManager
         // WOLFGATE END
         var wrappedMessage = Loc.GetString("chat-manager-send-admin-chat-wrap-message",
                                         ("adminChannelName", Loc.GetString("chat-manager-admin-channel-name")),
-                                        ("playerName", player.Name), ("message", FormattedMessage.EscapeText(message)));
+                                        ("playerName", player.Name), ("message", Content.Server._WG.AHelpTickets.AHelpTicketNumberLinks.Link(FormattedMessage.EscapeText(message)))); // WOLFGATE(AHelpTickets): a typed #12 opens ticket 12 for staff
 
         foreach (var client in clients)
         {
@@ -374,7 +376,7 @@ internal sealed partial class ChatManager : IChatManager
         user?.AddEntity(netSource);
 
         var msg = new ChatMessage(channel, message, wrappedMessage, netSource, user?.Key, hideChat, colorOverride, audioPath, audioVolume);
-        _netManager.ServerSendMessage(new MsgChatMessage() { Message = msg }, client);
+        _netManager.ServerSendMessage(new MsgChatMessage() { Message = WgForRecipient(msg, client) }, client); // WOLFGATE(StaffMentions): a pinged player gets their own copy
 
         if (!recordReplay)
             return;
@@ -396,6 +398,7 @@ internal sealed partial class ChatManager : IChatManager
         user?.AddEntity(netSource);
 
         var msg = new ChatMessage(channel, message, wrappedMessage, netSource, user?.Key, hideChat, colorOverride, audioPath, audioVolume);
+        clients = WgSendMentioned(msg, clients); // WOLFGATE(StaffMentions): pinged players get their own copies
         _netManager.ServerSendToMany(new MsgChatMessage() { Message = msg }, clients);
 
         if (!recordReplay)
@@ -430,7 +433,10 @@ internal sealed partial class ChatManager : IChatManager
         user?.AddEntity(netSource);
 
         var msg = new ChatMessage(channel, message, wrappedMessage, netSource, user?.Key, hideChat, colorOverride, audioPath, audioVolume);
-        _netManager.ServerSendToAll(new MsgChatMessage() { Message = msg });
+        // WOLFGATE(StaffMentions) START: pinged players get their own copies
+        // _netManager.ServerSendToAll(new MsgChatMessage() { Message = msg });
+        WgSendToAll(msg);
+        // WOLFGATE END
 
         if (!recordReplay)
             return;

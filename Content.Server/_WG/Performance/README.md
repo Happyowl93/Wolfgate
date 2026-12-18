@@ -8,6 +8,9 @@ Small fixes for hot spots found in live server profiles, kept as narrow hooks in
   walks only that grid's entities, instead of every gravity-affected entity on the server per change.
 - `PathfindingSystem` skips mining rock grids (`WGAsteroidGridComponent`). Building their nav chunks cost about 2.6 ms
   per new rock grid, nearly all the cost of a field loading in, and no NPC walks on one.
+- `PathfindingSystem.WGBuild` marks every chunk of a grid that is its own map for building at map init. Such a grid
+  has no bounds, so open floor with nothing anchored on it was never built. Its chunk lookup also notes which tiles
+  hold an anchored hazard, which Numob reads for its hazard flag.
 - `DockingSystem.WGPlacement` speeds up the dock search a ship purchase or FTL dock runs: pairs of docks that would put
   the ship somewhere else are ruled out before the tile check rather than after it, and the tile check skips the
   station's empty chunks. It picks the same dock as before; a six-dock ship at a 77-dock station went from seconds to
@@ -218,6 +221,11 @@ client messages, and 23 were whole-process freezes with no readings at all. Thes
   pause, and GC pauses of `wg.gc.pause_warn_ms` (500) or more in a second. It exports `wg_gc_heap_bytes{part}`
   (gen0, gen1, gen2, loh, poh, heap, fragmented, committed) every 5 s and `wg_gc_pause_seconds_total`, so heap growth
   can be told apart from native memory.
+- `WGTickWatchSystem` (Dormancy) exports the work in every tick as `wg_tick_seconds` and logs each tick past
+  `wg.slow_tick_ms` (100; 0 turns it off) with the UTC time, the round, the six systems or engine stages that took the
+  most, any GC pause, players and entities. `wg_slow_ticks_total` counts them all; at most one a second is written.
+- `WGBuildInfoSystem` exports `wg_build_info`, always 1, labelled with the build, the engine, both commits and the test
+  merged pull requests, so stored metrics can be told apart by build.
 
 ### Client messages that did too much (same batch)
 
@@ -237,6 +245,9 @@ client messages, and 23 were whole-process freezes with no readings at all. Thes
   missiles whose blips the radar is sent.
 - A shipyard console shows a hull appraisal up to 15 s old (`ShipyardSystem.WGShownAppraisal`) instead of pricing every
   entity aboard on open and on each ID change; the sale itself still appraises afresh.
+- `MapMigrationSystem.WGCache` keeps the parsed prototype migration files (`migration.yml` and two more, 330 KB). Every
+  grid load parsed them again on the main thread, about 7 ms each (live traces, 2026-12-18). A prototype reload reads
+  them again.
 - `WGGridFileReader` reads and parses a grid file on the thread pool and loads the parsed data on the main thread, as
   planet sites already did. A staged encounter hull now loads this way, waiting a few ticks for the parse instead of
   doing it in one. Contract wrecks still load in one go; round-setup ships are parsed when their leader picks them (see
@@ -373,10 +384,8 @@ the navmesh 12 to 16, and fire up to 15 late in round 467.
   unchanged tiles and links only the changed ones again. A single chunk is built without the thread pool.
   `wg_pathfinding_chunks_built_total` counts rebuilds. A blocking body that leaves its grid or is deleted now
   rebuilds the chunk it left, which upstream only did by accident when debris fell there.
-- Fire (`FlammableSystem.WGActive`). The update walked every flammable entity to clear an alert nearly none of them had.
-  It now keeps a list of what is burning, wet or resisting (`wg.flammable.track_active`). One that lay unlit
-  resumes on its own beat, without the updates it missed. `wg_flammable_active` is the length of the list, so fire
-  that costs more with a short list has some other cause. Change fire stacks through `FlammableSystem`, which keeps it.
+- [Fire](../Fire/README.md) tracks burning, wet and resisting entities to avoid walking every flammable entity.
+  The `wg_flammable_active` gauge reports the size of that list.
 
 ### Heavy load, 150+ players (8-9 Dec)
 
@@ -454,13 +463,13 @@ what they are.
 - [`Content.Server/_WG/Performance/DockingSystem.WGPlacement.cs`](DockingSystem.WGPlacement.cs)
 - [`Content.Server/_WG/Performance/EntityRadiusHeaterSystem.WGSpread.cs`](EntityRadiusHeaterSystem.WGSpread.cs)
 - [`Content.Server/_WG/Performance/FireControlSystem.WGFireUi.cs`](FireControlSystem.WGFireUi.cs)
-- [`Content.Server/_WG/Performance/FlammableSystem.WGActive.cs`](FlammableSystem.WGActive.cs)
 - [`Content.Server/_WG/Performance/GasVentScrubberSystem.WGRest.cs`](GasVentScrubberSystem.WGRest.cs)
 - [`Content.Server/_WG/Performance/GCQueuePrototype.WGMinAge.cs`](GCQueuePrototype.WGMinAge.cs)
 - [`Content.Server/_WG/Performance/GCQueueSystem.WGMinAge.cs`](GCQueueSystem.WGMinAge.cs)
 - [`Content.Server/_WG/Performance/IgnitionSourceSystem.WGExposeRate.cs`](IgnitionSourceSystem.WGExposeRate.cs)
 - [`Content.Server/_WG/Performance/IgnitionSourceSystem.WGLit.cs`](IgnitionSourceSystem.WGLit.cs)
 - [`Content.Server/_WG/Performance/LocalityLoaderSystem.WGDespawn.cs`](LocalityLoaderSystem.WGDespawn.cs)
+- [`Content.Server/_WG/Performance/MapMigrationSystem.WGCache.cs`](MapMigrationSystem.WGCache.cs)
 - [`Content.Server/_WG/Performance/MetabolizerSystem.WGDueQueue.cs`](MetabolizerSystem.WGDueQueue.cs)
 - [`Content.Server/_WG/Performance/MoverController.WGParking.cs`](MoverController.WGParking.cs)
 - [`Content.Server/_WG/Performance/MoverController.WGRest.cs`](MoverController.WGRest.cs)
@@ -484,6 +493,7 @@ what they are.
 - [`Content.Server/_WG/Performance/WGAtmosFixMarkerSystem.cs`](WGAtmosFixMarkerSystem.cs)
 - [`Content.Server/_WG/Performance/WGAtmosGaugeSystem.cs`](WGAtmosGaugeSystem.cs)
 - [`Content.Server/_WG/Performance/WGBeltJamSystem.cs`](WGBeltJamSystem.cs)
+- [`Content.Server/_WG/Performance/WGBuildInfoSystem.cs`](WGBuildInfoSystem.cs)
 - [`Content.Server/_WG/Performance/WGCrewManifestInvalidationSystem.cs`](WGCrewManifestInvalidationSystem.cs)
 - [`Content.Server/_WG/Performance/WGDispatchClock.cs`](WGDispatchClock.cs)
 - [`Content.Server/_WG/Performance/WGDockIndexSystem.cs`](WGDockIndexSystem.cs)
@@ -557,8 +567,6 @@ what they are.
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGChunkLoadSpreadTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGChunkLoadSpreadTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGCrewManifestBuildTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGCrewManifestBuildTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGDeletedRefStateTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGDeletedRefStateTest.cs)
-- [`Content.IntegrationTests/Tests/_WG/Performance/WGFlammableActiveTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGFlammableActiveTest.cs)
-- [`Content.IntegrationTests/Tests/_WG/Performance/WGFlammableDebrisTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGFlammableDebrisTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGGravityRefreshTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGGravityRefreshTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGGridDeleteWatchTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGGridDeleteWatchTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGGridFileReaderTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGGridFileReaderTest.cs)
@@ -570,6 +578,7 @@ what they are.
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGJamSleepTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGJamSleepTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGLightSoundTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGLightSoundTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGMetabolizerQueueTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGMetabolizerQueueTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Performance/WGMigrationCacheTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGMigrationCacheTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGMoverParkingTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGMoverParkingTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGNavMapDeltaTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGNavMapDeltaTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGNavMapTrimTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGNavMapTrimTest.cs)
@@ -601,6 +610,7 @@ what they are.
 - [`Content.Tests/_WG/Performance/WGRadarLineTest.cs`](../../../Content.Tests/_WG/Performance/WGRadarLineTest.cs)
 - [`Content.Tests/_WG/Performance/WGRequestCapTest.cs`](../../../Content.Tests/_WG/Performance/WGRequestCapTest.cs)
 - [`Content.Tests/_WG/Performance/WGTickBucketsTest.cs`](../../../Content.Tests/_WG/Performance/WGTickBucketsTest.cs)
+- [`Content.Tests/_WG/Performance/WGTickReportTest.cs`](../../../Content.Tests/_WG/Performance/WGTickReportTest.cs)
 - [`Content.Tests/_WG/Performance/WGTickSpreadTest.cs`](../../../Content.Tests/_WG/Performance/WGTickSpreadTest.cs)
 
 ### Localization
@@ -798,15 +808,6 @@ what they are.
   - a grid nobody is near runs its atmos slower
   - was AtmosTime
 - [`Content.Server/Atmos/EntitySystems/AutomaticAtmosSystem.cs`](../../Atmos/EntitySystems/AutomaticAtmosSystem.cs): unclaimed wrecks never need an atmosphere
-- [`Content.Server/Atmos/EntitySystems/FlammableSystem.cs`](../../Atmos/EntitySystems/FlammableSystem.cs)
-  - double buffer, so fire events queued while igniting cannot break the loop
-  - see Update
-  - tracks what is burning, wet or resisting
-  - it may have caught fire or got wet
-  - it may have caught fire
-  - swap buffers so events raised while igniting wait for the next tick
-  - clear the processed buffer
-  - burning can destroy things and spawn flammable debris, which broke the live query
 - [`Content.Server/Atmos/EntitySystems/GasTileOverlaySystem.cs`](../../Atmos/EntitySystems/GasTileOverlaySystem.cs): don't send empty chunk lists
 - [`Content.Server/Atmos/EntitySystems/HeatExchangerSystem.cs`](../../Atmos/EntitySystems/HeatExchangerSystem.cs): wizden#41390, was IsTileAirBlocked
 - [`Content.Server/Atmos/Piping/Unary/EntitySystems/GasVentPumpSystem.cs`](../../Atmos/Piping/Unary/EntitySystems/GasVentPumpSystem.cs)
@@ -864,6 +865,9 @@ what they are.
 - [`Content.Server/IgnitionSource/IgnitionSourceSystem.cs`](../../IgnitionSource/IgnitionSourceSystem.cs)
   - expose once per atmos step; repeats between steps change nothing
   - walk a copy of the lit list; a fire this starts can light another source
+- [`Content.Server/Maps/MapMigrationSystem.cs`](../../Maps/MapMigrationSystem.cs)
+  - a prototype reload reads the files again
+  - the files are parsed once instead of on every grid load
 - [`Content.Server/Medical/HealthAnalyzerSystem.cs`](../../Medical/HealthAnalyzerSystem.cs): the report goes to whoever has the window open, so it isn't made for nobody
 - [`Content.Server/Medical/SuitSensors/SuitSensorSystem.cs`](../../Medical/SuitSensors/SuitSensorSystem.cs)
   - every sensor is looked over twice a second, and those due are spread over the ticks between
@@ -903,7 +907,9 @@ what they are.
   - only the tiles replaced below are linked again
   - link this tile again
   - an unchanged tile's links stand; links go both ways, so a changed neighbour makes its own to this one
-- [`Content.Server/NPC/Systems/NPCCombatSystem.Ranged.cs`](../../NPC/Systems/NPCCombatSystem.Ranged.cs): was return, which skipped every NPC after one whose gun was cooling down
+- [`Content.Server/NPC/Systems/NPCCombatSystem.Ranged.cs`](../../NPC/Systems/NPCCombatSystem.Ranged.cs)
+  - was return, which skipped every NPC after one whose gun was cooling down
+  - an NPC's pointer line is redrawn at most 20 times a second
 - [`Content.Server/NPC/Systems/NPCRetaliationSystem.cs`](../../NPC/Systems/NPCRetaliationSystem.cs)
   - expired grudges are dropped every eighth tick
   - most NPCs remember nobody
@@ -1136,7 +1142,7 @@ what they are.
   - only static bodies count below, so skip the rest of the lookup and keep the set small
 - [`Content.Shared/Movement/Systems/SharedMoverController.Input.cs`](../../../Content.Shared/Movement/Systems/SharedMoverController.Input.cs): Equals(object) boxed the nullable every call
 - [`Content.Shared/NPC/Systems/NpcFactionSystem.cs`](../../../Content.Shared/NPC/Systems/NpcFactionSystem.cs)
-  - searches see it before everyone is filed again
+  - searches see a new or changed member before everyone is filed again
   - allocation-free hostile search for the NPC utility query
   - from the filed members, and no search when no faction could match
 - [`Content.Shared/Nutrition/EntitySystems/HungerSystem.cs`](../../../Content.Shared/Nutrition/EntitySystems/HungerSystem.cs)

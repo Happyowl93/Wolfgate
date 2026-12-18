@@ -12629,3 +12629,364 @@ Entries:
   id: 100769
   time: '2026-12-16T13:44:28.0000000+00:00'
   url: https://github.com/VanguardControl/Wolfgate/pull/1091
+- author: Happyowl93
+  changes:
+    - type: Fix
+      message: >-
+        Fixed cargo request consoles approving orders when the bank refused
+        payment.
+  id: 100770
+  time: '2026-12-16T16:40:15.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1155
+- author: Happyowl93
+  changes:
+    - type: Tweak
+      message: >-
+        Rewrote NPC conversations, trader dialogue, crew chatter and ship
+        communications across Wolfgate.
+    - type: Fix
+      message: >-
+        Corrected several misleading instructions and inconsistent currency
+        references.
+  id: 100771
+  time: '2026-12-16T19:08:47.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1156
+- author: Happyowl93
+  changes:
+    - type: Tweak
+      message: >-
+        A ship that rams another hull can shield at most half of its own impact
+        energy.
+    - type: Tweak
+      message: Concentrating shields no longer increases collision protection.
+    - type: Tweak
+      message: Parasol deflectors can absorb at most 25% of a hull impact.
+    - type: Fix
+      message: Cycling a Scion Ward no longer clears damage or bypasses an overload.
+  id: 100772
+  time: '2026-12-16T19:10:20.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1159
+- author: Rayforx
+  changes:
+    - type: Tweak
+      message: Tether prices
+  id: 100773
+  time: '2026-12-16T21:07:18.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1165
+- author: Happyowl93
+  changes:
+    - type: Fix
+      message: Rain now extinguishes exposed fires and burning mobs on planets.
+    - type: Fix
+      message: Fixed fires persisting indefinitely under certain conditions.
+    - type: Fix
+      message: Standing in fire now continuously builds fire stacks.
+    - type: Tweak
+      message: Increased damage from lower fire stacks.
+  id: 100774
+  time: '2026-12-16T21:11:01.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1164
+- author: Stalkeros2
+  changes:
+    - type: Add
+      message: >-
+        ND, whoever that might be, has began its rollout of X/F-11 Strike Wyvern
+        fighter-interceptor platforms across the Federation space force.
+  id: 100775
+  time: '2026-12-16T22:17:03.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1082
+- author: Happyowl93
+  changes:
+    - type: Add
+      message: >-
+        Character size now affects movement, stamina, physical mass, resource
+        consumption, carrying capacity and other physical characteristics.
+    - type: Add
+      message: >-
+        Very tall characters now experience indoor clearance restrictions and
+        can stoop to avoid bumping their heads.
+    - type: Add
+      message: >-
+        Added consensual piggyback and shoulder rides between characters of
+        sufficiently different sizes.
+    - type: Add
+      message: Added assisted carrying for particularly heavy patients.
+    - type: Add
+      message: >-
+        Added reinforced furniture, oversized beds and lockers, weighing
+        platforms and a large crew accommodation kit through Supply.
+    - type: Add
+      message: >-
+        Added relative height descriptions, expanded Body Stats, physical
+        measurements on health analyzers and a Character Size guidebook entry.
+    - type: Tweak
+      message: >-
+        Increased character scaling limits to allow standard sprites to reach
+        200% size, with a maximum final frame of 64×64 pixels.
+    - type: Tweak
+      message: Character width is now limited relative to height.
+    - type: Tweak
+      message: Footsteps, landing sounds and footprints now reflect character size.
+  id: 100776
+  time: '2026-12-17T17:30:53.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1118
+- author: antanananat
+  changes:
+    - type: Add
+      message: TSF Corpsman Locker (Filled) with a few things.
+    - type: Fix
+      message: >-
+        Z-Pinch on the Cauterizer has the proper starting power level, and the
+        radiation locker is moved a little down
+    - type: Fix
+      message: empty lockers on the Cauterizer no longer empty
+  id: 100777
+  time: '2026-12-17T18:05:13.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1173
+- author: FurmanSak
+  changes:
+    - type: Fix
+      message: >-
+        Contract parcels that ask for thruster or gyroscope flatpacks now take
+        ones made at a flatpacker, including faction variants. Small thrusters
+        and gyroscopes don't count.
+  id: 100778
+  time: '2026-12-17T21:25:39.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1145
+- author: Happyowl93
+  changes:
+    - type: Tweak
+      message: >-
+        Aerumna's natural hive cores harden for the first hour. Wild brood
+        recovers faster and the first player Queen can start with up to two
+        burrowed larvae.
+    - type: Tweak
+      message: >-
+        Hearts and blood from xenonids killed on Aerumna during this opening
+        yield less black goo.
+    - type: Tweak
+      message: >-
+        Xenonid armor now protects against laser Heat. Ordinary resin takes less
+        damage from lasers.
+  id: 100779
+  time: '2026-12-18T01:55:53.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1183
+- author: ImogenOC
+  changes:
+    - type: Fix
+      message: >-
+        If your file transfer connection dropped once, the game no longer keeps
+        you on the slower fallback for the rest of the server's uptime; it tries
+        the fast channel again after 30 minutes or from another network.
+    - type: Fix
+      message: >-
+        Ships and objects keep their speed when the map they are on is paused
+        and unpaused.
+    - type: Tweak
+      message: >-
+        If your game stops applying updates from the server, you are now
+        disconnected with a message to reconnect instead of staying frozen.
+  id: 100780
+  time: '2026-12-18T09:36:20.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1154
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: >-
+        Staff can ping players and each other in any chat channel with
+        @username. Press Tab after @ to complete a name. A pinged player's line
+        is highlighted, with a short sound. In-character channels never show the
+        username.
+  id: 100781
+  time: '2026-12-18T09:58:46.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1153
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: >-
+        Staff can type a ticket number such as #12 in admin chat, and it shows
+        as a link that opens that ticket.
+  id: 100782
+  time: '2026-12-18T09:59:04.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1151
+- author: FurmanSak
+  changes:
+    - type: Fix
+      message: >-
+        Guns stripped by a drydock no longer sell for full price once unpacked.
+        They sell for what their salvaged flatpack is worth.
+  id: 100783
+  time: '2026-12-18T10:25:24.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1177
+- author: Sushiburger
+  changes:
+    - type: Add
+      message: 2 "new" Judge Hardsuits for Judges to craft
+    - type: Add
+      message: >-
+        Atrocity, greatshield, dignity, and energy shotgun available for Judges
+        to craft
+    - type: Tweak
+      message: Rebalancing of Judge Hardsuits
+  id: 100784
+  time: '2026-12-18T13:33:37.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1184
+- author: ImogenOC
+  changes:
+    - type: Fix
+      message: Radios work inside vehicles.
+    - type: Fix
+      message: >-
+        The demag works on doors opened with an access breaker: it unbolts and
+        closes them.
+    - type: Fix
+      message: >-
+        Crew monitors and other wireless devices work again after being stored
+        in a deposit box.
+    - type: Fix
+      message: Brass floor tiles can be laid on ordinary plating.
+    - type: Fix
+      message: Deploying a MODsuit piece no longer repeats its sound and message.
+    - type: Fix
+      message: IFF strobes show in every neck slot.
+    - type: Fix
+      message: Long faction radio names no longer push the chat box wider.
+    - type: Fix
+      message: The craft menu's grid view lines up again.
+    - type: Add
+      message: >-
+        Engineering scanner goggles and optical T-ray scanners have a working
+        T-ray mode.
+    - type: Tweak
+      message: >-
+        Luggage tugs make a sound when they hit something, and you can examine
+        their condition.
+    - type: Tweak
+      message: >-
+        Hyper-convection lathes say why they stopped: no air around them, or air
+        that is too hot.
+    - type: Tweak
+      message: >-
+        Deposit boxes refuse war declarators, the T-53 trauma suit and boots,
+        and the Overseer's hardsuit.
+  id: 100785
+  time: '2026-12-18T16:36:39.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1187
+- author: ImogenOC
+  changes:
+    - type: Tweak
+      message: >-
+        The lobby menu sits in a solid panel, and the title no longer shows the
+        server's hub tags.
+    - type: Tweak
+      message: >-
+        The lobby title is a pixel-art Wolfgate wordmark in the logo's colours,
+        and its letters answer clicks in one of ten ways, a different one each
+        visit.
+    - type: Tweak
+      message: Lobby menu entries glow softly under the pointer.
+    - type: Tweak
+      message: >-
+        The game window's title shows the shift number, shift length, player
+        count and DEFCON level.
+    - type: Add
+      message: >-
+        The lobby lists the current test merges, with links to their pull
+        requests, in place of the round info box.
+    - type: Add
+      message: >-
+        Click a test merge in the lobby for its testing notes, or open its full
+        description.
+    - type: Tweak
+      message: >-
+        The rule under the lobby title glows, its colours drift back and forth,
+        and it lights up now and then, when you point at the title and when you
+        join.
+    - type: Fix
+      message: Far-off ship sounds no longer play in short bursts in the lobby.
+  id: 100786
+  time: '2026-12-18T16:51:14.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1142
+- author: DriftingSkies
+  changes:
+    - type: Add
+      message: >-
+        The contract board and PDA app now show offers on a sector chart, with
+        filters by career, band, tier and contractor.
+    - type: Add
+      message: >-
+        Contracts can have bonuses, twists, rival buyers, clues and several
+        stages.
+    - type: Add
+      message: >-
+        Standing ranks give better pay, waived deposits, discounts and
+        retainers. Earn favours and spend them on the new Favours tab.
+    - type: Add
+      message: >-
+        New early jobs and errands you can do on foot, faction storylines, and
+        an MMC contract board on Hokkaido.
+    - type: Tweak
+      message: >-
+        Standing uses a larger scale and adds a Partner rank. Your current rank
+        is kept.
+    - type: Tweak
+      message: Federation military credits are now called UN military credits.
+    - type: Fix
+      message: Joining a crewed ship no longer resets your contract standing.
+  id: 100787
+  time: '2026-12-18T17:54:44.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1121
+- author: Happyowl93
+  changes:
+    - type: Tweak
+      message: >-
+        NPC ship crews fight with the new mob AI. They take cover, hear gunfire,
+        remember where they last saw you, and get out of fire and vacuum.
+    - type: Add
+      message: NPC crews pick up ammo, guns, grenades and medicine during a fight.
+    - type: Tweak
+      message: >-
+        NPC crew chores, bartending, cooking and medics were rebuilt and should
+        get stuck less.
+  id: 100788
+  time: '2026-12-18T18:13:49.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1084
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: >-
+        A tick box on the underwear pages of the Markings tab shows your
+        underwear on a custom body.
+    - type: Fix
+      message: >-
+        Ships can dock at the Anvilhold Drydock and the Blackanvil Chop-Shop
+        from the helm.
+    - type: Fix
+      message: >-
+        Taking a SmartArmory or SmartFridge apart drops its contents instead of
+        deleting them.
+    - type: Fix
+      message: >-
+        The Markings tab no longer pushes the preview out of the window for
+        characters with a custom body.
+  id: 100789
+  time: '2026-12-18T18:19:23.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1200
+- author: Sushiburger
+  changes:
+    - type: Fix
+      message: >-
+        Fixed energy weapon projectiles improperly displaying between firing
+        modes.
+  id: 100790
+  time: '2026-12-18T18:31:58.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1199
+- author: Layla-Veridian
+  changes:
+    - type: Add
+      message: >-
+        Added the maid hardsuit, a basic hardsuit with an apron and a helmet
+        lamp. Pick it in the loadout or buy it from an EVA vendor.
+  id: 100791
+  time: '2026-12-18T20:19:55.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1161

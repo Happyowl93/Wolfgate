@@ -866,6 +866,10 @@ namespace Content.Server.Database.Migrations.Postgres
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("ChatStyleBlocked")
+                        .HasColumnType("boolean")
+                        .HasColumnName("chat_style_blocked");
+
                     b.Property<DateTime>("FirstSeenTime")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("first_seen_time");
@@ -988,6 +992,10 @@ namespace Content.Server.Database.Migrations.Postgres
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("body_rig");
+
+                    b.Property<bool>("BodyRigUnderwear")
+                        .HasColumnType("boolean")
+                        .HasColumnName("body_rig_underwear");
 
                     b.Property<string>("CharacterName")
                         .IsRequired()
@@ -1148,6 +1156,11 @@ namespace Content.Server.Database.Migrations.Postgres
                     b.Property<string>("TypingIndicator")
                         .HasColumnType("text")
                         .HasColumnName("typing_indicator");
+
+                    b.Property<string>("VoiceColor")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("voice_color");
 
                     b.Property<float>("Width")
                         .HasColumnType("real")
@@ -2629,9 +2642,17 @@ namespace Content.Server.Database.Migrations.Postgres
                         .HasColumnType("character varying(64)")
                         .HasColumnName("contractor");
 
+                    b.Property<int>("Favours")
+                        .HasColumnType("integer")
+                        .HasColumnName("favours");
+
                     b.Property<int>("LastRound")
                         .HasColumnType("integer")
                         .HasColumnName("last_round");
+
+                    b.Property<int>("Peak")
+                        .HasColumnType("integer")
+                        .HasColumnName("peak");
 
                     b.Property<Guid>("PlayerUserId")
                         .HasColumnType("uuid")
@@ -2652,6 +2673,48 @@ namespace Content.Server.Database.Migrations.Postgres
                         .IsUnique();
 
                     b.ToTable("wolfgate_contract_standing", (string)null);
+                });
+
+            modelBuilder.Entity("Content.Server.Database.WolfgateContractStory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("wolfgate_contract_story_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Chapters")
+                        .HasColumnType("integer")
+                        .HasColumnName("chapters");
+
+                    b.Property<string>("CharacterName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("character_name");
+
+                    b.Property<Guid>("PlayerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_user_id");
+
+                    b.Property<string>("Story")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("story");
+
+                    b.Property<DateTime>("Updated")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated");
+
+                    b.HasKey("Id")
+                        .HasName("PK_wolfgate_contract_story");
+
+                    b.HasIndex("PlayerUserId", "CharacterName", "Story")
+                        .IsUnique();
+
+                    b.ToTable("wolfgate_contract_story", (string)null);
                 });
 
             modelBuilder.Entity("Content.Server.Database.WolfgateCustomMarking", b =>

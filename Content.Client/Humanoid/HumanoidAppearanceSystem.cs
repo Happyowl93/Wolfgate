@@ -221,6 +221,7 @@ public sealed partial class HumanoidAppearanceSystem : SharedHumanoidAppearanceS
         humanoid.MarkingSet = markings;
         humanoid.CustomMarkings = ProfileCustomMarkings(profile); // WOLFGATE(CustomMarkings): the doll wears the profile's custom markings
         humanoid.BodyRig = ProfileBodyRig(profile); // WOLFGATE(BodyRig): the doll has the profile's custom body
+        humanoid.BodyRigUnderwear = profile.BodyRigUnderwear; // WOLFGATE(BodyRig): whether underwear shows on it
         humanoid.BodyRigPresent = ulong.MaxValue; // WOLFGATE(BodyRig)
         humanoid.MarkingGlow = ProfileMarkingGlow(profile); // WOLFGATE(MarkingGlow): the doll glows as the profile says
         humanoid.PermanentlyHidden = new HashSet<HumanoidVisualLayers>();
@@ -397,6 +398,11 @@ public sealed partial class HumanoidAppearanceSystem : SharedHumanoidAppearanceS
                 humanoid.ClientMarkingLayers.Add(layerId); // WOLFGATE(Species): removed on the next rebuild whatever drew it
                 rsi = _legStyle.SwapMarking(humanoid, layerSlot, rsi); // WOLFGATE(LegStyle): leg markings redrawn for the picked legs
                 sprite.LayerSetSprite(layerId, rsi);
+                // WOLFGATE(CharacterSize) START: fit native wing sheets wider than the largest character frame
+                var layerScale = Content.Shared._WG.CharacterSize.CharacterFrame.Layer(rsi.RsiPath).LayerScale;
+                if (layerScale < 1f)
+                    EntityManager.System<SpriteSystem>().LayerSetScale((uid, sprite), layer, new Vector2(layerScale));
+                // WOLFGATE END
                 _legStyle.FitMarking((uid, humanoid, sprite), layerSlot, layerId, rsi.RsiPath); // WOLFGATE(LegStyle): reshape leg markings like clothing
             }
 		    // impstation edit begin - check if there's a shader defined in the markingPrototype's shader datafield, and if there is...

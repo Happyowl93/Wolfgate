@@ -1,12 +1,16 @@
 # Lathe
 
 Fabrication silos and a supply-aware lathe queue. A parts silo stores recipe components and a chemical silo stores up
-to 1500u of chemicals that never react; each accepts only what some linkable machine's recipes use. A lathe draws from
+to 1500u of chemicals that never react; each accepts only what some linkable machine's recipes use. Better matter bins
+add half the base capacity per rating (`FabricationSiloSystem.Upgrades`). A lathe draws from
 its own storage first, then from the parts and chemical silo linked to it. Players link machines from the silo's
 window, under the ore silo's power, grid and range rules. Other machines with `FabricationSiloClient` link too, such as
 the mobile drydock crane (Drydock module), and a client's `parts` whitelist widens what parts silos accept. The circuit
 imprinter prints both boards once the material silo technology is researched, and the Wolfgate Vending Machine sells
 them as flatpacks.
+
+A silo's machine list, the ore silo's included, tags each machine with the nearest beacon on its own grid, or the
+grid's name where it has none (`NavMapSystem.WgMachinePlace`), so a ship's machines never carry a station's beacon.
 
 In the lathe menu, a batch that lacks supplies waits in the queue instead of being dropped, queued totals can be
 edited, and each recipe and batch shows its readiness and what it is missing.
@@ -24,8 +28,12 @@ use, editing queued totals), `FabricationSiloMenu` and `LatheMenu.Wolfgate`.
 
 - [`Content.Server/_WG/Lathe/FabricationSiloSystem.Chemicals.cs`](FabricationSiloSystem.Chemicals.cs)
 - [`Content.Server/_WG/Lathe/FabricationSiloSystem.cs`](FabricationSiloSystem.cs)
+- [`Content.Server/_WG/Lathe/FabricationSiloSystem.Upgrades.cs`](FabricationSiloSystem.Upgrades.cs)
+- [`Content.Server/_WG/Lathe/LatheHeatProducingComponent.Wolfgate.cs`](LatheHeatProducingComponent.Wolfgate.cs)
 - [`Content.Server/_WG/Lathe/LatheSupplySystem.cs`](LatheSupplySystem.cs)
+- [`Content.Server/_WG/Lathe/LatheSystem.Heat.cs`](LatheSystem.Heat.cs)
 - [`Content.Server/_WG/Lathe/LatheSystem.Wolfgate.cs`](LatheSystem.Wolfgate.cs)
+- [`Content.Server/_WG/Lathe/NavMapSystem.WGMachinePlace.cs`](NavMapSystem.WGMachinePlace.cs)
 
 ### Shared
 
@@ -58,6 +66,7 @@ use, editing queued totals), `FabricationSiloMenu` and `LatheMenu.Wolfgate`.
 
 - [`Content.IntegrationTests/Tests/_WG/Lathe/FabricationSiloTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Lathe/FabricationSiloTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Lathe/LathePartMatchTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Lathe/LathePartMatchTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Lathe/MachinePlaceTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Lathe/MachinePlaceTest.cs)
 
 ### Prototypes
 
@@ -70,6 +79,7 @@ use, editing queued totals), `FabricationSiloMenu` and `LatheMenu.Wolfgate`.
 ### Localization
 
 - [`Resources/Locale/en-US/_WG/Lathe/fabrication-silo.ftl`](../../../Resources/Locale/en-US/_WG/Lathe/fabrication-silo.ftl)
+- [`Resources/Locale/en-US/_WG/Lathe/lathe-heat.ftl`](../../../Resources/Locale/en-US/_WG/Lathe/lathe-heat.ftl)
 - [`Resources/Locale/en-US/_WG/Lathe/lathe-menu.ftl`](../../../Resources/Locale/en-US/_WG/Lathe/lathe-menu.ftl)
 
 ### Textures
@@ -103,6 +113,7 @@ use, editing queued totals), `FabricationSiloMenu` and `LatheMenu.Wolfgate`.
 - [`Content.Client/Materials/UI/OreSiloMenu.xaml.cs`](../../../Content.Client/Materials/UI/OreSiloMenu.xaml.cs): list filling is static so fabrication silo windows share it; the parameter keeps the field's name so the body is unchanged
 - [`Content.Server/Lathe/LatheSystem.cs`](../../Lathe/LatheSystem.cs)
   - a lathe saved mid-print loads with no recipe and would never start again
+  - what the examine text gives as the reason
   - cap the batch size
   - queued jobs wait for supplies; batch size and queue length are capped
   - skip blocked batches without dropping them
@@ -111,8 +122,10 @@ use, editing queued totals), `FabricationSiloMenu` and `LatheMenu.Wolfgate`.
   - remove the batch that printed, which may not be first
   - a queued batch waiting for supplies is not being fabricated
   - add the printing batch and recipe readiness
+  - was lathe-heat-producing-too-hot, also shown in a vacuum
   - count parts in the linked parts silo
 - [`Content.Server/Materials/MaterialStorageSystem.cs`](../../Materials/MaterialStorageSystem.cs): insertions were logged but not ejections
+- [`Content.Server/Materials/OreSiloSystem.cs`](../../Materials/OreSiloSystem.cs): a beacon on the machine's own grid, not the nearest station's
 - [`Content.Shared/Lathe/LatheComponent.cs`](../../../Content.Shared/Lathe/LatheComponent.cs): the queue isn't saved, since a batch can't serialize and a queued lathe made ship copies throw
 - [`Content.Shared/Lathe/LatheMessages.cs`](../../../Content.Shared/Lathe/LatheMessages.cs): partial for silo state
 - [`Content.Shared/Lathe/SharedLatheSystem.cs`](../../../Content.Shared/Lathe/SharedLatheSystem.cs): count the linked chemical silo

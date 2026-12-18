@@ -768,6 +768,9 @@ public sealed partial class ChatUIController : UIController
         if (text.Length == 0)
             return (ChatSelectChannel.None, text, null, null); // Goobstation - Starlight collective mind port
 
+        if (WgTrySplitStyled(text, out var wgStyled)) // WOLFGATE(ChatFormatting): a style tag at the start isn't OOC's prefix
+            return wgStyled;
+
         // We only cut off prefix only if it is not a radio or local channel, which both map to the same /say command
         // because ????????
 
@@ -776,6 +779,8 @@ public sealed partial class ChatUIController : UIController
             chatChannel = ChatSelectChannel.Radio;
         else
             chatChannel = PrefixToChannel.GetValueOrDefault(text[0]);
+        if (chatChannel == ChatSelectChannel.Emotes && WgOpensWithPing(text)) // WOLFGATE(StaffMentions): a staff ping opening a message isn't the emote prefix
+            chatChannel = ChatSelectChannel.None; // WOLFGATE(StaffMentions)
 
         if ((CanSendChannels & chatChannel) == 0)
             return (ChatSelectChannel.None, text, null, null); // Goobstation - Starlight collective mind port
@@ -933,6 +938,7 @@ public sealed partial class ChatUIController : UIController
             }
         }
 
+        WgApplyStaffMention(msg); // WOLFGATE(StaffMentions): a staff ping is coloured, tinted and heard
         var wgBeforeHighlights = msg.WrappedMessage; // WOLFGATE(Notifications): tells whether a highlight matched
         // WOLFGATE(ChatFilters) START: the chat filters colour the words, in place of the highlight keywords
         // foreach (var highlight in _highlights)

@@ -1,6 +1,7 @@
 # Drydock
 
-Anvilhold Drydock is a POI station (`WGDrydock`, `Resources/Maps/_WG/Drydock/drydock.yml`) that repairs and refits
+Anvilhold Drydock, whose docks take visiting ships though it can't be piloted (`WGVisitorDocks`), is a POI station
+(`WGDrydock`, `Resources/Maps/_WG/Drydock/drydock.yml`) that repairs and refits
 ships parked in its four berths, North, East, South and West. A pilot either pulls up to a berth console or hails the
 dockmaster from their helm (Hailing module) and books a berth. A ship sold with a mobile drydock console also works as one, paying in
 materials instead of credits. A `WGDrydockRepairVoucher` on the payer, in hand, a worn slot or a cyborg's put-away tool module, pays for one whole
@@ -220,7 +221,8 @@ A stripped machine's board and parts, and a computer's board, go to the crane's 
 floor beside the crane when the silo doesn't take them; its board's sheets are paid in the yield. Guns on hardpoints
 come off whole as a `WGSalvagedFlatpack`, put
 in the parts silo or left at the crane the same way. It unpacks at half the damage that would destroy the gun and sells
-for a quarter of its price.
+for a quarter of its price. The unpacked gun carries a `WGBargainComponent` for the rest, so it resells for no more than
+its flatpack would have; repairs still go by its full price.
 
 The hull keeps its repair snapshot, so a repair can rebuild what was broken. An encounter leaves a hull alone for 5
 minutes after its last broken tile (`WGHulkComponent`).
@@ -302,6 +304,7 @@ keeps each ship's quote for 10 s while its damage stays the same. With no Anvilh
 - [`Content.Server/_WG/Drydock/WGShipbreakerWarrantSystem.cs`](WGShipbreakerWarrantSystem.cs)
 - [`Content.Server/_WG/Drydock/WGShipRefitsComponent.cs`](WGShipRefitsComponent.cs)
 - [`Content.Server/_WG/Drydock/WGShipRefitSystem.cs`](WGShipRefitSystem.cs)
+- [`Content.Server/_WG/Drydock/WGVisitorDocksComponent.cs`](WGVisitorDocksComponent.cs)
 
 ### Shared
 
@@ -355,6 +358,7 @@ keeps each ship's quote for 10 s while its damage stays the same. With no Anvilh
 - [`Content.IntegrationTests/Tests/_WG/Drydock/MobileDrydockUpgradeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/MobileDrydockUpgradeTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Drydock/ShipbreakerWarrantTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/ShipbreakerWarrantTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Drydock/WGDrydockTerminalTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/WGDrydockTerminalTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Drydock/WGSalvagedFlatpackPriceTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/WGSalvagedFlatpackPriceTest.cs)
 
 ### Prototypes
 
@@ -404,6 +408,7 @@ keeps each ship's quote for 10 s while its damage stays the same. With no Anvilh
 - [`Content.Server/_NF/StationEvents/Events/BluespaceErrorRule.cs`](../../_NF/StationEvents/Events/BluespaceErrorRule.cs)
   - scrap derelict events stay breakable
   - drydocks refuse to break event grids and their pieces
+- [`Content.Server/Shuttles/Systems/DockingSystem.cs`](../../Shuttles/Systems/DockingSystem.cs): the drydocks can't be piloted, but take visitors
 - [`Content.Shared/_Crescent/Hardpoints/SharedHardpointSystem.cs`](../../../Content.Shared/_Crescent/Hardpoints/SharedHardpointSystem.cs): a destroyed gun leaves a dead entry behind, which blocked rebuilt guns
 - [`Content.Shared/Construction/SharedFlatpackSystem.cs`](../../../Content.Shared/Construction/SharedFlatpackSystem.cs): salvaged hardware unpacks damaged
 - [`Resources/Prototypes/_Mono/Entities/Objects/Devices/ship_vouchers.yml`](../../../Resources/Prototypes/_Mono/Entities/Objects/Devices/ship_vouchers.yml): single use, so a drydock repair undercuts printing another card

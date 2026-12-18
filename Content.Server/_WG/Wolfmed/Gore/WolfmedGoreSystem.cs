@@ -54,6 +54,20 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
     private readonly HashSet<Entity<WolfmedCleanableComponent>> _cleanablesOnTile = new();
 
     /// <inheritdoc/>
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<WolfmedBloodSplatComponent, EntParentChangedMessage>(OnSplatParentChanged);
+    }
+
+    /// <summary>A wall splat whose tile is gone falls off its grid; it goes instead of floating in space.</summary>
+    private void OnSplatParentChanged(Entity<WolfmedBloodSplatComponent> ent, ref EntParentChangedMessage args)
+    {
+        if (args.OldParent != null && args.Transform.GridUid == null && !TerminatingOrDeleted(ent))
+            QueueDel(ent);
+    }
+
+    /// <inheritdoc/>
     public override void Update(float frameTime)
     {
         if (_pending.Count == 0)
@@ -232,15 +246,13 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
         {
             if (spent + wallCost > budget)
                 break;
-            if (TryComp<WGCoatingComponent>(uid, out var coat) && coat.Own.Finish == WGFinish.Blood)
+            if (HasBloodCoating(uid))
             {
                 _coats.Wash(uid);
                 spent += wallCost;
             }
         }
-        var centre = new EntityCoordinates(gridUid, (Vector2) tile + new Vector2(0.5f, 0.5f));
-        _cleanablesOnTile.Clear();
-        _lookup.GetEntitiesInRange(centre, 0.45f, _cleanablesOnTile);
+        FindCleanables(gridUid, grid, tile);
 
         foreach (var cleanable in _cleanablesOnTile)
         {
@@ -266,6 +278,36 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
         }
 
         return spent;
+    }
+
+    /// <summary>Whether a mop can wash a blood coating or a mapped splat off this tile.</summary>
+    public bool HasCleanables(EntityUid gridUid, MapGridComponent grid, Vector2i tile)
+    {
+        foreach (var uid in _map.GetAnchoredEntities(gridUid, grid, tile))
+        {
+            if (HasBloodCoating(uid))
+                return true;
+        }
+
+        FindCleanables(gridUid, grid, tile);
+        return _cleanablesOnTile.Count > 0;
+    }
+
+    private bool HasBloodCoating(EntityUid uid)
+        => TryComp<WGCoatingComponent>(uid, out var coat) && coat.Own.Finish == WGFinish.Blood
+            && !TerminatingOrDeleted(uid) && !EntityManager.IsQueuedForDeletion(uid);
+
+    /// <summary>
+    /// Gathers the cleanable entities on a tile, wherever on it they sit: a mapped one can be off its centre. One washed
+    /// off already this tick is left out.
+    /// </summary>
+    private void FindCleanables(EntityUid gridUid, MapGridComponent grid, Vector2i tile)
+    {
+        _cleanablesOnTile.Clear();
+        var centre = new EntityCoordinates(gridUid, (Vector2) tile + new Vector2(0.5f, 0.5f));
+        _lookup.GetEntitiesInRange(centre, 0.75f, _cleanablesOnTile);
+        _cleanablesOnTile.RemoveWhere(ent => TerminatingOrDeleted(ent) || EntityManager.IsQueuedForDeletion(ent)
+            || Transform(ent).GridUid != gridUid || _map.TileIndicesFor(gridUid, grid, Transform(ent).Coordinates) != tile);
     }
 
     /// <summary>The reach of one wash: the tile and half a tile around it, as CleanDecalsReaction has it.</summary>

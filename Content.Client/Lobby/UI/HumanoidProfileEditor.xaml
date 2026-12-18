@@ -282,7 +282,8 @@
                                     <Button Name="BodyRigButton" ToolTip="{Loc 'wg-body-rig-creator-tooltip'}" />
                                     <BoxContainer HorizontalExpand="True" SeparationOverride="6">
                                         <Label Text="{Loc 'humanoid-profile-editor-height-label'}" StyleClasses="CreatorFieldLabel" VAlign="Center" MinWidth="60" />
-                                        <Slider Name="HeightSlider" MinValue="0.8" MaxValue="1.2" Value="1.0" HorizontalExpand="True" VerticalAlignment="Center" />
+                                        <!-- WOLFGATE(CharacterSize): the body canvas and height determine the slider range -->
+                                        <Slider Name="HeightSlider" Value="1.0" HorizontalExpand="True" VerticalAlignment="Center" />
                                         <!-- typed percentage beside the slider (HumanoidProfileEditor.SizePercent.cs) -->
                                         <LineEdit Name="HeightPercent" MinWidth="44" VerticalAlignment="Center" />
                                         <Label Text="%" VAlign="Center" />
@@ -290,7 +291,8 @@
                                     </BoxContainer>
                                     <BoxContainer HorizontalExpand="True" SeparationOverride="6">
                                         <Label Text="{Loc 'humanoid-profile-editor-width-label'}" StyleClasses="CreatorFieldLabel" VAlign="Center" MinWidth="60" />
-                                        <Slider Name="WidthSlider" MinValue="0.8" MaxValue="1.2" Value="1.0" HorizontalExpand="True" VerticalAlignment="Center" />
+                                        <!-- WOLFGATE(CharacterSize): the body canvas and height determine the slider range -->
+                                        <Slider Name="WidthSlider" Value="1.0" HorizontalExpand="True" VerticalAlignment="Center" />
                                         <!-- typed percentage beside the slider (HumanoidProfileEditor.SizePercent.cs) -->
                                         <LineEdit Name="WidthPercent" MinWidth="44" VerticalAlignment="Center" />
                                         <Label Text="%" VAlign="Center" />
@@ -310,6 +312,13 @@
                                         <Label Text="{Loc 'wg-chat-font-label'}" StyleClasses="CreatorFieldLabel" VAlign="Center" />
                                         <Control HorizontalExpand="True" />
                                         <OptionButton Name="ChatFontButton" MinWidth="180" ToolTip="{Loc 'wg-chat-font-tooltip'}" />
+                                    </BoxContainer>
+                                    <!-- WOLFGATE(ChatFormatting): the colour of the character's speech (HumanoidProfileEditor.VoiceColor.cs) -->
+                                    <BoxContainer HorizontalExpand="True" SeparationOverride="6">
+                                        <Label Text="{Loc 'wg-voice-color-label'}" StyleClasses="CreatorFieldLabel" VAlign="Center" />
+                                        <Control HorizontalExpand="True" />
+                                        <Button Name="VoiceColorButton" MinWidth="120" ToolTip="{Loc 'wg-voice-color-tooltip'}" />
+                                        <Button Name="VoiceColorClearButton" Text="{Loc 'wg-voice-color-clear'}" />
                                     </BoxContainer>
                                     <RichTextLabel Name="ChatFontPreview" HorizontalExpand="True" />
                                     <!-- WOLFGATE(TypingBubble): the bubble shown over the character while they type (HumanoidProfileEditor.TypingBubble.cs) -->
@@ -412,11 +421,13 @@
                         <Label Text="{Loc 'wg-custom-marking-creator-hint'}" StyleClasses="CreatorFieldLabel" />
                     </BoxContainer>
                 </PanelContainer>
-                <!-- WOLFGATE(BodyRig): says that a custom body shows none of these (HumanoidProfileEditor.BodyRig.cs) -->
-                <RichTextLabel Name="BodyRigMarkingsNote" Margin="0 0 0 8" Visible="False" />
                 <ScrollContainer VerticalExpand="True" HScrollEnabled="False">
-                    <!-- WOLFGATE(Genitals): Genital ignored, so leftover genital markings never show here; anatomy has its own tab. -->
-                    <wgh:WolfgateMarkingPicker Name="Markings" IgnoreCategories="Hair,FacialHair,Genital" />
+                    <!-- WOLFGATE(BodyRig): says that a custom body shows none of these; outside the scroll area it pushes the preview out of the window -->
+                    <BoxContainer Orientation="Vertical" HorizontalExpand="True">
+                        <RichTextLabel Name="BodyRigMarkingsNote" Margin="0 0 0 8" Visible="False" />
+                        <!-- WOLFGATE(Genitals): Genital ignored, so leftover genital markings never show here; anatomy has its own tab. -->
+                        <wgh:WolfgateMarkingPicker Name="Markings" IgnoreCategories="Hair,FacialHair,Genital" />
+                    </BoxContainer>
                 </ScrollContainer>
             </BoxContainer>
             <!-- WOLFGATE(Genitals): anatomy tab (xmlns:wgg), appended last so tabs 0-5 keep their indices -->
