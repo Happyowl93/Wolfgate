@@ -248,7 +248,8 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         HoldRecovery(ent.Owner, ent.Comp);
     }
 
-    private void HoldRecovery(EntityUid uid, StaminaComponent stamina)
+    /// <summary>Keep exhausted swimmers from recovering while their head is underwater.</summary>
+    internal void HoldRecovery(EntityUid uid, StaminaComponent stamina)
     {
         if (stamina.Critical || stamina.StaminaDamage <= 0f || stamina.NextUpdate >= _time.CurTime + TimeSpan.FromSeconds(1.5))
             return;
@@ -409,12 +410,17 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
             stamina.Critical || _mobs.IsIncapacitated(uid) || _water.Supported(uid))
             return;
 
-        var reserve = WGSwimming.Reserve(stamina);
-        if (reserve > 0f)
-            _stamina.TakeStaminaDamage(uid, Math.Min(reserve, WGSwimming.EffortPerSecond * _water.SwimmingGear(uid).Effort), stamina,
-                visual: false, immediate: false);
+        if (WGSwimming.Reserve(stamina) > 0f)
+            SpendEffort(uid, stamina, WGSwimming.EffortPerSecond);
         else
             HoldRecovery(uid, stamina);
+    }
+
+    /// <summary>Apply swimming gear and leave enough stamina to avoid combat paralysis.</summary>
+    internal void SpendEffort(EntityUid uid, StaminaComponent stamina, float cost)
+    {
+        _stamina.TakeStaminaDamage(uid, Math.Min(WGSwimming.Reserve(stamina), cost * _water.SwimmingGear(uid).Effort),
+            stamina, visual: false, immediate: false);
     }
 
     /// <summary>Advance at most 64 patches. At most 20 steps survive the local dilution rate.</summary>

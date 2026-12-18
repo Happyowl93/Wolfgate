@@ -17,7 +17,7 @@ The same spot disappears from both views until it regrows five minutes later.
 Examine yourself for depth, temperature, current direction and visible oil or acid.
 A swim stroke takes 0.45 seconds plus 0.15 seconds per metre, up to 1.65 seconds.
 Fins multiply surface and underwater speed by 1.55, divide stroke time by 1.55 and reduce effort by 35%.
-Armoured outerwear adds 35% to treading effort. The vest supports an exhausted swimmer
+Armoured outerwear adds 35% to swimming effort. The vest supports an exhausted swimmer
 on the surface. It cannot provide air underwater or inside a flooded room.
 Water exchanges heat with swimmers. A pressure suit with a matching protective helmet
 prevents this direct exposure. Finite baths use the solution temperature.
@@ -259,10 +259,12 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   swimmer and have no collision or interaction. Diving adds bubbles, drifting silt, disturbed
   sediment and a peripheral haze that deepens in trenches. Walking ashore leaves a few seconds
   of drips and up to eight fading prints visible only to the local player.
-- Treading deep open water costs three
-  stamina per second. Exhaustion lets water reach unprotected lungs. The respirator handles oxygen
-  loss and WGOceanSystem plays bubbles on asphyxiation damage. Diving pauses passive stamina
-  recovery. Reach a dry deck or wade to rest.
+- Treading deep open water costs three stamina per second. Underwater, conscious swimmers
+  automatically hold their breath at five stamina per second until exhausted. Both costs
+  scale with swimming gear. Reach a dry deck or wade to rest.
+- `RespiratorSystem.Swimming` pauses the breath cycle while holding air. Internals and
+  water-breathing lungs keep working normally. Exhaustion resumes normal oxygen loss and
+  `WGOceanSystem` plays bubbles on asphyxiation damage.
 
 See the [checklist](../../../Docs/_WG/Liquids/TASKS.md) and [measurements](../../../Docs/_WG/Liquids/BENCHMARKS.md).
 All maps were built in this checkout using existing Wolfgate prototypes and art.
@@ -278,6 +280,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 
 - [`Content.Server/_WG/Liquids/BiomeSystem.Liquids.cs`](BiomeSystem.Liquids.cs)
 - [`Content.Server/_WG/Liquids/CEZLevelsSystem.Sinking.cs`](CEZLevelsSystem.Sinking.cs)
+- [`Content.Server/_WG/Liquids/RespiratorSystem.Swimming.cs`](RespiratorSystem.Swimming.cs)
 - [`Content.Server/_WG/Liquids/WGAquaticSystem.cs`](WGAquaticSystem.cs)
 - [`Content.Server/_WG/Liquids/WGBasinSystem.cs`](WGBasinSystem.cs)
 - [`Content.Server/_WG/Liquids/WGBasinSystem.Weather.cs`](WGBasinSystem.Weather.cs)
@@ -427,6 +430,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
   - coat the stored icon directly
   - coat only this item during its draw
   - use the normal sprite draw without a pooled post-shader target
+- [`Content.Server/Body/Systems/RespiratorSystem.cs`](../../Body/Systems/RespiratorSystem.cs): submerged swimmers can spend stamina to hold their current breath
 - [`Content.Server/Fluids/EntitySystems/DrainSystem.cs`](../../Fluids/EntitySystems/DrainSystem.cs): a floor drain fitted in a basin draws from its shared volume first
 - [`Content.Server/Fluids/EntitySystems/PuddleSystem.cs`](../../Fluids/EntitySystems/PuddleSystem.cs)
   - split a single impact across reachable surfaces and targets

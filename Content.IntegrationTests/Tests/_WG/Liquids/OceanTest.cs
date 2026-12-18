@@ -22,6 +22,7 @@ using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Maps;
 using Content.Shared.Gravity;
+using Content.Shared.Inventory;
 using Content.Shared.Throwing;
 using Content.Shared.Parallax.Biomes;
 using Robust.Shared.GameObjects;
@@ -87,6 +88,75 @@ public sealed class OceanTest
         Assert.That(WGSwimming.Waterline(3f, height, 1f), Is.EqualTo(0.54f * height).Within(0.001f));
         Assert.That(WGSwimming.Waterline(8f, height, 0.15f), Is.InRange(0.65f * height, 0.75f * height));
         Assert.That(WGSwimming.Waterline(3f, height, 0f), Is.GreaterThan(height));
+    }
+
+    [TestCase("MobHuman", false)]
+    [TestCase("MobHuman", true)]
+    [TestCase("MobFeroxi", false)]
+    public async Task SubmergedBreathing(string species, bool useTank)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var scene = await pair.CreateTestMap();
+        var grid = scene.Grid;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        EntityUid diver = default;
+        var needsBreath = species == "MobHuman" && !useTank;
+        float OxygenDamage() => em.GetComponent<DamageableComponent>(diver).Damage.DamageDict
+            .GetValueOrDefault("Asphyxiation").Float();
+
+        await server.WaitAssertion(() =>
+        {
+            em.EnsureComponent<WGSwimBelowComponent>(grid);
+            maps.SetTile(grid, Vector2i.Zero, new Tile(tiles["WGChannelBed"].TileId));
+            var coords = maps.GridTileToLocal(grid, grid.Comp, Vector2i.Zero);
+            diver = em.SpawnAttachedTo(species, coords);
+            if (!useTank)
+                return;
+
+            var inventory = server.System<InventorySystem>();
+            var mask = em.SpawnAttachedTo("ClothingMaskBreath", coords);
+            var tank = em.SpawnAttachedTo("EmergencyOxygenTankFilled", coords);
+            Assert.That(inventory.TryEquip(diver, mask, "mask", silent: true, force: true), Is.True);
+            Assert.That(inventory.TryEquip(diver, tank, "belt", silent: true, force: true), Is.True);
+            Assert.That(server.System<InternalsSystem>().ToggleInternals(diver, diver, force: true), Is.True);
+        });
+
+        await server.WaitRunTicks(pair.SecondsToTicks(10.5f));
+        await server.WaitAssertion(() =>
+        {
+            var stamina = em.GetComponent<StaminaComponent>(diver);
+            Assert.That(OxygenDamage(), Is.Zero);
+            Assert.That(stamina.StaminaDamage, Is.EqualTo(needsBreath ? 50f : 0f).Within(0.1f));
+        });
+
+        await server.WaitRunTicks(pair.SecondsToTicks(10f));
+        await server.WaitAssertion(() =>
+        {
+            var stamina = em.GetComponent<StaminaComponent>(diver);
+            Assert.That(OxygenDamage(), Is.Zero);
+            Assert.That(WGSwimming.Reserve(stamina) <= 0f, Is.EqualTo(needsBreath));
+        });
+
+        await server.WaitRunTicks(pair.SecondsToTicks(10f));
+        await server.WaitAssertion(() =>
+        {
+            var stamina = em.GetComponent<StaminaComponent>(diver);
+            Assert.That(stamina.Critical, Is.False);
+            if (needsBreath)
+            {
+                Assert.That(WGSwimming.Reserve(stamina), Is.Zero);
+                Assert.That(OxygenDamage(), Is.Positive);
+            }
+            else
+            {
+                Assert.That(stamina.StaminaDamage, Is.Zero);
+                Assert.That(OxygenDamage(), Is.Zero);
+            }
+        });
+        await pair.CleanReturnAsync();
     }
 
     [TestCase(false)]
@@ -179,24 +249,30 @@ public sealed class OceanTest
         var em = server.EntMan;
         var maps = server.System<SharedMapSystem>();
         var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var grid = scene.Grid;
+        var at = new Vector2i(3, 0);
+        var water = server.System<WGLiquidSystem>();
+        EntityUid passenger = default;
         await server.WaitAssertion(() =>
         {
-            var grid = scene.Grid;
-            var at = new Vector2i(3, 0);
             for (var x = 0; x <= 3; x++)
                 maps.SetTile(grid, new Vector2i(x, 0), new Tile(tiles["FloorSteel"].TileId));
             var gravity = em.EnsureComponent<GravityComponent>(grid);
             gravity.Enabled = gravity.Inherent = true;
             var point = maps.GridTileToLocal(grid, grid.Comp, at);
             var chair = em.SpawnAttachedTo("ChairWood", point);
-            var passenger = em.SpawnAttachedTo("MobHuman", point);
+            passenger = em.SpawnAttachedTo("MobHuman", point);
             Assert.That(server.System<Content.Shared.Buckle.SharedBuckleSystem>().TryBuckle(passenger, passenger, chair), Is.True);
-            var water = server.System<WGLiquidSystem>();
             water.SetColumn(grid, at, new WGLiquidColumn(1f, 1f, Color.Blue, false));
             Assert.That(water.Contact(passenger).Depth, Is.EqualTo(1f));
             var breath = new InhaleLocationEvent();
             em.EventBus.RaiseLocalEvent(passenger, ref breath);
             Assert.That(breath.Gas?.GetMoles(Gas.WaterVapor), Is.Positive);
+        });
+        await server.WaitRunTicks(pair.SecondsToTicks(4.5f));
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(em.GetComponent<StaminaComponent>(passenger).StaminaDamage, Is.EqualTo(20f).Within(0.1f));
             water.SetColumn(grid, at, default);
             var dry = new InhaleLocationEvent();
             em.EventBus.RaiseLocalEvent(passenger, ref dry);
