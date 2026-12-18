@@ -6,6 +6,7 @@ wg-liquids-basin = recessed pool floor
 ent-WGBasinFill = pool fill marker
     .desc = Place one on a recessed pool floor. Set Reagent and Fraction before map initialization. Defaults to a full pool of water.
 wg-liquids-poured = You pour { $amount }u into the pool.
+wg-liquids-frozen = The pool is frozen solid.
 wg-liquids-empty = There's nothing to draw here.
 ent-WGBasinTile = recessed pool tile
     .desc = A lowered floor section. Lay several side by side to form a pool.

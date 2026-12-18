@@ -246,6 +246,104 @@ public sealed class BasinTest
     }
 
     [Test]
+    public async Task VacuumFreezesWaterAndWarmAirThawsTheSamePool()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var scene = await pair.CreateTestMap();
+        var grid = scene.Grid;
+        var em = server.EntMan;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var pools = server.System<WGBasinSystem>();
+        var water = server.System<WGLiquidSystem>();
+        var atmos = server.System<Content.Server.Atmos.EntitySystems.AtmosphereSystem>();
+        var cell = Vector2i.Zero;
+        var bed = new Tile(tiles["FloorTilePoolDark"].TileId);
+        await server.WaitAssertion(() =>
+        {
+            maps.SetTile(grid, cell, bed);
+            var gravity = em.EnsureComponent<Content.Shared.Gravity.GravityComponent>(grid);
+            gravity.Enabled = gravity.Inherent = true;
+            pools.TryPour(maps.GetTileRef(grid, grid.Comp, cell), new Solution("Water", 1000));
+            var swimmer = em.SpawnAttachedTo("MobHuman", maps.GridTileToLocal(grid, grid.Comp, cell));
+            var state = em.GetComponent<WGBasinGridComponent>(grid);
+            var mix = pools.Contents(grid, cell)!;
+            var now = server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().CurTime;
+            void Step() => pools.ExchangeHeat(grid, state, scene.MapUid, now += System.TimeSpan.FromSeconds(5));
+            pools.ExchangeHeat(grid, state, scene.MapUid, now);
+            Assert.That(mix.Volume.Float(), Is.EqualTo(1000f), "A fresh fill gets a full interval.");
+            Assert.That(water.Contact(swimmer).Depth, Is.EqualTo(1f));
+            Step();
+            Assert.That(mix.Volume.Float(), Is.InRange(990f, 999f));
+            Assert.That(mix.Temperature, Is.LessThan(293.15f));
+            for (var i = 0; i < 16; i++)
+                Step();
+            Assert.That(water.At(grid, cell, bed).Frozen);
+            Assert.That(water.Contact(swimmer).Depth, Is.Zero);
+            Assert.That(pools.Draw(grid, cell, 10), Is.Null);
+            var frozenVolume = mix.Volume;
+            Step();
+            Assert.That(mix.Volume, Is.EqualTo(frozenVolume));
+
+            var warm = GroundCover.GroundCoverTest.Air(300f);
+            atmos.SetMapAtmosphere(scene.MapUid, false, warm);
+            if (atmos.GetTileMixture(grid.Owner, scene.MapUid, cell) is { Immutable: false } air)
+                air.CopyFrom(warm);
+            for (var i = 0; i < 6; i++)
+                Step();
+            Assert.That(water.At(grid, cell, bed).Frozen, Is.False);
+            Assert.That(water.Contact(swimmer).Depth, Is.Positive);
+            Assert.That(mix.Volume, Is.EqualTo(frozenVolume));
+            Assert.That(maps.GetTileRef(grid, grid.Comp, cell).Tile.TypeId, Is.EqualTo(bed.TypeId));
+            Assert.That(pools.Draw(grid, cell, 10)!.Volume.Float(), Is.EqualTo(10f));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task OnlyABrokenBedLeaksAndAPatchStopsIt()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var scene = await pair.CreateTestMap();
+        var grid = scene.Grid;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var pools = server.System<WGBasinSystem>();
+        await server.WaitAssertion(() =>
+        {
+            var bed = new Tile(tiles["WGBasin"].TileId);
+            var cell = Vector2i.Zero;
+            maps.SetTile(grid, cell, bed);
+            maps.SetTile(grid, Vector2i.Right, bed);
+            var state = server.EntMan.GetComponent<WGBasinGridComponent>(grid);
+            var now = server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().CurTime;
+            void Step() => pools.ExchangeHeat(grid, state, scene.MapUid, now += System.TimeSpan.FromSeconds(5));
+            var dose = new Solution("Water", 400);
+            dose.AddReagent("SulfuricAcid", 400);
+            pools.TryPour(maps.GetTileRef(grid, grid.Comp, cell), dose);
+            Step();
+            var mix = pools.Contents(grid, cell)!;
+            Assert.That(mix.GetTotalPrototypeQuantity("SulfuricAcid").Float(), Is.EqualTo(400f));
+            Assert.That(mix.GetTotalPrototypeQuantity("Water").Float(), Is.InRange(390f, 399f));
+
+            maps.SetTile(grid, Vector2i.Right, Tile.Empty);
+            pools.Update(0f);
+            mix = pools.Contents(grid, cell)!;
+            var remaining = mix.Volume.Float();
+            Step();
+            Assert.That(remaining - mix.Volume.Float(), Is.InRange(250f, 260f));
+            var acid = mix.GetTotalPrototypeQuantity("SulfuricAcid");
+            Assert.That(0 < acid && acid < 400);
+            maps.SetTile(grid, Vector2i.Right, new Tile(tiles["FloorSteel"].TileId));
+            Step();
+            Assert.That(mix.GetTotalPrototypeQuantity("SulfuricAcid"), Is.EqualTo(acid));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task SealedRim()
     {
         await using var pair = await PoolManager.GetServerClient();

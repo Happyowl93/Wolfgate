@@ -50,6 +50,8 @@ public sealed partial class WGLiquidCommand : LocalizedEntityCommands
             return;
 
         var column = _water.At(grid, cell, tile);
+        if (column.Frozen)
+            shell.WriteLine(Loc.GetString("wg-liquids-frozen"));
         var mix = column.Flood ? null : _pool.Contents(grid, cell) ?? _sea.At(grid, cell);
         var material = column.Flood && EntityManager.TryGetComponent<WGFloodComponent>(grid, out var hull)
             ? hull.Reagent : mix == null ? _turf.GetContentTileDefinition(tile).Reagent?.ToString() ?? "-"

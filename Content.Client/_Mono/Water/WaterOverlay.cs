@@ -89,6 +89,11 @@ public sealed partial class WaterOverlay : GridOverlay
             // if (tileRef.Tile.TypeId != _waterTileId.Value)
             //     continue;
             var column = _wgWater.At(grid.Owner, tileRef.GridIndices, tileRef.Tile);
+            if (column.Frozen)
+            {
+                _wgPoolIce.Add(tileRef);
+                continue;
+            }
             _wgDepth = column.Depth;
             if (_wgDepth <= 0f)
             {
@@ -111,6 +116,9 @@ public sealed partial class WaterOverlay : GridOverlay
         }
 
         Flush(handle, grid.Owner, ref drew);
+
+        if (_wgPoolIce.Count > 0) // WOLFGATE(Liquids): draw frozen beds even on a grid with no open water
+            WgDrawPoolIce(handle, grid, ref drew); // WOLFGATE(Liquids)
 
         if (!drew)
             return;
@@ -197,6 +205,8 @@ public sealed partial class WaterOverlay : GridOverlay
             _wgNeighbours[indices] = sample;
         }
         var (known, other) = sample;
+        if (other.Frozen)
+            other = default;
         // Zero depth reverses the mask so the wash reaches inland only on natural sand.
         if (_wgDepth == 0f)
         {

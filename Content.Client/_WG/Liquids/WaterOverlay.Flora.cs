@@ -6,6 +6,7 @@ using Content.Shared._WG.GroundCover;
 using Robust.Shared.Map.Components;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
+using Robust.Client.ResourceManagement;
 using Robust.Shared.Map;
 using Robust.Shared.Utility;
 
@@ -44,6 +45,28 @@ public sealed partial class WaterOverlay
             _wgWetBounds.Add(new Box2(Vector2.Max(point, min), Vector2.Min(point + new Vector2(WGSnowCover.ChunkSize), max)));
         }
         return _wgWetBounds;
+    }
+
+    private readonly List<TileRef> _wgPoolIce = new();
+    private Texture? _wgIceSheet;
+
+    /// <summary>Draw the existing ice variants over the original floor until the pool thaws.</summary>
+    private void WgDrawPoolIce(DrawingHandleWorld handle, Entity<MapGridComponent> grid, ref bool drew)
+    {
+        if (!drew)
+            handle.SetTransform(_xformSystem.GetWorldMatrix(grid.Owner));
+        handle.UseShader(null);
+        drew = true;
+        _wgIceSheet ??= _wgResources.GetResource<TextureResource>("/Textures/_WG/Resprites/Wizden/Tiles/Ice/ice.png").Texture;
+        var size = _wgIceSheet.Height;
+        foreach (var tile in _wgPoolIce)
+        {
+            var at = tile.GridIndices;
+            var variant = (at.X * 17 ^ at.Y * 31 ^ at.X >> 2) & 3;
+            var region = UIBox2.FromDimensions(new Vector2(variant * size, 0), new Vector2(size));
+            handle.DrawTextureRectRegion(_wgIceSheet, _lookup.GetLocalBounds(tile, grid.Comp.TileSize), Color.White, region);
+        }
+        _wgPoolIce.Clear();
     }
 
     private static readonly ResPath Flora = new("/Textures/_WG/DecorImport/Objects/Decoration/Flora/flora_water_plants.rsi");

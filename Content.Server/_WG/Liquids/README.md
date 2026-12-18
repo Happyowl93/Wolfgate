@@ -257,7 +257,16 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   immersion threshold wakes stationary swimmers, as does a change between clean and
   contaminated liquid, even when the colour stays the same. Removing a catwalk also
   refreshes the old contact. Ongoing exposure samples the live solution.
-  An enclosed rim retains excess volume until an outlet opens. A rim open to space drains.
+  An enclosed rim retains excess volume until an outlet opens. An intact rim beside space
+  loses only overflow. A hole in a wet bed drains 250 units of mixture per five-second
+  interval from each adjoining pool until patched. A grid split transfers its beds intact.
+- `WGBasinSystem.Climate` samples the gas over exposed pool cells every five seconds.
+  Below 5 kPa, volatile reagents evaporate according to their concentration, boiling point
+  and evaporation speed. Evaporation cools the remainder according to its heat capacity.
+  Removed liquid leaves the simulation. Warm or cold air gradually changes the bath temperature.
+  Water at 90% purity or higher freezes at 0 degrees Celsius and thaws above 2 degrees Celsius. Frozen pools retain their
+  original floor and contents. Movement treats the ice as solid and pumps and buckets cannot
+  draw from it. The existing column palette carries the frozen flag. No ice entities are spawned.
   Ordinary puddles retain their mopping and evaporation systems.
 - `WGSeaSpillSystem` tracks at most 512 local patches, with a 200-unit limit per patch. Every second,
   each patch loses 10 units. Up to 64 patches drift one cell in deep water per second.
@@ -358,6 +367,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Server/_WG/Liquids/CEZLevelsSystem.Sinking.cs`](CEZLevelsSystem.Sinking.cs)
 - [`Content.Server/_WG/Liquids/RespiratorSystem.Swimming.cs`](RespiratorSystem.Swimming.cs)
 - [`Content.Server/_WG/Liquids/WGAquaticSystem.cs`](WGAquaticSystem.cs)
+- [`Content.Server/_WG/Liquids/WGBasinSystem.Climate.cs`](WGBasinSystem.Climate.cs)
 - [`Content.Server/_WG/Liquids/WGBasinSystem.cs`](WGBasinSystem.cs)
 - [`Content.Server/_WG/Liquids/WGBasinSystem.Weather.cs`](WGBasinSystem.Weather.cs)
 - [`Content.Server/_WG/Liquids/WGBilgePumpSystem.cs`](WGBilgePumpSystem.cs)
@@ -502,6 +512,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
   - share overlapping samples within this draw only
   - clip the existing batch to the wet parts of this grid
   - draw the actual column in the existing water batch
+  - draw frozen beds even on a grid with no open water
   - draw plants on this grid before decks and characters
   - show loose cargo and swimmers beneath open water
   - light on the bottom has no shoreline foam

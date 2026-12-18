@@ -16,7 +16,7 @@ public sealed partial class WGBasinSystem
     [Dependency] private WGGroundCoverSystem _weather = default!;
     [Dependency] private WGGridSplitOriginSystem _splits = default!;
     [Dependency] private IGameTiming _time = default!;
-    private TimeSpan _rainAt;
+    private TimeSpan _environmentAt;
 
     private void InitializeWeather()
     {
@@ -43,6 +43,8 @@ public sealed partial class WGBasinSystem
         TryComp<WGBasinGridComponent>(uid, out var state);
         foreach (var change in ev.Changes)
         {
+            if (state is { Breaches.Count: > 0 } && !change.NewTile.IsEmpty && !_turf.IsSpace(change.NewTile))
+                state.Breaches.Remove(change.GridIndices);
             if (_turf.GetContentTileDefinition(change.NewTile).WGBasinDepth > 0)
             {
                 state ??= EnsureComp<WGBasinGridComponent>(uid);
@@ -53,17 +55,19 @@ public sealed partial class WGBasinSystem
         }
     }
 
-    /// <summary>Collect rain only on known recessed floor. A full outdoor pool sheds further rain.</summary>
-    private void UpdateRain()
+    /// <summary>Share a coarse update interval between pools exchanging heat and exposed beds collecting rain.</summary>
+    private void UpdateEnvironment()
     {
-        if (_time.CurTime < _rainAt)
+        if (_time.CurTime < _environmentAt)
             return;
-        _rainAt = _time.CurTime + TimeSpan.FromSeconds(5);
+        _environmentAt = _time.CurTime + ClimateInterval;
         var grids = EntityQueryEnumerator<WGBasinGridComponent, MapGridComponent>();
         while (grids.MoveNext(out var uid, out var state, out var grid))
         {
             if (state.Beds.Count == 0 || Transform(uid).MapUid is not { } map || _rebuild.Contains(uid))
                 continue;
+            if (state.Cells.Count > 0)
+                ExchangeHeat((uid, grid), state, map, _time.CurTime);
             var rain = _weather.GetPrecipitation(map).Rain;
             if (rain <= 0)
                 continue;
@@ -147,6 +151,7 @@ public sealed partial class WGBasinSystem
                 var amount = --left == 0 && basin.Beds.Count == 0
                     ? basin.Mix.Volume
                     : FixedPoint2.Min(basin.Mix.Volume, FixedPoint2.FromCents((int) Math.Round(100d * share)));
+                dest.Frozen |= basin.Frozen;
                 if (amount > 0)
                     dest.Mix.AddSolution(basin.Mix.SplitSolution(amount), _proto);
             }

@@ -33,6 +33,7 @@ public sealed partial class WGBasinGridComponent : Component
 {
     internal readonly HashSet<WGBasin> DirtyBasins = new();
     internal readonly HashSet<Vector2i> Beds = new();
+    internal readonly HashSet<Vector2i> Breaches = new();
     internal readonly Dictionary<Vector2i, WGBasin> Cells = new();
 }
 
@@ -44,6 +45,8 @@ internal sealed class WGBasin
     public FixedPoint2 Capacity;
     public readonly WGBasinLevel Level = new();
     public bool Contaminated;
+    public bool Frozen;
+    public TimeSpan NextClimate;
     public Solution Mix => Holder.Comp.Solution;
 }
 
@@ -100,7 +103,7 @@ public sealed partial class WGBasinSystem : EntitySystem
     private WGBasin Discover(Entity<MapGridComponent> grid, WGBasinGridComponent state, Vector2i start)
     {
         var pending = new Queue<Vector2i>();
-        var basin = new WGBasin();
+        var basin = new WGBasin { NextClimate = _time.CurTime + ClimateInterval };
         pending.Enqueue(start);
         while (pending.TryDequeue(out var at))
         {
@@ -167,7 +170,7 @@ public sealed partial class WGBasinSystem : EntitySystem
 
         if (_rebuild.Remove(uid))
             Rebuild((uid, grid), state);
-        if (!state.Cells.TryGetValue(at, out var basin) ||
+        if (!state.Cells.TryGetValue(at, out var basin) || basin.Frozen ||
             !TryComp<WGLiquidSurfaceComponent>(uid, out var surface) ||
             surface.Columns.GetValueOrDefault(at).Flood)
             return null;
@@ -220,7 +223,8 @@ public sealed partial class WGBasinSystem : EntitySystem
         var amount = FixedPoint2.Min(contents.AvailableVolume, vessel.Comp.MaxRefill ?? contents.AvailableVolume);
         if (Draw(grid, at, amount) is not { } sample)
         {
-            _popups.PopupEntity(Loc.GetString("wg-liquids-empty"), args.User, args.User);
+            var frozen = TryComp<WGLiquidSurfaceComponent>(grid, out var surface) && surface.Columns.GetValueOrDefault(at).Frozen;
+            _popups.PopupEntity(Loc.GetString(frozen ? "wg-liquids-frozen" : "wg-liquids-empty"), args.User, args.User);
             return;
         }
         _solutions.ForceAddSolution(target.Value, sample);
@@ -243,6 +247,7 @@ public sealed partial class WGBasinSystem : EntitySystem
             return;
         }
         _levels.Remove((grid.Owner, basin));
+        basin.Frozen = IsFrozen(basin);
         var level = basin.Level.Surface(basin.Mix.Volume);
         // SetColumn already wakes movers at immersion thresholds. A same-colour contaminant
         // needs a first contact too. Subsequent exposures sample the live mixture.
@@ -254,7 +259,7 @@ public sealed partial class WGBasinSystem : EntitySystem
         foreach (var (cell, bed) in basin.Beds)
         {
             var depth = (float) Math.Max(0, bed / 1000d + level);
-            var column = basin.Mix.Volume <= 0 || depth <= 0 ? default : new WGLiquidColumn(depth, (float) level, tint, false);
+            var column = basin.Mix.Volume <= 0 || depth <= 0 ? default : new WGLiquidColumn(depth, (float) level, tint, false, basin.Frozen);
             _flood.SetBedColumn(grid, cell, column);
             if (changed && depth > 0)
                 _water.RefreshTile(grid, cell);
@@ -374,7 +379,7 @@ public sealed partial class WGBasinSystem : EntitySystem
             QueueDel(marker);
         }
 
-        UpdateRain();
+        UpdateEnvironment();
         _updates.AddRange(_levels);
         _levels.Clear();
         foreach (var (owner, basin) in _updates)
@@ -414,6 +419,9 @@ public sealed partial class WGBasinSystem : EntitySystem
             {
                 if (Bed(grid, cell) <= 0)
                 {
+                    // OnSplit has already removed transferred cells. Only a missing bed opens the bottom.
+                    if (!_map.TryGetTile(grid.Comp, cell, out var tile) || tile.IsEmpty || _turf.IsSpace(tile))
+                        state.Breaches.Add(cell);
                     _flood.SetBedColumn(grid, cell, default);
                     continue;
                 }
@@ -431,6 +439,7 @@ public sealed partial class WGBasinSystem : EntitySystem
                 var volume = source.Mix.Volume;
                 var take = --left == 0 ? volume : FixedPoint2.FromCents((int) Math.Round(volume.Value *
                     (total > 0 ? share / total : 1d / (left + 1))));
+                target.Frozen |= source.Frozen;
                 target.Mix.AddSolution(source.Mix.SplitSolution(take), _proto);
                 total -= share;
             }

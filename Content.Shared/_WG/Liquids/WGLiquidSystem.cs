@@ -22,7 +22,7 @@ namespace Content.Shared._WG.Liquids;
 
 /// <summary>Visible water column above a tile, in metres relative to the rim.</summary>
 [Serializable, Robust.Shared.Serialization.NetSerializable]
-public readonly record struct WGLiquidColumn(float Depth, float Surface, Color Tint, bool Infinite)
+public readonly record struct WGLiquidColumn(float Depth, float Surface, Color Tint, bool Infinite, bool Frozen = false)
 {
     /// <summary>Floodwater rises above deck level. Recessed pools stop at the rim.</summary>
     public bool Flood => !Infinite && Surface > 0f;
@@ -111,7 +111,7 @@ public sealed partial class WGLiquidSystem : EntitySystem
         else
             surface.Columns[cell] = column;
         if (old.Speed != column.Speed || old.Tint != column.Tint ||
-            old.Infinite != column.Infinite || old.Flood != column.Flood ||
+            old.Infinite != column.Infinite || old.Flood != column.Flood || old.Frozen != column.Frozen ||
             (old.Depth >= 0.45f) != (column.Depth >= 0.45f) ||
             (old.Depth >= 0.9f) != (column.Depth >= 0.9f))
             RefreshTile(grid, cell);
@@ -168,7 +168,7 @@ public sealed partial class WGLiquidSystem : EntitySystem
             return default;
 
         var column = At(grid, tile.GridIndices, tile.Tile);
-        if (column.Depth <= 0 || TryComp<PhysicsComponent>(uid, out var body) && body.BodyStatus == BodyStatus.InAir ||
+        if (column.Frozen || column.Depth <= 0 || TryComp<PhysicsComponent>(uid, out var body) && body.BodyStatus == BodyStatus.InAir ||
             _gravity.IsWeightless(uid))
             return default;
 

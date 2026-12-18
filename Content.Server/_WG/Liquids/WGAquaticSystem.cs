@@ -59,7 +59,10 @@ public sealed partial class WGAquaticSystem : EntitySystem
         if (!TryComp<MapGridComponent>(grid, out var map) || !_map.TryGetTile(map, cell, out var tile) || tile.IsEmpty)
             return 0;
         var depth = _turf.GetContentTileDefinition(tile).WGBedDepth;
-        return depth > 0 ? depth : _water.At(grid, cell, tile).Depth;
+        if (depth > 0)
+            return depth;
+        var column = _water.At(grid, cell, tile);
+        return column.Frozen ? 0f : column.Depth;
     }
 
     public override void Update(float frameTime)

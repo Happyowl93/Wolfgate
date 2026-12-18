@@ -464,7 +464,7 @@ public sealed class LiquidReplicationTest
         // Use every possible byte index, then replace the chunk with two equal columns.
         var chunk = new Vector2i(-1, 0);
         Vector2i Position(int i) => Content.Shared._WG.GroundCover.WGSnowCover.TileAt(chunk, (byte) i);
-        WGLiquidColumn Column(int i) => new((i + 1) / 256f, 0, Color.Blue, false);
+        WGLiquidColumn Column(int i) => new((i + 1) / 256f, 0, Color.Blue, false, Frozen: i % 2 == 0);
         await server.WaitPost(() =>
         {
             var water = server.System<WGLiquidSystem>();
