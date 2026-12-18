@@ -2,7 +2,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.Server._WG.Liquids;
 using Content.Shared._WG.Liquids;
+using Content.Shared._WG.Warmth;
 using Content.Client._WG.Liquids;
 using Content.Shared.Inventory;
 using Content.Shared.DoAfter;
@@ -526,16 +528,24 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             Hit(Spawn("MobHuman", 1), knife, "Heat");
             Assert.That(em.HasComponent<WGCoatingComponent>(knife), Is.False);
             Assert.That(em.HasComponent<WGCoatingComponent>(gloves), Is.False);
+            var coat = Spawn("ClothingOuterCoatLab", 0);
+            Assert.That(em.System<InventorySystem>().TryEquip(user, coat, "outerClothing", silent: true, force: true));
+            var warmth = em.EnsureComponent<WGWarmthComponent>(user);
+            warmth.Wetness = 1f;
+            var stains = em.System<WGCoatingSystem>();
+            stains.Stain(user, Color.Blue, WGFinish.Water, 0.7f);
             var victim = Spawn("MobHuman", 1);
             Hit(victim, knife, "Slash");
-            foreach (var target in new[] { knife, gloves, victim })
+            foreach (var target in new[] { knife, gloves, victim, coat, user })
                 Assert.That(em.GetComponent<WGCoatingComponent>(target).Visible.Tint, Is.EqualTo(gore.GetBloodColor(victim)));
-            Assert.That(em.HasComponent<WGCoatingComponent>(user), Is.False);
+            Assert.That(em.GetComponent<WGCoatingComponent>(user).Visible.Finish, Is.EqualTo(WGFinish.Blood));
+            Assert.That(warmth.Soaked, Is.True);
 
             var coverage = em.GetComponent<WGCoatingComponent>(gloves).Own.Coverage;
             Hit(Spawn("MobHuman", 1), user, "Slash");
             Assert.That(em.GetComponent<WGCoatingComponent>(gloves).Own.Coverage, Is.GreaterThan(coverage));
 
+            stains.Wash(user);
             Hit(Spawn("MobHuman", 5), Spawn("XenoSpitProjectile", 5), "Slash", true);
             Assert.That(em.HasComponent<WGCoatingComponent>(user), Is.False);
             Hit(Spawn("MobHuman", 1), Spawn("XenoSpitProjectile", 1), "Slash", true);

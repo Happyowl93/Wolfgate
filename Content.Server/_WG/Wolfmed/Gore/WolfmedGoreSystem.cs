@@ -120,7 +120,7 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
         return spray;
     }
 
-    /// <summary>Contact blood stays on the weapon and gloves. Gunfire only sprays back at close range.</summary>
+    /// <summary>Gloves catch contact blood. Close-range spray also reaches the outer layer.</summary>
     private void StainAttacker(EntityUid body, WolfmedWoundSfxComponent hit, WolfmedSprayEvent spray)
     {
         const WolfmedWoundCause shots = WolfmedWoundCause.Projectile | WolfmedWoundCause.Hitscan;
@@ -148,8 +148,13 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
             return;
         if (melee || unarmed)
         {
-            var target = _inventory.TryGetSlotEntity(user, "gloves", out var gloves) ? gloves.Value : user;
-            _coats.Stain(target, spray.Color, WGFinish.Blood, (unarmed ? 0.18f : 0.08f) * spray.Distance);
+            var contact = (unarmed ? 0.18f : 0.08f) * spray.Distance;
+            if (_inventory.TryGetSlotEntity(user, "gloves", out var gloves))
+            {
+                _coats.Stain(gloves.Value, spray.Color, WGFinish.Blood, contact);
+                contact = 0.06f * spray.Distance;
+            }
+            _coats.Stain(user, spray.Color, WGFinish.Blood, contact);
         }
         else
         {

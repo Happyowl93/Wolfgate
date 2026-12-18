@@ -49,8 +49,13 @@ public sealed partial class PuddleFootPrintsSystem : EntitySystem
             || solution.Volume <= FixedPoint2.Zero)
             return;
 
-        if (solution.GetTotalPrototypeQuantity(Water) > solution.Volume * WaterShare)
+        var water = solution.GetTotalPrototypeQuantity(Water);
+        if (water > solution.Volume * WaterShare)
+        {
+            if (water == solution.Volume)
+                _coats.WashSoles(other, Math.Min(1f, (water / StainDrain).Float()));
             return;
+        }
 
         if (!_appearance.TryGetData<Color>(ent, PuddleVisuals.SolutionColor, out var color))
             return;

@@ -42,10 +42,10 @@ when you remove it. Examine the wearer or the garment up close to see dampness
 and dried stains. Antiseptic leaves a faint sheen that evaporates in nine seconds.
 
 Wolfmed uses the same coating when a hit increases bleeding. Slashes spread blood
-to either side of the impact, and weapons and gloves pick up the victim's blood.
+to either side of the impact. At close range the weapon and gloves pick up blood
+and a lighter spray hits the exposed garment or body, even when wet.
 A shot within 1.5 tiles can spray back onto the shooter. The chance is 35% for
-a one-tile spray and 100% for longer sprays with a clear path back. Without gloves,
-contact leaves a smear on the exposed garment or body. Pulling a melee weapon out
+a one-tile spray and 100% for longer sprays with a clear path back. Pulling a melee weapon out
 of a bleeding host can also throw a small spray.
 
 Nearby clients animate up to 64 blood sprays. The server traces each path once,
@@ -55,7 +55,9 @@ combat splat, offset from its centre and rotated in quarter turns. Blood on spri
 uses a clustered mask with tinted highlights, separate from the chemical sheen.
 
 Click yourself with a spray bottle or use it in hand to apply one dose. Use space
-cleaner to remove a stain. Water, showers, rain and immersion also wash stains away.
+cleaner to remove a stain. Clean puddles and shallows rinse feet and footwear. Water
+at least 0.45 metres deep washes the exposed body or outer garment. Swimming or
+diving also rinses gloves and held items. Showers and rain wash exposed stains.
 A charged xenonid hit still needs the timed wipe to stop corrosion.
 
 Click yourself, a character, an item or a stained fixture with a mop, towel or rag. Craft a

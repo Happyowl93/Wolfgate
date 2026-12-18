@@ -212,6 +212,14 @@ public sealed partial class WGCoatingSystem
         if (strength <= 0)
             return;
 
+        WashSoles(uid, strength, fromPuddle);
+        if (RemComp<WGStingingEyesComponent>(uid))
+            _vision.UpdateBlurMagnitude(uid);
+    }
+
+    /// <summary>Rinse the current soles and their prints without washing the rest of the wearer.</summary>
+    public void WashSoles(EntityUid uid, float strength, bool fromPuddle = false)
+    {
         var sole = Sole(uid);
         if (!fromPuddle && TryComp<WGSoleWetnessComponent>(sole, out var wet))
         {
@@ -221,10 +229,11 @@ public sealed partial class WGCoatingSystem
         }
         RemoveGrip(sole);
         if (sole != uid)
+        {
+            WashAcid(sole, strength);
             WashStain(sole, sole, strength);
+        }
         WashTracks(sole, strength);
-        if (RemComp<WGStingingEyesComponent>(uid))
-            _vision.UpdateBlurMagnitude(uid);
     }
 
     private void WashTracks(EntityUid sole, float strength)

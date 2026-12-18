@@ -15,6 +15,7 @@ using Content.Shared._WG.WolfWeather;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Fluids;
+using Content.Shared.Gravity;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Inventory;
@@ -59,6 +60,85 @@ public sealed class BloodContactTest
             coats.Wash(boots);
             Assert.That(second.PrintsColor.A, Is.Zero);
             Assert.That(first.PrintsColor, Is.EqualTo(Color.Blue));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Shallows rinse soles even on a clean wearer. Swimming reaches dried gloves and held weapons.</summary>
+    [TestCase("WGBasin", "Water")]
+    [TestCase("WGBasin", "Blood")]
+    [TestCase("WGSea", "Water")]
+    [TestCase("WGChannelBed", "Water")]
+    public async Task ImmersionWashesExposedSurfaces(string terrain, string reagent)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var em = server.EntMan;
+        var coats = server.System<WGCoatingSystem>();
+        EntityUid user = default, boots = default, gloves = default, knife = default, coat = default;
+        void Lay(string id) => maps.SetTile(grid, Vector2i.Zero, new Tile(tiles[id].TileId));
+        await server.WaitAssertion(() =>
+        {
+            Lay("FloorSteel");
+            var gravity = em.EnsureComponent<GravityComponent>(grid);
+            gravity.Enabled = gravity.Inherent = true;
+            var pos = maps.GridTileToLocal(grid, grid.Comp, Vector2i.Zero);
+            user = em.SpawnAttachedTo("MobHuman", pos);
+            var inventory = server.System<InventorySystem>();
+            EntityUid Equip(string id, string slot)
+            {
+                var item = em.SpawnAttachedTo(id, pos);
+                Assert.That(inventory.TryEquip(user, item, slot, silent: true, force: true));
+                return item;
+            }
+
+            boots = Equip("ClothingShoesColorBlack", "shoes");
+            gloves = Equip("ClothingHandsGlovesColorBlack", "gloves");
+            coat = Equip("ClothingOuterCoatLab", "outerClothing");
+            knife = em.SpawnAttachedTo("KitchenKnife", pos);
+            Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(user, knife));
+            coats.WetSoles(user, new Solution("Blood", 5), 5);
+            server.System<FootPrintsSystem>().Stain(user, Color.Red, true);
+            foreach (var item in new[] { gloves, knife })
+            {
+                coats.Stain(item, Color.Red, WGFinish.Blood, 1f);
+                var stain = em.GetComponent<WGCoatingComponent>(item);
+                stain.Visible = stain.Own = stain.Own with { WetUntil = TimeSpan.Zero };
+            }
+            Assert.That(em.HasComponent<WGCoatingComponent>(user), Is.False);
+        });
+        await server.WaitRunTicks(pair.SecondsToTicks(2.2f));
+        await server.WaitAssertion(() => Lay("WGSeaShallows"));
+        await server.WaitRunTicks(pair.SecondsToTicks(2.2f));
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(em.HasComponent<WGCoatingComponent>(boots), Is.False);
+            Assert.That(em.HasComponent<WGSoleWetnessComponent>(boots), Is.False);
+            Assert.That(em.GetComponent<FootPrintsComponent>(user).PrintsColor.A, Is.Zero);
+            foreach (var item in new[] { gloves, knife })
+                Assert.That(em.GetComponent<WGCoatingComponent>(item).Own.Coverage, Is.EqualTo(1f));
+            coats.Stain(user, Color.Red, WGFinish.Blood, 1f);
+            if (terrain == "WGChannelBed")
+                em.EnsureComponent<WGSwimBelowComponent>(grid);
+            Lay(terrain);
+            if (terrain == "WGBasin")
+                Assert.That(server.System<WGBasinSystem>().TryPour(maps.GetTileRef(grid.Owner, grid.Comp, Vector2i.Zero),
+                    new Solution(reagent, 1000)));
+            if (terrain == "WGSea")
+            {
+                // Leave room for drift along the current.
+                for (var x = 1; x <= 16; x++)
+                    maps.SetTile(grid, new Vector2i(x, 0), new Tile(tiles[terrain].TileId));
+            }
+        });
+        await server.WaitRunTicks(pair.SecondsToTicks(6.5f));
+        await server.WaitAssertion(() =>
+        {
+            foreach (var item in new[] { user, coat, gloves, knife })
+                Assert.That(em.HasComponent<WGCoatingComponent>(item), Is.EqualTo(reagent != "Water"), $"Stain on {item}");
         });
         await pair.CleanReturnAsync();
     }

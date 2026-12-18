@@ -89,6 +89,40 @@ public sealed class BloodTrailTest
         await pair.CleanReturnAsync();
     }
 
+    [Test]
+    public async Task WaterPuddleRinsesOnlyTheSoles()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var em = server.EntMan;
+        EntityUid walker = default, boots = default;
+        await server.WaitAssertion(() =>
+        {
+            walker = SpawnOnFloor(em, map);
+            boots = em.SpawnEntity("ClothingShoesColorBlack", map.GridCoords);
+            Assert.That(server.System<InventorySystem>().TryEquip(walker, boots, "shoes", silent: true, force: true));
+            var coats = server.System<WGCoatingSystem>();
+            coats.Stain(walker, Color.Red, WGFinish.Blood, 1f);
+            coats.WetSoles(walker, new Solution("Blood", 5), 5);
+            server.System<FootPrintsSystem>().Stain(walker, Color.Red, true);
+            Assert.That(server.System<PuddleSystem>().TrySpillAt(new EntityCoordinates(map.Grid, 2.5f, 0.5f),
+                new Solution(Water, 10), out _, sound: false));
+        });
+
+        await pair.RunTicksSync(2);
+        await server.WaitPost(() => server.System<SharedTransformSystem>().SetLocalPosition(walker, new Vector2(2.5f, 0.5f)));
+        await pair.RunTicksSync(5);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(em.HasComponent<WGCoatingComponent>(boots), Is.False);
+            Assert.That(em.HasComponent<WGSoleWetnessComponent>(boots), Is.False);
+            Assert.That(em.GetComponent<FootPrintsComponent>(walker).PrintsColor.A, Is.Zero);
+            Assert.That(em.GetComponent<WGCoatingComponent>(walker).Own.Coverage, Is.EqualTo(1f));
+        });
+        await pair.CleanReturnAsync();
+    }
+
     /// <summary>A visit takes up to five units: a small puddle is used up for a faint stain, a big one lasts.</summary>
     [TestCase(2, 0.4f, 0)]
     [TestCase(20, 1f, 15)]

@@ -19,7 +19,8 @@ Nothing is added to a prototype: `FootPrintsComponent` is given to a mob the fir
 Differences from CMU: a mob lying down or crawling counts as dragged, shoes and pressure suits pick their own print,
 only humanoids leave footprints (other mobs leave drag marks) and a floating mob neither stains nor prints.
 Each pair of shoes or set of bare feet absorbs up to 5 units across puddles. After that, contact refreshes
-tracks without draining more. Washing frees capacity, as do 35 seconds without staining contact. A dragged
+tracks without draining more. Clean water rinses the soles and fades the remaining tracks.
+Washing frees capacity, as do 35 seconds without staining contact. A dragged
 body smears up to `StainDrain` per contact. A small puddle leaves a fainter stain.
 Taking off shoes restores the tracks on the bare feet. A new wearer inherits the shoes' remaining
 prints until the soles dry or someone washes them. A full stain lasts five prints, and a spot holds at most `MaxPrintsNearby` prints.
