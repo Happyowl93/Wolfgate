@@ -1,6 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Shared.Atmos.Components;
+using Content.Shared.Damage.Components;
 using Content.Shared.Explosion.Components;
+using Content.Shared.Item.ItemToggle.Components;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Ranged.Components;
 
@@ -74,6 +76,10 @@ public sealed partial class MobInventorySystem
 
         if (!found || item == null || slot == null)
             return DrawCarried(uid, comp);
+
+        // With something in each hand, such as two drinks, one is put away or the weapon has no hand to go to.
+        if (!_hands.TryGetEmptyHand(uid, out _))
+            FreeHand(uid);
 
         if (!TakeFromSlot(uid, item.Value, slot))
             return false;
@@ -337,6 +343,18 @@ public sealed partial class MobInventorySystem
             return comp.DrawSlots.Count > 0 && slot == comp.DrawSlots[0] ? 3 : 2;
         }
 
-        return HasComp<MeleeWeaponComponent>(item) ? 1 : 0;
+        return Hurts(item) ? 1 : 0;
+    }
+
+    /// <summary>
+    /// Whether a swing with the item does anything: harm, stamina harm, or harm once it is switched on. A drink or a
+    /// carton swings for nothing.
+    /// </summary>
+    private bool Hurts(EntityUid item)
+    {
+        return TryComp<MeleeWeaponComponent>(item, out var melee)
+               && (melee.Damage.AnyPositive()
+                   || HasComp<StaminaDamageOnHitComponent>(item)
+                   || HasComp<ItemToggleMeleeWeaponComponent>(item));
     }
 }

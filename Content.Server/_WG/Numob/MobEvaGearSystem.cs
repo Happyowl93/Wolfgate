@@ -126,10 +126,12 @@ public sealed partial class MobEvaGearSystem : EntitySystem
     /// </summary>
     private EntityUid? HomeGrid(EntityUid mob)
     {
-        if (TryComp<WGCrewComponent>(mob, out var crew))
-            return _crew.HomeGrid(mob, crew);
+        var home = TryComp<WGCrewComponent>(mob, out var crew)
+            ? _crew.HomeGrid(mob, crew)
+            : CompOrNull<MobLeashComponent>(mob)?.HomeGrid;
 
-        return CompOrNull<MobLeashComponent>(mob)?.HomeGrid ?? Transform(mob).GridUid;
+        // A post or leash can outlive its ship; the mob then uses the gear where it stands.
+        return home is { } grid && !TerminatingOrDeleted(grid) ? grid : Transform(mob).GridUid;
     }
 
     /// <summary>Whether the mob has a reason to be in pressure gear: bad air, or a hostile it cannot walk to.</summary>
