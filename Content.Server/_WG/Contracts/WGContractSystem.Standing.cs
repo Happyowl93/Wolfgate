@@ -186,11 +186,16 @@ public sealed partial class WGContractSystem
         return null;
     }
 
-    /// <summary>Pay grown by what a character's rank with the contractor adds, and its regular's rate.</summary>
-    private int RankPay(WGContractHolder member, string contractor, int pay)
+    /// <summary>Gross share before company cuts and deposits, with bonuses in settlement order.</summary>
+    internal (int Earned, int Newcomer, int Wanted) CalculatePay(WGContractPrototype proto, int pay,
+        WGContractRank rank, bool regular, bool newcomer, bool wanted)
     {
-        var share = RankWith(member, contractor).Pay + (Regular(member, contractor) ? Table.RegularPay : 0f);
-        return pay + (int) MathF.Round(pay * share);
+        var rate = rank.Pay + (regular ? Table.RegularPay : 0f);
+        pay += (int) MathF.Round(pay * rate);
+        var firstJob = newcomer && rank.Newcomer ? (int) MathF.Round(pay * Table.NewcomerPay) : 0;
+        pay += firstJob;
+        var extra = wanted && proto.CreditEntity != null ? WantedBonus(proto, pay) : 0;
+        return (pay + extra, firstJob, extra);
     }
 
     /// <summary>A newcomer holds a newcomer rank and is under the newbie playtime.</summary>
@@ -202,19 +207,6 @@ public sealed partial class WGContractSystem
         var hours = _cfg.GetCVar(Content.Shared._WG.Newbie.WGNewbieCVars.Hours);
         return hours > 0 && SessionOf(member) is { } session && _newbie.TryGetPlaytime(session, out var playtime)
                && playtime < TimeSpan.FromHours(hours);
-    }
-
-    /// <summary>
-    /// What a newcomer's first finished contract this shift adds to their pay, once; nothing for anyone else. They are told.
-    /// </summary>
-    private int NewcomerBonus(WGContractHolder member, WGContract contract, int earned)
-    {
-        if (!IsNewcomer(member, _proto.Index(contract.Prototype).Contractor) || !_newcomersPaid.Add(member))
-            return 0;
-
-        var bonus = (int) MathF.Round(earned * Table.NewcomerPay);
-        Tell(member, Loc.GetString("wg-contract-newcomer-pay", ("percent", Percent(Table.NewcomerPay)), ("pay", bonus)));
-        return bonus;
     }
 
     /// <summary>Jobs a character has finished in a row for a contractor this round.</summary>

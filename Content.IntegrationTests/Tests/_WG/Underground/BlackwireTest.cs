@@ -69,6 +69,7 @@ public sealed class BlackwireTest
         EntityUid central = default, grail = default, board = default, rook = default, thief = default;
         EntityUid token = default, pda = default, tool = default;
         WGContract job = default!;
+        static int StartingBalance(int i) => i == 2 ? 10_000_000 : 1_000_000;
         int Balance(int i) => ((HumanoidCharacterProfile) prefs.GetPreferences(sessions[i].UserId).Characters[slots[i]]).BankBalance;
         int Held(int i) => bank.ViperHold(sessions[i].UserId, slots[i]);
         void Read(int i)
@@ -107,14 +108,15 @@ public sealed class BlackwireTest
         void VerifyToken(int i)
         {
             Assert.That(em.Deleted(tool), Is.True, "The read should consume the skimmer.");
-            Assert.That(Held(i), Is.EqualTo(90000), "The reserve disappeared after extraction.");
+            Assert.That(Held(i), Is.EqualTo(i == 2 ? 1_690_000 : 90_000), "The reserve disappeared after extraction.");
             token = hands.EnumerateHeld(thief).Single(id => em.HasComponent<WGBlackwireTokenComponent>(id));
             hands.TryDrop(thief, pda);
-            Assert.That(Balance(i), Is.EqualTo(1000000));
-            Assert.That(bank.TryBankWithdraw(bodies[i], 910001), Is.False);
+            Assert.That(Balance(i), Is.EqualTo(StartingBalance(i)));
+            Assert.That(bank.TryBankWithdraw(bodies[i], StartingBalance(i) - Held(i) + 1), Is.False);
             Assert.That(em.System<WGNarcoticHeatSystem>().Warrant(thief), Is.Not.Null);
             job = contracts.All.Single(c => c.Prototype == "WGContractBlackwire");
-            Assert.That(job.Reward, Is.EqualTo(13500));
+            // The recovery pays 15% of the hold, even above the ordinary tier-two ceiling.
+            Assert.That(job.Reward, Is.EqualTo(i == 2 ? 253_500 : 13_500));
             Assert.That(contracts.Title(job), Does.Contain($"#{job.Id}"));
             Assert.That(em.GetComponent<MetaDataComponent>(token).EntityName, Does.Contain($"#{job.Id}"));
             Assert.That(contracts.Locked(contracts.HolderOf(thief), job, thief), Is.Not.Null);
@@ -145,7 +147,7 @@ public sealed class BlackwireTest
                     var name = $"Wire {i}";
                     slots[i] = data.SelectedCharacterIndex;
                     var profile = (HumanoidCharacterProfile) data.SelectedCharacter;
-                    prefs.SetProfile(session.UserId, slots[i], profile.WithName(name).WithBankBalance(1000000)).Wait();
+                    prefs.SetProfile(session.UserId, slots[i], profile.WithName(name).WithBankBalance(StartingBalance(i))).Wait();
                     var body = em.SpawnAttachedTo("MobHuman", new EntityCoordinates(i == 0 ? grail : central, 2.5f, 2.5f));
                     bodies[i] = body;
                     em.EnsureComponent<BankAccountComponent>(body);
@@ -211,7 +213,7 @@ public sealed class BlackwireTest
             {
                 Assert.That(job.Status, Is.EqualTo(WGContractStatus.Completed));
                 Assert.That(Held(2), Is.Zero);
-                Assert.That(Balance(2), Is.EqualTo(1000000));
+                Assert.That(Balance(2), Is.EqualTo(StartingBalance(2)));
                 Assert.That(em.Deleted(token), Is.True);
                 Read(4);
             });

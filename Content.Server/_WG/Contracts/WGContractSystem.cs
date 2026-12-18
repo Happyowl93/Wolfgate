@@ -489,14 +489,15 @@ public sealed partial class WGContractSystem : EntitySystem
         var newcomers = final ? crew.Where(m => IsNewcomer(m, proto.Contractor)).ToList() : new List<WGContractHolder>();
         foreach (var member in crew)
         {
-            var earned = RankPay(member, proto.Contractor, share + (member == holder ? remainder : 0));
-            if (final)
-                earned += NewcomerBonus(member, contract, earned);
-            if (final && contract.WantedSigners?.Contains(member) == true && proto.CreditEntity is { } currency)
+            var firstJob = newcomers.Contains(member) && _newcomersPaid.Add(member);
+            var wanted = final && contract.WantedSigners?.Contains(member) == true;
+            var (earned, newcomerPay, wantedPay) = CalculatePay(proto, share + (member == holder ? remainder : 0),
+                RankWith(member, proto.Contractor), Regular(member, proto.Contractor), firstJob, wanted);
+            if (firstJob)
+                Tell(member, Loc.GetString("wg-contract-newcomer-pay", ("percent", Percent(Table.NewcomerPay)), ("pay", newcomerPay)));
+            if (wanted && proto.CreditEntity is { } currency)
             {
-                var bonus = WantedBonus(proto, earned);
-                earned += bonus;
-                pool += bonus;
+                pool += wantedPay;
                 Award(member, currency, proto.Tier - 2);
             }
 

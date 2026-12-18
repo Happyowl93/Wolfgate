@@ -115,10 +115,9 @@ public sealed partial class WGContractSystem
     private void LedgerTerms(WGContractView view, WGContract job, WGContractHolder who, EntityUid mob)
     {
         var proto = _proto.Index(job.Prototype);
-        var share = RankPay(who, Fixer, view.PayEach);
-        if (job.WantedSigners?.Contains(who) == true
-            || (view.Status == WGContractStatus.Offered && _heat.WantedByCustoms(mob)))
-            share += WantedBonus(proto, share);
+        var wanted = job.WantedSigners?.Contains(who) == true
+            || (view.Status == WGContractStatus.Offered && _heat.WantedByCustoms(mob));
+        var share = CalculatePay(proto, view.PayEach, RankWith(who, Fixer), Regular(who, Fixer), newcomer: false, wanted: wanted).Earned;
         var gain = Gain(proto.Tier, RankOf(Standing(who, Fixer)), 0, out _);
         gain = (int) MathF.Round(gain * (1f + Table.StreakStep * Math.Min(Streak(who, Fixer), Table.StreakSteps)));
         view.Briefing += "\n" + Loc.GetString("wg-hollow-estimate", ("share", share), ("points", gain), ("heat", CrimeHeat(job, proto)));

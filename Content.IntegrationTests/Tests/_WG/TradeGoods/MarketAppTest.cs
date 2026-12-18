@@ -7,6 +7,7 @@ using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._WG.TradeGoods;
 
@@ -98,8 +99,8 @@ public sealed class MarketAppTest
         NetEntity net = default;
         await server.WaitPost(() =>
         {
-            first = em.SpawnEntity("MobHuman", map.GridCoords);
-            second = em.SpawnEntity("MobHuman", map.GridCoords);
+            first = em.SpawnAttachedTo("MobHuman", map.GridCoords);
+            second = em.SpawnAttachedTo("MobHuman", map.GridCoords);
             server.PlayerMan.SetAttachedEntity(pair.Player!, first);
             loader = em.SpawnAttachedTo("PassengerPDA", new EntityCoordinates(first, 0, 0));
             net = em.GetNetEntity(loader);
@@ -130,20 +131,36 @@ public sealed class MarketAppTest
             Assert.That(Texts(fragment), Has.Some.Contains("Private fence"));
         });
 
-        await server.WaitPost(() => em.System<SharedTransformSystem>().SetCoordinates(loader, new EntityCoordinates(second, 0, 0)));
-        await pair.RunTicksSync(10);
-        await SendPrices(); // A late packet for the previous holder must not refill the cache.
-        await client.WaitAssertion(() =>
+        var ui = client.ResolveDependency<IUserInterfaceManager>();
+        await client.WaitPost(() => ui.StateRoot.AddChild(fragment));
+        try
         {
-            var pda = client.EntMan.GetEntity(net);
-            Assert.That(client.System<WGMarketSystem>().Private(pda), Is.Null);
-            foreach (var window in new[] { fragment, new MarketUiFragment(pda) })
+            await server.WaitPost(() => em.System<SharedTransformSystem>().SetCoordinates(loader, new EntityCoordinates(second, 0, 0)));
+            await pair.RunTicksSync(10);
+            await client.WaitAssertion(() =>
             {
-                window.UpdatePublicState(open);
-                Assert.That(Texts(window), Has.Some.Contains("Public port"));
-                Assert.That(Texts(window), Has.None.Contains("Private fence"));
-            }
-        });
+                // Tick simulation does not pump the UI. Let the open window notice the handoff itself.
+                ui.GetType().GetMethod("FrameUpdate")!.Invoke(ui, new object[] { new FrameEventArgs(0) });
+                Assert.That(Texts(fragment), Has.Some.Contains("Public port"));
+                Assert.That(Texts(fragment), Has.None.Contains("Private fence"));
+            });
+
+            await SendPrices(); // A late packet for the previous holder must not refill the cache.
+            await client.WaitAssertion(() =>
+            {
+                var pda = client.EntMan.GetEntity(net);
+                Assert.That(client.System<WGMarketSystem>().Private(pda), Is.Null);
+                var reopened = new MarketUiFragment(pda);
+                reopened.UpdatePublicState(open);
+                Assert.That(Texts(reopened), Has.Some.Contains("Public port"));
+                Assert.That(Texts(reopened), Has.None.Contains("Private fence"));
+            });
+        }
+        finally
+        {
+            await client.WaitPost(() => fragment.Orphan());
+        }
+
         await server.WaitPost(() => em.System<SharedTransformSystem>().SetCoordinates(loader, new EntityCoordinates(first, 0, 0)));
         await pair.RunTicksSync(10);
         await client.WaitAssertion(() =>
