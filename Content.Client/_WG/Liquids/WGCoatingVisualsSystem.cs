@@ -120,13 +120,22 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
         shader.SetParameter("coverage", stain.Coverage);
         shader.SetParameter("seed", stain.Seed);
         shader.SetParameter("finish", (float) stain.Finish);
+        if (stain.Impacts is { } spots)
+        {
+            // Contact acid without a projectile starts with a single central patch.
+            shader.SetParameter("spot_a", spots.A.Z > 0f ? spots.A : new Vector3(0f, 0f, 0.25f));
+            shader.SetParameter("spot_b", spots.B);
+            shader.SetParameter("spot_c", spots.C);
+        }
+        else
+            shader.SetParameter("spot_a", Vector3.Zero);
     }
 
     private void OnDraw(Entity<WGCoatingComponent> ent, ref BeforePostShaderRenderEvent args)
     {
         if (args.Id != Pass)
             return;
-        _placement.PlaceSprite(ent, args);
+        _placement.PlaceSprite(ent, args, entitySpace: ent.Comp.Visible.Impacts != null);
         SetWetness(ent.Comp.Visible, args.Shader);
     }
 

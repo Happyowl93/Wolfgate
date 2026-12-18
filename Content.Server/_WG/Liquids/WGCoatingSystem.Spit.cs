@@ -1,8 +1,12 @@
 using System.Numerics;
+using Content.Server._WG.Xenonids.Acid;
 using Content.Shared._WG.Liquids;
+using Content.Shared._WG.Vehicles.Hardpoint;
+using Content.Shared.Mech.Components;
 using Content.Shared._WG.Xenonids;
 using Content.Shared._WG.Xenonids.Acid;
 using Content.Shared._WG.Xenonids.Projectile;
+using Content.Shared._WG.Xenonids.Projectile.Spit;
 using Content.Shared._WG.Xenonids.Projectile.Spit.Charge;
 using Content.Shared.Projectiles;
 using Robust.Shared.Map;
@@ -18,6 +22,7 @@ public sealed partial class WGSpitSplashComponent : Component;
 
 public sealed partial class WGCoatingSystem
 {
+    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
@@ -25,7 +30,8 @@ public sealed partial class WGCoatingSystem
 
     private void InitializeSpit()
     {
-        SubscribeLocalEvent<WGSpitSplashComponent, ProjectileHitEvent>(OnSpit, after: [typeof(XenoProjectileSystem)]);
+        SubscribeLocalEvent<WGSpitSplashComponent, ProjectileHitEvent>(OnSpit,
+            after: [typeof(XenoProjectileSystem), typeof(XenoAcidSystem), typeof(XenoSpitSystem)]);
         TrackAcid<WGMachineAcidComponent>();
         TrackAcid<UserAcidedComponent>();
         TrackAcid<TimedCorrodingComponent>();
@@ -41,14 +47,70 @@ public sealed partial class WGCoatingSystem
     {
         SubscribeLocalEvent<T, ComponentStartup>((Entity<T> ent, ref ComponentStartup ev) =>
         {
-            if (CanCoat(ent))
-                Show(ent, new WGStain(Spit, WGFinish.Acid, 0.85f, _random.NextFloat(1, 100), TimeSpan.MaxValue));
+            if (!CanCoat(ent))
+                return;
+
+            var stain = new WGStain(Spit, WGFinish.Acid, 0.85f, _random.NextFloat(1, 100), TimeSpan.MaxValue);
+            if (ent.Comp is WGMachineAcidComponent)
+            {
+                // Contact acid has no projectile. A direct hit supplies its actual location after startup.
+                stain = stain with { Coverage = 0.25f, Impacts = new WGSpitPattern() };
+                if (TryComp<WGCoatingComponent>(ent.Owner, out var coat) && coat.Own.Impacts != null)
+                {
+                    if (coat.Own.WetUntil > _time.CurTime)
+                        stain = stain with { Impacts = coat.Own.Impacts, Seed = coat.Own.Seed, Coverage = coat.Own.Coverage };
+                    coat.Own = default;
+                }
+            }
+            Show(ent, stain);
         });
         SubscribeLocalEvent<T, ComponentShutdown>((Entity<T> ent, ref ComponentShutdown ev) =>
         {
             if (!TerminatingOrDeleted(ent.Owner))
                 Show(ent, SurfaceMark(Surface(ent)));
         });
+    }
+
+    /// <summary>Only the cosmetic pattern stacks. The xenonid ability owns the damage and wipe timer.</summary>
+    private void MarkChassis(EntityUid uid, Vector2 point)
+    {
+        var active = HasComp<WGMachineAcidComponent>(uid);
+        var old = CompOrNull<WGCoatingComponent>(uid)?.Visible ?? default;
+        if (!active && old.Coverage > 0f && !Fades(old.Finish))
+            return;
+
+        var existing = old.WetUntil > _time.CurTime ? old.Impacts : null;
+        var marks = HitPatch(existing ?? new WGSpitPattern(), point);
+        var amount = Math.Max(marks.A.Z, Math.Max(marks.B.Z, marks.C.Z));
+        var seed = existing == null ? _random.NextFloat(1, 100) : old.Seed;
+        var mark = new WGStain(Spit, active ? WGFinish.Acid : WGFinish.Spatter, amount, seed,
+            active ? TimeSpan.MaxValue : _time.CurTime + TimeSpan.FromSeconds(9), Impacts: marks);
+        if (!active)
+            EnsureComp<WGCoatingComponent>(uid).Own = mark;
+        Show(uid, mark);
+    }
+
+    /// <summary>Build up the nearest patch within half a tile. Replace the weakest when all slots are full.</summary>
+    private static WGSpitPattern HitPatch(WGSpitPattern marks, Vector2 point)
+    {
+        float Distance(Vector3 p) => p.Z > 0f ? Vector2.DistanceSquared(point, new Vector2(p.X, p.Y)) : float.MaxValue;
+        var (a, b, c) = marks;
+        var da = Distance(a);
+        var db = Distance(b);
+        var dc = Distance(c);
+        var nearest = Math.Min(da, Math.Min(db, dc));
+        if (nearest <= 0.25f)
+        {
+            static Vector3 Deepen(Vector3 p) => new(p.X, p.Y, Math.Min(1f, p.Z + 0.25f));
+            if (nearest == da)
+                return marks with { A = Deepen(a) };
+            return nearest == db ? marks with { B = Deepen(b) } : marks with { C = Deepen(c) };
+        }
+
+        var fresh = new Vector3(point, 0.25f);
+        if (a.Z <= b.Z && a.Z <= c.Z)
+            return marks with { A = fresh };
+        return b.Z <= c.Z ? marks with { B = fresh } : marks with { C = fresh };
     }
 
     private void OnSpit(Entity<WGSpitSplashComponent> shot, ref ProjectileHitEvent hit)
@@ -65,7 +127,16 @@ public sealed partial class WGCoatingSystem
         var side = incoming.LengthSquared() > 0.001f
             ? (-_transform.GetWorldRotation(grid)).RotateVec(-incoming.Normalized())
             : Vector2.UnitY;
-        if (xf.Anchored)
+        if (HasComp<MechComponent>(uid) || HasComp<HardpointSlotsComponent>(uid))
+        {
+            var local = Vector2.Transform(_transform.GetWorldPosition(shot.Owner), _transform.GetInvWorldMatrix(uid));
+            var bounds = _lookup.GetAABBNoContainer(uid, Vector2.Zero, Angle.Zero);
+            local = Vector2.Clamp(local, bounds.BottomLeft, bounds.TopRight);
+            origin = _map.WorldToLocal(grid, map, Vector2.Transform(local, _transform.GetWorldMatrix(uid)));
+            // Pull the stain slightly inside the collision edge so it lands on opaque armour.
+            MarkChassis(uid, local * 0.86f);
+        }
+        else if (xf.Anchored)
         {
             origin += side * 0.48f;
             if (!XenoAcid(uid) && !HasComp<WGAcidFilmComponent>(uid))

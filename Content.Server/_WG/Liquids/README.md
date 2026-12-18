@@ -102,6 +102,10 @@ susceptible equipment and fixtures. Wash the surface before applying heat.
 Xenonid spit leaves green splatter and short-lived visual runoff. Sustained
 bubbling follows the xenonid ability, including its original wipe and expiry.
 It never produces harvestable acid or an additional chemical damage loop.
+On a vehicle frame or mech, up to three impact patches follow the chassis as it turns.
+Hits within half a tile build up the same patch through four intensity levels.
+A hit elsewhere starts a new patch, replacing the weakest when all three are occupied.
+This only changes the appearance. The eight-second corrosion timer and damage stay fixed.
 
 - Use `WGSplashSystem.TryFan` for a directed dose and `PuddleSystem.TrySplashSpillAt`
   for a released mixture. Each target receives one touch share. The remaining shares run

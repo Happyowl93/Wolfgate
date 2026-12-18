@@ -10,6 +10,10 @@ uniform highp float seed;
 uniform highp float finish;
 uniform highp float wet;
 uniform highp float phase;
+uniform highp vec2 entity_axis;
+uniform highp vec3 spot_a;
+uniform highp vec3 spot_b;
+uniform highp vec3 spot_c;
 
 highp float speck(highp vec2 p) {
     highp vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -55,6 +59,45 @@ highp vec3 blood(highp vec2 p, highp vec4 src) {
     highp vec3 pigment = tint.rgb * (0.32 + value * 0.94 + shine) * mix(vec3(0.64, 0.50, 0.42), vec3(1.0), wet);
     highp float opacity = (0.53 + 0.23 * coverage) * (0.52 + 0.48 * smoothstep(0.0, 0.08, value));
     return mix(src.rgb, pigment * src.a, opacity * stain);
+}
+
+// Native-pixel puddle with torn edges and a few satellite droplets, bounded even on a large hull.
+highp float acidPatch(highp vec2 p, highp vec3 spot) {
+    highp vec2 d = p - floor(spot.xy * 32.0);
+    highp float amount = min(coverage, spot.z);
+    highp float radius = 2.5 + 9.0 * amount;
+    if (amount <= 0.0 || dot(d, d) > 3.6 * radius * radius)
+        return 0.0;
+
+    highp float coarse = speck(floor((p + seed) / 3.0));
+    highp float grain = speck(p + floor(seed));
+    highp float edge = length(d * vec2(0.94, 1.08)) - radius + 3.2 * (coarse - 0.5) + 1.6 * (grain - 0.5);
+    highp float core = 1.0 - smoothstep(-0.9, 0.7, edge);
+    highp float bead = speck(floor((p + seed) / 4.0));
+    highp vec2 center = floor(vec2(fract(bead * 13.0), fract(bead * 29.0)) * 3.0) + 1.0;
+    highp float drops = step(length(mod(p + seed, 4.0) - center), 0.3 + bead * 0.94)
+        * step(0.50, bead) * (1.0 - smoothstep(0.5, 0.83 * radius, edge));
+    return max(core, drops) * amount;
+}
+
+highp vec3 chassisSpit(highp vec2 pixel, highp vec4 src) {
+    highp vec2 p = floor(vec2(dot(pixel, entity_axis), dot(pixel, vec2(-entity_axis.y, entity_axis.x))));
+    highp float amount = max(acidPatch(p, spot_a), max(acidPatch(p, spot_b), acidPatch(p, spot_c)));
+    if (amount <= 0.0 || src.a <= 0.01)
+        return src.rgb;
+
+    highp float value = dot(src.rgb, vec3(0.30, 0.55, 0.15)) / src.a;
+    highp vec3 ink = tint.rgb * (0.32 + value * 0.8);
+    highp float shine = 0.0;
+    if (finish == 3.0) {
+        highp vec2 cell = floor(p / 5.0);
+        highp float age = fract(speck(cell + seed) - phase * 1.1);
+        highp vec2 offset = mod(p, 5.0) - vec2(1.0 + floor(speck(cell) * 3.0), 2.0);
+        highp float rim = 1.0 - step(0.48, abs(length(offset) - (0.45 + age * 1.35)));
+        shine = rim * step(age, 0.83) * step(speck(cell - seed), 0.28 + amount * 0.65);
+    }
+    highp vec3 film = ink + vec3(0.38, 0.45, 0.16) * shine;
+    return mix(src.rgb, film * src.a, wet * (0.24 + 0.55 * amount));
 }
 
 highp vec3 coating(highp vec2 p, highp vec4 src) {
@@ -103,8 +146,12 @@ highp vec3 coating(highp vec2 p, highp vec4 src) {
 
 void fragment() {
     highp vec4 src = texture2D(TEXTURE, UV);
-    highp vec2 p = floor(((UV2 - sprite_box.xy) / sprite_box.zw - 0.5) * sprite_px);
+    highp vec2 pixel = ((UV2 - sprite_box.xy) / sprite_box.zw - 0.5) * sprite_px;
     // Clyde inlines this body before the framebuffer write. Every finish must reach it.
-    highp vec3 rgb = finish == 1.0 ? blood(p, src) : coating(p, src);
+    highp vec3 rgb;
+    if (spot_a.z > 0.0)
+        rgb = chassisSpit(pixel, src);
+    else
+        rgb = finish == 1.0 ? blood(floor(pixel), src) : coating(floor(pixel), src);
     COLOR = vec4(rgb, src.a);
 }

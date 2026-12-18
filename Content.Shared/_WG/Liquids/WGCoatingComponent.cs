@@ -18,9 +18,14 @@ public enum WGFinish : byte
     Spatter,
 }
 
+/// <summary>Up to three chassis-local impact positions in metres, with visual strength in Z.</summary>
+[Serializable, NetSerializable]
+public sealed record WGSpitPattern(Vector3 A = default, Vector3 B = default, Vector3 C = default);
+
 /// <summary>One bounded, cosmetic stain on the exposed surface. Never a source of reagent.</summary>
 [Serializable, NetSerializable]
-public readonly record struct WGStain(Color Tint, WGFinish Finish, float Coverage, float Seed, TimeSpan WetUntil, Vector2 Face = default)
+public readonly record struct WGStain(Color Tint, WGFinish Finish, float Coverage, float Seed, TimeSpan WetUntil, Vector2 Face = default,
+    WGSpitPattern? Impacts = null)
 {
     /// <summary>Blood stays fresh for ten seconds and then loses its sheen over the next twenty-five.</summary>
     public float Freshness(TimeSpan now) => Math.Clamp((float) (WetUntil - now).TotalSeconds / 25f, 0f, 1f);
