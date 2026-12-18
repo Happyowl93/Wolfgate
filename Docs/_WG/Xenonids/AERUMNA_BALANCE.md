@@ -1,43 +1,28 @@
 # Aerumna xenonid balance checklist
 
-Keep the opening playable after a coordinated raid. Crews can land and explore from the start. Xenos can leave the hive, change caste, board ships and fight anywhere. No player gains invulnerability or a movement restriction.
+Crews can land from the start. Xenos can leave the hive, evolve, board ships and fight anywhere. Protection applies to natural cores alone.
 
-## 1. Protect natural hives for the first 30 minutes
+## Implemented
 
-- [ ] Use a single round clock for all of Aerumna's natural cores. At 30:00 the window closes even if a core spawned late. Building, replacing or reloading a core cannot extend it. Exclude player-built cores and other planets.
-- [ ] Harden the wild core against damage and destruction during maturation. Check explosives, direct deletion by weed killer and other ways to bypass damage. Preserve admin removal and map cleanup. Show the state visually and give the remaining time on examine through Fluent.
-- [ ] Delay the surface spire and planet map signal until maturation ends. Keep the cavern entrance and the core accessible. Handle a blocked marker tile without deleting the hive or creating duplicate signals.
-- [ ] Withhold Hive Purge and Infestation Bounty targets on Aerumna during maturation. Check offer creation, acceptance and tracking for location leaks. Keep unrelated hunts available.
-- [ ] Replace one lost wild brood member every 90 seconds up to the normal capacity. Start on the first loss. Further deaths must not restart that timer. Preserve evolution, ghost takeover and withdrawal bookkeeping. At expiry, return to the ordinary eight-minute replacement rule without a burst of free bodies.
+- [x] Protect natural cores until 30 minutes from round start. A late core shares the deadline. The server setting `wg.xeno_hive_maturation_seconds` controls the window. Show a violet tint and an examine countdown.
+- [x] Delay spires, map signals and Aerumna hive hunts. Retry a blocked spire site without removing its hive. Keep player-built cores vulnerable.
+- [x] Replace one wild brood loss every 90 seconds up to the usual capacity. Further losses leave the timer running. Restore the eight-minute rule at expiry.
+- [x] Limit hearts and blood from early deaths on Aerumna to 10% of the usual goo. Determine yield at death, even for later dissection at CC. Recalculate on a new death after revival. Keep research, sale and butchering values.
+- [x] Apply effective caste armor to laser Heat. Give zero-armor castes 20% protection before penetration. Ordinary resin takes normal Heat and retains its 1.5 multiplier when burning. Reflective resin keeps its own modifiers.
+- [x] Top up the default hive to two burrowed larvae once per round for the first player Queen on Aerumna during maturation. Keep late-join rates and use round time for the 15-minute threshold.
+- [x] Test simultaneous cores, late spawns, successive casualties, the transition by changing the setting, Queen succession, larva use, transported specimens, revival, caste armor and resin.
+- [x] Build and run the Xenonids integration fixtures and relevant BioAugments tests. Check server and client logs, Release YAML lint and module documentation.
 
-Start with `WGWildHiveDirectorSystem`, `WGWildHiveSystem`, `WGXenoHiveBountySystem` and the contract hunt selection code. The wild core supplies ghost roles. It must keep doing so while hardened.
+## Balance assumptions
 
-## 2. Remove the incentive to farm replacement bodies
+The default player hive used to start empty. The two potential natural cores each start with two bodies. Those ghost roles are separate from burrowed larvae. The top-up gives a small reserve even with no late joins. A larva still needs a spawn site. Two unused larvae can supply 500 evolution points after minute 15.
 
-- [ ] Lower the goo yield of hearts and blood from xenos killed on Aerumna during maturation. Choose the reduction in playtesting. Keep post-window kills at normal yields.
-- [ ] Record eligibility when the xeno dies. Moving the body to CC, waiting until 30:00 to dissect it or delaying grinding must not restore full yield. Check revival followed by a new death.
-- [ ] Check that the grinder, specimen descriptions and guide agree. Track jelly, plasma, hearts and blood separately. Preserve unrelated research, sale and butchering values unless deliberately rebalanced.
+A depleted core can replace bodies about 5.3 times as often during maturation. At 10% yield, camping those replacements gives about 53% of the former steady rate for the same caste. This estimate excludes the initial brood, interrupted timers and core drops.
 
-Baseline at `250e8458fb` per item is 15u for blood, 40u for hive plasma and 10u of additional goo per jar of royal jelly once mixed. A level 5 wild core drops seven jars and three plasma samples, worth 190u combined before any dissections. Reproduce the reported four-sample haul and measure the actual beaker contents on the deployed version.
+[Later RMC armor changes](https://github.com/RMC-14/RMC-14/pull/10672) cover the Burn group, which here includes Shock, Cold and Caustic. Wolfgate limits the new caste resistance to Heat from energy beams and bolts.
 
-## 3. Rebalance lasers permanently
+## Remaining playtests
 
-- [ ] Make armor reduce laser Heat using the caste's effective armor after stance, facing and penetration. Give castes with zero base armor 20% laser resistance. Avoid double counting and preserve explicit resistance bypasses.
-- [ ] Change ordinary resin's Heat multiplier from 1.5 to 1.0. Audit shared resin users, including cores, walls and doors. Preserve dedicated incendiary effectiveness and check reflective resin separately.
-- [ ] Test real laser hits, mixed damage, full penetration, shields, fire, acid and other non-laser Heat sources. Replace the blanket full-Heat expectation in `XenoBalanceTest` with source-specific cases.
-
-[Later RMC armor changes](https://github.com/RMC-14/RMC-14/pull/10672) cover the Burn group, which also includes Shock, Cold and Caustic here. Keep this pass scoped to the agreed laser and resin changes.
-
-## 4. Evaluate the larva reserve separately
-
-The default player hive starts with zero burrowed larvae. Each of up to two natural cores starts with two Runner or Drone bodies. Those four potential ghost roles are separate from the player hive's queue. The default hive forms on demand. Only qualifying late joins after it exists contribute, at 7.5 per larva early and 7 later. The early threshold currently uses engine time.
-
-- [ ] Playtest the maturation changes with the current reserve first. Compare against a trial that brings the default hive up to two burrowed larvae once, when its first player Queen establishes herself on Aerumna during maturation. This is a proposal, pending a balance decision.
-- [ ] In the trial, grant only the shortfall. Never grant again on succession, reconnect, evolution, a second wild core or a rebuilt core. Confirm a queued ghost can actually spawn. Keep existing late-join rates and wild brood capacity unchanged.
-- [ ] Check the 15-minute threshold across round restarts. Measure queue waits, claimed bodies, tier availability and Queen sacrifices. Two unused larvae can supply 500 evolution points after minute 15. A stored larva also needs a valid spawn location, so a reserve alone cannot recover a wiped hive.
-
-## 5. Verify the opening and the transition
-
-- [ ] Add NUnit coverage under `Content.IntegrationTests/Tests/_WG/Xenonids` and extend the BioAugments grinder tests. Cover 29:59 and 30:00, late creation, round restart, two simultaneous hives and repeated casualties.
-- [ ] Simulate a coordinated early raid and a low-population round with no late joiners. Time the first playable replacement after a wipe. Check whether a crew camping the core can harvest every replacement. Confirm normal hunts, rewards and destruction resume after expiry.
-- [ ] Build affected projects, run the focused fixtures via `Tools/_WG/Testing/test.ps1`, inspect headless server errors and real client sandbox logs, run the Release YAML linter and regenerate module docs.
+- [ ] Compare a coordinated early raid and a quiet round with no late joins. Time the first playable replacement after a wipe. Check ghost queues, spawn sites, tier availability and Queen sacrifices with zero and two starting larvae.
+- [ ] At 29:59 and 30:00 check explosions, weed killer, markers, hunts and normal core destruction. Block the spire tile, then clear it. Restart the round on the same server and check both the Queen grant and the 15-minute late-join threshold.
+- [ ] Measure the deployed grinder and mixing recipes. Four 40u samples and seven 30u jars would yield 370u. At `250e8458fb`, ordinary blood yields 15u, hive plasma 40u and jelly adds 10u per jar. A level 5 wild core drops three plasma samples and seven jars for 190u before dissections. Record the item types, hive level and beaker volumes before and after mixing.
