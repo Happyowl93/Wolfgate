@@ -481,7 +481,7 @@
   voidKit: WGCrewVoidKitReaver
   voidKits:
     WGCrewPirateHand: WGCrewVoidKitReaver
-    WGCrewPirateOfficer: WGCrewVoidKitPirateCaptain
+    WGCrewPirateOfficer: WGCrewVoidKitReaverRaider
   loadouts:
     WGCrewDeckhand: [ WGCrewPirateHand, WGCrewPirateHand, WGCrewPirateBruiser, WGCrewPirateRifle ]
     WGCrewEngineer: [ WGCrewPirateHand ]

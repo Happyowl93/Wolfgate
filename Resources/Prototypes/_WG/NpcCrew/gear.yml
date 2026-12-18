@@ -129,9 +129,9 @@
 
 - type: startingGear
   parent: WGCrewVoidKitBase
-  id: WGCrewVoidKitPirateCaptain
+  id: WGCrewVoidKitReaverRaider
   equipment:
-    outerClothing: ClothingOuterHardsuitPirateCap
+    outerClothing: WGClothingOuterHardsuitReaver
 
 - type: startingGear
   parent: WGCrewVoidKitBase
@@ -221,7 +221,7 @@
     defaultChannel: WGCrewIntercom
 
 # The Reavers' raider suit: a death squad hardsuit in their red and black, with a pirate's armour under it. The
-# riflemen wear it, so it is what a boarding party meets and what a looter takes home; the rest of the kit is in ReaverGear.
+# riflemen wear it, and the officers in bad air, so it is what a boarding party meets and what a looter takes home; the rest of the kit is in ReaverGear.
 - type: entity
   parent: ClothingOuterHardsuitBase
   id: WGClothingOuterHardsuitReaver

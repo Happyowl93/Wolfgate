@@ -11,6 +11,7 @@ using Content.Shared._Shitmed.Body.Components;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
+using Content.Shared.Clothing.Components;
 using Content.Shared.Damage;
 using Content.Shared.Inventory;
 using Content.Shared.Mobs.Systems;
@@ -83,6 +84,30 @@ public sealed partial class WGCrewTest
             }
             Assert.That(SEntMan.GetComponent<DamageableComponent>(mortal).TotalDamage.Float(), Is.GreaterThan(0f),
                 "Control: a pirate with no suit and no immunity should be hurt by the vented hull.");
+        });
+    }
+
+    /// <summary>A pirate officer dresses for vacuum in the riflemen's hardsuit and its helmet, not the player captain's suit.</summary>
+    [Test]
+    public async Task PirateOfficerWearsAnOrdinaryPirateHardsuit()
+    {
+        var deck = await CreateDeck(new Vector2(6, 0), 5, gravity: true);
+        await Server.WaitAssertion(() =>
+        {
+            var posts = new List<WGCrewSetupPost> { new() { Position = new Vector2(2.5f), Loadout = "WGCrewPirateOfficer" } };
+            var mission = new WGCrewMission { Profile = "WGCrewProfilePirate", Group = "officers" };
+            Assert.That(Server.System<WGCrewSetupSystem>().TrySpawn(deck, posts, mission, false, out var spawned), Is.True);
+            var officer = spawned.Single();
+            SEntMan.GetComponent<HTNComponent>(officer).Enabled = false;
+            Server.System<WGCrewEvaSystem>().GiveVoidKit(officer);
+
+            var inventory = Server.System<InventorySystem>();
+            Assert.That(inventory.TryGetSlotEntity(officer, "outerClothing", out var suit), Is.True);
+            Assert.That(SEntMan.GetComponent<MetaDataComponent>(suit!.Value).EntityPrototype?.ID, Is.EqualTo("WGClothingOuterHardsuitReaver"));
+            Assert.That(SEntMan.GetComponent<PressureProtectionComponent>(suit.Value).LowPressureMultiplier, Is.GreaterThanOrEqualTo(100f));
+            Assert.That(inventory.TryGetSlotEntity(officer, "head", out var head)
+                && SEntMan.TryGetComponent<AttachedClothingComponent>(head, out var helmet) && helmet.AttachedUid == suit,
+                Is.True, "The suit's own helmet should be up.");
         });
     }
 
