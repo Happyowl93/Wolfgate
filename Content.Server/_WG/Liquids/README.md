@@ -41,11 +41,20 @@ Click yourself with a spray bottle or use it in hand to apply one dose. Use spac
 cleaner to remove a stain. Water, showers, rain and immersion also wash stains away.
 A charged xenonid hit still needs the timed wipe to stop corrosion.
 
-Click yourself, another character or a bloody item with a mop, towel or rag. Craft a
+Click yourself, a character, an item or a stained fixture with a mop, towel or rag. Craft a
 rag from one cloth. A dry tool blots fresh blood and picks up the stain. Dried blood
 needs soap or a tool wetted with water, holy water or space cleaner. A scrub uses up
 to two units. Wipe again for gloves and shoes after the exposed layer is clean.
-Wiping leaves wounds and forensic evidence to their own systems.
+Wiping leaves wounds and forensic evidence to their own systems. Click a sink or recessed
+pool with stained gear in hand to rinse it in five units of pure water. Refillable vessels
+keep their usual transfer controls. Rain also cleans exposed dried blood on fixtures.
+The server revisits up to 64 of 2,048 dried fixtures every two seconds.
+
+Examine blood up close to distinguish fresh, drying and dried marks. Wet blood transfers
+to gloves or exposed clothing when pulling someone, handling a weapon or carrying a casualty.
+Carrying stains the outer layer. Surgery through an open incision stains the surgeon's gloves
+or exposed clothing. Active bleeding supplies fresh blood. Existing smears transfer a
+diminishing fraction with their original drying time. Dried blood stays put.
 
 Soaked characters drip the colour of the visible liquid. Rain and snow also cause
 dripping, and swimmers drip for nine seconds after leaving deep liquid. Nearby clients
@@ -61,6 +70,7 @@ remove wound residue. Frayed clothing passes up to 25% more residual damage.
 Oil and space lube reduce traction. Space glue slows walking and running. Remove
 or clean the affected shoes. Shoes and bare feet absorb up to 5 units from puddles
 until washed or dry. Saturated soles still leave prints and react to slippery or sticky spills.
+Examine affected footwear to check the soles. Unused prints follow the shoes between wearers.
 Picking up a wet bloody or oily item transfers a smear to gloves or exposed clothing.
 Capsaicin briefly blurs unprotected eyes.
 Fuel and napalm use ordinary fire stacks. Heat ignites wet incendiary residue on
@@ -237,6 +247,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Server/_WG/Liquids/WGBilgePumpSystem.cs`](WGBilgePumpSystem.cs)
 - [`Content.Server/_WG/Liquids/WGCoatingSystem.Acid.cs`](WGCoatingSystem.Acid.cs)
 - [`Content.Server/_WG/Liquids/WGCoatingSystem.Cleaning.cs`](WGCoatingSystem.Cleaning.cs)
+- [`Content.Server/_WG/Liquids/WGCoatingSystem.Contact.cs`](WGCoatingSystem.Contact.cs)
 - [`Content.Server/_WG/Liquids/WGCoatingSystem.cs`](WGCoatingSystem.cs)
 - [`Content.Server/_WG/Liquids/WGCoatingSystem.Residue.cs`](WGCoatingSystem.Residue.cs)
 - [`Content.Server/_WG/Liquids/WGCoatingSystem.Spit.cs`](WGCoatingSystem.Spit.cs)
@@ -282,6 +293,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 ### Integration tests
 
 - [`Content.IntegrationTests/Tests/_WG/Liquids/BasinTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/BasinTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Liquids/BloodContactTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/BloodContactTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Liquids/LiquidReplicationTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/LiquidReplicationTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Liquids/LiquidTerrainTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/LiquidTerrainTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Liquids/OceanTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/OceanTest.cs)

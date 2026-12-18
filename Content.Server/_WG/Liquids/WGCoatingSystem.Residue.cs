@@ -9,6 +9,7 @@ using Content.Shared.Damage;
 using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.Eye.Blinding.Systems;
 using Content.Shared.FixedPoint;
+using Content.Shared.Examine;
 using Content.Shared.Hands;
 using Content.Shared.Inventory;
 using Content.Shared.Mobs.Components;
@@ -30,6 +31,7 @@ public sealed partial class WGStingingEyesComponent : Component
 [RegisterComponent, AutoGenerateComponentPause]
 public sealed partial class WGSoleWetnessComponent : Component
 {
+    public WGTracks Stored;
     public FixedPoint2 Absorbed;
     [AutoPausedField] public TimeSpan DryAt;
 }
@@ -43,6 +45,7 @@ public sealed partial class WGCoatingSystem
 
     private void InitializeResidue()
     {
+        SubscribeLocalEvent<WGSoleWetnessComponent, ExaminedEvent>(OnExamineSoles);
         SubscribeLocalEvent<WGCoatingComponent, GotEquippedHandEvent>(OnPickup);
         SubscribeLocalEvent<WGCoatingComponent, BeforeDamageChangedEvent>(OnHeated);
         SubscribeLocalEvent<WGStingingEyesComponent, GetBlurEvent>((uid, comp, args) => args.Blur += 3f);
@@ -85,7 +88,45 @@ public sealed partial class WGCoatingSystem
             return;
 
         TrackSoles(uid, mix, id, dose, dose);
-        _prints.Stain(uid, mix.GetColor(_proto).WithAlpha(Math.Min(1f, dose / 8f)));
+        _prints.Stain(uid, mix.GetColor(_proto).WithAlpha(Math.Min(1f, dose / 8f)), profile.Finish == WGFinish.Blood);
+    }
+
+    /// <summary>Only blood contacts leave aging blood prints.</summary>
+    public bool IsBlood(Solution mix) => mix.GetPrimaryReagentId() is { } main &&
+        Chemistry.Reagents.GetValueOrDefault(main.Prototype)?.Finish == WGFinish.Blood;
+
+    private void OnExamineSoles(Entity<WGSoleWetnessComponent> ent, ref ExaminedEvent args)
+    {
+        if (!args.IsInDetailsRange || HasComp<MobStateComponent>(ent))
+            return;
+        var id = _time.CurTime >= ent.Comp.DryAt ? "wg-soles-dry" :
+            ent.Comp.Absorbed >= PuddleFootPrintsSystem.StainDrain ? "wg-soles-full" : "wg-soles-damp";
+        args.PushMarkup(Loc.GetString(id));
+    }
+
+    /// <summary>Keep the movement subscription on the wearer and park unused tracks on the previous soles.</summary>
+    private void SwapTracks(EntityUid mob, EntityUid old, EntityUid next)
+    {
+        var prints = CompOrNull<FootPrintsComponent>(mob);
+        if (prints != null && prints.PrintsColor.A > 0 && prints.Tracks.DryAt > _time.CurTime && !TerminatingOrDeleted(old))
+        {
+            var stored = EnsureComp<WGSoleWetnessComponent>(old);
+            stored.Stored = prints.Tracks;
+            stored.DryAt = prints.Tracks.DryAt;
+        }
+
+        if (prints != null)
+            prints.Tracks = default;
+        if (!TryComp<WGSoleWetnessComponent>(next, out var wet) || wet.Stored.Tint.A <= 0)
+            return;
+
+        if (wet.Stored.DryAt > _time.CurTime)
+        {
+            prints ??= EnsureComp<FootPrintsComponent>(mob);
+            prints.Tracks = wet.Stored;
+            prints.StepPos = Transform(mob).LocalPosition;
+        }
+        wet.Stored = default;
     }
 
     /// <summary>Return only the volume the soles can still take from a puddle.</summary>
@@ -100,7 +141,7 @@ public sealed partial class WGCoatingSystem
             wet.Absorbed = FixedPoint2.Zero;
         var taken = FixedPoint2.Min(contact, PuddleFootPrintsSystem.StainDrain - wet.Absorbed);
         wet.Absorbed += taken;
-        wet.DryAt = _time.CurTime + TimeSpan.FromSeconds(35);
+        wet.DryAt = _time.CurTime + FootPrintsSystem.WGStainLifetime;
 
         // Saturated soles can still slip on oil or stick to glue.
         var fraction = mix.GetReagentQuantity(main).Float() / mix.Volume.Float();
@@ -150,10 +191,7 @@ public sealed partial class WGCoatingSystem
             mark.Finish is not (WGFinish.Blood or WGFinish.Oil) || !HasComp<MobStateComponent>(args.User))
             return;
 
-        var target = _inventory.TryGetSlotEntity(args.User, "gloves", out var gloves) ? gloves.Value : args.User;
-        var transfer = mark.Coverage * 0.25f;
-        Stain(target, mark.Tint, mark.Finish, transfer, coat.Reagent);
-        WashStain(uid, uid, transfer);
+        TransferMark(uid, uid, Hands(args.User), coat, 0.25f);
     }
 
     /// <summary>Heat ignites a wet incendiary smear once. Never arm walls with a general Flammable component.</summary>
@@ -184,10 +222,19 @@ public sealed partial class WGCoatingSystem
         RemoveGrip(sole);
         if (sole != uid)
             WashStain(sole, sole, strength);
-        if (TryComp<FootPrintsComponent>(uid, out var prints))
-            prints.PrintsColor = prints.PrintsColor.WithAlpha(Math.Max(0, prints.PrintsColor.A - strength));
+        WashTracks(sole, strength);
         if (RemComp<WGStingingEyesComponent>(uid))
             _vision.UpdateBlurMagnitude(uid);
+    }
+
+    private void WashTracks(EntityUid sole, float strength)
+    {
+        if (TryComp<WGSoleWetnessComponent>(sole, out var wet))
+            wet.Stored = wet.Stored with { Tint = wet.Stored.Tint.WithAlpha(Math.Max(0, wet.Stored.Tint.A - strength)) };
+
+        var wearer = HasComp<MobStateComponent>(sole) ? sole : Transform(sole).ParentUid;
+        if (TryComp<FootPrintsComponent>(wearer, out var prints) && Sole(wearer) == sole)
+            prints.PrintsColor = prints.PrintsColor.WithAlpha(Math.Max(0, prints.PrintsColor.A - strength));
     }
 
     private void RemoveGrip(EntityUid uid)

@@ -38,6 +38,7 @@ public sealed partial class WGCoatingSystem : EntitySystem
     private TimeSpan _next;
     private readonly HashSet<EntityUid> _active = new();
     private readonly List<EntityUid> _exposed = new();
+    private readonly Queue<(EntityUid Fixture, TimeSpan Dried)> _dryBlood = new();
 
     public override void Initialize()
     {
@@ -57,6 +58,7 @@ public sealed partial class WGCoatingSystem : EntitySystem
         InitializeCleaning();
         InitializeSpit();
         InitializeResidue();
+        InitializeContact();
     }
 
     /// <summary>Exposed bodies, items and solid fixtures can carry a persistent mark.</summary>
@@ -85,13 +87,16 @@ public sealed partial class WGCoatingSystem : EntitySystem
         return uid;
     }
 
-    private void OnEquip(DidEquipEvent ev) => Changed(ev.Equipee, ev.Slot);
-    private void OnUnequip(DidUnequipEvent ev) => Changed(ev.Equipee, ev.Slot);
+    private void OnEquip(DidEquipEvent ev) => Changed(ev.Equipee, ev.Slot, ev.Equipment, true);
+    private void OnUnequip(DidUnequipEvent ev) => Changed(ev.Equipee, ev.Slot, ev.Equipment, false);
 
-    private void Changed(EntityUid uid, string slot)
+    private void Changed(EntityUid uid, string slot, EntityUid item, bool equipping)
     {
         if (slot == "shoes" && !TerminatingOrDeleted(uid))
+        {
+            SwapTracks(uid, equipping ? uid : item, equipping ? item : uid);
             RefreshGrip(uid);
+        }
         if (slot is "outerClothing" or "jumpsuit" && !TerminatingOrDeleted(uid))
             Refresh(uid);
     }
@@ -128,6 +133,11 @@ public sealed partial class WGCoatingSystem : EntitySystem
         };
         var id = !wet ? "wg-coating-stained" : stain.Soaked(_time.CurTime) ? "wg-coating-soaked" : "wg-coating-damp";
         args.PushMarkup(Loc.GetString(id, ("target", Identity.Entity(ent, EntityManager)), ("liquid", liquid)));
+        if (stain.Finish == WGFinish.Blood)
+        {
+            var age = !wet ? "wg-blood-dried" : stain.Freshness(_time.CurTime) < 1f ? "wg-blood-drying" : "wg-blood-fresh";
+            args.PushMarkup(Loc.GetString(age));
+        }
     }
 
     private static bool Fades(WGFinish finish) => finish is WGFinish.Water or WGFinish.Alcohol or WGFinish.Spatter;
@@ -161,6 +171,9 @@ public sealed partial class WGCoatingSystem : EntitySystem
 
     /// <summary>Apply a stain without creating a second chemical exposure, for example from a Wolfmed spurt.</summary>
     public void Stain(EntityUid target, Color tint, WGFinish finish, float amount, string? reagent = null)
+        => Deposit(target, tint, finish, amount, reagent, null);
+
+    private void Deposit(EntityUid target, Color tint, WGFinish finish, float amount, string? reagent, TimeSpan? transferUntil)
     {
         if (amount <= 0 || !CanCoat(target) || TerminatingOrDeleted(target))
             return;
@@ -191,8 +204,10 @@ public sealed partial class WGCoatingSystem : EntitySystem
             amount += old.Coverage;
         }
         comp.Reagent = reagent;
-        comp.Own = new WGStain(tint.WithAlpha(1f), finish, Math.Min(1f, amount), seed,
-            _time.CurTime + TimeSpan.FromSeconds(Fades(finish) ? 9 : 35));
+        var until = transferUntil ?? _time.CurTime + TimeSpan.FromSeconds(Fades(finish) ? 9 : 35);
+        if (transferUntil != null && old.WetUntil > until)
+            until = old.WetUntil;
+        comp.Own = new WGStain(tint.WithAlpha(1f), finish, Math.Min(1f, amount), seed, until);
         Refresh(uid);
         if (uid != target)
             Refresh(target);
@@ -274,7 +289,7 @@ public sealed partial class WGCoatingSystem : EntitySystem
             return;
         _next = _time.CurTime + TimeSpan.FromSeconds(2);
         UpdateResidue();
-        // A dry fixture has no work until a later contact. Mobile stains can still enter water.
+        UpdateDryBlood();
         _exposed.AddRange(_active);
         foreach (var uid in _exposed)
         {
@@ -296,6 +311,12 @@ public sealed partial class WGCoatingSystem : EntitySystem
             if (xform.Anchored && stain.Visible.WetUntil <= _time.CurTime)
             {
                 _active.Remove(uid);
+                if (stain.Visible.Finish == WGFinish.Blood)
+                {
+                    if (_dryBlood.Count >= 2048)
+                        _dryBlood.Dequeue();
+                    _dryBlood.Enqueue((uid, stain.Visible.WetUntil));
+                }
                 continue;
             }
             if (xform.GridUid is not { } grid || xform.ParentUid != grid ||
@@ -309,9 +330,38 @@ public sealed partial class WGCoatingSystem : EntitySystem
                         ? _turf.GetContentTileDefinition(tile.Value).Reagent == "Water" && _sea.At(grid, at) == null
                         : _pools.Contents(grid, at) is { } pool && pool.GetTotalPrototypeQuantity("Water") == pool.Volume))
                 Wash(uid, 0.35f);
-            else if (xform.MapUid is { } map && _weather.GetPrecipitation(map).Rain > 0 && _weather.IsOpen(grid, at))
+            else if (xform.MapUid is { } map && _weather.GetPrecipitation(map).Rain > 0 &&
+                     _weather.IsOpen(grid, ExposedTile(at, stain.Visible)))
                 Wash(uid, 0.07f);
         }
         _exposed.Clear();
+    }
+
+    /// <summary>A wall is a weather blocker. Check the tile in front of the stained face.</summary>
+    private static Vector2i ExposedTile(Vector2i at, WGStain stain) =>
+        at + new Vector2i((int) MathF.Round(stain.Face.X), (int) MathF.Round(stain.Face.Y));
+
+    /// <summary>Revisit a bounded number of dried fixtures so a later rainstorm can still wash them.</summary>
+    private void UpdateDryBlood()
+    {
+        var count = Math.Min(64, _dryBlood.Count);
+        for (var i = 0; i < count; i++)
+        {
+            var entry = _dryBlood.Dequeue();
+            var uid = entry.Fixture;
+            if (_active.Contains(uid) || !TryComp<WGCoatingComponent>(uid, out var stain) ||
+                stain.Visible.Finish != WGFinish.Blood || stain.Visible.WetUntil != entry.Dried)
+                continue;
+
+            var xf = Transform(uid);
+            if (!xf.Anchored)
+                _active.Add(uid);
+            else if (!MetaData(uid).EntityPaused && xf.MapUid is { } map && _weather.GetPrecipitation(map).Rain > 0 &&
+                     _turf.TryGetTileRef(xf.Coordinates, out var tile) &&
+                     _weather.IsOpen(tile.Value.GridUid, ExposedTile(tile.Value.GridIndices, stain.Visible)))
+                Wash(uid, 0.14f);
+            else
+                _dryBlood.Enqueue(entry);
+        }
     }
 }

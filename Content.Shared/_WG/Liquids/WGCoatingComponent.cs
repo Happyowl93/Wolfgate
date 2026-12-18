@@ -22,6 +22,9 @@ public enum WGFinish : byte
 [Serializable, NetSerializable]
 public readonly record struct WGStain(Color Tint, WGFinish Finish, float Coverage, float Seed, TimeSpan WetUntil, Vector2 Face = default)
 {
+    /// <summary>Blood stays fresh for ten seconds and then loses its sheen over the next twenty-five.</summary>
+    public float Freshness(TimeSpan now) => Math.Clamp((float) (WetUntil - now).TotalSeconds / 25f, 0f, 1f);
+
     /// <summary>Examination and dripping use the same threshold and drying clock.</summary>
     public bool Soaked(TimeSpan now) => Coverage >= 0.65f && WetUntil > now;
 }

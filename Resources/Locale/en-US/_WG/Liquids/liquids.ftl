@@ -57,3 +57,9 @@ wg-coating-spit = green spit
 wg-coating-bubbling = [color=orange]Acid is bubbling on { OBJECT($target) }.[/color]
 wg-coating-unknown = an unfamiliar liquid
 wg-coating-etched = Acid has eaten into the fabric. It offers less protection against further splashes.
+wg-soles-dry = The soles are dry.
+wg-soles-damp = The soles are damp.
+wg-soles-full = The soles are saturated and can't soak up any more liquid.
+wg-blood-fresh = The blood looks fresh and glossy.
+wg-blood-drying = The blood is darkening around the edges.
+wg-blood-dried = The blood has dried to a dull crust.

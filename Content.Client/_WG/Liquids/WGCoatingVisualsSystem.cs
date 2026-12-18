@@ -131,7 +131,8 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
             ? 2f + (float) (60 - _time.CurTime.TotalSeconds % 60)
             : (float) (stain.WetUntil - _time.CurTime).TotalSeconds;
         var fade = stain.Finish == WGFinish.Acid ? 1f : 7f;
-        shader.SetParameter("wet", Math.Clamp(left / fade, 0f, 1f));
+        var wet = stain.Finish == WGFinish.Blood ? stain.Freshness(_time.CurTime) : Math.Clamp(left / fade, 0f, 1f);
+        shader.SetParameter("wet", wet);
         shader.SetParameter("phase", Math.Max(0f, left));
     }
 

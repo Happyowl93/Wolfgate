@@ -57,7 +57,7 @@ public sealed partial class PuddleFootPrintsSystem : EntitySystem
 
         // Surface contact refreshes tracks even when the boots cannot absorb any more liquid.
         var contact = FixedPoint2.Min(solution.Volume, StainDrain);
-        _footPrints.Stain(other, color.WithAlpha(color.A * (contact / StainDrain).Float()));
+        _footPrints.Stain(other, color.WithAlpha(color.A * (contact / StainDrain).Float()), _coats.IsBlood(solution));
         var taken = _footPrints.IsDragging(other) ? contact : _coats.WetSoles(other, solution, contact);
         if (taken > 0)
             _solutions.SplitSolution(soln.Value, taken);

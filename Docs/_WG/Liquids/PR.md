@@ -82,6 +82,13 @@ These client captures show the reef, the pontoon and an underwater dive.
 9. Check fishing and ice holes on existing planets. Check that Carcinoma still yields blood.
    Run the Liquids fixtures and the terrain atmosphere, lake, cavern and planet tests.
 
+10. Walk through blood, remove the boots, then give them to a second character. Check that the
+    remaining prints follow the boots. Examine the soles, then rinse the boots in a sink.
+11. Pull and carry a bleeding casualty. Compare stains on gloves and outer clothing. Operate
+    through an open incision, handle a bloody weapon and examine the stains as they dry.
+12. Use a rag on a bloody wall before and after the blood dries. Wash the stained rag in a
+    clean pool. Compare exposed blood with blood under a roof during heavy rain.
+
 ## Breaking changes
 
 Mapped water entities and existing IDs remain valid. Generated lakes use tiles, so code
@@ -98,7 +105,11 @@ There is no general vertical flow solver or continuous pressure simulation.
 - add: Pulling a weapon out of a bleeding victim can spray blood.
 - tweak: Blood sprays land faster, with fewer overlapping floor stains. Drag trails retain their full strength.
 - tweak: Shoes and bare feet absorb at most 5 units from puddles until washed or dry.
-- add: Wipe blood off yourself, others and items with a mop, towel or rag. Use soap or a wet tool for dried blood.
+- add: Footprints follow shoes between wearers. Examine the soles to check how wet they are.
+- add: Blood darkens as it dries. Rain washes exposed blood away.
+- add: Handling casualties, operating through an incision and picking up bloody weapons can stain gloves and clothing.
+- add: Wipe blood off people, equipment and fixtures. Use soap or a wet tool for dried blood.
+- add: Rinse stained gear in a sink or a clean pool.
 - add: Soaked characters leave a short trail of drips as they move.
 - add: Sprays coat walls, windows, doors and loose items. Xenonid acid bubbles until it is removed.
 - add: Oily shoes lose grip and glue slows you down. Wet blood and oil can rub off on gloves.

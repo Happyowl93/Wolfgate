@@ -12,6 +12,7 @@ using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
+using Robust.Shared.Timing;
 
 namespace Content.Server._WG.BloodTrail;
 
@@ -21,6 +22,8 @@ namespace Content.Server._WG.BloodTrail;
 /// </summary>
 public sealed partial class FootPrintsSystem : EntitySystem
 {
+    [Dependency] private WGBloodDecalSystem _blood = default!;
+    [Dependency] private IGameTiming _time = default!;
     [Dependency] private DecalSystem _decals = default!;
     [Dependency] private SharedGravitySystem _gravity = default!;
     [Dependency] private InventorySystem _inventory = default!;
@@ -33,6 +36,9 @@ public sealed partial class FootPrintsSystem : EntitySystem
 
     /// <summary>Prints one spot holds before new ones are skipped, so a busy corridor can't pile decals up.</summary>
     public const int MaxPrintsNearby = 8;
+
+    /// <summary>Time before the remaining liquid dries on the sole.</summary>
+    public static readonly TimeSpan WGStainLifetime = TimeSpan.FromSeconds(35);
 
     private const float MinAlpha = 0.01f;
     private const float NearbyRange = 0.5f;
@@ -60,12 +66,15 @@ public sealed partial class FootPrintsSystem : EntitySystem
     }
 
     /// <summary>Stains a mob, so what it does next on the floor leaves prints of this color.</summary>
-    public void Stain(EntityUid uid, Color color)
+    public void Stain(EntityUid uid, Color color, bool blood = false)
     {
         if (color.A <= 0f)
             return;
 
         var comp = EnsureComp<FootPrintsComponent>(uid);
+        if (_time.CurTime >= comp.Tracks.DryAt)
+            comp.Tracks = default;
+        comp.Tracks = new WGTracks(comp.PrintsColor, blood, _time.CurTime + WGStainLifetime);
         if (comp.PrintsColor.A <= 0f)
         {
             // The first print lands a step away from the stain, not on top of it.
@@ -99,6 +108,12 @@ public sealed partial class FootPrintsSystem : EntitySystem
         var comp = ent.Comp;
         if (comp.PrintsColor.A <= 0f)
             return;
+
+        if (_time.CurTime >= comp.Tracks.DryAt)
+        {
+            comp.Tracks = default;
+            return;
+        }
 
         // Prints are placed in grid space, so a mob inside or on top of something else leaves none.
         var xform = args.Component;
@@ -160,7 +175,8 @@ public sealed partial class FootPrintsSystem : EntitySystem
             return;
 
         var coords = new EntityCoordinates(grid, position + DecalCenterOffset);
-        _decals.TryAddDecal(decal, coords, out _, comp.PrintsColor, rotation, cleanable: true);
+        if (_decals.TryAddDecal(decal, coords, out var index, comp.PrintsColor, rotation, cleanable: true) && comp.Tracks.Blood)
+            _blood.Track(grid, index, position, comp.PrintsColor);
     }
 
     private static bool IsPrint(FootPrintsComponent comp, string decal)

@@ -39,6 +39,7 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private WGBloodColourSystem _bloodColour = default!;
     [Dependency] private WGDecalCleaningSystem _cleaning = default!;
+    [Dependency] private WGBloodDecalSystem _bloodDecals = default!;
     [Dependency] private DecalSystem _decals = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private IGameTiming _timing = default!;
@@ -343,8 +344,9 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
         var tint = splat.Color.WithAlpha(_random.NextFloat(0.48f, 0.7f));
         var rotation = Angle.FromDegrees(90 * _random.Next(4));
         // The decal system rejects an anchor over space, even with its centre on the deck.
-        if (!_decals.TryAddDecal(art, new EntityCoordinates(splat.Grid, position), out _, tint, rotation, cleanable: true))
-            _decals.TryAddDecal(art, new EntityCoordinates(splat.Grid, tile), out _, tint, rotation, cleanable: true);
+        if (_decals.TryAddDecal(art, new EntityCoordinates(splat.Grid, position), out var id, tint, rotation, cleanable: true) ||
+            _decals.TryAddDecal(art, new EntityCoordinates(splat.Grid, tile), out id, tint, rotation, cleanable: true))
+            _bloodDecals.Track(splat.Grid, id, tile + new Vector2(0.5f), tint);
     }
 
     /// <summary>
