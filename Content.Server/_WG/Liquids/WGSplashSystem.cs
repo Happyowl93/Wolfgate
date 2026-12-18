@@ -374,7 +374,7 @@ public sealed partial class WGSplashSystem : EntitySystem
             if (amount <= 0 || !_map.TryGetTileRef(grid, grid.Comp, cell, out var tile))
                 continue;
             var part = liquid.SplitSolution(amount);
-            if (_turf.GetContentTileDefinition(tile) is { WGLiquidDepth: > 0 } or { WGBasinDepth: > 0 } ||
+            if (_turf.GetContentTileDefinition(tile) is { WGLiquidDepth: > 0 } or { WGBedDepth: > 0 } or { WGBasinDepth: > 0 } ||
                 _puddles.TryGetPuddle(tile, out _))
             {
                 if (_puddles.TrySpillAt(tile, part, out var existing, sound))

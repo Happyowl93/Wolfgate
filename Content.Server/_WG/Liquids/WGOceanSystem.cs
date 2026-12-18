@@ -33,7 +33,7 @@ public sealed partial class WGOceanLayerComponent : Component
     /// <summary>Local centre of the landing site on both maps.</summary>
     public System.Numerics.Vector2 LandingCentre;
 
-    /// <summary>The island shelter, pontoon and sunken wreck.</summary>
+    /// <summary>Named encounter grids on both layers.</summary>
     public readonly Dictionary<string, EntityUid> Sites = new();
 }
 
@@ -49,6 +49,7 @@ public sealed partial class WGOceanSystem : EntitySystem
     {
         base.Initialize();
         InitializeDiving();
+        InitializeSalvage();
         InitializeSinking();
         SubscribeLocalEvent<WGOceanLayerComponent, MapInitEvent>(OnOceanInit, after: new[] { typeof(BiomeSystem) });
         SubscribeLocalEvent<Content.Server._WG.Planets.Bounds.WGPlanetPreloadedEvent>(OnPreloaded);
@@ -62,6 +63,7 @@ public sealed partial class WGOceanSystem : EntitySystem
     {
         base.Update(frameTime);
         UpdateSinking();
+        RegrowBeds();
         UpdateSwimActions();
     }
 

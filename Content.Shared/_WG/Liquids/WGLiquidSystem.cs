@@ -67,8 +67,9 @@ public sealed partial class WGLiquidSystem : EntitySystem
     [Dependency] private TagSystem _tags = default!;
 
     private static readonly ProtoId<TagPrototype> Catwalk = "Catwalk";
+    private readonly HashSet<EntityUid> _diving = new();
     private readonly Dictionary<EntityUid, WGLiquidColumn> _wet = new();
-    private static readonly SoundSpecifier Stroke = new SoundPathSpecifier("/Audio/Effects/Fluids/watersplash.ogg",
+    private static readonly SoundSpecifier Stroke = new SoundPathSpecifier("/Audio/_WG/Liquids/stroke.ogg",
         AudioParams.Default.WithVolume(-9f));
     private static readonly SoundSpecifier Splash = new SoundCollectionSpecifier("FootstepWater");
     private HashSet<EntityUid> _changed = new();
@@ -110,6 +111,10 @@ public sealed partial class WGLiquidSystem : EntitySystem
 
     /// <summary>Whether the mover's last contact check found liquid.</summary>
     public bool IsWet(EntityUid uid) => _wet.ContainsKey(uid);
+
+    /// <summary>Deep immersion for the client stroke animation, excluding waders and dry decks.</summary>
+    public bool Swimming(EntityUid uid) => _diving.Contains(uid) ||
+        _wet.TryGetValue(uid, out var column) && column.Depth >= WGSwimming.MinimumDepth;
 
     /// <summary>Whether a finite or disturbed column overrides the underlying terrain.</summary>
     public bool HasColumn(EntityUid grid, Vector2i cell) =>
@@ -160,7 +165,7 @@ public sealed partial class WGLiquidSystem : EntitySystem
 
     private void GearChanged(EntityUid uid)
     {
-        if (_wet.ContainsKey(uid) && HasComp<MovementSpeedModifierComponent>(uid))
+        if ((_wet.ContainsKey(uid) || _diving.Contains(uid)) && HasComp<MovementSpeedModifierComponent>(uid))
             _movement.RefreshMovementSpeedModifiers(uid);
     }
 
@@ -248,6 +253,7 @@ public sealed partial class WGLiquidSystem : EntitySystem
     {
         _changed.Remove(ent);
         _wet.Remove(ent);
+        _diving.Remove(ent);
     }
 
     /// <summary>Refresh stationary occupants when the surface under them changes.</summary>
@@ -259,6 +265,12 @@ public sealed partial class WGLiquidSystem : EntitySystem
 
     private void OnSpeed(Entity<InputMoverComponent> ent, ref RefreshMovementSpeedModifiersEvent args)
     {
+        if (_diving.Contains(ent))
+        {
+            var underwater = Math.Min(1f, 0.58f * SwimmingGear(ent).Speed);
+            args.ModifySpeed(underwater, underwater);
+            return;
+        }
         if (!_wet.TryGetValue(ent, out var column))
             return;
 
@@ -283,7 +295,9 @@ public sealed partial class WGLiquidSystem : EntitySystem
                 continue;
 
             var column = Contact(uid);
-            if (_wet.GetValueOrDefault(uid) == column)
+            var diving = HasComp<WGSwimBelowComponent>(Transform(uid).ParentUid) && HasComp<StaminaComponent>(uid);
+            var layerChanged = diving ? _diving.Add(uid) : _diving.Remove(uid);
+            if (!layerChanged && _wet.GetValueOrDefault(uid) == column)
                 continue;
             if (column.Depth > 0)
                 _wet[uid] = column;

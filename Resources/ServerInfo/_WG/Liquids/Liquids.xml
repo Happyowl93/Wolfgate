@@ -33,7 +33,19 @@ Look for the wooden pontoon offshore. Rest on the deck, fish from the edge or pi
 
 Fit your mask and switch on internals before you leave the surface. In deep water, look for the down arrow on your action bar. Use it to dive. Underwater, the arrow points up. Hover over it to check the depth. Move clear of the pontoon and shore before using it to surface. You can also right-click yourself to swim up or down.
 
-Dive just off the pontoon and swim east to find the wreck. The cabin has a breach. Keep your internals on while exploring.
+Follow schools of fish around the reef. Stand over shells, seaweed or coral and right-click yourself to gather a specimen. Leave the patch to regrow for five minutes. Watch for chemical clouds in the current. Fresh blood attracts trench predators.
+
+## Recovering cargo
+<Box>
+<GuideEntityEmbed Entity="WGLiftBag"/>
+<GuideEntityEmbed Entity="WGReefSample"/>
+</Box>
+
+Take the orange lift bag from the pontoon. Dive alongside the deck. The wreck is eight tiles east and the research station is eight tiles west. Keep your internals on even after pumping out a room.
+
+Look for a folded inflatable door beside the broken south entrance. Pull the salvage crate outside before sealing the gap with the door. The powered bilge pump can then clear the room. Opening the door lets water back in.
+
+Use the bag on a loose item or a closed, unoccupied crate on the seabed. Check that the water overhead is clear. Surface beside the load, tow it onto the pontoon and right-click the cargo to cut the bag away. Each bag has gas for one lift.
 
 ## Keeping a ship afloat
 <Box>

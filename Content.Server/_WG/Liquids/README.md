@@ -3,12 +3,20 @@
 Neris is a freshwater archipelago with a diveable seabed. Fly there in Kyphrus with planet networks enabled,
 or run `wgplanet spawn WGSurfaceNeris` on a development server. Land on the dry central island.
 The coastal radio station outside the landing circle powers a repairable mass transceiver for both layers.
-The wooden pontoon has a flotation vest, flippers, fishing gear and breathing supplies. Bring internals to reach the flooded wreck
+The wooden pontoon has a lift bag, flotation vest, flippers, fishing gear and breathing supplies. Bring internals to reach the flooded wreck
 eight tiles east of the pontoon. In deep water use the arrow on the action bar or right-click yourself to dive or surface.
+
+Eight tiles west of the pontoon, the flooded research station has a salvage crate, an inflatable
+door and a powered bilge pump. Pull the crate clear before sealing the south entrance.
+Use the lift bag on loose gear or closed, unoccupied cargo on the seabed under open water.
+Cut the bag away on deck. Drying a room does not replenish oxygen.
+
+Stand over seaweed, shells, tube colonies or coral and right-click yourself to gather a specimen.
+The same spot disappears from both views until it regrows five minutes later.
 
 Examine yourself for depth, temperature, current direction and visible oil or acid.
 A swim stroke takes 0.45 seconds plus 0.15 seconds per metre, up to 1.65 seconds.
-Fins multiply surface speed by 1.55, divide stroke time by 1.55 and reduce effort by 35%.
+Fins multiply surface and underwater speed by 1.55, divide stroke time by 1.55 and reduce effort by 35%.
 Armoured outerwear adds 35% to treading effort. The vest supports an exhausted swimmer
 on the surface. It cannot provide air underwater or inside a flooded room.
 Water exchanges heat with swimmers. A pressure suit with a matching protective helmet
@@ -190,6 +198,8 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   source remains effectively infinite. Current direction depends on position and terrain seed.
   Chemical contact samples 0.5 to 2 units by depth on entry and every two seconds until
   the swimmer leaves or the patch disperses. Only exposed swimmers need repeat checks.
+  Seabed spills share this budget without adding a surface column. The client animates up to
+  32 tinted plumes. Fresh blood leaves a ten-second scent on the same layer.
 - `WGFloodSystem` tracks deck tiles and exposed edges per floating or submerged grid.
   A seal change updates its cell. A floor change also updates the four neighbours.
   Each half second, active grids share 1,024 indexing operations and 64 flood steps in
@@ -208,11 +218,14 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   replacement. Ordinary water uses tile replication.
   The client caches which terrain chunks need the overlay, invalidates a chunk when its tiles
   change and includes replicated pools and floods even on previously dry terrain.
-- `WGOceanSystem` pairs the CE levels and places the radio station, island refuge, pontoon and wreck.
+- `WGOceanSystem` pairs the CE levels and places the radio station, island refuge, pontoon, station and wreck.
   Wildlife encounters use the planet manager's visitor and retirement rules. Site selection only
   probes local footprints. Up to 48 seabed sites plus 12 surface sites are coordinate records.
   Every five seconds the manager prepares up to four encounters near visitors. Reef carp and
-  friendfish favour the shallows. Distant trenches can contain hostile carp and sharks.
+  lagoon fish flee approaching swimmers. Trench carp and sharks patrol deeper water and follow
+  blood within ten tiles. Only the local variants have WGAquatic. Stranded fish suffocate.
+- WGSeabed selects identical colonies on the client and server. Up to 128 harvested locations
+  per bed are mirrored to the surface. Only collecting a sample creates an item.
 - The landing island is part of both terrain recipes after biome initialization. Radar samples the
   same surface. Sand, reef, channel and trench share sprite variants with the bed at 0.25, 0.85,
   3 and 8 metres. The overlay shows generated terrain. Moving objects on the other map stay hidden.
@@ -261,6 +274,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 
 - [`Content.Server/_WG/Liquids/BiomeSystem.Liquids.cs`](BiomeSystem.Liquids.cs)
 - [`Content.Server/_WG/Liquids/CEZLevelsSystem.Sinking.cs`](CEZLevelsSystem.Sinking.cs)
+- [`Content.Server/_WG/Liquids/WGAquaticSystem.cs`](WGAquaticSystem.cs)
 - [`Content.Server/_WG/Liquids/WGBasinSystem.cs`](WGBasinSystem.cs)
 - [`Content.Server/_WG/Liquids/WGBasinSystem.Weather.cs`](WGBasinSystem.Weather.cs)
 - [`Content.Server/_WG/Liquids/WGBilgePumpSystem.cs`](WGBilgePumpSystem.cs)
@@ -278,6 +292,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Actions.cs`](WGOceanSystem.Actions.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.cs`](WGOceanSystem.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Diving.cs`](WGOceanSystem.Diving.cs)
+- [`Content.Server/_WG/Liquids/WGOceanSystem.Salvage.cs`](WGOceanSystem.Salvage.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Sinking.cs`](WGOceanSystem.Sinking.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Sites.cs`](WGOceanSystem.Sites.cs)
 - [`Content.Server/_WG/Liquids/WGSeaSpillSystem.cs`](WGSeaSpillSystem.cs)
@@ -295,6 +310,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Shared/_WG/Liquids/WGLiquidChunks.cs`](../../../Content.Shared/_WG/Liquids/WGLiquidChunks.cs)
 - [`Content.Shared/_WG/Liquids/WGLiquidSystem.cs`](../../../Content.Shared/_WG/Liquids/WGLiquidSystem.cs)
 - [`Content.Shared/_WG/Liquids/WGPlanetSurfacePrototype.Ocean.cs`](../../../Content.Shared/_WG/Liquids/WGPlanetSurfacePrototype.Ocean.cs)
+- [`Content.Shared/_WG/Liquids/WGSeabed.cs`](../../../Content.Shared/_WG/Liquids/WGSeabed.cs)
 - [`Content.Shared/_WG/Liquids/WGSurfaceChemistryPrototype.cs`](../../../Content.Shared/_WG/Liquids/WGSurfaceChemistryPrototype.cs)
 - [`Content.Shared/_WG/Liquids/WGSwimming.cs`](../../../Content.Shared/_WG/Liquids/WGSwimming.cs)
 
@@ -348,8 +364,16 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Resources/Textures/_WG/Liquids/Tiles/attributions.yml`](../../../Resources/Textures/_WG/Liquids/Tiles/attributions.yml)
 - [`Resources/Textures/_WG/Liquids/Tiles/basin.png`](../../../Resources/Textures/_WG/Liquids/Tiles/basin.png)
 
+### Audio
+
+- [`Resources/Audio/_WG/Liquids/attributions.yml`](../../../Resources/Audio/_WG/Liquids/attributions.yml)
+- [`Resources/Audio/_WG/Liquids/dive.ogg`](../../../Resources/Audio/_WG/Liquids/dive.ogg)
+- [`Resources/Audio/_WG/Liquids/stroke.ogg`](../../../Resources/Audio/_WG/Liquids/stroke.ogg)
+- [`Resources/Audio/_WG/Liquids/surface.ogg`](../../../Resources/Audio/_WG/Liquids/surface.ogg)
+
 ### Maps
 
+- [`Resources/Maps/_WG/Liquids/habitat.yml`](../../../Resources/Maps/_WG/Liquids/habitat.yml)
 - [`Resources/Maps/_WG/Liquids/pontoon.yml`](../../../Resources/Maps/_WG/Liquids/pontoon.yml)
 - [`Resources/Maps/_WG/Liquids/shelter.yml`](../../../Resources/Maps/_WG/Liquids/shelter.yml)
 - [`Resources/Maps/_WG/Liquids/wreck.yml`](../../../Resources/Maps/_WG/Liquids/wreck.yml)

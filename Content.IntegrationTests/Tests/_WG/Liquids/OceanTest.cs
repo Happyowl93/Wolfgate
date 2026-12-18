@@ -303,6 +303,41 @@ public sealed class OceanTest
     }
 
     [Test]
+    public async Task StrandedFishNeedWater()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var scene = await pair.CreateTestMap();
+        var em = server.EntMan;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        await server.WaitAssertion(() =>
+        {
+            var grid = scene.Grid;
+            var cell = new Vector2i(12, 12);
+            maps.SetTile(grid, cell, new Tile(tiles["FloorSteel"].TileId));
+            var pos = maps.GridTileToLocal(grid, grid.Comp, cell);
+            var stranded = em.SpawnAttachedTo("WGReefCarp", pos);
+            var space = em.SpawnAttachedTo("MobCarp", pos);
+            var ai = server.System<WGAquaticSystem>();
+            ai.Update(0f);
+            float Loss(EntityUid uid) => em.GetComponent<DamageableComponent>(uid).Damage.DamageDict
+                .GetValueOrDefault("Asphyxiation").Float();
+            Assert.That(Loss(stranded), Is.Positive);
+            Assert.That(Loss(space), Is.Zero);
+            maps.SetTile(grid, cell, new Tile(tiles["WGSeaTrench"].TileId));
+            var hunter = em.SpawnAttachedTo("WGTrenchShark", pos);
+            ai.Update(0f);
+            Assert.That(Loss(hunter), Is.Zero);
+            var spills = server.System<WGSeaSpillSystem>();
+            Assert.That(spills.Bleed(grid, pos.Position, Color.Green, 3f), Is.True);
+            Assert.That(spills.Scent(grid, pos.Position + Vector2.UnitX), Is.EqualTo(pos.Position));
+            Assert.That(spills.Scent(grid, pos.Position + 11 * Vector2.UnitX), Is.Null);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task FloodSamplesAgainAfterPumpingDry()
     {
         await using var pair = await PoolManager.GetServerClient();
@@ -673,6 +708,8 @@ public sealed class OceanTest
         var layers = new List<EntityUid>();
         var diver = EntityUid.Invalid;
         var diveAt = Vector2i.Zero;
+        var cargo = EntityUid.Invalid;
+        var bag = EntityUid.Invalid;
         var below = EntityUid.Invalid;
         await PlanetFixture.EnableFeature(pair);
         try
@@ -701,14 +738,26 @@ public sealed class OceanTest
                 var bedGrid = em.GetComponent<MapGridComponent>(below);
                 var tiles = server.ResolveDependency<ITileDefinitionManager>();
                 var brush = new Vector2i(1, 1);
+                var aquatic = server.System<WGAquaticSystem>();
+                Assert.That(aquatic.Depth(ground, Vector2i.Zero), Is.Zero);
                 maps.SetTile(ground, grid, brush, new Tile(tiles["WGSeaReef"].TileId, variant: 5));
                 biomes.WgLoadSeabedTile((below, lower, bedGrid), brush);
                 Tile Bottom() => maps.GetTileRef(below, bedGrid, brush).Tile;
                 Assert.That(Bottom(), Is.EqualTo(new Tile(tiles["WGReefBed"].TileId, variant: 5)));
                 maps.SetTile(ground, grid, brush, new Tile(tiles["WGSeaTrench"].TileId));
                 Assert.That(Bottom().TypeId, Is.EqualTo(tiles["WGTrenchBed"].TileId));
+                Assert.That(aquatic.Depth(below, brush), Is.EqualTo(8f));
+                var sea = server.System<WGSeaSpillSystem>();
+                Assert.That(sea.Absorb(maps.GetTileRef(below, bedGrid, brush), new Solution("Blood", 30)), Is.True);
+                Assert.That(sea.At(below, brush)?.Volume.Float(), Is.EqualTo(30f));
+                Assert.That(sea.Scent(below, brush), Is.Not.Null);
+                Assert.That(sea.Scent(ground, brush), Is.Null);
+                Assert.That(water.At(below, brush, Bottom()).Depth, Is.Zero);
+                sea.Step();
+                Assert.That(sea.At(below, brush)?.Volume.Float(), Is.EqualTo(20f));
                 maps.SetTile(ground, grid, brush, new Tile(tiles["WGBeachSand"].TileId));
                 Assert.That(Bottom().TypeId, Is.EqualTo(tiles["WGIslandBase"].TileId));
+                Assert.That(sea.At(below, brush), Is.Null);
                 maps.SetTile(below, bedGrid, brush, new Tile(tiles["FloorSteel"].TileId));
                 maps.SetTile(ground, grid, brush, new Tile(tiles["WGSea"].TileId));
                 Assert.That(Bottom().TypeId, Is.EqualTo(tiles["FloorSteel"].TileId));
@@ -794,7 +843,6 @@ public sealed class OceanTest
                 var action = em.GetComponent<WGSwimmerActionComponent>(diver).Action!.Value;
                 var swim = em.GetComponent<InstantActionComponent>(action);
                 var timing = server.ResolveDependency<IGameTiming>();
-                var actions = server.System<SharedActionsSystem>();
                 var stamina = em.GetComponent<StaminaComponent>(diver);
                 Assert.That(swim.Toggled, Is.True);
                 Assert.That(stamina.NextUpdate, Is.GreaterThan(timing.CurTime));
@@ -809,7 +857,39 @@ public sealed class OceanTest
                 Assert.That(gear.Gas, Is.SameAs(supplied));
                 var obstruction = em.SpawnAttachedTo("WallReinforced", maps.GridTileToLocal(ground, grid, diveAt));
                 Assert.That(levels.TryCross(diver, true), Is.False);
+                var bed = em.GetComponent<MapGridComponent>(below);
+                cargo = em.SpawnAttachedTo("CrateGenericSteel", maps.GridTileToLocal(below, bed, diveAt));
+                Assert.That(levels.TryLift(diver), Is.False);
+                Assert.That(levels.TryLift(cargo), Is.False);
                 em.DeleteEntity(obstruction);
+                var coords = maps.GridTileToLocal(below, bed, diveAt);
+                server.System<SharedTransformSystem>().SetCoordinates(diver,
+                    maps.GridTileToLocal(below, bed, diveAt + Vector2i.Right));
+                bag = em.SpawnAttachedTo("WGLiftBag", coords);
+                Assert.That(server.System<Content.Shared.Hands.EntitySystems.SharedHandsSystem>().TryPickupAnyHand(diver, bag), Is.True);
+                var use = new Content.Shared.Interaction.AfterInteractEvent(diver, bag, cargo, coords, true);
+                em.EventBus.RaiseLocalEvent(bag, use);
+                Assert.That(use.Handled, Is.True);
+                Assert.That(em.GetComponent<TransformComponent>(cargo).MapUid, Is.EqualTo(below));
+            });
+            await server.WaitRunTicks(pair.SecondsToTicks(2.3f));
+            await server.WaitAssertion(() =>
+            {
+                var ground = layers[0];
+                var bed = em.GetComponent<MapGridComponent>(below);
+                var action = em.GetComponent<WGSwimmerActionComponent>(diver).Action!.Value;
+                var swim = em.GetComponent<InstantActionComponent>(action);
+                var timing = server.ResolveDependency<IGameTiming>();
+                var actions = server.System<SharedActionsSystem>();
+                Assert.That(em.EntityExists(bag), Is.False);
+                Assert.That(em.GetComponent<TransformComponent>(cargo).MapUid, Is.EqualTo(ground));
+                Assert.That(levels.TryLift(cargo), Is.False);
+                Assert.That(em.HasComponent<WGBuoyantComponent>(cargo), Is.True);
+                server.System<SharedTransformSystem>().SetCoordinates(diver, maps.GridTileToLocal(below, bed, diveAt));
+                // The raised crate blocks this exact ascent tile until moved.
+                em.DeleteEntity(cargo);
+                cargo = em.SpawnAttachedTo("Crowbar", maps.GridTileToLocal(below, bed, diveAt));
+                Assert.That(levels.TryLift(cargo), Is.True);
                 actions.PerformAction(diver, null, action, swim, swim.BaseEvent, timing.CurTime, false);
                 Assert.That(swim.Toggled, Is.True);
             });
@@ -825,6 +905,8 @@ public sealed class OceanTest
                 var tiles = server.ResolveDependency<ITileDefinitionManager>();
                 Assert.That(swim.Toggled, Is.False);
                 Assert.That(em.GetComponent<TransformComponent>(diver).MapUid, Is.EqualTo(ground));
+                Assert.That(em.GetComponent<TransformComponent>(cargo).MapUid, Is.EqualTo(ground));
+                em.DeleteEntity(cargo);
                 var transform = server.System<SharedTransformSystem>();
                 transform.SetCoordinates(diver, maps.GridTileToLocal(ground, grid, Vector2i.Zero));
                 water.Refresh(diver);
@@ -837,6 +919,17 @@ public sealed class OceanTest
                 Assert.That(swim.AttachedEntity, Is.EqualTo(diver));
                 Assert.That(em.GetComponent<WGSwimmerActionComponent>(diver).Action, Is.EqualTo(action));
                 server.PlayerMan.SetAttachedEntity(pair.Player!, null);
+                var bed = em.GetComponent<MapGridComponent>(below);
+                var spot = Vector2i.Zero;
+                var original = maps.GetTileRef(below, bed, spot).Tile;
+                maps.SetTile(below, bed, spot, new Tile(tiles["WGReefBed"].TileId));
+                Assert.That(levels.TryGather(diver, below, spot), Is.False);
+                transform.SetCoordinates(diver, maps.GridTileToLocal(below, bed, spot));
+                Assert.That(levels.TryGather(diver, below, spot), Is.True);
+                Assert.That(levels.TryGather(diver, below, spot), Is.False);
+                foreach (var layer in new[] { ground, below })
+                    Assert.That(em.GetComponent<WGHarvestedBedComponent>(layer).Picked.Contains(spot), Is.True);
+                maps.SetTile(below, bed, spot, original);
                 em.DeleteEntity(diver);
 
                 for (var x = -64; x <= 64; x += 8)
@@ -844,7 +937,7 @@ public sealed class OceanTest
                     biomes.WgLoadStairsLanding((ground, biome, grid), new Vector2i(x, y));
                 levels.PlaceSites(ground, Vector2.Zero, 80);
                 var sites = em.GetComponent<WGOceanLayerComponent>(ground).Sites;
-                Assert.That(sites.Keys, Is.EquivalentTo(new[] { "shelter", "pontoon", "wreck", "relay" }));
+                Assert.That(sites.Keys, Is.EquivalentTo(new[] { "shelter", "pontoon", "wreck", "relay", "habitat" }));
                 var wreck = sites["wreck"];
                 var pier = sites["pontoon"];
                 Assert.That(em.GetComponent<TransformComponent>(wreck).MapUid, Is.EqualTo(below));
@@ -893,15 +986,40 @@ public sealed class OceanTest
                 Assert.That(live, Is.True, "The relay needs a powered transceiver on its own grid.");
                 Assert.That(comms.IsCommsUp(ground), Is.True, "Neris relay needs a live power circuit.");
                 Assert.That(comms.IsCommsUp(below), Is.True);
+                var habitat = sites["habitat"];
+                var hull = em.GetComponent<MapGridComponent>(habitat);
+                Assert.That(em.GetComponent<TransformComponent>(habitat).MapUid, Is.EqualTo(below));
+                var pumps = em.EntityQueryEnumerator<WGBilgePumpComponent, ApcPowerReceiverComponent, TransformComponent>();
+                var powered = false;
+                while (pumps.MoveNext(out _, out _, out var power, out var pumpXf))
+                {
+                    if (pumpXf.GridUid == habitat && pumpXf.Anchored && power.Powered)
+                        powered = true;
+                }
+                Assert.That(powered, Is.True, "The lab's pump needs a powered APC.");
+                var flood = server.System<WGFloodSystem>();
+                var bilge = new Vector2i(-2, 0);
+                Assert.That(flood.Pump(habitat, bilge, 1), Is.Not.Null);
+                em.SpawnAttachedTo("InflatableDoor", maps.GridTileToLocal(habitat, hull, new Vector2i(-2, -3)));
+                flood.Wake(habitat);
+                for (var i = 0; i < 100; i++)
+                {
+                    flood.Step();
+                    server.System<WGBilgePumpSystem>().Step();
+                }
+                Assert.That(flood.Pump(habitat, bilge, 1), Is.Null);
                 var dock = em.GetComponent<TransformComponent>(sites["pontoon"]).LocalPosition;
                 var viewers = new[] { new EntityCoordinates(below, dock) };
                 server.System<WGPlanetFaunaSystem>().RefreshPopulation(viewers);
                 var wildlife = em.EntityQueryEnumerator<WGPlanetWildlifeComponent, TransformComponent>();
                 var fish = 0;
-                while (wildlife.MoveNext(out _, out var creature, out var location))
+                while (wildlife.MoveNext(out var animal, out var creature, out var location))
                 {
                     if (creature.Ground == below && location.MapUid == below)
+                    {
+                        Assert.That(em.HasComponent<WGAquaticComponent>(animal), Is.True);
                         fish++;
+                    }
                 }
                 Assert.That(fish, Is.InRange(1, 4), "A diver should activate a bounded underwater encounter.");
             });

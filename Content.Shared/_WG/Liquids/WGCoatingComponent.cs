@@ -60,3 +60,13 @@ public sealed class WGSplashEvent : EntityEventArgs
     public Color Tint;
     public bool Mist;
 }
+/// <summary>One current-driven release, rendered locally without droplet entities.</summary>
+[Serializable, NetSerializable]
+public sealed class WGPlumeEvent : EntityEventArgs
+{
+    public NetEntity Grid;
+    public Vector2 Origin;
+    public Vector2 Flow;
+    public Color Tint;
+    public float Strength;
+}

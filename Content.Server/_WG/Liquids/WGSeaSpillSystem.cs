@@ -15,6 +15,7 @@ using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
+using Robust.Shared.Player;
 
 namespace Content.Server._WG.Liquids;
 
@@ -43,6 +44,69 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
     private readonly List<EntityUid> _due = new();
     private static readonly ProtoId<WGSurfaceChemistryPrototype> Profile = "WGSurfaceChemistry";
     private TimeSpan _next;
+    private readonly Queue<(EntityUid Grid, Vector2 Position, TimeSpan Until)> _blood = new();
+    private readonly HashSet<Cell> _plumes = new();
+    private TimeSpan _plumeTick;
+
+    /// <summary>Release blood in open water instead of painting a dry impact.</summary>
+    public bool Bleed(EntityUid grid, Vector2 origin, Color color, float severity)
+    {
+        if (!TryComp<MapGridComponent>(grid, out var map) || !_map.TryGetTile(map, origin.Floored(), out var tile))
+            return false;
+        var def = _turf.GetContentTileDefinition(tile);
+        var depth = Depth(def);
+        if (def.WGBedDepth <= 0f && depth < WGSwimming.MinimumDepth)
+            return false;
+        Plume(grid, origin, depth, color, severity * 0.4f, true);
+        return true;
+    }
+
+    /// <summary>Find recent blood in the predator's own water layer.</summary>
+    public Vector2? Scent(EntityUid grid, Vector2 position)
+    {
+        while (_blood.TryPeek(out var oldest) && oldest.Until <= _time.CurTime)
+            _blood.Dequeue();
+        Vector2? found = null;
+        var best = 100f;
+        foreach (var mark in _blood)
+        {
+            var distance = Vector2.DistanceSquared(mark.Position, position);
+            if (grid != mark.Grid || distance >= best)
+                continue;
+            best = distance;
+            found = mark.Position;
+        }
+        return found;
+    }
+
+    private static float Depth(ContentTileDefinition def) => Math.Max(def.WGBedDepth, def.WGLiquidDepth);
+
+    private void Plume(EntityUid grid, Vector2 origin, float depth, Color color, float strength, bool blood)
+    {
+        var cell = origin.Floored();
+        if (_time.CurTime >= _plumeTick)
+        {
+            _plumes.Clear();
+            _plumeTick = _time.CurTime + TimeSpan.FromSeconds(0.2);
+        }
+        if (_plumes.Count >= 48 || !_plumes.Add(new Cell(grid, cell)))
+            return;
+        var flow = Flow(grid, cell, depth);
+        if (blood)
+        {
+            if (_blood.Count >= 32)
+                _blood.Dequeue();
+            _blood.Enqueue((grid, origin, _time.CurTime + TimeSpan.FromSeconds(10)));
+        }
+        RaiseNetworkEvent(new WGPlumeEvent
+        {
+            Grid = GetNetEntity(grid),
+            Origin = origin,
+            Tint = color,
+            Flow = flow,
+            Strength = Math.Clamp(strength, 0.28f, 1.3f),
+        }, Filter.Pvs(new EntityCoordinates(grid, origin)));
+    }
 
     /// <summary>Active contaminated cells.</summary>
     public int Active => _patches.Count;
@@ -113,14 +177,24 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
     public bool Absorb(TileRef tile, Solution input)
     {
         var def = _turf.GetContentTileDefinition(tile);
-        if (def.WGLiquidDepth <= 0 || !TryComp<MapGridComponent>(tile.GridUid, out var grid))
+        if (Depth(def) <= 0 || !TryComp<MapGridComponent>(tile.GridUid, out var grid))
             return false;
-        if (input.Contents.Count == 1 && input.Contents[0].Reagent.Prototype == def.Reagent)
+        if (input.Contents.Count == 1 && (input.Contents[0].Reagent.Prototype == def.Reagent ||
+            def.WGBedDepth > 0 && input.Contents[0].Reagent.Prototype == "Water"))
         {
             Diluted += input.Volume.Float();
             return true;
         }
 
+        if ((def.WGBedDepth > 0 || def.WGLiquidDepth >= WGSwimming.MinimumDepth) && input.Volume >= 1)
+        {
+            var chemistry = _proto.Index(Profile);
+            var blood = false;
+            foreach (var reagent in input.Contents)
+                blood |= chemistry.Reagents.TryGetValue(reagent.Reagent.Prototype, out var profile) && profile.Finish == WGFinish.Blood;
+            Plume(tile.GridUid, (Vector2) tile.GridIndices + new Vector2(0.5f), Depth(def),
+                input.GetColor(_proto), input.Volume.Float() / 25f, blood);
+        }
         Deposit(new Cell(tile.GridUid, tile.GridIndices), grid, def, input);
         return true;
     }
@@ -143,6 +217,12 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         {
             Diluted += (patch.Volume - 200).Float();
             patch.RemoveSolution(patch.Volume - 200);
+        }
+        if (def.WGBedDepth > 0)
+        {
+            // Subscribe to floor edits without creating a second water surface above the bed.
+            EnsureComp<WGLiquidSurfaceComponent>(key.Grid);
+            return;
         }
         var tint = Color.InterpolateBetween(def.WGWaterColor, patch.GetColor(_proto).WithAlpha(1f), Math.Min(0.9f, patch.Volume.Float() / 50f));
         _water.SetColumn((key.Grid, grid), key.At, new WGLiquidColumn(def.WGLiquidDepth, 0, tint, true));
@@ -293,13 +373,15 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         foreach (var uid in _due)
             Expose(uid, TerminatingOrDeleted(uid) ? default : _water.Contact(uid));
         _due.Clear();
-        Step();
         foreach (var uid in _swimmers)
         {
             if (TryComp<StaminaComponent>(uid, out var diver) && !TerminatingOrDeleted(uid) &&
                 HasComp<WGSwimBelowComponent>(Transform(uid).ParentUid))
             {
                 HoldRecovery(uid, diver);
+                var xf = Transform(uid);
+                if (!_exposure.ContainsKey(uid) && At(xf.ParentUid, xf.LocalPosition.Floored()) != null)
+                    Expose(uid, new WGLiquidColumn(1f, 0f, Color.White, true));
                 continue;
             }
             if (TerminatingOrDeleted(uid) || !TryComp<PhysicsComponent>(uid, out var body) ||
@@ -317,6 +399,7 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         foreach (var uid in _left)
             _swimmers.Remove(uid);
         _left.Clear();
+        Step();
     }
 
     /// <summary>Charge for keeping the head up even at rest. The shore restores ordinary recovery.</summary>
@@ -358,7 +441,7 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
             var uid = key.Grid;
             if (!TryComp<MapGridComponent>(uid, out var grid))
                 continue;
-            if (!_map.TryGetTile(grid, key.At, out var tile) || _turf.GetContentTileDefinition(tile).WGLiquidDepth <= 0)
+            if (!_map.TryGetTile(grid, key.At, out var tile) || Depth(_turf.GetContentTileDefinition(tile)) <= 0)
             {
                 Diluted += patch.Volume.Float();
                 continue;
@@ -370,9 +453,9 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
             if (patch.Volume <= 0)
                 continue;
             var def = _turf.GetContentTileDefinition(tile);
-            var to = key.At + Drift(uid, key.At, def.WGLiquidDepth);
+            var to = key.At + Drift(uid, key.At, Depth(def));
             if (to != key.At && _map.TryGetTile(grid, to, out var next) &&
-                _turf.GetContentTileDefinition(next).WGLiquidDepth >= 1 &&
+                Depth(_turf.GetContentTileDefinition(next)) >= 1 &&
                 !_air.IsTileAirBlocked(uid, key.At, mapGridComp: grid) && !_air.IsTileAirBlocked(uid, to, mapGridComp: grid))
                 Deposit(new Cell(uid, to), grid, _turf.GetContentTileDefinition(next), patch);
             else

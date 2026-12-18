@@ -13,7 +13,7 @@
   id: WGNerisFish
   table: !type:GroupSelector
     children:
-    - id: MobFriendfish
+    - id: WGLagoonFish
     - id: WGReefCarp
       weight: 4
 
@@ -21,6 +21,7 @@
   id: WGReefCarp
   parent: MobCarpRainbow
   components:
+  - type: WGAquatic
   - type: HTN
     rootTask:
       task: NiceCarpCompound
@@ -34,8 +35,8 @@
   id: WGNerisTrench
   table: !type:GroupSelector
     children:
-    - id: MobShark
-    - id: MobCarp
+    - id: WGTrenchShark
+    - id: WGTrenchCarp
       weight: 2
 
 - type: entity
@@ -45,3 +46,48 @@
   - type: WGSwimGear
     flotation: true
   - type: WGBuoyant
+- type: entity
+  id: WGReefSample
+  parent: BaseItem
+  components:
+  - type: Sprite
+    sprite: _WG/Liquids/seabed.rsi
+    state: fan
+  - type: Item
+    size: Small
+  - type: StaticPrice
+    price: 35
+
+- type: entity
+  id: WGLiftBag
+  parent: BaseItem
+  components:
+  - type: Sprite
+    sprite: Objects/Misc/inflatable_wall.rsi
+    state: item_wall
+    color: "#ffbd68"
+  - type: Item
+    size: Small
+  - type: WGLiftBag
+  - type: WGBuoyant
+- type: entity
+  id: WGLagoonFish
+  parent: MobFriendfish
+  components:
+  - type: WGAquatic
+
+- type: entity
+  id: WGTrenchShark
+  parent: MobShark
+  components:
+  - type: WGAquatic
+    predator: true
+    minDepth: 3
+
+- type: entity
+  id: WGTrenchCarp
+  parent: MobCarp
+  components:
+  - type: WGAquatic
+    predator: true
+    minDepth: 1

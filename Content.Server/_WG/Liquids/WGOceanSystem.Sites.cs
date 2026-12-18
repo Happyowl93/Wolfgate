@@ -98,6 +98,9 @@ public sealed partial class WGOceanSystem
         var wreck = dock + new Vector2i(8, 0);
         _biome.WgLoadStairsLanding((below, Comp<BiomeComponent>(below), Comp<MapGridComponent>(below)), wreck);
         Place("wreck", wreck, under: true);
+        var habitat = dock - new Vector2i(8, 0);
+        _biome.WgLoadStairsLanding((below, Comp<BiomeComponent>(below), Comp<MapGridComponent>(below)), habitat);
+        Place("habitat", habitat, under: true);
 
         // Encounter records cost no entities until a visitor arrives. The outer ring includes predators.
         Func<EntityCoordinates, bool> prepare = PrepareHabitat;
@@ -190,6 +193,7 @@ public sealed partial class WGOceanSystem
                 _flood.Wake(hull);
             if (name == "pontoon")
             {
+                SpawnAttachedTo("WGLiftBag", new EntityCoordinates(hull, new Vector2(-0.5f, 1.5f)));
                 SpawnAttachedTo("WGLifeJacket", new EntityCoordinates(hull, new Vector2(0.5f, 2.5f)));
                 SpawnAttachedTo("ClothingShoesFlippers", new EntityCoordinates(hull, new Vector2(1.5f, 1.5f)));
             }

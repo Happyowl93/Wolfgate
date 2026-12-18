@@ -33,6 +33,11 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
         SubscribeLocalEvent<WGCoatingComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<WGCoatingComponent, BeforePostShaderRenderEvent>(OnDraw);
         InitializeDrips();
+        SubscribeNetworkEvent<WGPlumeEvent>(ev =>
+        {
+            if (TryGetEntity(ev.Grid, out var grid))
+                _splash.Add(grid.Value, ev);
+        });
         SubscribeNetworkEvent<WGSplashEvent>(OnSplash);
         SubscribeNetworkEvent<WolfmedSprayEvent>(ev =>
         {

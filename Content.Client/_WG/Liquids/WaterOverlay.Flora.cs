@@ -1,3 +1,4 @@
+using Content.Shared._WG.Liquids;
 using System.Numerics;
 using Content.Client._WG.Liquids;
 using Content.Client._WG.GroundCover;
@@ -57,32 +58,12 @@ public sealed partial class WaterOverlay
             return;
         var def = _wgTiles.GetContentTileDefinition(tile);
         var bed = def.WGSeabedTile?.Id ?? def.ID;
-        if (bed is not ("WGReefBed" or "WGChannelBed" or "WGTrenchBed" or "WGSandBed"))
-            return;
-
         var at = tile.GridIndices;
-        var seed = unchecked((uint) (at.X * 73856093 ^ at.Y * 19349663));
-        seed = unchecked((seed ^ (seed >> 16)) * 0x7feb352du);
-        seed ^= seed >> 15;
-        var colony = MathF.Sin(0.47f * at.X + 0.21f * at.Y) + MathF.Cos(0.52f * at.Y - 0.15f * at.X);
-        var density = bed switch
-        {
-            "WGReefBed" => 34,
-            "WGSandBed" => 9,
-            "WGTrenchBed" => 15,
-            _ => 19,
-        };
-        if (seed % 100 > MathF.Max(3, density * (1f + 0.52f * colony)))
+        var state = WGSeabed.Select(bed, at, out var seed);
+        if (state == null || _entManager.TryGetComponent<WGHarvestedBedComponent>(tile.GridUid, out var bedState) &&
+            bedState.Picked.Contains(at))
             return;
 
-        var pick = (seed >> 9) % 10;
-        var state = bed switch
-        {
-            "WGSandBed" => pick < 6 ? "shell" : "rocks",
-            "WGTrenchBed" => pick < 3 && colony > 0f ? "vent" : pick < 8 ? "rocks" : "tubes",
-            "WGReefBed" => pick < 3 ? "fan" : pick < 5 ? "coral" : pick < 8 ? "tubes" : "seaweed1",
-            _ => pick < 3 ? "rocks" : pick < 5 ? "tubes" : colony > 0 ? "longseaweed" : "seaweed1",
-        };
         if (!_bedSprites.TryGetValue(state, out var sprite))
         {
             var path = state is "coral" or "seaweed1" or "longseaweed" ? Flora : BedArt;

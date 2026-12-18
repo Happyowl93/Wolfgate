@@ -25,6 +25,7 @@ public sealed partial class WGBuoyantComponent : Component
 {
     /// <summary>Optional bottle reservoir. Only closed containers with trapped air float.</summary>
     [DataField] public string? Reservoir;
+    internal bool LiftBag;
 }
 
 public sealed partial class WGOceanSystem

@@ -17,6 +17,7 @@ public sealed partial class WGSplashOverlay : Overlay
     private readonly SharedTransformSystem _transform;
     private readonly SpriteSystem _sprites;
     private static readonly ResPath WetArt = new("/Textures/_WG/Liquids/seabed.rsi");
+    private readonly Queue<(EntityUid Grid, WGPlumeEvent Puff, TimeSpan Born)> _plumes = new();
     private Texture? _impact;
     private Texture? _drop;
     private readonly Queue<(EntityUid Parent, WolfmedSprayEvent Spray, SpriteSpecifier.Rsi Art, TimeSpan Born)> _blood = new();
@@ -60,6 +61,39 @@ public sealed partial class WGSplashOverlay : Overlay
     {
         while (_blood.TryPeek(out var first) && _time.CurTime - first.Born >= TimeSpan.FromSeconds(first.Spray.Travel))
             _blood.Dequeue();
+    }
+
+    /// <summary>Cap simultaneous blooms independently of sprays and drips.</summary>
+    public void Add(EntityUid grid, WGPlumeEvent puff)
+    {
+        if (_plumes.Count >= 32)
+            _plumes.Dequeue();
+        _plumes.Enqueue((grid, puff, _time.CurTime));
+    }
+
+    private void DrawPlumes(in OverlayDrawArgs args)
+    {
+        while (_plumes.TryPeek(out var head) && (_time.CurTime - head.Born).TotalSeconds >= 5)
+            _plumes.Dequeue();
+        foreach (var (grid, puff, born) in _plumes)
+        {
+            if (!_entities.TryGetComponent<TransformComponent>(grid, out var xf) || xf.MapID != args.MapId)
+                continue;
+            var t = (float) (_time.CurTime - born).TotalSeconds / 5f;
+            var pos = Vector2.Transform(puff.Origin + puff.Flow * (t * 1.9f), _transform.GetWorldMatrix(xf));
+            if (!args.WorldAABB.Enlarged(2f).Contains(pos))
+                continue;
+            var spread = (0.12f + MathF.Sqrt(Math.Max(0f, t)) * 0.95f) * puff.Strength;
+            var tint = puff.Tint.WithAlpha(0.16f * (1f - t) * (1f - t));
+            for (var i = 0; i < 13; i++)
+            {
+                var phase = i * 2.4f + t * (i % 3 - 1);
+                var delta = new Vector2(MathF.Cos(phase), MathF.Sin(phase)) * (spread * i / 12f);
+                var radius = spread * (0.67f - i * 0.032f);
+                args.WorldHandle.DrawCircle(pos + delta, radius, tint);
+                args.WorldHandle.DrawCircle(pos + delta, radius * 0.63f, tint);
+            }
+        }
     }
 
     private void DrawBlood(in OverlayDrawArgs args)
@@ -158,7 +192,10 @@ public sealed partial class WGSplashOverlay : Overlay
         var floor = args.Space == OverlaySpace.WorldSpaceBelowEntities;
         DrawDrops(args, floor);
         if (!floor)
+        {
+            DrawPlumes(args);
             DrawBlood(args);
+        }
         while (_bursts.TryPeek(out var first) && (now - first.Born).TotalSeconds > 12)
             _bursts.Dequeue();
 

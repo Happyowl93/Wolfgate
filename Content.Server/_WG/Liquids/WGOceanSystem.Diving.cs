@@ -43,6 +43,8 @@ public sealed partial class WGOceanSystem
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private IGameTiming _diveTime = default!;
     private readonly Dictionary<EntityUid, TimeSpan> _gasping = new();
+    private static readonly SoundSpecifier Descent = new SoundPathSpecifier("/Audio/_WG/Liquids/dive.ogg");
+    private static readonly SoundSpecifier Breach = new SoundPathSpecifier("/Audio/_WG/Liquids/surface.ogg");
     private static readonly SoundSpecifier Drowning = new SoundPathSpecifier("/Audio/Effects/Chemistry/bubbles.ogg");
 
     private void InitializeDiving()
@@ -102,6 +104,8 @@ public sealed partial class WGOceanSystem
 
         var uid = ent.Owner;
         var ascending = layer.Submerged;
+        if (ascending)
+            AddGatherVerb(uid, args);
         args.Verbs.Add(new Verb
         {
             Text = Loc.GetString(ascending ? "wg-liquids-surface-verb" : "wg-liquids-dive"),
@@ -127,7 +131,7 @@ public sealed partial class WGOceanSystem
         if (!_strokes.TryStartDoAfter(new DoAfterArgs(EntityManager, uid, duration, ev, uid)
             { BreakOnMove = false, NeedHand = false }))
             return false;
-        _audio.PlayPvs(Drowning, uid, AudioParams.Default.WithVolume(-8f));
+        _audio.PlayPvs(Descent, uid, AudioParams.Default.WithVolume(-8f));
         return true;
     }
 
@@ -141,7 +145,7 @@ public sealed partial class WGOceanSystem
             _popup.PopupEntity(Loc.GetString("wg-liquids-blocked"), ent.Owner, ent.Owner);
             return;
         }
-        _audio.PlayPvs(new SoundPathSpecifier("/Audio/Effects/Fluids/splash.ogg"), ent, AudioParams.Default.WithVolume(-5f));
+        _audio.PlayPvs(args.Ascending ? Breach : Descent, ent, AudioParams.Default.WithVolume(-5f));
         if (HasComp<Robust.Shared.Player.ActorComponent>(ent))
             RefreshSwimAction(ent);
     }

@@ -33,6 +33,7 @@ namespace Content.Server._WG.Wolfmed.Gore;
 /// <remarks>Nearby clients animate the spray. The server queues only the landing on a wall or floor.</remarks>
 public sealed partial class WolfmedGoreSystem : EntitySystem
 {
+    [Dependency] private Content.Server._WG.Liquids.WGSeaSpillSystem _sea = default!;
     [Dependency] private Content.Server._WG.Liquids.WGSplashSystem _splash = default!;
     [Dependency] private Content.Server._WG.Liquids.WGCoatingSystem _coats = default!;
     [Dependency] private InventorySystem _inventory = default!;
@@ -106,6 +107,8 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
 
         if (hit != null)
             StainAttacker(body, hit, spray);
+        if (_sea.Bleed(parent, spray.Origin, color, tiles))
+            return spray;
         // Keep the visual path fixed to the deck as the ship turns during flight.
         var rotation = _transform.GetWorldRotation(parent);
         spray.Angle = (float) (angle - rotation).Theta;

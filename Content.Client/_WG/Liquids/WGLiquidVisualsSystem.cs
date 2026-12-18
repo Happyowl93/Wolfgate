@@ -1,4 +1,8 @@
 using System.Numerics;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.Movement.Components;
+using Content.Shared.Movement.Systems;
+using Robust.Shared.Timing;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
@@ -18,6 +22,8 @@ namespace Content.Client._WG.Liquids;
 /// <summary>Moves the existing wading shader's waterline with the local column.</summary>
 public sealed partial class WGLiquidVisualsSystem : EntitySystem
 {
+    [Dependency] private IGameTiming _time = default!;
+    [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private TurfSystem _turf = default!;
     [Dependency] private SpriteSystem _sprites = default!;
     [Dependency] private WGLiquidSystem _liquids = default!;
@@ -41,6 +47,22 @@ public sealed partial class WGLiquidVisualsSystem : EntitySystem
     {
         _overlays.RemoveOverlay<WGWakeOverlay>();
         base.Shutdown();
+    }
+
+    /// <summary>Compose a gentle tread or forward stroke with the existing reversible pixel shift.</summary>
+    public void AddStroke(EntityUid uid, ref Vector2 offset, ref Angle tilt)
+    {
+        if (!_liquids.Swimming(uid) || !TryComp<InputMoverComponent>(uid, out var mover) ||
+            _mobs.IsIncapacitated(uid) || !HasComp<HumanoidAppearanceComponent>(uid))
+            return;
+
+        var buttons = SharedMoverController.GetNormalizedMovement(mover.HeldMoveButtons);
+        var moving = (buttons & MoveButtons.AnyDirection) != 0;
+        var phase = (float) _time.CurTime.TotalSeconds * (moving ? 7f : 3.2f) + (int) uid % 17;
+        var side = (buttons & MoveButtons.Right) != 0 ? -1 : (buttons & MoveButtons.Left) != 0 ? 1 : 0;
+        var lean = HasComp<WGSwimBelowComponent>(Transform(uid).ParentUid) ? 31f : 13f;
+        offset.Y += (moving ? 0.052f : 0.028f) * MathF.Sin(phase);
+        tilt += Angle.FromDegrees(side * lean + (moving ? 5f : 1.8f) * MathF.Cos(phase));
     }
 
     private void OnSplashdown(WGSplashdownEvent ev)
