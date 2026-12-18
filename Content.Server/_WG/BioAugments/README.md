@@ -1,6 +1,6 @@
 # BioAugments
 
-Xenonids killed on Aerumna during the opening 30 minutes yield a tenth of the usual black goo from blood
+Xenonids killed on Aerumna during the first hour of the round yield a tenth of the usual black goo from blood
 and hearts. Moving the body or waiting to dissect it does not change the yield.
 
 Normally a sealed blood sample grinds into 15u of black goo. Hearts yield 15/35/75/200u

@@ -67,7 +67,7 @@ Runners sprint at 7.5 tiles per second. `XenoBalanceTest` checks damage, movemen
 
 ### Aerumna's opening
 
-For the first 30 minutes of the round (`wg.xeno_hive_maturation_seconds`), wild cores on Aerumna glow violet,
+For the first hour of the round (`wg.xeno_hive_maturation_seconds`), wild cores on Aerumna glow violet,
 resist damage and stay off the map. Examine a core for the remaining time. Both hive hunts wait until maturation
 on Aerumna. Built cores remain vulnerable. Players can leave, fight and evolve from the start.
 Wild cores replace one lost body every 90 seconds even under sustained losses. The first player Queen on

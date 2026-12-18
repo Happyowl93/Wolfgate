@@ -9,7 +9,7 @@ public sealed class WGXenoCVars : CVars
 {
     /// <summary>Seconds from round start that Aerumna's natural cores stay hardened.</summary>
     public static readonly CVarDef<int> HiveMaturationSeconds =
-        CVarDef.Create("wg.xeno_hive_maturation_seconds", 1800, CVar.SERVER | CVar.SERVERONLY);
+        CVarDef.Create("wg.xeno_hive_maturation_seconds", 3600, CVar.SERVER | CVar.SERVERONLY);
 
     public static readonly CVarDef<float> CMXenoDamageDealtMultiplier =
         CVarDef.Create("rmc.xeno_damage_dealt_multiplier", 1f, CVar.REPLICATED | CVar.SERVER);

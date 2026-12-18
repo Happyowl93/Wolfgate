@@ -547,7 +547,7 @@ public sealed class XenoHomeworldTest
             var hit = new DamageSpecifier { DamageDict = { ["Blunt"] = 100 } };
             var first = entities.SpawnEntity("WGHiveCoreXenoWild", map.GridCoords);
             var built = entities.SpawnEntity("HiveCoreXeno", map.GridCoords.Offset(new Vector2(3, 0)));
-            Assert.That(server.CfgMan.GetCVar(WGXenoCVars.HiveMaturationSeconds), Is.EqualTo(1800));
+            Assert.That(server.CfgMan.GetCVar(WGXenoCVars.HiveMaturationSeconds), Is.EqualTo(3600));
             Assert.That(damage.TryChangeDamage(first, hit), Is.Null);
             Assert.That(damage.TryChangeDamage(built, hit)!.GetTotal().Float(), Is.EqualTo(100));
             var worth = new WGContractHuntWorthEvent(0);

@@ -4,7 +4,7 @@ Crews can land from the start. Xenos can leave the hive, evolve, board ships and
 
 ## Implemented
 
-- [x] Protect natural cores until 30 minutes from round start. A late core shares the deadline. The server setting `wg.xeno_hive_maturation_seconds` controls the window. Show a violet tint and an examine countdown.
+- [x] Protect natural cores for the first hour of the round. A late core shares the deadline. The server setting `wg.xeno_hive_maturation_seconds` controls the window. Show a violet tint and an examine countdown.
 - [x] Delay spires, map signals and Aerumna hive hunts. Retry a blocked spire site without removing its hive. Keep player-built cores vulnerable.
 - [x] Replace one wild brood loss every 90 seconds up to the usual capacity. Further losses leave the timer running. Restore the eight-minute rule at expiry.
 - [x] Limit hearts and blood from early deaths on Aerumna to 10% of the usual goo. Determine yield at death, even for later dissection at CC. Recalculate on a new death after revival. Keep research, sale and butchering values.
@@ -24,5 +24,5 @@ A depleted core can replace bodies about 5.3 times as often during maturation. A
 ## Remaining playtests
 
 - [ ] Compare a coordinated early raid and a quiet round with no late joins. Time the first playable replacement after a wipe. Check ghost queues, spawn sites, tier availability and Queen sacrifices with zero and two starting larvae.
-- [ ] At 29:59 and 30:00 check explosions, weed killer, markers, hunts and normal core destruction. Block the spire tile, then clear it. Restart the round on the same server and check both the Queen grant and the 15-minute late-join threshold.
+- [ ] At 59:59 and 1:00:00 check explosions, weed killer, markers, hunts and normal core destruction. Block the spire tile, then clear it. Restart the round on the same server and check both the Queen grant and the 15-minute late-join threshold.
 - [ ] Measure the deployed grinder and mixing recipes. Four 40u samples and seven 30u jars would yield 370u. At `250e8458fb`, ordinary blood yields 15u, hive plasma 40u and jelly adds 10u per jar. A level 5 wild core drops three plasma samples and seven jars for 190u before dissections. Record the item types, hive level and beaker volumes before and after mixing.
