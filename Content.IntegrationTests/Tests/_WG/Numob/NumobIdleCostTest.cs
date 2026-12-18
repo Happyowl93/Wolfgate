@@ -3,9 +3,6 @@ using System.Linq;
 using Content.Server._WG.Numob;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.Systems;
-using Content.Shared._Onyx.Wounds;
-using Content.Shared.Body.Part;
-using Content.Shared.Body.Systems;
 using Content.Shared.Damage;
 using Content.Shared.Hands.EntitySystems;
 using Robust.Shared.GameObjects;
@@ -131,10 +128,10 @@ public sealed class NumobIdleCostTest
                     hands.TryDrop(rescuer, held, checkActionBlocker: false);
                 }
 
-                var torso = entMan.System<SharedBodySystem>().GetBodyChildren(fallen)
-                    .First(part => part.Component.PartType == BodyPartType.Torso).Id;
-                var blow = new DamageSpecifier { DamageDict = { ["Blunt"] = 250 } };
-                Assert.That(entMan.System<WoundDamageRoutingSystem>().TryApplyPartDamage(fallen, torso, blow), Is.True);
+                // A mercenary has no body parts: it goes critical at 100 damage and dies at 130.
+                var blow = new DamageSpecifier { DamageDict = { ["Blunt"] = 110 } };
+                entMan.System<DamageableSystem>().TryChangeDamage(fallen, blow, ignoreResistances: true);
+                Assert.That(entMan.System<NumobSystem>().IsDowned(fallen), Is.True, "Precondition: the blow did not put the ally down.");
             });
 
             var taken = false;
@@ -144,11 +141,7 @@ public sealed class NumobIdleCostTest
                 await server.WaitPost(() => taken = entMan.GetComponent<MobRescueComponent>(rescuer).Body == fallen);
             }
 
-            await server.WaitAssertion(() =>
-            {
-                Assert.That(entMan.System<NumobSystem>().IsDowned(fallen), Is.True, "Precondition: the blow did not put the ally down.");
-                Assert.That(taken, Is.True, "the rescuer never took on its fallen ally");
-            });
+            Assert.That(taken, Is.True, "the rescuer never took on its fallen ally");
         });
 
         await pair.CleanReturnAsync();
