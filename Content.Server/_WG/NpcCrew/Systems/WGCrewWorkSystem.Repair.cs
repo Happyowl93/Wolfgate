@@ -28,7 +28,7 @@ public sealed partial class WGCrewWorkSystem
 
     private const string BeltSlot = "belt";
 
-    /// <summary>Set by <see cref="MissingStructure"/> when it passed over a part the SRD lacks the charges for.</summary>
+    /// <summary>Set by <see cref="MayRebuild"/> when it passed over a part the SRD lacks the charges for.</summary>
     private bool _srdShort;
 
     private void InitializeRepair()
@@ -207,23 +207,76 @@ public sealed partial class WGCrewWorkSystem
     }
 
     /// <summary>
-    /// Missing snapshot tiles and structures this SRD can rebuild with the charges it has, by the normal SRD
-    /// interaction. <paramref name="only"/> rechecks one of them. A part it lacks the charges for sets
-    /// <see cref="_srdShort"/>, so the break is kept and looked at again once the SRD recharges.
+    /// Whether the snapshot tile or structure at these coordinates is still missing and this SRD can rebuild it with the
+    /// charges it has, by the normal SRD interaction.
     /// </summary>
-    private IEnumerable<EntityCoordinates?> MissingStructure(EntityUid grid, EntityUid srd, EntityCoordinates? only = null)
+    private bool StillMissing(EntityUid grid, EntityUid srd, EntityCoordinates only)
     {
-        if (!TryComp<ShipRepairDataComponent>(grid, out var data) || !TryComp<MapGridComponent>(grid, out var map)
-            || !TryComp<ShipRepairToolComponent>(srd, out var tool)
-            || TryComp<ShipRepairRestrictComponent>(grid, out var restriction)
-                && _whitelist.IsWhitelistFail(restriction.ToolWhitelist, srd))
+        _srdShort = false;
+        if (!TryComp<ShipRepairToolComponent>(srd, out var tool) || !ToolAllowed(grid, srd))
+            return false;
+
+        foreach (var missing in Missing(grid, only))
+        {
+            if (MayRebuild(srd, tool, missing))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether the ship lets this SRD work on it at all.</summary>
+    private bool ToolAllowed(EntityUid grid, EntityUid srd)
+    {
+        return !TryComp<ShipRepairRestrictComponent>(grid, out var restriction)
+            || !_whitelist.IsWhitelistFail(restriction.ToolWhitelist, srd);
+    }
+
+    /// <summary>
+    /// Whether this SRD can rebuild the break with the charges it has. One it only lacks the charges for sets
+    /// <see cref="_srdShort"/>.
+    /// </summary>
+    private bool MayRebuild(EntityUid srd, ShipRepairToolComponent tool, ShipBreak missing)
+    {
+        var cost = tool.TileRepairCost;
+        if (missing.Part is { } part)
+        {
+            if (!tool.EnableEntityRepair || !part.TryComp<ShipRepairableComponent>(out var repairable, Factory)
+                || part.TryComp<ShipRepairableRestrictComponent>(out var restricted, Factory)
+                    && _whitelist.IsWhitelistFail(restricted.ToolWhitelist, srd))
+                return false;
+            cost = repairable.RepairCost;
+        }
+        else if (!tool.EnableTileRepair)
+        {
+            return false;
+        }
+
+        if (!_charges.HasInsufficientCharges(srd, cost))
+            return true;
+
+        _srdShort = true;
+        return false;
+    }
+
+    /// <summary>
+    /// A missing tile or structure of a ship: where it stood, the structure (null for a tile), and what it is sorted by
+    /// (<see cref="SortedBreaks"/>).
+    /// </summary>
+    private readonly record struct ShipBreak(EntityCoordinates At, EntityPrototype? Part, bool Vital = false, int Depth = 0,
+        float Distance = 0f);
+
+    /// <summary>
+    /// The ship's missing snapshot tiles and structures, whatever tool could rebuild them. <paramref name="only"/>
+    /// rechecks one of them.
+    /// </summary>
+    private IEnumerable<ShipBreak> Missing(EntityUid grid, EntityCoordinates? only = null)
+    {
+        if (!TryComp<ShipRepairDataComponent>(grid, out var data) || !TryComp<MapGridComponent>(grid, out var map))
             yield break;
         Vector2i? onlyTile = only is { } wanted
             ? new Vector2i((int) MathF.Floor(wanted.Position.X), (int) MathF.Floor(wanted.Position.Y))
             : null;
-        _srdShort = false;
-        var tileShort = tool.EnableTileRepair && _charges.HasInsufficientCharges(srd, tool.TileRepairCost);
-        var tiles = tool.EnableTileRepair && !tileShort;
         foreach (var (chunkIndex, chunk) in data.Chunks)
         {
             if (onlyTile is not { } single
@@ -238,31 +291,20 @@ public sealed partial class WGCrewWorkSystem
                         continue;
                     if (stored == 0 || _maps.GetTileRef(grid, map, tile).Tile.TypeId == stored)
                         continue;
-                    if (tileShort)
-                        _srdShort = true;
-                    if (tiles)
-                        yield return new EntityCoordinates(grid, new Vector2(tile.X + 0.5f, tile.Y + 0.5f));
+                    yield return new ShipBreak(new EntityCoordinates(grid, new Vector2(tile.X + 0.5f, tile.Y + 0.5f)), null);
                 }
             }
             foreach (var spec in chunk.Entities.Values)
             {
                 if (only is { } at && spec.LocalPosition != at.Position)
                     continue;
-                if (!tool.EnableEntityRepair || !_prototypes.TryIndex(data.EntityPalette[spec.ProtoIndex], out var prototype)
-                    || !prototype.TryComp<ShipRepairableComponent>(out var repairable, Factory)
-                    || prototype.TryComp<ShipRepairableRestrictComponent>(out var restricted, Factory)
-                        && _whitelist.IsWhitelistFail(restricted.ToolWhitelist, srd))
-                    continue;
+                // Nearly every structure still stands, so that is asked before its prototype is looked up.
                 if (spec.OriginalEntity is { } original && TryGetEntity(original, out var entity)
-                    && entity is { } uid && !TerminatingOrDeleted(uid))
+                    && entity is { } uid && !TerminatingOrDeleted(uid)
+                    || !_prototypes.TryIndex(data.EntityPalette[spec.ProtoIndex], out var prototype))
                     continue;
-                if (_charges.HasInsufficientCharges(srd, repairable.RepairCost))
-                {
-                    _srdShort = true;
-                    continue;
-                }
 
-                yield return new EntityCoordinates(grid, spec.LocalPosition);
+                yield return new ShipBreak(new EntityCoordinates(grid, spec.LocalPosition), prototype);
             }
         }
     }

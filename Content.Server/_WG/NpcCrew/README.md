@@ -165,7 +165,9 @@ shooting, and a friend's fire is let pass outright.
 A damaged ship is repaired with no order (`WGCrewWorkSystem.Standing.cs`, `wg.crew.standing_repair`): a lost tile, a
 destroyed snapshot structure or damage to repairable equipment marks the ship, and its deckhands and engineers take
 repair jobs until nothing is left. A marked ship is looked at 3 s after the first hit and then every 5 s, a crew works
-at most three jobs at once, and a queued work order hands out the jobs instead.
+at most three jobs at once, and a queued work order hands out the jobs instead. One look reads the ship's breaks and
+damaged things once for all its hands. Damaged things come from a list kept as damage lands, and the world's repairables
+are walked only on a ship's first look.
 Repair orders assign deckhands physical work through HTN navigation. Deckhands spawn with a recharging SRD in a bag or
 on the belt (`WGCrewRepair`), draw it to rebuild and spend its charges as a player does. One without an SRD takes a
 crewmate's from the deck or from one who fell. A hand on a repair keeps at it through a fight until he sees a hostile.
@@ -203,7 +205,9 @@ automatic departure preserve the intended next order and its destination beyond 
 
 Crew AI stays awake away from player bodies (`KeepActive`, default true; opt out in VV for intentionally dormant
 crew), answering numob's `NPCStayAwakeEvent` (`WGCrewSleepSystem`). A patient, active cooking job,
-air errand or recoverable outfit keeps a crewman awake. A failed repair route leaves a short cooldown on that
+air errand or recoverable outfit keeps a crewman awake. With no player near, a chore (a repair, a patient, a meal,
+clothes, the walk back to its post or ship) runs in numob's low energy; an alert, a threat, a grudge, an order, bad air,
+an air errand or a console to reach keeps it at full rate (`WGCrewSleepSystem.WakeOf`). A failed repair route leaves a short cooldown on that
 worker so another qualified hand can take over. Interrupting a repair pauses its progress timer.
 With `wg.crew.sleep_idle` an idle crewman
 sleeps; pest hunts and new dishes start only for awake crew (`WGCrewSystem.IsAwake`), since an asleep one would hold
@@ -735,6 +739,7 @@ server's timeout, which compared the seconds part of a reading's age instead of 
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.ItemUse.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.ItemUse.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Lapse.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Lapse.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.LineOfFire.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.LineOfFire.cs)
+- [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.LostShip.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.LostShip.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Muster.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Muster.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Navigation.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Navigation.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.NavigationSettings.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.NavigationSettings.cs)

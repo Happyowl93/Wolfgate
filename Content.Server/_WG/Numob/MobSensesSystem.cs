@@ -146,8 +146,9 @@ public sealed partial class MobSensesSystem : EntitySystem
         CheckContacts();
         ApplyAdvancePaths();
         var now = _timing.CurTime;
-        var query = EntityQueryEnumerator<MobSensesComponent, ActiveNPCComponent, NumobComponent>();
-        while (query.MoveNext(out var uid, out var senses, out _, out var ai))
+        // Starts from the awake NPCs: the dead and the sleeping keep their senses but take no pass.
+        var query = EntityQueryEnumerator<ActiveNPCComponent, MobSensesComponent, NumobComponent>();
+        while (query.MoveNext(out var uid, out _, out var senses, out var ai))
         {
             // Mobs spawned together would all sense on the same tick, so their first passes are spread over one interval.
             if (senses.NextSense == TimeSpan.Zero)

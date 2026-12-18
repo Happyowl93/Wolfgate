@@ -118,6 +118,10 @@ public sealed partial class MobSensesComponent : Component
     [ViewVariables]
     public float ThinkElapsed;
 
+    /// <summary>Low energy: the tick the mob was last steered on, between which it holds its course.</summary>
+    [ViewVariables]
+    public GameTick SteeredTick;
+
     /// <summary>How loud a loud sound must be to get a resting mob up.</summary>
     [DataField]
     public float RestWakeLoudness = 1f;
@@ -669,6 +673,17 @@ public sealed partial class MobSensesComponent : Component
     /// </summary>
     [DataField]
     public float FarIntervalScale = 3f;
+
+    /// <summary>
+    /// How many contact sense intervals a mob in contact waits between passes while no player is within
+    /// <see cref="UnwatchedRange"/> and neither its hostile nor its threat is played. 1 turns it off.
+    /// </summary>
+    [DataField]
+    public float UnwatchedContactScale = 2f;
+
+    /// <summary>The distance from every player on its map past which nobody watches the mob's fight.</summary>
+    [DataField]
+    public float UnwatchedRange = 32f;
 
     /// <summary>
     /// For a mob without <see cref="MobAimComponent"/>, such as a spitter: until when a built-in shot's line to

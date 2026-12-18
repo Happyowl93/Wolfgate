@@ -8,6 +8,7 @@ using Content.Shared.NPC.Components;
 using Content.Shared._WG.Performance;
 using Robust.Shared.Map;
 using Robust.Shared.Physics.Components;
+using Robust.Shared.Player;
 
 namespace Content.Server._WG.Numob;
 
@@ -284,6 +285,19 @@ public sealed partial class MobSensesSystem
         }
     }
 
+    /// <summary>
+    /// Whether the mob's fight is between NPCs with no player on its map near enough to see it. False on a map with no
+    /// player, as for <see cref="NumobSystem.IsFarFromPlayers(MapCoordinates, float)"/>.
+    /// </summary>
+    private bool Unwatched(MobSensesComponent senses, MapCoordinates own, TimeSpan now)
+    {
+        return senses.UnwatchedContactScale > 1f
+            && own.MapId != MapId.Nullspace
+            && !HasComp<ActorComponent>(senses.Hostile)
+            && !(now < senses.ThreatUntil && HasComp<ActorComponent>(senses.Threat))
+            && _ai.IsFarFromPlayers(own, senses.UnwatchedRange);
+    }
+
     private void RunPass(EntityUid uid, MobSensesComponent senses)
     {
         var now = _timing.CurTime;
@@ -294,7 +308,7 @@ public sealed partial class MobSensesSystem
             && TryComp<NumobComponent>(uid, out var ai)
             && _ai.IsFarFromPlayers(ai, own);
         var interval = senses.Hostile != null || now < senses.AlertUntil || now < senses.BracedUntil
-            ? senses.ContactSenseInterval
+            ? senses.ContactSenseInterval * (Unwatched(senses, own, now) ? MathF.Max(1f, senses.UnwatchedContactScale) : 1f)
             : senses.SenseInterval * (senses.Far ? MathF.Max(1f, senses.FarIntervalScale) : 1f);
         interval = _ai.Pace(uid, interval);
 

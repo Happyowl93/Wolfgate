@@ -36,6 +36,28 @@ public sealed partial class WGCrewTest
 
             Server.System<WGCrewAlertSystem>().ReportShipThreat(deck, "sleep", attacker);
             Assert.That(sleep.StaysAwake(idle), Is.True, "An alerted ship keeps its crew awake.");
+            Assert.That(sleep.WakeOf(idle), Is.EqualTo(WGCrewWake.Full), "A fight needs full-rate thinking.");
+        });
+    }
+
+    /// <summary>A walk back to the post is a chore: it keeps a crewman awake, but not at full rate.</summary>
+    [Test]
+    public async Task WalkingCrewNeedNotThinkAtFullRate()
+    {
+        await AddAtmosphere();
+        var deck = await CreateDeck(new Vector2(6, 0), 11, gravity: true);
+        await Server.WaitAssertion(() =>
+        {
+            FillCrewTestAir(deck);
+            var sleep = Server.System<WGCrewSleepSystem>();
+            var crew = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Deckhand,
+                new EntityCoordinates(deck, new Vector2(1.5f)), "stroll")!.Value;
+            SEntMan.GetComponent<HTNComponent>(crew).Enabled = false;
+            Assert.That(sleep.WakeOf(crew), Is.EqualTo(WGCrewWake.None), "Precondition: it has nothing to do at its post.");
+
+            Server.System<SharedTransformSystem>().SetCoordinates(crew, new EntityCoordinates(deck, new Vector2(9.5f)));
+            Assert.That(sleep.WakeOf(crew), Is.EqualTo(WGCrewWake.Unhurried));
+            Assert.That(sleep.StaysAwake(crew), Is.True);
         });
     }
 }

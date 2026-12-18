@@ -511,6 +511,8 @@ flare), and `IsStealthed` honours it. Sight is checked once per pass for the 6 n
 - `darkFactor` (0.5), `stillFactor` (0.7), `sprintFactor` (1.3), `downFactor` (0.6) - notice speed for a hostile in
   pitch dark (rising to full at `wellLit`), standing still, sprinting or lying down.
 - `senseInterval` (0.5), `contactSenseInterval` (0.2) - seconds between looks when calm and with a hostile or alert.
+- `unwatchedContactScale` (2), `unwatchedRange` (32) - contact looks come this many times further apart while no player
+  on the map is within the range and neither the hostile nor the threat is played. A scale of 1 turns it off.
   Preconditions and operators read the last look (`Sense` changes nothing). A new target or a hit forces a look and
   a replan.
 - `visibilityHold` (0.4) - a change in whether the target is in sight must hold this long before a replan, so a
@@ -1272,7 +1274,10 @@ Animals, undead and constructs keep a distance leash. To search where it lost a 
   with a hostile, an alert, a fresh hit, broken morale or away from home runs at full rate while that lasts, and a hit
   or an alert ends low energy at once. Any harm, fire, a blast or a fall with no attacker included, keeps it out of
   low energy for `harmAwake` (10 s, on `MobSenses`). A replan it is asked for comes once its next sense pass is in,
-  and a walk that has arrived ends at once (at most every 0.25 s), both leaving it in low energy.
+  and a walk that has arrived ends at once (at most every 0.25 s), both leaving it in low energy. A walk is steered on
+  one tick in `lowEnergySlowdown` while the mob crosses open floor (`NPCSteeringSystem.Pace.cs`) and on every tick
+  near a path node, a door or its destination. A module answers `NPCStayAwakeEvent` with `StaysAwake` for a mob that
+  must think at full rate, or `Unhurried` for one whose chore can wait for low energy.
   `wg.npc.numob_low_power_budget` (40) caps how many low-energy thinks start in one tick, and the rest wait for a later
   tick. `sleep`: a numob with no player near sleeps, except one in a fight, which stays awake until the fight is over.
   `fullpower`: no numob sleeps or goes into low energy, so every numob runs at full rate with or without a player

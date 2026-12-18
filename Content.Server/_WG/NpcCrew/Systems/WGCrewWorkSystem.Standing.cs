@@ -39,6 +39,17 @@ public sealed partial class WGCrewWorkSystem
     private readonly HashSet<string> _standingGroups = new();
     private bool _standingRepair;
 
+    /// <summary>Repairable things that took damage and may still have it, wherever they are.</summary>
+    private readonly HashSet<EntityUid> _hurt = new();
+
+    /// <summary>Ships whose things damaged before <see cref="_hurt"/> could hear of it, as on a saved ship, were looked up.</summary>
+    private readonly HashSet<EntityUid> _hurtRead = new();
+
+    /// <summary>The damaged things of <see cref="_hurtOnGrid"/>, read once per <see cref="Advance"/>.</summary>
+    private readonly List<EntityUid> _hurtOn = new();
+    private EntityUid? _hurtOnGrid;
+    private readonly List<EntityUid> _hurtGone = new();
+
     private void InitializeStanding()
     {
         Subs.CVar(_config, NpcCrewCVars.StandingRepair, value => _standingRepair = value, true);
@@ -59,8 +70,58 @@ public sealed partial class WGCrewWorkSystem
 
     private void OnStandingDamaged(Entity<RepairableComponent> ent, ref DamageChangedEvent args)
     {
-        if (args.DamageIncreased && !HasComp<MobStateComponent>(ent))
+        if (HasComp<MobStateComponent>(ent))
+            return;
+
+        // Damage set outright carries no delta, so what it has now is read.
+        if (args.Damageable.TotalDamage > 0)
+            _hurt.Add(ent);
+
+        if (args.DamageIncreased)
             MarkDamaged(Transform(ent).GridUid);
+    }
+
+    /// <summary>
+    /// The repairable things on the ship that have damage, from those heard to take it. The whole world's are walked
+    /// only once per ship, for damage older than this system. Read once per <see cref="Advance"/>.
+    /// </summary>
+    private List<EntityUid> HurtOn(EntityUid grid)
+    {
+        if (_hurtOnGrid == grid)
+            return _hurtOn;
+
+        _hurtOnGrid = grid;
+        _hurtOn.Clear();
+        if (_hurtRead.Add(grid))
+        {
+            var all = EntityQueryEnumerator<RepairableComponent, DamageableComponent, TransformComponent>();
+            while (all.MoveNext(out var uid, out _, out var damage, out var xform))
+            {
+                if (damage.TotalDamage > 0 && xform.GridUid == grid && !HasComp<MobStateComponent>(uid))
+                    _hurt.Add(uid);
+            }
+        }
+
+        _hurtGone.Clear();
+        foreach (var uid in _hurt)
+        {
+            if (TerminatingOrDeleted(uid) || !HasComp<RepairableComponent>(uid)
+                || !TryComp<DamageableComponent>(uid, out var damage) || damage.TotalDamage <= 0)
+            {
+                _hurtGone.Add(uid);
+                continue;
+            }
+
+            if (!Paused(uid) && Transform(uid).GridUid == grid)
+                _hurtOn.Add(uid);
+        }
+
+        foreach (var uid in _hurtGone)
+        {
+            _hurt.Remove(uid);
+        }
+
+        return _hurtOn;
     }
 
     /// <summary>Marks a ship with a repair record as having something to mend.</summary>
@@ -104,6 +165,7 @@ public sealed partial class WGCrewWorkSystem
             if (TerminatingOrDeleted(grid) || !HasComp<MapGridComponent>(grid))
             {
                 _damaged.Remove(grid);
+                _hurtRead.Remove(grid);
                 continue;
             }
 

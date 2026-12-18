@@ -434,6 +434,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/Steering/NPCSteeringSystem.Access.cs`](Steering/NPCSteeringSystem.Access.cs)
 - [`Content.Server/_WG/Numob/Steering/NPCSteeringSystem.Hazard.cs`](Steering/NPCSteeringSystem.Hazard.cs)
 - [`Content.Server/_WG/Numob/Steering/NPCSteeringSystem.Numob.cs`](Steering/NPCSteeringSystem.Numob.cs)
+- [`Content.Server/_WG/Numob/Steering/NPCSteeringSystem.Pace.cs`](Steering/NPCSteeringSystem.Pace.cs)
 - [`Content.Server/_WG/Numob/Steering/NPCSteeringSystem.Shove.cs`](Steering/NPCSteeringSystem.Shove.cs)
 - [`Content.Server/_WG/Numob/Steering/NPCSteeringSystem.Unstick.cs`](Steering/NPCSteeringSystem.Unstick.cs)
 - [`Content.Server/_WG/Numob/Steering/NPCSteeringSystem.Walk.cs`](Steering/NPCSteeringSystem.Walk.cs)
@@ -472,6 +473,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobGrudgeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobGrudgeTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobHazardTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobHazardTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobHiveTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobHiveTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Numob/NumobIdleCostTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobIdleCostTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobItemsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobItemsTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobJobBoardTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobJobBoardTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobLifecycleTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLifecycleTest.cs)
@@ -624,6 +626,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/NPC/Systems/NPCSteeringSystem.cs`](../../NPC/Systems/NPCSteeringSystem.cs)
   - trace a walk that ends with no path before it goes
   - the mob may have been walking past a puddle or on a search
+  - a mob with no player near holds its course between steers
   - mobs walk past a slippery puddle and on a quiet search
 - [`Content.Server/NPC/Systems/NPCSteeringSystem.Obstacles.cs`](../../NPC/Systems/NPCSteeringSystem.Obstacles.cs)
   - bound hands cannot shove crates, open doors or break obstacles

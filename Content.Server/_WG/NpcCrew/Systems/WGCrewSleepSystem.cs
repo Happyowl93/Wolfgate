@@ -40,33 +40,67 @@ public sealed partial class WGCrewSleepSystem : EntitySystem
 
     private void OnStayAwake(Entity<WGCrewComponent> ent, ref NPCStayAwakeEvent args)
     {
-        args.StaysAwake |= StaysAwake(ent);
+        switch (WakeOf(ent))
+        {
+            case WGCrewWake.Full:
+                args.StaysAwake = true;
+                break;
+            case WGCrewWake.Unhurried:
+                args.Unhurried = true;
+                break;
+        }
     }
 
     /// <summary>Whether this NPC is crew that has to stay awake whatever the distance to the nearest player.</summary>
-    public bool StaysAwake(EntityUid uid)
+    public bool StaysAwake(EntityUid uid) => WakeOf(uid) != WGCrewWake.None;
+
+    /// <summary>
+    /// Whether this NPC is crew that has to stay awake with no player near, and how fast it must think: at full rate
+    /// for a fight, an order, bad air or a station to man, or unhurried for a chore or a walk back to its post.
+    /// </summary>
+    public WGCrewWake WakeOf(EntityUid uid)
     {
         if (!TryComp<WGCrewComponent>(uid, out var crew) || !crew.KeepActive)
-            return false;
+            return WGCrewWake.None;
         if (!_sleepIdle)
-            return true;
+            return WGCrewWake.Full;
 
         // A camp or wreck crew on planet ground no player is near has no one to work for.
         if (!_dormancy.IsActive(uid))
-            return false;
+            return WGCrewWake.None;
 
         // Numob has it after a hostile, or it is under orders; standing down needs no thought.
         if (_senses.Sense(uid) is { Hostile: not null }
             || _commands.Kind(uid) is not (MobCommandKind.None or MobCommandKind.StandDown))
-            return true;
+            return WGCrewWake.Full;
 
         // Still on the way to the shuttle console or the gunnery console.
         if (crew.Duty == WGCrewDuties.Pilot && TryComp<WGPilotDutyComponent>(uid, out var pilot) && !pilot.AtHelm
             || crew.Duty == WGCrewDuties.Gunnery && TryComp<WGGunnerDutyComponent>(uid, out var gunner) && !gunner.AtConsole)
-            return true;
+            return WGCrewWake.Full;
 
         var xform = Transform(uid);
-        if (_crew.HomeGrid(uid, crew) is not { } home || xform.GridUid != home)
+        var home = _crew.HomeGrid(uid, crew);
+        if (home is { } ship && _alerts.IsAlerted(ship, crew.Group) || _security.HasThreat(uid) || _eva.OnErrand(uid)
+            || _aggro.HasAnyGrudge(uid) || InBadAir(uid, xform))
+            return WGCrewWake.Full;
+
+        return HasChore(uid, crew, home, xform) ? WGCrewWake.Unhurried : WGCrewWake.None;
+    }
+
+    /// <summary>
+    /// Whether the crewman stands in air it has to walk out of. One kitted out or immune to it may stay.
+    /// </summary>
+    private bool InBadAir(EntityUid uid, TransformComponent xform)
+    {
+        return !HasComp<WGCrewVoidKitComponent>(uid) && !_eva.IsImmune(uid)
+            && !_eva.InBreathableAir(uid, CompOrNull<MobEvaComponent>(uid)?.FoulAir ?? 1f, xform);
+    }
+
+    /// <summary>Whether the crewman is away from its ship or post, or has work, a patient, a meal or clothes to see to.</summary>
+    private bool HasChore(EntityUid uid, WGCrewComponent crew, EntityUid? home, TransformComponent xform)
+    {
+        if (home == null || xform.GridUid != home)
             return true;
 
         // Off the spot the HTN wants it at, it walks there before it rests. Pilots and gunners work from their console.
@@ -75,21 +109,22 @@ public sealed partial class WGCrewSleepSystem : EntitySystem
             && !TerminatingOrDeleted(post.EntityId) && !_transform.InRange(xform.Coordinates, post, crew.PostRange + 1f))
             return true;
 
-        if (_alerts.IsAlerted(home, crew.Group) || _security.HasThreat(uid) || _work.HomeGrid(uid) != null)
-            return true;
-
         // A medic can be assigned a patient while asleep at their post.
-        if (CompOrNull<WGCrewMedicComponent>(uid)?.Patient != null || _eva.OnErrand(uid)
+        return _work.HomeGrid(uid) != null || CompOrNull<WGCrewMedicComponent>(uid)?.Patient != null
             || EntityManager.System<WGCrewChefSystem>().HasJob(uid)
-            || HasComp<WGCrewOutfitComponent>(uid) && EntityManager.System<WGCrewOutfitSystem>().TryFindPiece(uid, out _, out _, out _))
-            return true;
-
-        if (_aggro.HasAnyGrudge(uid))
-            return true;
-
-        // Bad air has to be walked out of, except by a crewman kitted out or immune to stand in it.
-        if (HasComp<WGCrewVoidKitComponent>(uid) || _eva.IsImmune(uid))
-            return false;
-        return !_eva.InBreathableAir(uid, CompOrNull<MobEvaComponent>(uid)?.FoulAir ?? 1f, xform);
+            || HasComp<WGCrewOutfitComponent>(uid) && EntityManager.System<WGCrewOutfitSystem>().TryFindPiece(uid, out _, out _, out _);
     }
+}
+
+/// <summary>Whether a crewman with no player near has to think, and how fast.</summary>
+public enum WGCrewWake : byte
+{
+    /// <summary>Nothing to do: it may sleep.</summary>
+    None,
+
+    /// <summary>A chore or a walk, which low energy's slower thinking does as well.</summary>
+    Unhurried,
+
+    /// <summary>A fight, an order, bad air or a station to man.</summary>
+    Full,
 }

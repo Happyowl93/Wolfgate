@@ -280,6 +280,9 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             _phased = false;
             _standing.Clear();
             _damaged.Clear();
+            _hurt.Clear();
+            _hurtRead.Clear();
+            ForgetScans();
         });
     }
 
@@ -407,6 +410,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     /// <summary>Assigns the next job, returning a localized status key suffix or complete.</summary>
     public string Advance(EntityUid grid, string group, WGCrewObjectiveKind kind, EntityUid source)
     {
+        ForgetScans();
         var working = 0;
         foreach (var (worker, job) in _jobs.ToArray())
         {
@@ -525,14 +529,33 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     private List<EntityCoordinates> BreaksByStation(EntityUid grid, EntityUid srd)
     {
         _breaks.Clear();
-        foreach (var missing in MissingStructure(grid, srd))
+        _srdShort = false;
+        if (!TryComp<ShipRepairToolComponent>(srd, out var tool) || !ToolAllowed(grid, srd))
+            return _breaks;
+
+        foreach (var missing in SortedBreaks(grid))
         {
-            if (missing is { } at)
-                _breaks.Add(at);
+            if (MayRebuild(srd, tool, missing))
+                _breaks.Add(missing.At);
         }
 
-        if (_breaks.Count < 2)
-            return _breaks;
+        return _breaks;
+    }
+
+    /// <summary>
+    /// Every break of the ship in the order <see cref="BreaksByStation"/> gives, whatever SRD mends it. Read once per
+    /// <see cref="Advance"/>, for all its workers.
+    /// </summary>
+    private List<ShipBreak> SortedBreaks(EntityUid grid)
+    {
+        if (_scannedGrid == grid)
+            return _scanned;
+
+        _scannedGrid = grid;
+        _scanned.Clear();
+        _scanned.AddRange(Missing(grid));
+        if (_scanned.Count < 2)
+            return _scanned;
 
         _stations.Clear();
         var consoles = EntityQueryEnumerator<ShuttleConsoleComponent, TransformComponent>();
@@ -543,17 +566,40 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         }
 
         VitalBreaks(grid);
-        _breaks.Sort((a, b) =>
+        for (var i = 0; i < _scanned.Count; i++)
         {
-            var vital = IsVital(b).CompareTo(IsVital(a));
+            var at = _scanned[i].At;
+            _scanned[i] = _scanned[i] with
+            {
+                Vital = IsVital(at),
+                Depth = _planner.SpaceDepth(grid, at),
+                Distance = StationDistance(at),
+            };
+        }
+
+        _scanned.Sort(static (a, b) =>
+        {
+            var vital = b.Vital.CompareTo(a.Vital);
             if (vital != 0)
                 return vital;
-            var depth = _planner.SpaceDepth(grid, a).CompareTo(_planner.SpaceDepth(grid, b));
-            return depth != 0 || _stations.Count == 0 ? depth : StationDistance(a).CompareTo(StationDistance(b));
+            var depth = a.Depth.CompareTo(b.Depth);
+            return depth != 0 ? depth : a.Distance.CompareTo(b.Distance);
         });
 
-        return _breaks;
+        return _scanned;
     }
+
+    /// <summary>Drops what the last <see cref="Advance"/> read of a ship's breaks and damage, which may have changed since.</summary>
+    private void ForgetScans()
+    {
+        _scannedGrid = null;
+        _scanned.Clear();
+        _hurtOnGrid = null;
+        _hurtOn.Clear();
+    }
+
+    private readonly List<ShipBreak> _scanned = new();
+    private EntityUid? _scannedGrid;
 
     /// <summary>
     /// The tiles of the ship's missing vital machines into <see cref="_vital"/>: those that make, store or carry power
@@ -662,11 +708,11 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             _toolsFound.Clear();
             (EntityUid Target, EntityUid Tool)? mend = null;
             var mendDepth = int.MaxValue;
-            var targets = EntityQueryEnumerator<RepairableComponent, DamageableComponent, TransformComponent>();
-            while (targets.MoveNext(out var target, out var repair, out var damage, out var xform))
+            foreach (var target in HurtOn(grid))
             {
-                if (xform.GridUid != grid || damage.TotalDamage <= 0 || HasComp<MobStateComponent>(target) || Claimed(target))
+                if (!TryComp<RepairableComponent>(target, out var repair) || HasComp<MobStateComponent>(target) || Claimed(target))
                     continue;
+                var xform = Transform(target);
                 if (skipped.Entities.Contains(target) || _mobJobs.Avoids(mob, target)
                     || _noPathTo.TryGetValue(target, out var noPathUntil) && _timing.CurTime < noPathUntil)
                 {
@@ -1092,7 +1138,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         var done = job.Returning
             ? job.Deliver is { } machine && TerminatingOrDeleted(machine)
             : job.SrdCoordinates is { } at
-                ? job.Tool is not { } srd || TerminatingOrDeleted(srd) || !MissingStructure(job.Grid, srd, at).Any()
+                ? job.Tool is not { } srd || TerminatingOrDeleted(srd) || !StillMissing(job.Grid, srd, at)
                 : TerminatingOrDeleted(job.Target)
                   || job.Tool is { } tool && tool != worker && TerminatingOrDeleted(tool);
         if (done)

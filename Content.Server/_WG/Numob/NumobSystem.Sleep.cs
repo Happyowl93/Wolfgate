@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Content.Server.NPC.Components;
 using Content.Shared.NPC;
 using Robust.Shared.Timing;
@@ -46,11 +47,13 @@ public sealed partial class NumobSystem
     /// fight until the fight is over. In low power no mob sleeps: one with no player near and nothing going on goes
     /// into low energy, where everything numob does on it runs less often (<see cref="Thinks"/>,
     /// <see cref="Pace(EntityUid, TimeSpan)"/>). In full power every numob stays awake at full rate.
+    /// <paramref name="unhurried"/> is a module's reason to keep the mob awake that can wait for low energy's slower
+    /// thinking, such as a chore.
     /// </summary>
-    public bool KeepAwake(EntityUid uid, bool playerNear)
+    public bool KeepAwake(EntityUid uid, bool playerNear, bool unhurried = false)
     {
         if (!Running || !TryComp<MobSensesComponent>(uid, out var senses))
-            return playerNear;
+            return playerNear || unhurried;
 
         var now = _timing.CurTime;
         // Full power: no numob sleeps or goes into low energy, player near or not.
@@ -82,7 +85,7 @@ public sealed partial class NumobSystem
         if (_idleMode != IdleMode.LowPower)
         {
             senses.LowEnergy = false;
-            return false;
+            return unhurried;
         }
 
         if (!senses.LowEnergy)
@@ -189,6 +192,15 @@ public sealed partial class NumobSystem
             return false;
 
         return (_timing.CurTick.Value + (uint) uid.Id) % (uint) senses.LowEnergySlowdown != 0;
+    }
+
+    /// <summary>
+    /// Whether the mob is in low energy and how many ticks apart its steering may be
+    /// (<see cref="MobSensesComponent.LowEnergySlowdown"/>).
+    /// </summary>
+    public bool InLowEnergy(EntityUid uid, [NotNullWhen(true)] out MobSensesComponent? senses)
+    {
+        return _sensesQuery.TryComp(uid, out senses) && senses.LowEnergy && senses.LowEnergySlowdown > 1;
     }
 
     /// <summary>

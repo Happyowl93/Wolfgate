@@ -1150,9 +1150,18 @@ public sealed partial class NumobSystem : EntitySystem
     /// </summary>
     public bool IsFarFromPlayers(NumobComponent ai, MapCoordinates point)
     {
-        return ai.FarRange > 0f
+        return IsFarFromPlayers(point, ai.FarRange);
+    }
+
+    /// <summary>
+    /// Whether the point lies beyond the range of every living player on its map, by the NPC sleep pass's snapshot.
+    /// False on a map with no player on it, and for a range of 0 or less.
+    /// </summary>
+    public bool IsFarFromPlayers(MapCoordinates point, float range)
+    {
+        return range > 0f
             && _npc.WgNearestPlayerDistanceSquared(point) is { } distance
-            && distance > ai.FarRange * ai.FarRange;
+            && distance > range * range;
     }
 
     /// <summary>The names of the components a family's traits put on every member.</summary>

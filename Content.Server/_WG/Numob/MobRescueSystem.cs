@@ -2,6 +2,7 @@ using Content.Server.Bed.Components;
 using Content.Server.NPC.HTN;
 using Content.Shared._Shitmed.Medical.Surgery;
 using Content.Shared._WG.NpcCrew;
+using Content.Shared._WG.Performance;
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
 using Content.Shared.GameTicking;
@@ -45,7 +46,6 @@ public sealed class MobRescueSystem : EntitySystem, IMobJob
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private MobRoomsSystem _rooms = default!;
-    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private MobAidSystem _aid = default!;
     [Dependency] private MobErrandSystem _errands = default!;
     [Dependency] private MobHazardSystem _hazard = default!;
@@ -70,9 +70,19 @@ public sealed class MobRescueSystem : EntitySystem, IMobJob
 
     private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<MobRescueStage>();
 
-    private readonly HashSet<Entity<MobStateComponent>> _found = new();
+    /// <summary>Every numob that is down or dead, read at most once per <see cref="DownedRefresh"/> for all rescuers.</summary>
+    private readonly List<EntityUid> _downed = new();
+    private TimeSpan _nextDowned;
+    private static readonly TimeSpan DownedRefresh = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>How far a body's edge reaches from its centre, as the search is for bodies and not their centres.</summary>
+    private const float BodyRadius = 0.35f;
+
+    /// <summary>The rescuers are walked every this many ticks, each looked at within the walk its turn falls in.</summary>
+    private const int WalkTicks = 3;
+
     private readonly List<(EntityUid Uid, StrapComponent Strap, TransformComponent Xform)> _beds = new();
-    private bool _bedsRead;
+    private GameTick _bedsTick;
 
     /// <summary>Where each body was last laid, and whether on a bed. One still lying there is left alone.</summary>
     private readonly Dictionary<EntityUid, (EntityCoordinates At, bool Bed)> _laid = new();
@@ -284,6 +294,10 @@ public sealed class MobRescueSystem : EntitySystem, IMobJob
         _laid.Clear();
         _noPath.Clear();
         _leftAt.Clear();
+        _downed.Clear();
+        _beds.Clear();
+        _nextDowned = TimeSpan.Zero;
+        _bedsTick = GameTick.Zero;
     }
 
     /// <summary>
@@ -353,7 +367,8 @@ public sealed class MobRescueSystem : EntitySystem, IMobJob
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
-        if (!_ai.Running)
+        var tick = _timing.CurTick;
+        if (!_ai.Running || tick.Value % WalkTicks != 0)
             return;
 
         var now = _timing.CurTime;
@@ -363,9 +378,13 @@ public sealed class MobRescueSystem : EntitySystem, IMobJob
             if (!ai.Live || now < comp.NextCheck)
                 continue;
 
+            // A crew spawned together would look on the same tick for good, so each first look waits for its own turn.
+            if (comp.NextCheck == TimeSpan.Zero
+                && !WGTickSpread.DueSince(uid, tick, WGTickSpread.Period(_timing, (float) comp.CheckInterval.TotalSeconds), WalkTicks))
+                continue;
+
             comp.NextCheck = now + _ai.Pace(uid, comp.CheckInterval);
             Entity<MobRescueComponent> ent = (uid, comp);
-            _bedsRead = false;
             if (comp.Body is { } body)
                 Keep(ent, body);
             else
@@ -400,33 +419,42 @@ public sealed class MobRescueSystem : EntitySystem, IMobJob
     /// <summary>Takes on the nearest fallen ally that has somewhere better to lie.</summary>
     private void Look(Entity<MobRescueComponent> ent)
     {
-        if (!_senses.IsFighting(ent) || !Free(ent))
+        if (Downed().Count == 0 || !_senses.IsFighting(ent))
             return;
 
         var own = _transform.GetMapCoordinates(ent);
-        var calm = _inventory.IsCalm(ent);
+        _ai.SearchCircle(ent, ent.Comp.SearchRange, out var radius, out var ship);
         TryComp<MobSensesComponent>(ent, out var senses);
-        _found.Clear();
-        var centre = _ai.SearchCircle(ent, ent.Comp.SearchRange, out var radius, out var ship);
-        _lookup.GetEntitiesInRange(centre, radius, _found);
+        bool? free = null;
+        bool? calm = null;
         EntityUid? best = null;
         EntityUid? bestBed = null;
         EntityCoordinates? bestSpot = null;
         var bestDistance = float.MaxValue;
-        foreach (var (body, _) in _found)
+        foreach (var body in _downed)
         {
-            if (ship != null && Transform(body).GridUid != ship || !CanMove(ent, body, false))
+            if (body == ent.Owner || TerminatingOrDeleted(body))
                 continue;
 
-            var at = _transform.GetMapCoordinates(body);
+            var xform = Transform(body);
+            if (xform.MapID != own.MapId || ship != null && xform.GridUid != ship)
+                continue;
+
+            var at = _transform.GetMapCoordinates(body, xform);
             var distance = (at.Position - own.Position).Length();
+            if (distance >= bestDistance || ship == null && distance > radius + BodyRadius || !CanMove(ent, body, false))
+                continue;
+
+            // Asked once a body is there to move: most looks find none.
+            if (!(free ??= Free(ent)))
+                return;
+
             // One it has no way to, as from behind shut blast doors, is left to an ally who can get there.
-            if (distance >= bestDistance || !_ai.IsInsideLeash(ent, Transform(body).GridUid, at, true)
-                || _rooms.NoWay(ent, own, at))
+            if (!_ai.IsInsideLeash(ent, xform.GridUid, at, true) || _rooms.NoWay(ent, own, at))
                 continue;
 
             // In a fight the ally must lie out of every known hostile's sight, as for aid.
-            if (!calm && (senses == null || Seen(senses, at, Transform(body).GridUid)))
+            if (!(calm ??= _inventory.IsCalm(ent)) && (senses == null || Seen(senses, at, xform.GridUid)))
                 continue;
 
             if (!TryPickPlace(ent, body, out var bed, out var spot))
@@ -448,6 +476,25 @@ public sealed class MobRescueSystem : EntitySystem, IMobJob
         ent.Comp.Revision++;
         _jobs.Invalidate(ent);
         _ai.TraceNote(ent, TraceKind, $"goes for {GetNetEntity(chosen).Id}, to {Destination(ent.Comp)}");
+    }
+
+    /// <summary>The numobs that are down or dead, read again when the list is old.</summary>
+    private List<EntityUid> Downed()
+    {
+        var now = _timing.CurTime;
+        if (now < _nextDowned)
+            return _downed;
+
+        _nextDowned = now + DownedRefresh;
+        _downed.Clear();
+        var query = EntityQueryEnumerator<NumobComponent, MobStateComponent>();
+        while (query.MoveNext(out var uid, out _, out _))
+        {
+            if (_ai.IsDowned(uid))
+                _downed.Add(uid);
+        }
+
+        return _downed;
     }
 
     /// <summary>
@@ -557,12 +604,13 @@ public sealed class MobRescueSystem : EntitySystem, IMobJob
         return true;
     }
 
-    /// <summary>Every bed that heals, read once per <see cref="Look"/> or <see cref="Keep"/> and reused for each body.</summary>
+    /// <summary>Every bed that heals, read at most once a tick and reused for each rescuer and body.</summary>
     private List<(EntityUid Uid, StrapComponent Strap, TransformComponent Xform)> Beds()
     {
-        if (_bedsRead)
+        if (_bedsTick == _timing.CurTick)
             return _beds;
 
+        _bedsTick = _timing.CurTick;
         _beds.Clear();
         var beds = EntityQueryEnumerator<HealOnBuckleComponent, StrapComponent, TransformComponent>();
         while (beds.MoveNext(out var uid, out _, out var strap, out var xform))
@@ -570,7 +618,6 @@ public sealed class MobRescueSystem : EntitySystem, IMobJob
             _beds.Add((uid, strap, xform));
         }
 
-        _bedsRead = true;
         return _beds;
     }
 

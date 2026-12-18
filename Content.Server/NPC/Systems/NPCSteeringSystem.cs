@@ -300,7 +300,12 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         Parallel.For(0, index, options, i =>
         {
             var (uid, steering, mover, xform) = npcs[i];
-            Steer(uid, steering, mover, xform, frameTime, curTime);
+            // WOLFGATE(Numob) START: a mob with no player near holds its course between steers
+            // Steer(uid, steering, mover, xform, frameTime, curTime);
+            var wgTime = frameTime;
+            if (!HoldsCourse(uid, steering, mover, xform, ref wgTime))
+                Steer(uid, steering, mover, xform, wgTime, curTime);
+            // WOLFGATE END
         });
 
         ActiveSteeringGauge.Set(_activeSteeringCount);

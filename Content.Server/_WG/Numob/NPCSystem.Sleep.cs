@@ -119,11 +119,13 @@ public sealed partial class NPCSystem
     /// <summary>
     /// Whether the NPC must keep thinking whatever the distance to the nearest player: a module answers
     /// <see cref="NPCStayAwakeEvent"/>, as a crew with work or a shuttle console on autopilot does.
+    /// <paramref name="unhurried"/> when it must think, but not at full rate.
     /// </summary>
-    private bool WgStaysAwake(EntityUid npcUid, HTNComponent htn)
+    private bool WgStaysAwake(EntityUid npcUid, HTNComponent htn, out bool unhurried)
     {
         var ev = new NPCStayAwakeEvent(htn);
         RaiseLocalEvent(npcUid, ref ev);
+        unhurried = ev.Unhurried;
         return ev.StaysAwake;
     }
 
@@ -142,7 +144,7 @@ public sealed partial class NPCSystem
         if (htn.SleepPlayerCheckRangeOverride == ManualSleepRange)
             return;
 
-        var hasNearbyPlayer = WgStaysAwake(npcUid, htn);
+        var hasNearbyPlayer = WgStaysAwake(npcUid, htn, out var unhurried);
 
         var minDistance = htn.SleepPlayerCheckRangeOverride ?? _playerPauseDistance;
         if (htn.SleepMaxGridSpeed is { } ms
@@ -167,7 +169,7 @@ public sealed partial class NPCSystem
             }
         }
 
-        hasNearbyPlayer = _wgNumob.KeepAwake(npcUid, hasNearbyPlayer);
+        hasNearbyPlayer = _wgNumob.KeepAwake(npcUid, hasNearbyPlayer, unhurried);
         var isAwake = IsAwake(npcUid, htn);
         if (!hasNearbyPlayer)
         {
