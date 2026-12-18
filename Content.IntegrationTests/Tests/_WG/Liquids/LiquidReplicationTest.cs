@@ -1,4 +1,8 @@
 #nullable enable
+using System;
+using System.Linq;
+using Robust.Client.Graphics;
+using Robust.Shared.Timing;
 using WGLiquidImmersionSystem = Content.Client._WG.Liquids.WGLiquidImmersionSystem;
 using Content.IntegrationTests.Pair;
 using Content.Shared.CCVar;
@@ -178,6 +182,27 @@ public sealed class LiquidReplicationTest
             var mapGrid = client.EntMan.GetComponent<Robust.Shared.Map.Components.MapGridComponent>(local);
             Assert.That(visuals.HasSurface((local, mapGrid), Content.Shared._WG.GroundCover.WGSnowCover.ChunkOf(cell)), Is.False);
         });
+        // A deep pool leaves a short trail in the replicated liquid colour only after exiting.
+        var overlay = client.ResolveDependency<IOverlayManager>().GetOverlay<Content.Client._WG.Liquids.WGSplashOverlay>();
+        var timing = client.ResolveDependency<IGameTiming>();
+        async Task CheckDrips(bool expected, int seconds = 1)
+        {
+            await pair.RunTicksSync(pair.SecondsToTicks(seconds));
+            await client.WaitAssertion(() =>
+            {
+                client.System<Content.Client._WG.Liquids.WGCoatingVisualsSystem>().FrameUpdate(0f);
+                Assert.That(overlay.Drops.Any(drop => drop.Grid == local && drop.Tint == Color.Yellow &&
+                    drop.Born > timing.CurTime - TimeSpan.FromSeconds(1)), Is.EqualTo(expected));
+            });
+        }
+
+        await server.WaitPost(() => server.System<WGLiquidSystem>().SetColumn(map.Grid, cell,
+            new WGLiquidColumn(1f, 0, Color.Yellow, false)));
+        await CheckDrips(false);
+        await server.WaitPost(() => server.System<WGLiquidSystem>().SetColumn(map.Grid, cell, default));
+        await CheckDrips(true);
+        await CheckDrips(false, 10);
+
         // Use every possible byte index, then replace the chunk with two equal columns.
         var chunk = new Vector2i(-1, 0);
         Vector2i Position(int i) => Content.Shared._WG.GroundCover.WGSnowCover.TileAt(chunk, (byte) i);

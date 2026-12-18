@@ -45,6 +45,7 @@ wg-bilge-offline = The pump needs an anchored connection to a powered deck.
 wg-bilge-running = The pump is discharging water overboard.
 wg-bilge-ready = The pump is powered and waiting for floodwater.
 
+wg-coating-dried-blood = Wet { THE($tool) } with water or space cleaner to scrub off dried blood.
 wg-coating-damp = { CAPITALIZE(SUBJECT($target)) } { CONJUGATE-BE($target) } damp with { $liquid }.
 wg-coating-soaked = { CAPITALIZE(SUBJECT($target)) } { CONJUGATE-BE($target) } soaked in { $liquid }.
 wg-coating-stained = { CAPITALIZE(SUBJECT($target)) } { CONJUGATE-BE($target) } stained with { $liquid }.

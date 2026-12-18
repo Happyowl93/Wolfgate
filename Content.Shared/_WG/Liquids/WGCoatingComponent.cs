@@ -20,7 +20,11 @@ public enum WGFinish : byte
 
 /// <summary>One bounded, cosmetic stain on the exposed surface. Never a source of reagent.</summary>
 [Serializable, NetSerializable]
-public readonly record struct WGStain(Color Tint, WGFinish Finish, float Coverage, float Seed, TimeSpan WetUntil, Vector2 Face = default);
+public readonly record struct WGStain(Color Tint, WGFinish Finish, float Coverage, float Seed, TimeSpan WetUntil, Vector2 Face = default)
+{
+    /// <summary>Examination and dripping use the same threshold and drying clock.</summary>
+    public bool Soaked(TimeSpan now) => Coverage >= 0.65f && WetUntil > now;
+}
 
 /// <summary>Visible stain on a body, the garment worn over it, or a machine.</summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true)]

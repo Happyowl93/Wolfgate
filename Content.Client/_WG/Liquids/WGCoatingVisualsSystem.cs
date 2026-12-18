@@ -32,6 +32,7 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
         SubscribeLocalEvent<WGCoatingComponent, AfterAutoHandleStateEvent>(OnState);
         SubscribeLocalEvent<WGCoatingComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<WGCoatingComponent, BeforePostShaderRenderEvent>(OnDraw);
+        InitializeDrips();
         SubscribeNetworkEvent<WGSplashEvent>(OnSplash);
         SubscribeNetworkEvent<WolfmedSprayEvent>(ev =>
         {
@@ -97,11 +98,14 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
             }
 
             _placement.PlaceSpriteDefault((uid, sprite), shader);
+            if (comp.Visible.Soaked(_time.CurTime))
+                TrackDrips(uid);
             SetStain(comp.Visible, shader);
             if (_icons.TryGetValue(uid, out var icon))
                 SetStain(comp.Visible, icon);
         }
         _changed.Clear();
+        UpdateDrips();
     }
 
     private static void SetStain(WGStain stain, ShaderInstance shader)

@@ -54,6 +54,7 @@ public sealed partial class WGCoatingSystem : EntitySystem
             _active.Remove(ent.Owner));
         SubscribeLocalEvent<DidEquipEvent>(OnEquip);
         SubscribeLocalEvent<DidUnequipEvent>(OnUnequip);
+        InitializeCleaning();
         InitializeSpit();
         InitializeResidue();
     }
@@ -125,7 +126,7 @@ public sealed partial class WGCoatingSystem : EntitySystem
                 => proto.LocalizedName,
             _ => Loc.GetString("wg-coating-unknown"),
         };
-        var id = !wet ? "wg-coating-stained" : stain.Coverage >= 0.65f ? "wg-coating-soaked" : "wg-coating-damp";
+        var id = !wet ? "wg-coating-stained" : stain.Soaked(_time.CurTime) ? "wg-coating-soaked" : "wg-coating-damp";
         args.PushMarkup(Loc.GetString(id, ("target", Identity.Entity(ent, EntityManager)), ("liquid", liquid)));
     }
 

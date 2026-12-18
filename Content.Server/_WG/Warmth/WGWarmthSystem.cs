@@ -195,7 +195,7 @@ public sealed partial class WGWarmthSystem : SharedWGWarmthSystem
         if (!args.IsInDetailsRange || ent.Comp.Wetness < 0.2f)
             return;
 
-        var id = ent.Comp.Wetness >= 0.6f ? "wg-warmth-examine-soaked" : "wg-warmth-examine-damp";
+        var id = ent.Comp.Soaked ? "wg-warmth-examine-soaked" : "wg-warmth-examine-damp";
         args.PushMarkup(Loc.GetString(id, ("target", Identity.Entity(ent, EntityManager))));
     }
 

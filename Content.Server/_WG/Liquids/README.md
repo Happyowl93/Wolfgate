@@ -41,6 +41,17 @@ Click yourself with a spray bottle or use it in hand to apply one dose. Use spac
 cleaner to remove a stain. Water, showers, rain and immersion also wash stains away.
 A charged xenonid hit still needs the timed wipe to stop corrosion.
 
+Click yourself, another character or a bloody item with a mop, towel or rag. Craft a
+rag from one cloth. A dry tool blots fresh blood and picks up the stain. Dried blood
+needs soap or a tool wetted with water, holy water or space cleaner. A scrub uses up
+to two units. Wipe again for gloves and shoes after the exposed layer is clean.
+Wiping leaves wounds and forensic evidence to their own systems.
+
+Soaked characters drip the colour of the visible liquid. Rain and snow also cause
+dripping, and swimmers drip for nine seconds after leaving deep liquid. Nearby clients
+draw up to 128 drops with fading marks underfoot. These marks last six seconds and
+carry no reagents or damage.
+
 A bubbling acid splash can burn every two seconds for up to eight seconds. Wash
 the affected surface or take off the garment to stop exposure. The coating follows
 the garment, so putting it back on too soon can expose the wearer again. Wolfmed
@@ -224,6 +235,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Server/_WG/Liquids/WGBasinSystem.Weather.cs`](WGBasinSystem.Weather.cs)
 - [`Content.Server/_WG/Liquids/WGBilgePumpSystem.cs`](WGBilgePumpSystem.cs)
 - [`Content.Server/_WG/Liquids/WGCoatingSystem.Acid.cs`](WGCoatingSystem.Acid.cs)
+- [`Content.Server/_WG/Liquids/WGCoatingSystem.Cleaning.cs`](WGCoatingSystem.Cleaning.cs)
 - [`Content.Server/_WG/Liquids/WGCoatingSystem.cs`](WGCoatingSystem.cs)
 - [`Content.Server/_WG/Liquids/WGCoatingSystem.Residue.cs`](WGCoatingSystem.Residue.cs)
 - [`Content.Server/_WG/Liquids/WGCoatingSystem.Spit.cs`](WGCoatingSystem.Spit.cs)
@@ -258,6 +270,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 
 - [`Content.Client/_WG/Liquids/WaterOverlay.Flora.cs`](../../../Content.Client/_WG/Liquids/WaterOverlay.Flora.cs)
 - [`Content.Client/_WG/Liquids/WGCoatingVisualsSystem.cs`](../../../Content.Client/_WG/Liquids/WGCoatingVisualsSystem.cs)
+- [`Content.Client/_WG/Liquids/WGCoatingVisualsSystem.Drips.cs`](../../../Content.Client/_WG/Liquids/WGCoatingVisualsSystem.Drips.cs)
 - [`Content.Client/_WG/Liquids/WGLiquidImmersionSystem.cs`](../../../Content.Client/_WG/Liquids/WGLiquidImmersionSystem.cs)
 - [`Content.Client/_WG/Liquids/WGLiquidNetworkSystem.cs`](../../../Content.Client/_WG/Liquids/WGLiquidNetworkSystem.cs)
 - [`Content.Client/_WG/Liquids/WGLiquidVisualsSystem.cs`](../../../Content.Client/_WG/Liquids/WGLiquidVisualsSystem.cs)

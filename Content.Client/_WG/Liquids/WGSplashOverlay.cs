@@ -21,6 +21,10 @@ public sealed partial class WGSplashOverlay : Overlay
     /// <summary>Visible sprays awaiting their landing, including their parent for grid-relative rendering.</summary>
     public IEnumerable<(EntityUid Parent, WolfmedSprayEvent Spray, SpriteSpecifier.Rsi Art, TimeSpan Born)> Blood => _blood;
     private readonly Queue<(EntityUid Grid, WGSplashEvent Spray, TimeSpan Born)> _bursts = new();
+    private readonly Queue<(EntityUid Grid, Vector2 Position, Color Tint, TimeSpan Born)> _drops = new();
+
+    /// <summary>Recent cosmetic drips, in grid coordinates.</summary>
+    public IEnumerable<(EntityUid Grid, Vector2 Position, Color Tint, TimeSpan Born)> Drops => _drops;
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowFOV | OverlaySpace.WorldSpaceBelowEntities;
 
@@ -101,10 +105,54 @@ public sealed partial class WGSplashOverlay : Overlay
         }
     }
 
+    /// <summary>The mark is cosmetic. A stain cannot supply more reagent to the floor.</summary>
+    public void Drip(EntityUid grid, Vector2 position, Color tint, TimeSpan born)
+    {
+        if (_drops.Count >= 128)
+            _drops.Dequeue();
+        _drops.Enqueue((grid, position, tint, born));
+    }
+
+    private void DrawDrops(in OverlayDrawArgs args, bool floor)
+    {
+        if (_drops.Count == 0)
+            return;
+
+        var now = _time.CurTime;
+        while (_drops.TryPeek(out var first) && (now - first.Born).TotalSeconds >= 6)
+            _drops.Dequeue();
+
+        var up = (-(args.Viewport.Eye?.Rotation ?? Angle.Zero)).RotateVec(Vector2.UnitY);
+        foreach (var (grid, point, tint, born) in _drops)
+        {
+            var age = (float) (now - born).TotalSeconds;
+            if (age < 0 || floor != (age >= 0.38f) || age >= 6 ||
+                !_entities.TryGetComponent<TransformComponent>(grid, out var xf) || xf.MapID != args.MapId)
+                continue;
+
+            var position = Vector2.Transform(point, _transform.GetWorldMatrix(xf));
+            if (!args.WorldAABB.Enlarged(1f).Contains(position))
+                continue;
+            if (floor)
+            {
+                args.WorldHandle.DrawRect(Box2.CenteredAround(position, new Vector2(3f, 2f) / 32f),
+                    tint.WithAlpha(0.65f * (1f - age / 6f)));
+                continue;
+            }
+
+            var t = age / 0.38f;
+            position += up * (0.36f * (1f - t * t));
+            args.WorldHandle.DrawRect(Box2.CenteredAround(position, new Vector2(2f / 32f)), tint.WithAlpha(0.95f));
+            args.WorldHandle.DrawRect(Box2.CenteredAround(position + up * (0.025f + 0.04f * t), new Vector2(1f / 32f)),
+                tint.WithAlpha(0.65f));
+        }
+    }
+
     protected override void Draw(in OverlayDrawArgs args)
     {
         var now = _time.RealTime;
         var floor = args.Space == OverlaySpace.WorldSpaceBelowEntities;
+        DrawDrops(args, floor);
         if (!floor)
             DrawBlood(args);
         while (_bursts.TryPeek(out var first) && (now - first.Born).TotalSeconds > 12)

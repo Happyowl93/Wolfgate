@@ -1,5 +1,10 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
+using System.Linq;
+using Content.Shared.Fluids;
+using Content.Shared.Timing;
+using Content.Shared._WG.Warmth;
 using System.Numerics;
 using Content.Client._WG.BodyRig;
 using Content.Client._WG.Liquids;
@@ -408,6 +413,149 @@ public sealed class SplashTest
             Assert.That(basins.Contents(grid, new Vector2i(1, 5))?.Volume.Float(), Is.EqualTo(101f));
         });
         await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Clicking yourself with an absorbent cleans the garment and ends its replicated drip source.</summary>
+    [Test]
+    public async Task MopSelfStopsBloodDrips()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var server = pair.Server;
+        var client = pair.Client;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var em = server.EntMan;
+        var solutions = server.System<SharedSolutionContainerSystem>();
+        EntityUid user = default, mop = default, coat = default;
+        var pos = server.System<SharedMapSystem>().GridTileToLocal(grid, grid.Comp, Vector2i.Zero);
+        await server.WaitAssertion(() =>
+        {
+            user = em.SpawnAttachedTo("MobHuman", pos);
+            server.PlayerMan.SetAttachedEntity(pair.Player!, user);
+            coat = em.SpawnAttachedTo("ClothingOuterCoatLab", pos);
+            mop = em.SpawnAttachedTo("MopItem", pos);
+            Assert.That(server.System<InventorySystem>().TryEquip(user, coat, "outerClothing", silent: true, force: true));
+            Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(user, mop));
+            Assert.That(solutions.TryGetSolution(mop, AbsorbentComponent.SolutionName, out var sol));
+            Assert.That(solutions.TryAddReagent(sol!.Value, "Water", 5));
+            server.System<WGCoatingSystem>().Stain(user, Color.Red, WGFinish.Blood, 1f);
+        });
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        var viewer = client.EntMan.GetEntity(em.GetNetEntity(user));
+        var overlay = client.ResolveDependency<IOverlayManager>().GetOverlay<WGSplashOverlay>();
+        var visuals = client.System<WGCoatingVisualsSystem>();
+        int Drops() => overlay.Drops.Count(drop => drop.Tint == Color.Red && drop.Grid == client.EntMan.GetEntity(em.GetNetEntity(grid.Owner)));
+        await client.WaitAssertion(() =>
+        {
+            visuals.FrameUpdate(0f);
+            Assert.That(Drops(), Is.Positive);
+        });
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(server.System<SharedInteractionSystem>().InteractUsing(user, mop, user, pos));
+            Assert.That(solutions.TryGetSolution(mop, AbsorbentComponent.SolutionName, out _, out var mix));
+            Assert.That(mix!.Volume.Float(), Is.EqualTo(3f));
+            Assert.That(em.HasComponent<WGCoatingComponent>(user), Is.False);
+            Assert.That(em.HasComponent<WGCoatingComponent>(coat), Is.False);
+        });
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        var count = 0;
+        await client.WaitAssertion(() =>
+        {
+            visuals.FrameUpdate(0f);
+            Assert.That(client.EntMan.HasComponent<WGCoatingComponent>(viewer), Is.False);
+            count = Drops();
+        });
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        await client.WaitAssertion(() =>
+        {
+            visuals.FrameUpdate(0f);
+            Assert.That(Drops(), Is.LessThanOrEqualTo(count));
+        });
+        await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, null));
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Fresh blood transfers onto cloth. Dry stains require a wash and unrelated reagents stay in the tool.</summary>
+    [TestCase("RagItem")]
+    [TestCase("TowelColorWhite")]
+    [TestCase("MopItem")]
+    public async Task BlotAndScrubBlood(string id)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var em = server.EntMan;
+        await server.WaitAssertion(() =>
+        {
+            var pos = server.System<SharedMapSystem>().GridTileToLocal(grid, grid.Comp, Vector2i.Zero);
+            var user = em.SpawnAttachedTo("MobHuman", pos);
+            var tool = em.SpawnAttachedTo(id, pos);
+            var gloves = em.SpawnAttachedTo("ClothingHandsGlovesColorBlack", pos);
+            var coats = server.System<WGCoatingSystem>();
+            var solutions = server.System<SharedSolutionContainerSystem>();
+            Assert.That(server.System<InventorySystem>().TryEquip(user, gloves, "gloves", silent: true, force: true));
+            Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(user, tool));
+            void Wipe() => Assert.That(server.System<SharedInteractionSystem>().InteractUsing(user, tool, user, pos));
+
+            coats.Stain(gloves, Color.Green, WGFinish.Blood, 1f);
+            Wipe();
+            var mark = em.GetComponent<WGCoatingComponent>(gloves);
+            Assert.That(mark.Own.Coverage, Is.EqualTo(0.65f).Within(0.001f));
+            Assert.That(em.GetComponent<WGCoatingComponent>(tool).Own.Tint, Is.EqualTo(Color.Green));
+            Wipe();
+            Assert.That(mark.Own.Coverage, Is.EqualTo(0.65f).Within(0.001f), "Cooldown bypassed.");
+            em.RemoveComponent<UseDelayComponent>(tool);
+            mark.Own = mark.Own with { WetUntil = TimeSpan.Zero };
+            Assert.That(solutions.TryGetSolution(tool, AbsorbentComponent.SolutionName, out var sol, out var mix));
+            Assert.That(solutions.TryAddReagent(sol!.Value, "Blood", 3));
+            Wipe();
+            Assert.That(mark.Own.Coverage, Is.EqualTo(0.65f).Within(0.001f));
+            Assert.That(solutions.TryAddReagent(sol.Value, "Water", 2));
+            Wipe();
+            Assert.That(em.HasComponent<WGCoatingComponent>(gloves), Is.False);
+            Assert.That(mix!.GetTotalPrototypeQuantity("Blood").Float(), Is.EqualTo(3f));
+            Assert.That(mix.Volume.Float(), Is.EqualTo(3f));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task SoapWashesDriedBloodOnAnotherPerson()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var em = server.EntMan;
+        await server.WaitAssertion(() =>
+        {
+            var pos = server.System<SharedMapSystem>().GridTileToLocal(grid, grid.Comp, Vector2i.Zero);
+            var user = em.SpawnAttachedTo("MobHuman", pos);
+            var target = em.SpawnAttachedTo("MobHuman", pos);
+            var soap = em.SpawnAttachedTo("Soap", pos);
+            Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(user, soap));
+            server.System<WGCoatingSystem>().Stain(target, Color.Red, WGFinish.Blood, 0.3f);
+            var stain = em.GetComponent<WGCoatingComponent>(target);
+            stain.Own = stain.Own with { WetUntil = TimeSpan.Zero };
+            Assert.That(server.System<SharedSolutionContainerSystem>().TryGetSolution(soap, "soap", out _, out var mix));
+            var before = mix!.Volume;
+            Assert.That(server.System<SharedInteractionSystem>().InteractUsing(user, soap, target, pos));
+            Assert.That(em.HasComponent<WGCoatingComponent>(target), Is.False);
+            Assert.That(mix.Volume, Is.EqualTo(before - 1));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public void DripsRequireSoakedAndWet()
+    {
+        var now = TimeSpan.FromSeconds(1);
+        var stain = new WGStain(Color.Yellow, WGFinish.Oil, 0.65f, 1f, now);
+        Assert.That(stain.Soaked(TimeSpan.Zero));
+        Assert.That(stain.Soaked(now), Is.False);
+        Assert.That((stain with { Coverage = 0.64f }).Soaked(TimeSpan.Zero), Is.False);
+        Assert.That(new WGWarmthComponent { Wetness = 0.6f }.Soaked);
+        Assert.That(new WGWarmthComponent { Wetness = 0.59f }.Soaked, Is.False);
     }
 
     private sealed class ItemView : BodyRigSpriteView
