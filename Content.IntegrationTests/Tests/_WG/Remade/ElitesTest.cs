@@ -327,6 +327,8 @@ public sealed class ElitesTest
                 windows.Add(entMan.SpawnEntity("Window", WGRemadeDirectorTest.At(map, 4, y)));
 
             brute = entMan.SpawnEntity(Brute, WGRemadeDirectorTest.At(map, 13, 0));
+            // Start the charge test with a target across the glass, before patrol can take it out of range.
+            entMan.System<WGAbilitySystem>().KeepTarget(brute, crewman);
         });
 
         var ram = entMan.System<WGAbilitySystem>().Find<WGRamAbility>(brute)!;
