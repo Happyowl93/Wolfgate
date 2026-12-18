@@ -7,6 +7,7 @@ using Content.Server.Administration.Logs;
 using Content.Server.Cargo.Systems;
 using Content.Server.Chat.Managers;
 using Content.Server.Popups;
+using Content.Server.Station.Events;
 using Content.Server.Station.Systems;
 using Content.Shared._Mono.Company;
 using Content.Shared._WG.Contracts;
@@ -83,6 +84,9 @@ public sealed partial class WGContractSystem : EntitySystem
     {
         base.Initialize();
         SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
+        // Station startup can populate the cache before the map name and grids are assigned.
+        SubscribeLocalEvent<StationRenamedEvent>(_ => _homes = null);
+        SubscribeLocalEvent<StationPostInitEvent>((ref StationPostInitEvent _) => _homes = null);
         InitializeUnderground();
         InitializeBlackwire();
         InitializeObjectives();

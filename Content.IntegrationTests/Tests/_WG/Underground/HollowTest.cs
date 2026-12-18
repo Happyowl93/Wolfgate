@@ -7,7 +7,6 @@ using System.Reflection;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Tests._WG.Contracts;
 using Content.IntegrationTests.Tests._WG.TradeGoods;
-using Content.Server._NF.Shipyard.Systems;
 using Content.Server._WG.Contracts;
 using Content.Server._WG.Encounters.Components;
 using Content.Server._WG.Encounters.Systems;
@@ -18,6 +17,7 @@ using Content.Server._WG.TradeGoods.Systems;
 using Content.Server._WG.Traders;
 using Content.Server._WG.WolfChem.Narcotics;
 using Content.Server.Stack;
+using Content.Server.Station.Systems;
 using Content.Shared._WG.Contracts;
 using Content.Shared._WG.Encounters;
 using Content.Shared._WG.TradeGoods;
@@ -574,12 +574,9 @@ public sealed class HollowTest
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
         var server = pair.Server;
         var em = server.EntMan;
-        // The encounter scheduler excludes the shipyard map. Allocate it before creating the test sector.
-        await server.WaitPost(() => em.System<ShipyardSystem>().SetupShipyardIfNeeded());
         var map = await pair.CreateTestMap();
         await server.WaitAssertion(() =>
         {
-            Assert.That(map.MapId, Is.Not.EqualTo(em.System<ShipyardSystem>().ShipyardMap));
             var central = ContractFlowTest.Station(server, map, Vector2.Zero, "Frontier");
             em.SpawnAttachedTo("WGContractBoard", new EntityCoordinates(ContractFlowTest.Largest(server, central), 3.5f, 2.5f));
             var port = ContractFlowTest.Station(server, map, new Vector2(19000, 0), "Underground");
@@ -594,6 +591,14 @@ public sealed class HollowTest
             var contracts = em.System<WGContractSystem>();
             var holder = contracts.HolderOf(mob)!.Value;
             Assert.That(contracts.BoardStation(), Is.EqualTo(central));
+            Assert.That(contracts.StationOf("Underground"), Is.EqualTo(port));
+            Assert.That(contracts.ContractorHomes(), Does.ContainKey("WGContractorHollow"));
+            // A station can acquire its final map name after contractors have already looked it up.
+            var stations = em.System<StationSystem>();
+            var name = em.GetComponent<MetaDataComponent>(port).EntityName;
+            stations.RenameStation(port, "Temporary name", loud: false);
+            Assert.That(contracts.ContractorHomes(), Does.Not.ContainKey("WGContractorHollow"));
+            stations.RenameStation(port, name, loud: false);
             Assert.That(contracts.ContractorHomes()["WGContractorHollow"], Is.EqualTo(port));
             var bounty = contracts.PostOffer("WGContractHollowBadDebt");
             Assert.That(bounty, Is.Not.Null, "Bad Debt needs a clear bounty site in the test sector.");

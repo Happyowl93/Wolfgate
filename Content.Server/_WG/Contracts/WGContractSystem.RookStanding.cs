@@ -92,7 +92,9 @@ public sealed partial class WGContractSystem
     /// <summary>Gate only this machine's cloned listings, preserving the original prices and conditions.</summary>
     private void OnVendorInit(Entity<WGHollowVendorComponent> ent, ref MapInitEvent args)
     {
-        var store = Comp<StoreComponent>(ent);
+        if (!TryComp<StoreComponent>(ent, out var store))
+            return;
+
         foreach (var listing in store.FullListingsCatalog)
         {
             if (!listing.Categories.Overlaps(store.Categories)
