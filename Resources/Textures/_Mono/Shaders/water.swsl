@@ -141,7 +141,8 @@ void fragment()
 
     highp vec4 water = DEEP_COLOR;
     // WOLFGATE(Liquids) START: grid-locked, pixel-sized caustics over the matching bed sprite
-    highp float metres = abs(UV.y);
+    // The wash over sand uses the same water as the adjoining 25 cm shallows.
+    highp float metres = UV.y == 0.0 ? 0.25 : abs(UV.y);
     highp float deep = smoothstep(0.0, 9.0, metres);
     highp vec2 p = floor(tilePos * 32.0) / 32.0;
     highp float t = TIME * 0.68;
@@ -213,7 +214,7 @@ void fragment()
         highp float bubbles = smoothstep(0.73, 0.87, froth) * (1.0 - smoothstep(surge, surge + 0.18, shore));
         wash = 1.0 - smoothstep(surge * 0.5, surge + 0.025, shore);
         highp float fringe = 1.0 - smoothstep(0.015, 0.075, abs(shore - 0.75 * surge));
-        foam = max(wet * (0.04 + 0.76 * lace), max(bubbles * 0.82, fringe * lace * 0.78));
+        foam = max(wet * 0.80 * lace, max(bubbles * 0.82, fringe * lace * 0.78));
     }
     // WOLFGATE END
 
@@ -226,9 +227,8 @@ void fragment()
     highp float opacity = mix(0.52, 0.74, smoothstep(0.0, 0.34, metres)) + deep * 0.12;
     highp float murk = smoothstep(0.1, 0.5, dye.r - dye.b);
     opacity = min(0.94, opacity + murk * 0.18 + WG_RAIN * 0.09);
-    // Blend over the change of floor texture on both sides of the moving wash.
-    highp float join = UV.x > 255.5 ? 1.0 - smoothstep(0.0, 0.12, edge) : 0.0;
-    COLOR = UV.y < 0.0 ? bedLight : vec4(water.rgb, mix(opacity, 1.0, max(join, max(foam, shine))));
+    highp vec4 surface = vec4(water.rgb, mix(opacity, 1.0, max(foam, shine)));
+    COLOR = UV.y < 0.0 ? bedLight : surface;
 
     // Dry sand keeps its grains and scattered stones. A wider damp band remains between waves.
     if (UV.y == 0.0)
@@ -241,8 +241,7 @@ void fragment()
         highp float shells = step(0.95, fleck) * smoothstep(0.5, 0.77, grain);
         highp vec4 beach = vec4(mix(sand, vec3(1.0, 0.94, 0.70), shells),
                                 0.26 + 0.09 * grain + 0.08 * fleck + 0.33 * shells);
-        beach = mix(beach, vec4(water.rgb, mix(0.74, 1.0, join)), wash);
-        COLOR = beach;
+        COLOR = mix(beach, surface, wash);
     }
     // WOLFGATE END
 }
