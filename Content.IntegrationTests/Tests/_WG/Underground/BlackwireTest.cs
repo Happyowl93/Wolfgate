@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Tests._WG.Contracts;
 using Content.Server._NF.Bank;
+using Content.Server._WG.Bench;
 using Content.Server._WG.Contracts;
 using Content.Server._WG.Traders;
 using Content.Server._WG.Underground;
@@ -59,9 +60,10 @@ public sealed class BlackwireTest
         var em = server.EntMan;
         var prefs = server.ResolveDependency<IServerPreferencesManager>();
         var rate = server.ResolveDependency<IGameTiming>().TickRate;
-        var sessions = (await server.AddDummySessions(5)).ToArray();
+        var sessions = (await server.AddDummySessions(7)).ToArray();
         await PoolManager.WaitUntil(server, () => sessions.All(s => prefs.HavePreferencesLoaded(s)));
         var contracts = em.System<WGContractSystem>();
+        var bench = em.System<WGBenchSystem>();
         var hands = em.System<SharedHandsSystem>();
         var bank = em.System<BankSystem>();
         var bodies = new EntityUid[sessions.Length];
@@ -154,8 +156,15 @@ public sealed class BlackwireTest
                     var minds = em.System<SharedMindSystem>();
                     var mind = minds.CreateMind(session.UserId, name);
                     minds.TransferTo(mind.Owner, body);
-                    em.System<SharedRoleSystem>().MindAddJobRole(mind.Owner, silent: true, jobPrototype: SharedGameTicker.FallbackOverflowJob);
+                    em.System<SharedRoleSystem>().MindAddJobRole(mind.Owner, silent: true, jobPrototype: i switch
+                    {
+                        5 => "SecurityGuard",
+                        6 => "StationRepresentative",
+                        _ => SharedGameTicker.FallbackOverflowJob,
+                    });
                 }
+                server.PlayerMan.SetAttachedEntity(sessions[5], null);
+                server.PlayerMan.SetAttachedEntity(sessions[6], null);
                 thief = bodies[0];
             });
             await pair.RunTicksSync(5);
@@ -177,6 +186,7 @@ public sealed class BlackwireTest
             await server.WaitAssertion(() =>
             {
                 VerifyToken(1);
+                Assert.That(job.JudgeUntil, Is.EqualTo(System.TimeSpan.Zero), "No officers on duty.");
                 Redeem();
             });
             await pair.RunTicksSync(rate * 18);
@@ -197,13 +207,34 @@ public sealed class BlackwireTest
                 Assert.That(Held(1), Is.Zero);
                 Assert.That(em.Deleted(token), Is.True);
                 Assert.That(job.Status, Is.EqualTo(WGContractStatus.Void));
+                server.PlayerMan.SetAttachedEntity(sessions[5], bodies[5]);
+                server.PlayerMan.SetAttachedEntity(sessions[6], bodies[6]);
+                hands.PickupOrDrop(bodies[5], em.SpawnAttachedTo("SecurityGuardPDA", em.GetComponent<TransformComponent>(bodies[5]).Coordinates));
                 Read(2);
             });
             await pair.RunTicksSync(rate * 32);
             await server.WaitAssertion(() =>
             {
                 VerifyToken(2);
-                Assert.That(contracts.ForceAccept(bodies[3], job.Id, board), Is.True);
+                Assert.That(contracts.TryAccept(bodies[3], job.Id, board), Does.Contain("Judges only"));
+                Assert.That(contracts.TakeDispatch(bodies[3], job.Id), Is.Not.Null);
+                Assert.That(bench.State(bodies[3]).Dispatch, Is.Empty);
+                foreach (var officer in bodies.Skip(5))
+                {
+                    var call = bench.State(officer).Dispatch.Single(c => c.Id == job.Id);
+                    Assert.That(call.Signal, Is.Not.Null);
+                    Assert.That(call.Locked, Is.Null);
+                    Assert.That(call.Taken, Is.False);
+                }
+            });
+            await pair.RunTicksSync(rate * 61);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(contracts.TryAccept(bodies[3], job.Id, board), Is.Null);
+                var assigned = bench.State(bodies[5]).Dispatch.Single(c => c.Id == job.Id);
+                Assert.That(assigned.Taken, Is.True);
+                Assert.That(assigned.Signal, Is.EqualTo(contracts.View(job).Coordinates));
+                Assert.That(contracts.TakeDispatch(bodies[5], job.Id), Is.Not.Null);
                 hands.TryDrop(thief, token);
                 hands.PickupOrDrop(bodies[3], token);
                 Assert.That(hands.IsHolding(bodies[3], token), Is.True);
@@ -213,6 +244,7 @@ public sealed class BlackwireTest
             {
                 Assert.That(job.Status, Is.EqualTo(WGContractStatus.Completed));
                 Assert.That(Held(2), Is.Zero);
+                Assert.That(bench.State(bodies[5]).Dispatch.Any(c => c.Id == job.Id), Is.False);
                 Assert.That(Balance(2), Is.EqualTo(StartingBalance(2)));
                 Assert.That(em.Deleted(token), Is.True);
                 Read(4);
@@ -221,6 +253,13 @@ public sealed class BlackwireTest
             await server.WaitAssertion(() =>
             {
                 VerifyToken(4);
+                server.PlayerMan.SetAttachedEntity(sessions[5], null);
+                Assert.That(contracts.TryAccept(bodies[3], job.Id, board), Does.Contain("Judges only"), "Overseer still on duty.");
+                server.PlayerMan.SetAttachedEntity(sessions[6], null);
+                Assert.That(contracts.Locked(contracts.HolderOf(bodies[3]), job, bodies[3]), Is.Null);
+                server.PlayerMan.SetAttachedEntity(sessions[6], bodies[6]);
+                Assert.That(contracts.Locked(contracts.HolderOf(bodies[3]), job, bodies[3]), Is.Null, "A public call must stay public.");
+                Assert.That(contracts.TakeDispatch(bodies[6], job.Id), Is.Null);
                 var atm = em.SpawnAttachedTo("ComputerBankATM", new EntityCoordinates(central, 2.5f, 3.5f));
                 em.RemoveComponent<Content.Server.Power.Components.ApcPowerReceiverComponent>(atm);
                 contracts.RequestReversal(atm, bodies[4]);

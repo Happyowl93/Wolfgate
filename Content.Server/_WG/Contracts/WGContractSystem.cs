@@ -147,6 +147,7 @@ public sealed partial class WGContractSystem : EntitySystem
         {
             _nextCheck = now + CheckInterval;
             UpdateWires(now);
+            ReleaseDispatches(now);
             CheckActive(now);
             UpdateRecalls(now);
             UpdateLoaners(now);
@@ -207,6 +208,16 @@ public sealed partial class WGContractSystem : EntitySystem
 
     /// <summary>Why a character cannot take an offer, or null if they can. The mob is checked for company membership.</summary>
     public string? Locked(WGContractHolder? holder, WGContract contract, EntityUid? mob = null, (int Size, int Slots, int Held)? crew = null)
+    {
+        var reason = Eligibility(holder, contract, mob, crew);
+        if (reason == null && contract.JudgeUntil > _timing.CurTime && (mob is not { } officer || !OnDuty(officer))
+            && JudgePriority(contract, _timing.CurTime))
+            return Loc.GetString("wg-bench-priority", ("seconds", (int) Math.Ceiling((contract.JudgeUntil - _timing.CurTime).TotalSeconds)));
+
+        return reason;
+    }
+
+    private string? Eligibility(WGContractHolder? holder, WGContract contract, EntityUid? mob, (int Size, int Slots, int Held)? crew = null)
     {
         if (holder is not { } who)
             return Loc.GetString("wg-contract-locked-no-character");

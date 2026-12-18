@@ -58,6 +58,9 @@ public sealed class WGContract
     /// <summary>Other side of a live operation. Cleared before either side settles.</summary>
     public int? Opponent;
 
+    /// <summary>When this response opens to civilian crews. Once public it stays public.</summary>
+    public TimeSpan JudgeUntil;
+
     /// <summary>Original NPC freight carrier, even after its crates change hands.</summary>
     public EntityUid? FreightCarrier;
 

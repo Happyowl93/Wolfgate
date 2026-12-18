@@ -464,6 +464,8 @@ public sealed partial class WGContractSystem
         switch (Objective(contract))
         {
             case WGContractResponse:
+                if (contract.Prototype != WireRecovery)
+                    view.Briefing += "\n" + Loc.GetString("wg-hollow-jurisdiction");
                 view.Site = WGContractSite.Space;
                 view.Location = StationName(contract.Home);
                 if (active)

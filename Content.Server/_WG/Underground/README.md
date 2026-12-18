@@ -16,7 +16,7 @@ Rook sells a skimmer for 8 TC at Trusted standing. A Vagrant activates it with a
 
 WGContractSystem.Blackwire reserves 10% of available character funds between 100,000 and one million, 15% between one and five million, then 20% above five million. Existing holds and account savings are excluded. One successful read per victim account per shift is allowed even if the hold is later released.
 
-WGContractSystem.BlackwireSettlement posts a Marshal response with 15% base pay. The responder gets a position rounded to 100 metres every 45 seconds, every 30 at 250,000 and every 15 at one million. The original crews cannot claim it. Hand delivery to Central, token loss, expiry at 15 minutes or reversal releases the hold. After two minutes another Vagrant can spend 15 seconds presenting the token to Rook. The shared V.NET transfer commits both balances and the 15% fee together. Server logs identify the original reader and final recipient.
+WGContractSystem.BlackwireSettlement posts a Bench response with 15% base pay. Judges and the responder get a position rounded to 100 metres every 45 seconds, every 30 at 250,000 and every 15 at one million. The original crews cannot claim it. Hand delivery to Central, token loss, expiry at 15 minutes or reversal releases the hold. After two minutes another Vagrant can spend 15 seconds presenting the token to Rook. The shared V.NET transfer commits both balances and the 15% fee together. Server logs identify the original reader and final recipient.
 
 ## Private contracts
 
@@ -31,7 +31,7 @@ Rook has 22 templates. The seven circulating offers draw from 20 templates, incl
 
 WGContractSystem.Evidence checks witnesses and recorded ship hits. A quiet recovery, courier run or download against a named client incurs 25% less heat. Witnesses add 125,000, as do tier-five hits. Destroying a targeted freighter with combat credit adds 400,000. Identified work costs 25 standing per tier with the affected client. An absent signer keeps account heat even when there is no body for a warrant.
 
-WGContractSystem.Responses pairs Marshal work with a live Rook job. The two sides use the same encounter, evidence or manifest. Winning closes the other assignment before settlement. Public offers and PDA tracking keep the criminal crew's identity private. Neither assignment permits attacking players outside the usual rules.
+WGContractSystem.Responses pairs Bench work with a live Rook job. The two sides use the same encounter, evidence or manifest. Winning closes the other assignment before settlement. Public offers and PDA tracking keep the criminal crew's identity private. Neither assignment permits attacking players outside the usual rules.
 
 Admins can use `contractlist` to inspect jobs and `contractpost WGContractHollowNoQuestions` to post a delivery. Check the action log for signers and payouts. Old Underground locks are cleared at login. Legacy role IDs remain available for saved data and have no slots or starting equipment.
 

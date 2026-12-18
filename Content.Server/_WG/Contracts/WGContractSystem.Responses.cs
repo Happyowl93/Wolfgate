@@ -6,7 +6,7 @@ using Robust.Shared.Network;
 
 namespace Content.Server._WG.Contracts;
 
-/// <summary>Marshal assignments share the original objects and disappear when their source ends.</summary>
+/// <summary>Bench assignments share the original objects and disappear when their source ends.</summary>
 public sealed partial class WGContractSystem
 {
     private WGContract? Opponent(WGContract job) =>
@@ -38,6 +38,7 @@ public sealed partial class WGContractSystem
         };
         source.Opponent = response.Id;
         _contracts.Add(response.Id, response);
+        DispatchResponse(response);
     }
 
     /// <summary>Break the link first. Closing the other job may itself call End.</summary>

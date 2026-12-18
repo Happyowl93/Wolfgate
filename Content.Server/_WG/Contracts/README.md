@@ -7,7 +7,10 @@ Blessing (TSF civilians), the ASF Lantern Post and MMC Hokkaido post work for th
 credits on top.
 Vagrants sign private work in person at the [Filthy Grail](../Underground/README.md). Only signers share pay,
 standing, heat and PDA tracking. Rook uses the shared standing table and NPC bounty encounters. Private jobs have one slot per signer.
-Marshal responses share targets with eligible private jobs and use the public crew slots. Only one side can collect.
+The Bench keeps the existing `WGContractorCaelMarshals` standing. Responses use public crew slots and share
+targets with private jobs. Only one side can collect. `WGContractSystem.Dispatch` gives Judges and the Overseer
+60 seconds to claim a response. It opens immediately when no eligible officer remains. Civilian responders
+can protect ships or recover property. The Bench retains enforcement powers.
 Supply orders can require an exact item variant or minimum reagent quantities in a named solution.
 The parcel checks these requirements when packing and at turn-in.
 
@@ -387,7 +390,7 @@ the carrier. The client joins the two through `WGContractInbox`.
   (`CavernGrid`, `SiteBounds`), armed with the world's own `wgContractWorldFauna`, since a cavern's wildlife are
   spawner tables rather than pools. Releasing it lets the rock unload again and removes what was left unless a
   living player is near. Cavern nests (`WGContractCavernNest`) breed like surface dens. Templates are in
-  `Contracts/caverns.yml`: Marshals nest clears at tiers 3 and 4, an Anomalous Lab relic core at tier 3 and a
+  `Contracts/caverns.yml`: Bench nest clears at tiers 3 and 4, an Anomalous Lab relic core at tier 3 and a
   Colonial Development black box at tier 2, each paid above the surface work of its tier.
 - **Road sweeps**: a `WGContractSweep` with `planet` sends the crew down one stretch of a world's roads instead of into
   open space (`WGContractSystem.Roads.cs`). Its `points`, `roadSpacing` tiles apart (shorter on a short road, never
@@ -448,6 +451,7 @@ the carrier. The client joins the two through `WGContractInbox`.
 - [`Content.Server/_WG/Contracts/WGContractSystem.Crew.cs`](WGContractSystem.Crew.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.cs`](WGContractSystem.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Depth.cs`](WGContractSystem.Depth.cs)
+- [`Content.Server/_WG/Contracts/WGContractSystem.Dispatch.cs`](WGContractSystem.Dispatch.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.DropPods.cs`](WGContractSystem.DropPods.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Errands.cs`](WGContractSystem.Errands.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Evidence.cs`](WGContractSystem.Evidence.cs)

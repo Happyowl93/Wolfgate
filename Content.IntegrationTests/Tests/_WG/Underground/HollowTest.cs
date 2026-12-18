@@ -497,7 +497,7 @@ public sealed class HollowTest
             }
         });
 
-        // The same cargo can instead be recovered by a different crew for the Marshals.
+        // The same cargo can instead be recovered by a different crew for the Bench.
         WGContract seizure = default!, response = default!;
         await server.WaitAssertion(() =>
         {

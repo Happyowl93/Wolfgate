@@ -12,7 +12,7 @@ using Robust.Shared.Network;
 
 namespace Content.Server._WG.Contracts;
 
-/// <summary>Marshal recovery and cash-out compete for the same original token.</summary>
+/// <summary>Bench recovery and cash-out compete for the same original token.</summary>
 public sealed partial class WGContractSystem
 {
     private Wire? WireFor(WGContract job) => job.Prototype == WireRecovery
@@ -46,6 +46,7 @@ public sealed partial class WGContractSystem
         if (!ContractorHomes().TryGetValue(template.Contractor, out var home))
             return;
 
+        var firstOffer = wire.Job == null;
         wire.Job = new WGContract
         {
             Id = _nextId++,
@@ -58,6 +59,9 @@ public sealed partial class WGContractSystem
         wire.Job.CustomTitle = Loc.GetString("wg-wire-case", ("id", wire.Job.Id));
         _meta.SetEntityName(wire.Token, Loc.GetString("wg-wire-token-number", ("id", wire.Job.Id)));
         _contracts.Add(wire.Job.Id, wire.Job);
+        // Reposting an abandoned case must not restart the exclusive minute.
+        if (firstOffer)
+            DispatchResponse(wire.Job);
         _dirty = true;
     }
 
