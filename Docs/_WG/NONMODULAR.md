@@ -406,7 +406,7 @@ Standalone edits outside `_WG` that serve no module: files with an untagged `WOL
   - a client that first saw the wearer already dressed never got the equip for this item (the
 - [`Content.Shared/Clothing/EntitySystems/ToggleableClothingSystem.cs`](../../Content.Shared/Clothing/EntitySystems/ToggleableClothingSystem.cs)
   - restore displaced clothing only while the wearer and item are live
-  - a suit deleted along with its wearer can't take the piece back
+  - only return a clothing piece to its suit while both are live
   - another suit's piece goes back to its suit, and what it covered is kept under this one
 - [`Content.Shared/Clothing/MagbootsSystem.cs`](../../Content.Shared/Clothing/MagbootsSystem.cs)
   - worn check for magboots

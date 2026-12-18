@@ -296,8 +296,8 @@ public sealed partial class ToggleableClothingSystem : EntitySystem
         if (toggleableComp.LifeStage > ComponentLifeStage.Running)
             return;
 
-        // WOLFGATE: a suit deleted along with its wearer can't take the piece back
-        if (TerminatingOrDeleted(comp.AttachedUid))
+        // WOLFGATE: only return a clothing piece to its suit while both are live
+        if (TerminatingOrDeleted(attached.Owner) || TerminatingOrDeleted(comp.AttachedUid))
             return;
 
         // As unequipped gets called in the middle of container removal, we cannot call a container-insert without causing issues.

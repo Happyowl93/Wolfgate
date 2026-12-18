@@ -47,6 +47,14 @@ public sealed partial class WGCrewTest
         await Server.WaitAssertion(() =>
         {
             FillCrewTestAir(deck);
+            // Keep the workers aboard while they wander between repair orders.
+            for (var x = 0; x < 11; x++)
+            for (var y = 0; y < 11; y++)
+            {
+                if (x is 0 or 10 || y is 0 or 10)
+                    SEntMan.SpawnAtPosition("WallSolid", new EntityCoordinates(deck, new Vector2(x + 0.5f, y + 0.5f)));
+            }
+
             var post = new EntityCoordinates(deck, new Vector2(2.5f, 5.5f));
             var crew = Server.System<WGCrewSystem>();
             worker = crew.SpawnCrewman(WGCrewRoles.Deckhand, post, "relief")!.Value;
