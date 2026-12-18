@@ -72,6 +72,9 @@ public sealed partial class WGLiquidSystem : EntitySystem
     private static readonly SoundSpecifier Stroke = new SoundPathSpecifier("/Audio/_WG/Liquids/stroke.ogg",
         AudioParams.Default.WithVolume(-9f));
     private static readonly SoundSpecifier Splash = new SoundCollectionSpecifier("FootstepWater");
+    private readonly Dictionary<(EntityUid Grid, Vector2i Chunk), (Vector2i Low, Vector2i High)> _dirty = new();
+    /// <summary>Spatial lookups since startup for the server performance sample.</summary>
+    public long OccupantQueries { get; private set; }
     private HashSet<EntityUid> _changed = new();
     private HashSet<EntityUid> _processing = new();
 
@@ -101,9 +104,10 @@ public sealed partial class WGLiquidSystem : EntitySystem
             surface.Columns.Remove(cell);
         else
             surface.Columns[cell] = column;
-        // Rendering needs every level change. Movement and contact only change at thresholds or on a new mixture.
         if (old.Speed != column.Speed || old.Tint != column.Tint ||
-            old.Infinite != column.Infinite || old.Flood != column.Flood)
+            old.Infinite != column.Infinite || old.Flood != column.Flood ||
+            (old.Depth >= 0.45f) != (column.Depth >= 0.45f) ||
+            (old.Depth >= 0.9f) != (column.Depth >= 0.9f))
             RefreshTile(grid, cell);
         var ev = new WGColumnChangedEvent(cell, column);
         RaiseLocalEvent(grid.Owner, ref ev);
@@ -224,10 +228,38 @@ public sealed partial class WGLiquidSystem : EntitySystem
     /// <summary>Queue movers standing where a basin, flood or ice sheet changed.</summary>
     public void RefreshTile(Entity<MapGridComponent> grid, Vector2i cell)
     {
-        _occupants.Clear();
-        _lookup.GetEntitiesInRange(_map.GridTileToLocal(grid, grid.Comp, cell), 0.8f, _occupants, LookupFlags.Dynamic);
-        foreach (var ent in _occupants)
-            _changed.Add(ent.Owner);
+        var key = (grid.Owner, WGSnowCover.ChunkOf(cell));
+        if (!_dirty.TryGetValue(key, out var area))
+            _dirty[key] = (cell, cell);
+        else
+            _dirty[key] = (new Vector2i(Math.Min(area.Low.X, cell.X), Math.Min(area.Low.Y, cell.Y)),
+                new Vector2i(Math.Max(area.High.X, cell.X), Math.Max(area.High.Y, cell.Y)));
+    }
+
+    /// <summary>One lookup per changed chunk, with a tight radius for isolated edits.</summary>
+    private void RefreshOccupants()
+    {
+        foreach (var ((uid, _), (low, high)) in _dirty)
+        {
+            if (!TryComp<MapGridComponent>(uid, out var grid) || TerminatingOrDeleted(uid))
+                continue;
+            var centre = low + (high - low) / 2;
+            var radius = ((System.Numerics.Vector2) (high - centre)).Length() + 0.8f;
+            _occupants.Clear();
+            _lookup.GetEntitiesInRange(_map.GridTileToLocal(uid, grid, centre), radius * grid.TileSize,
+                _occupants, LookupFlags.Dynamic);
+            OccupantQueries++;
+            foreach (var ent in _occupants)
+            {
+                var xf = Transform(ent);
+                if (xf.GridUid != uid)
+                    continue;
+                var cell = _map.TileIndicesFor(uid, grid, xf.Coordinates);
+                if (cell.X >= low.X && cell.Y >= low.Y && cell.X <= high.X && cell.Y <= high.Y)
+                    _changed.Add(ent.Owner);
+            }
+        }
+        _dirty.Clear();
     }
 
     private void OnAir(Entity<InputMoverComponent> ent, ref PhysicsBodyStatusChangedEvent args)
@@ -294,6 +326,8 @@ public sealed partial class WGLiquidSystem : EntitySystem
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
+        if (_dirty.Count > 0)
+            RefreshOccupants();
         if (_changed.Count == 0)
             return;
 
@@ -306,14 +340,17 @@ public sealed partial class WGLiquidSystem : EntitySystem
             var column = Contact(uid);
             var diving = HasComp<WGSwimBelowComponent>(Transform(uid).ParentUid) && HasComp<StaminaComponent>(uid);
             var layerChanged = diving ? _diving.Add(uid) : _diving.Remove(uid);
-            if (!layerChanged && _wet.GetValueOrDefault(uid) == column)
+            var previous = _wet.GetValueOrDefault(uid);
+            // Equal-looking reservoirs can have different touch reactions.
+            if (!layerChanged && previous == column && (column.Depth <= 0 || column.Infinite &&
+                Transform(uid).GridUid is { } grid && !HasColumn(grid, Transform(uid).LocalPosition.Floored())))
                 continue;
             if (column.Depth > 0)
                 _wet[uid] = column;
             else
                 _wet.Remove(uid);
 
-            if (HasComp<MovementSpeedModifierComponent>(uid))
+            if ((layerChanged || previous.Speed != column.Speed) && HasComp<MovementSpeedModifierComponent>(uid))
                 _movement.RefreshMovementSpeedModifiers(uid);
             var ev = new WGLiquidContactEvent(column);
             RaiseLocalEvent(uid, ref ev);

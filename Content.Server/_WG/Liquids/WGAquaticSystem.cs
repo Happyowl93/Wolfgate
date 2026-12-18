@@ -26,6 +26,9 @@ public sealed partial class WGAquaticComponent : Component
     internal Vector2 Heading;
     internal TimeSpan NextTurn;
     internal TimeSpan NextBreath;
+    internal TimeSpan NextDepthCheck;
+    internal EntityUid LastGrid;
+    internal Vector2i LastCell;
 }
 
 /// <summary>Blend local swimming with NPC combat steering before the mover runs.</summary>
@@ -69,7 +72,14 @@ public sealed partial class WGAquaticSystem : EntitySystem
                 continue;
             var grid = xf.ParentUid;
             var pos = xf.LocalPosition;
-            var depth = Depth(grid, pos.Floored());
+            var cell = pos.Floored();
+            var active = HasComp<ActiveNPCComponent>(uid) || HasComp<ActorComponent>(uid);
+            if (!active && grid == fish.LastGrid && cell == fish.LastCell && _time.CurTime < fish.NextDepthCheck)
+                continue;
+            fish.LastGrid = grid;
+            fish.LastCell = cell;
+            fish.NextDepthCheck = _time.CurTime + TimeSpan.FromSeconds(0.5);
+            var depth = Depth(grid, cell);
             if (depth < 0.2f)
             {
                 mover.CurTickSprintMovement = mover.CurTickWalkMovement = Vector2.Zero;
@@ -81,7 +91,7 @@ public sealed partial class WGAquaticSystem : EntitySystem
                 }
                 continue;
             }
-            if (!HasComp<ActiveNPCComponent>(uid) || HasComp<ActorComponent>(uid))
+            if (!active || HasComp<ActorComponent>(uid))
                 continue;
 
             if (_time.CurTime >= fish.NextTurn)

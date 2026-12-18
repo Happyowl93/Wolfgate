@@ -41,7 +41,11 @@ public sealed partial class WGCoatingSystem : EntitySystem
     private TimeSpan _next;
     private readonly HashSet<EntityUid> _active = new();
     private readonly List<EntityUid> _exposed = new();
-    private readonly Queue<(EntityUid Fixture, TimeSpan Dried)> _dryBlood = new();
+    private const int DryWashBudget = 64;
+    private readonly LinkedList<EntityUid> _dryBlood = new();
+    private readonly Dictionary<EntityUid, LinkedListNode<EntityUid>> _dryNodes = new();
+    internal int ActiveCount => _active.Count;
+    internal int DryCount => _dryBlood.Count;
 
     public override void Initialize()
     {
@@ -61,7 +65,10 @@ public sealed partial class WGCoatingSystem : EntitySystem
         });
         SubscribeLocalEvent<WGCoatingComponent, ExaminedEvent>(OnExamine);
         SubscribeLocalEvent<WGCoatingComponent, ComponentShutdown>((Entity<WGCoatingComponent> ent, ref ComponentShutdown ev) =>
-            _active.Remove(ent.Owner));
+        {
+            _active.Remove(ent.Owner);
+            ForgetDry(ent.Owner);
+        });
         SubscribeLocalEvent<DidEquipEvent>(OnEquip);
         SubscribeLocalEvent<DidUnequipEvent>(OnUnequip);
         InitializeCleaning();
@@ -286,6 +293,7 @@ public sealed partial class WGCoatingSystem : EntitySystem
         var comp = EnsureComp<WGCoatingComponent>(uid);
         if (comp.Visible == stain)
             return;
+        ForgetDry(uid);
         comp.Visible = stain;
         if (stain.Coverage > 0)
             _active.Add(uid);
@@ -324,26 +332,11 @@ public sealed partial class WGCoatingSystem : EntitySystem
     /// <summary>Only clean water rinses. Check sea patches on both levels and the actual mix in a basin.</summary>
     private Immersion RinseWater(EntityUid uid, WGLiquidColumn column)
     {
-        var xf = Transform(uid);
-        var below = HasComp<WGSwimBelowComponent>(xf.ParentUid);
-        if ((!below && column.Depth <= 0f) || !_turf.TryGetTileRef(xf.Coordinates, out var tile))
+        var water = _sea.Sample(uid, column);
+        if (!water.Clean)
             return default;
-
-        var grid = tile.Value.GridUid;
-        var at = tile.Value.GridIndices;
-        if (below)
-            return _sea.At(grid, at) == null
-                ? new Immersion(grid, xf.LocalPosition, WGSwimming.MinimumDepth, true)
-                : default;
-
-        var clean = column.Flood
-            ? CompOrNull<WGFloodComponent>(grid)?.Reagent == "Water"
-            : column.Infinite
-                ? _turf.GetContentTileDefinition(tile.Value).Reagent == "Water" && _sea.At(grid, at) == null
-                : _pools.Contents(grid, at) is { } pool && pool.GetTotalPrototypeQuantity("Water") == pool.Volume;
-        return clean
-            ? new Immersion(grid, _transform.WithEntityId(xf.Coordinates, grid).Position, column.Depth, column.Infinite)
-            : default;
+        var position = _transform.WithEntityId(Transform(uid).Coordinates, water.Grid).Position;
+        return new Immersion(water.Grid, position, water.Depth, water.Sea);
     }
 
     /// <summary>Only exposed gear gets wet. The wearer already handles the outer garment.</summary>
@@ -417,9 +410,8 @@ public sealed partial class WGCoatingSystem : EntitySystem
                 _active.Remove(uid);
                 if (stain.Visible.Finish == WGFinish.Blood)
                 {
-                    if (_dryBlood.Count >= 2048)
-                        _dryBlood.Dequeue();
-                    _dryBlood.Enqueue((uid, stain.Visible.WetUntil));
+                    if (!_dryNodes.ContainsKey(uid))
+                        _dryNodes.Add(uid, _dryBlood.AddLast(uid));
                 }
                 continue;
             }
@@ -440,27 +432,41 @@ public sealed partial class WGCoatingSystem : EntitySystem
     private static Vector2i ExposedTile(Vector2i at, WGStain stain) =>
         at + new Vector2i((int) MathF.Round(stain.Face.X), (int) MathF.Round(stain.Face.Y));
 
+    private void ForgetDry(EntityUid uid)
+    {
+        if (_dryNodes.Remove(uid, out var node))
+            _dryBlood.Remove(node);
+    }
+
     /// <summary>Revisit a bounded number of dried fixtures so a later rainstorm can still wash them.</summary>
     private void UpdateDryBlood()
     {
-        var count = Math.Min(64, _dryBlood.Count);
+        var count = Math.Min(DryWashBudget, _dryBlood.Count);
         for (var i = 0; i < count; i++)
         {
-            var entry = _dryBlood.Dequeue();
-            var uid = entry.Fixture;
+            var node = _dryBlood.First!;
+            var uid = node.Value;
+            _dryBlood.RemoveFirst();
+            _dryBlood.AddLast(node);
             if (_active.Contains(uid) || !TryComp<WGCoatingComponent>(uid, out var stain) ||
-                stain.Visible.Finish != WGFinish.Blood || stain.Visible.WetUntil != entry.Dried)
+                stain.Visible.Finish != WGFinish.Blood)
+            {
+                ForgetDry(uid);
                 continue;
+            }
 
             var xf = Transform(uid);
             if (!xf.Anchored)
+            {
+                ForgetDry(uid);
                 _active.Add(uid);
+            }
+            else if (!MetaData(uid).EntityPaused && RinseWater(uid, _water.Contact(uid)) is { Depth: >= 0.45f } water)
+                Wash(uid, 0.35f, water);
             else if (!MetaData(uid).EntityPaused && xf.MapUid is { } map && _weather.GetPrecipitation(map).Rain > 0 &&
                      _turf.TryGetTileRef(xf.Coordinates, out var tile) &&
                      _weather.IsOpen(tile.Value.GridUid, ExposedTile(tile.Value.GridIndices, stain.Visible)))
                 Wash(uid, 0.14f);
-            else
-                _dryBlood.Enqueue(entry);
         }
     }
 }

@@ -25,13 +25,14 @@ public sealed partial class WaterOverlay
             return;
 
         WgDrawHulls(handle, bounds, bed.Owner);
+        var sprites = _entManager.System<SpriteSystem>();
         _wgBelow.Clear();
         _lookup.GetEntitiesIntersecting(bed.Owner, bounds, _wgBelow, LookupFlags.Uncontained | LookupFlags.Approximate);
         foreach (var uid in _wgBelow)
         {
             if (!_entManager.TryGetComponent<SpriteComponent>(uid, out var sprite) || !sprite.AddToTree ||
                 !_entManager.TryGetComponent<TransformComponent>(uid, out var xf) || xf.ParentUid != bed.Owner ||
-                !bounds.Contains(xf.LocalPosition))
+                !bounds.Contains(xf.LocalPosition) || sprites.HasPostShader(sprite, "Stealth"))
                 continue;
 
             var depth = _wgWater.SeabedViewDepth(Grid, xf.LocalPosition.Floored());
@@ -46,7 +47,6 @@ public sealed partial class WaterOverlay
             var order = a.Sprite.Comp.DrawDepth.CompareTo(b.Sprite.Comp.DrawDepth);
             return order != 0 ? order : b.Xf.LocalPosition.Y.CompareTo(a.Xf.LocalPosition.Y);
         });
-        var sprites = _entManager.System<SpriteSystem>();
         var old = handle.Modulate;
         foreach (var (sprite, xf, depth) in _wgVisible)
         {

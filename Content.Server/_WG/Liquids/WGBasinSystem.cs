@@ -44,6 +44,8 @@ public sealed partial class WGBasinSystem : EntitySystem
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private OpenableSystem _openable = default!;
     [Dependency] private SharedPopupSystem _popups = default!;
+    [Dependency] private WGLiquidSystem _water = default!;
+    internal long SettledCells;
     [Dependency] private WGFloodSystem _flood = default!;
     [Dependency] private PuddleSystem _puddles = default!;
 
@@ -144,7 +146,15 @@ public sealed partial class WGBasinSystem : EntitySystem
             Rebuild((uid, grid), state);
         if (!state.Cells.TryGetValue(at, out var basin) ||
             !TryComp<WGLiquidSurfaceComponent>(uid, out var surface) ||
-            !surface.Columns.TryGetValue(at, out var column) || column.Flood)
+            surface.Columns.GetValueOrDefault(at).Flood)
+            return null;
+        // Deferred irregular pools can expose or submerge a shelf between two withdrawals.
+        if (!basin.Uniform && _levels.Contains((uid, basin)))
+        {
+            if (basin.Beds[at] / 1000d + WGBasinLevel.Surface(basin.Beds.Values, basin.Mix.Volume) <= 0)
+                return null;
+        }
+        else if (!surface.Columns.ContainsKey(at))
             return null;
 
         var portion = _solutions.SplitSolution(basin.Holder, FixedPoint2.Min(amount, basin.Mix.Volume));
@@ -203,8 +213,8 @@ public sealed partial class WGBasinSystem : EntitySystem
             Dirty(basin.Holder);
             SpillAtRim(grid, basin, overflow);
         }
-        // Large flat pools remain wet everywhere until empty. Transfers always touch the live solution.
-        if (batch && basin.Uniform && basin.Beds.Count > 16 && basin.Mix.Volume > 0)
+        // Transfers use the live solution. Settle large pools once per tick.
+        if (batch && basin.Beds.Count > 16 && basin.Mix.Volume > 0)
         {
             _levels.Add((grid.Owner, basin));
             return;
@@ -212,11 +222,14 @@ public sealed partial class WGBasinSystem : EntitySystem
         _levels.Remove((grid.Owner, basin));
         var level = WGBasinLevel.Surface(basin.Beds.Values, FixedPoint2.Min(basin.Capacity, basin.Mix.Volume));
         var tint = basin.Mix.Volume > 0 ? basin.Mix.GetColor(_proto).WithAlpha(1f) : Color.Transparent;
+        SettledCells += basin.Beds.Count;
         foreach (var (cell, bed) in basin.Beds)
         {
             var depth = (float) Math.Max(0, bed / 1000d + level);
             var column = basin.Mix.Volume <= 0 || depth <= 0 ? default : new WGLiquidColumn(depth, (float) level, tint, false);
             _flood.SetBedColumn(grid, cell, column);
+            if (depth > 0)
+                _water.RefreshTile(grid, cell);
             if (basin.Mix.Volume == 0)
                 state.Cells.Remove(cell);
         }
@@ -359,9 +372,11 @@ public sealed partial class WGBasinSystem : EntitySystem
             double total = 0;
             foreach (var (cell, depth) in source.Beds)
             {
-                _flood.SetBedColumn(grid, cell, default);
                 if (Bed(grid, cell) <= 0)
+                {
+                    _flood.SetBedColumn(grid, cell, default);
                     continue;
+                }
                 if (!state.Cells.TryGetValue(cell, out var target))
                     target = Discover(grid, state, cell);
                 next.Add(target);

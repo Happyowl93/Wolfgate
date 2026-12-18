@@ -28,7 +28,9 @@ Print recessed tiles, lay them edge to edge, then use an open bucket on the floo
 and an empty one draws. A 3 by 3 bed holds 9,000 units. The Homestead guide covers filling and rescue.
 Admins can use `wgliquid` at their feet or `wgliquid x y` on the current grid. `wgliquid sample`
 logs 300 tick intervals, total server allocations and outbound bytes, plus the number of
-liquid snapshots sent to clients.
+liquid snapshots sent to clients. The same sample counts occupant queries, basin cells settled,
+hull cells scanned, skipped plumes, active and dried coatings, contaminated sea cells and the oldest wait for drift.
+Examine a powered bilge pump at close range to check its intake and any known route to outside water.
 
 ## Sprays and stains
 
@@ -71,7 +73,8 @@ to two units. Wipe again for gloves and shoes after the exposed layer is clean.
 Wiping leaves wounds and forensic evidence to their own systems. Click a sink or recessed
 pool with stained gear in hand to rinse it in five units of pure water. Refillable vessels
 keep their usual transfer controls. Rain also cleans exposed dried blood on fixtures.
-The server revisits up to 64 of 2,048 dried fixtures every two seconds.
+The server revisits up to 64 dried blood stains every two seconds in rotation.
+Washing or deleting a fixture removes it from the rotation immediately.
 
 Examine blood up close to distinguish fresh, drying and dried marks. Wet blood transfers
 to gloves or exposed clothing when pulling someone, handling a weapon or carrying a casualty.
@@ -199,26 +202,29 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
 - `WGBasinSystem` discovers four-way connected recessed tiles on first fill. One active pool owns one
   solution entity. Bed edits and seal changes rebuild only adjoining pools. One unit covers one tile to a depth of one millimetre. The waterline solver uses
   integer millimetres plus a fractional remainder. A split assigns volume by wet depth and gives the
-  last portion the rounding remainder. Detached beds transfer once per destination. Flat pools
+  last portion the rounding remainder. Detached beds transfer once per destination. Pools
   larger than 16 tiles combine repeated updates to their level and tint until the next system
   update. First fill, emptying, overflow and chemical transfers remain immediate.
+  Changes share one occupant query per affected 16 by 16 chunk. A change to the mixture
+  refreshes contact even when its visible tint and level stay the same.
   An enclosed rim retains excess volume until an outlet opens. A rim open to space drains.
   Ordinary puddles retain their mopping and evaporation systems.
-- `WGSeaSpillSystem` tracks at most 512 local patches, with a 200-unit limit per patch. It processes
-  up to 64 per second. The batch detaches before moving so adjacent spills travel once.
-  Replacing a contaminated tile retires its spill. Each step blends 10 units into the sea and carries the rest one cell in deep
-  water. The inspection counter includes both dilution and amounts over either limit. The background
+- `WGSeaSpillSystem` tracks at most 512 local patches, with a 200-unit limit per patch. Every second,
+  each patch loses 10 units. Up to 64 patches drift one cell in deep water per second.
+  The batch detaches before moving so adjacent spills travel once. Replacing a
+  contaminated tile retires its spill. The inspection counter includes both dilution and amounts over either limit. The background
   source remains effectively infinite. Current direction depends on position and terrain seed.
   Chemical contact samples 0.5 to 2 units by depth on entry and every two seconds until
   the swimmer leaves or the patch disperses. Only exposed swimmers need repeat checks.
   Seabed spills share this budget without adding a surface column. The client animates up to
-  32 tinted plumes. Fresh blood leaves a ten-second scent on the same layer.
+  32 tinted plumes. Fresh blood leaves a ten-second scent even when the plume limit is reached.
   Rinses blend by amount removed per tile, limited to eight tiles per half second.
   They share the plume renderer and never create reagents, damage or scent.
 - `WGFloodSystem` tracks deck tiles and exposed edges per floating or submerged grid.
   A seal change updates its cell. A floor change also updates the four neighbours.
   Each half second, active grids share 1,024 indexing operations and 64 flood steps in
-  rotating order. Initial footprint collection and the final clearance check still scan a hull.
+  rotating order. The initial scan shares the indexing budget. Water transfer during a
+  grid split and the final clearance check before sinking are synchronous.
   Each exposed cell remembers its route to a breach. Closing a seal revokes dependent
   paths and checks their borders for another route. Pumps share searches as they meet.
   A stroke visits up to 256 positions. A dry room sleeps until water returns or topology
@@ -246,7 +252,9 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   3 and 8 metres. The surface shows exposed seabed sprites with depth-dependent tint.
   `WGSeabedViewSystem` samples a 32-tile square around each surface observer four times a second.
   It adds up to 64 existing bodies to normal visibility checks, excluding inventory contents
-  and the interiors of submerged grids. Lit flares cast a local glow in the water pass.
+  and the interiors of submerged grids. When crowded, mobs and light sources take priority,
+  with the closest bodies selected first in each group. Stealth hides both the projected
+  sprite and its glow.
   `WaterOverlay.Seabed` projects submerged grids through open water using their solid
   tiles as a roof silhouette. It needs no roof entities or extra interior visibility.
 - `WGBeachSand` uses the existing sand variants on both the landing island and the outer

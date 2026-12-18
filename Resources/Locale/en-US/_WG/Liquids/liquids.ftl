@@ -43,6 +43,10 @@ ent-WGBilgePumpMachineCircuitboard = bilge pump machine board
     .desc = A printed circuit board for a bilge pump.
 wg-bilge-offline = The pump needs an anchored connection to a powered deck.
 wg-bilge-running = The pump is discharging water overboard.
+wg-bilge-blocked = [color=orange]The intake is obstructed.[/color]
+wg-bilge-ingress = [color=orange]Water can still enter this compartment from outside.[/color]
+wg-bilge-checking = The intake sensor is checking for incoming water.
+wg-bilge-isolated = The intake sensor detects no open route to outside water.
 wg-bilge-ready = The pump is powered and waiting for floodwater.
 
 wg-coating-dried-blood = Wet { THE($tool) } with water or space cleaner to scrub off dried blood.
@@ -73,6 +77,7 @@ wg-water-east = The current pulls east.
 wg-water-west = The current pulls west.
 wg-water-north = The current pulls north.
 wg-water-south = The current pulls south.
+wg-water-contaminated = [color=yellow]The liquid around you contains more than water.[/color]
 wg-water-caustic = [color=orange]A corrosive film bubbles on the surface.[/color]
 wg-water-oil = An oily sheen spreads across the surface.
 wg-hull-monitor = Bilge alarm

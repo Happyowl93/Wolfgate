@@ -40,6 +40,10 @@ public sealed partial class WGMachineAcidComponent : Component
     public bool Wall;
 }
 
+/// <summary>An accepted projectile hit on an already corroding surface changes only its appearance.</summary>
+[ByRefEvent]
+public readonly record struct WGAcidRehitEvent(EntityUid Source);
+
 /// <summary>Finishes wiping the original coating off the outside of a chassis.</summary>
 [Serializable, NetSerializable]
 public sealed partial class WGCleanMachineAcidEvent : SimpleDoAfterEvent
@@ -123,9 +127,19 @@ public abstract partial class SharedXenoAcidSystem
     /// <summary>Hits during the coating neither stack nor extend it. A deliberate wall melt takes precedence.</summary>
     public void CoatSurface(EntityUid target, EntityUid? source = null)
     {
-        if (_net.IsClient || HasComp<WGMachineAcidComponent>(target) || !IsAcidSurface(target) ||
+        if (_net.IsClient || !IsAcidSurface(target) ||
             IsMelted(target) || source is { } attacker && _hive.FromSameHive(attacker, target))
             return;
+
+        if (HasComp<WGMachineAcidComponent>(target))
+        {
+            if (source is { } shot && HasComp<ProjectileComponent>(shot))
+            {
+                var hit = new WGAcidRehitEvent(shot);
+                RaiseLocalEvent(target, ref hit);
+            }
+            return;
+        }
 
         var acid = new WGMachineAcidComponent
         {

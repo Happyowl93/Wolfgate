@@ -242,7 +242,7 @@ public sealed partial class XenoSpitSystem
             _acid.CoatSurface(args.Target, projectile.Owner);
 
         if (projectile.Comp.Splash)
-            Splash(projectile, 1.4f, false);
+            Splash(projectile, 1.4f, false, args.Target);
         else if (IsPrey(args.Target))
         {
             if (projectile.Comp.Toxin)
@@ -258,7 +258,7 @@ public sealed partial class XenoSpitSystem
         }
     }
 
-    private void Splash(EntityUid center, float radius, bool empowered)
+    private void Splash(EntityUid center, float radius, bool empowered, EntityUid? primary = null)
     {
         foreach (var hit in _acidLookup.GetEntitiesInRange(_transform.GetMapCoordinates(center), radius))
         {
@@ -268,7 +268,8 @@ public sealed partial class XenoSpitSystem
 
             if (surface)
             {
-                _acid.CoatSurface(hit, center);
+                if (hit != primary)
+                    _acid.CoatSurface(hit, center);
                 continue;
             }
 

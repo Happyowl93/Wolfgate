@@ -308,6 +308,58 @@ public sealed class SplashTest
     }
 
     [Test]
+    public async Task RotatedDeckSpillFollowsWorldVelocity()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        await server.WaitAssertion(() =>
+        {
+            maps.SetTile(grid, Vector2i.Zero, new Tile(tiles["FloorSteel"].TileId));
+            foreach (var dir in new[] { Vector2i.Up, Vector2i.Right, Vector2i.Left, Vector2i.Down })
+                maps.SetTile(grid, dir, new Tile(tiles["WGBasin"].TileId));
+            server.System<SharedTransformSystem>().SetLocalRotation(grid.Owner, Angle.FromDegrees(90));
+            var pos = maps.GridTileToLocal(grid, grid.Comp, Vector2i.Zero);
+            var bucket = server.EntMan.SpawnAttachedTo("Bucket", pos);
+            server.System<Robust.Shared.Physics.Systems.SharedPhysicsSystem>().SetLinearVelocity(bucket, Vector2.UnitY * 10);
+            server.System<WGSplashSystem>().TryImpact(bucket, pos, new Solution("Blood", 16), null, false, out _, out _);
+            var pools = server.System<WGBasinSystem>();
+            Assert.That(pools.Contents(grid, Vector2i.Right)?.Volume.Float(), Is.GreaterThan(0f));
+            Assert.That(pools.Contents(grid, Vector2i.Left), Is.Null);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task SprayReachesTankTracksOnlyOnce()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var em = server.EntMan;
+        await server.WaitAssertion(() =>
+        {
+            var cells = new List<(Vector2i, Tile)>();
+            for (var y = -2; y <= 2; y++)
+            for (var x = 0; x <= 6; x++)
+                cells.Add((new Vector2i(x, y), new Tile(tiles["FloorSteel"].TileId)));
+            maps.SetTiles(grid, grid.Comp, cells);
+            var origin = maps.GridTileToLocal(grid, grid.Comp, Vector2i.Zero);
+            var user = em.SpawnAttachedTo("MobHuman", origin);
+            var tank = em.SpawnAttachedTo("VehicleTank", origin.Offset(new Vector2(4, 0)));
+            var splash = server.System<WGSplashSystem>();
+            splash.StainLine(grid, user, origin.Position, new Vector2(3.2f, 0), Color.Red, WGFinish.Blood, 0.3f, true);
+            var mark = em.GetComponent<WGCoatingComponent>(tank).Visible;
+            Assert.That(mark.Coverage, Is.EqualTo(0.3f).Within(0.001f));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task SprayAndImpact()
     {
         await using var pair = await PoolManager.GetServerClient();

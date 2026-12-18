@@ -33,6 +33,9 @@ public sealed partial class WGFloodComponent : Component
     internal readonly Dictionary<Vector2i, DrainSearch> Drains = new();
     internal bool Reindex = true;
     internal bool InitialIndex;
+    internal Vector2i ScanStart;
+    internal Vector2i ScanEnd;
+    internal Vector2i Cursor;
     internal bool Rebuild;
     internal bool Afloat;
     internal float Flooded;
@@ -125,6 +128,10 @@ public sealed partial class WGFloodSystem : EntitySystem
     private static readonly Vector2i[] Sides = { Vector2i.Up, Vector2i.Right, Vector2i.Down, Vector2i.Left };
     private readonly HashSet<EntityUid> _active = new();
     private readonly List<EntityUid> _work = new();
+    private const int FloodBudget = 64;
+    private const int IndexBudget = 1024;
+    private const int DrainBudget = 256;
+    internal long ScannedCells;
     private int _first;
     private TimeSpan _next;
 
@@ -179,14 +186,22 @@ public sealed partial class WGFloodSystem : EntitySystem
         var next = EnsureComp<WGFloodComponent>(args.Grid);
         next.Reagent = old.Reagent;
         next.Tint = old.Tint;
-        foreach (var tile in _map.GetAllTiles(args.Grid, grid))
+        // Preserve the water transfer synchronously, but skip dry splits altogether.
+        if (old.Water.Count > 0)
         {
-            if (tile.Tile.IsEmpty || !old.Water.Remove(tile.GridIndices + offset, out var volume))
-                continue;
-            old.CoveredBeds.Remove(tile.GridIndices + offset);
-            Set((args.Grid, grid), next, tile.GridIndices, volume);
-            if (TryComp<MapGridComponent>(args.OldGrid, out var source))
-                _liquids.SetColumn((args.OldGrid, source), tile.GridIndices + offset, default);
+            TryComp<MapGridComponent>(args.OldGrid, out var source);
+            foreach (var tile in _map.GetAllTiles(args.Grid, grid))
+            {
+                var oldCell = tile.GridIndices + offset;
+                if (!old.Water.Remove(oldCell, out var volume))
+                    continue;
+                old.CoveredBeds.Remove(oldCell);
+                Set((args.Grid, grid), next, tile.GridIndices, volume);
+                if (source != null)
+                    _liquids.SetColumn((args.OldGrid, source), oldCell, default);
+                if (old.Water.Count == 0)
+                    break;
+            }
         }
         old.Drains.Clear();
         next.Drains.Clear();
@@ -278,6 +293,20 @@ public sealed partial class WGFloodSystem : EntitySystem
                !_air.IsTileAirBlocked(grid, at, mapGridComp: grid.Comp);
     }
 
+    /// <summary>Report only confirmed supply routes. A partial flood search cannot prove a seal.</summary>
+    internal string IntakeStatus(EntityUid uid, Vector2i at)
+    {
+        if (!TryComp<MapGridComponent>(uid, out var grid) || !Open((uid, grid), at))
+            return "wg-bilge-blocked";
+        if (!TryComp<WGFloodComponent>(uid, out var state))
+            return "wg-bilge-ready";
+        if (state.Rebuild || state.InitialIndex || state.Reroute.Count > 0 || state.Pending.Count > 0)
+            return "wg-bilge-checking";
+        if (state.Admitting && state.Supply.ContainsKey(at))
+            return "wg-bilge-ingress";
+        return state.Admitting && state.Frontier.Count > 0 ? "wg-bilge-checking" : "wg-bilge-isolated";
+    }
+
     /// <summary>Drain only the connected compartment. An unsealed hull takes water back in.</summary>
     public Solution? Pump(EntityUid uid, Vector2i start, FixedPoint2 amount)
     {
@@ -301,7 +330,7 @@ public sealed partial class WGFloodSystem : EntitySystem
         }
 
         var taken = FixedPoint2.Zero;
-        var budget = 256;
+        var budget = DrainBudget;
         while (budget-- > 0 && taken < amount)
         {
             var explore = search.Pending.TryPeek(out var at);
@@ -359,7 +388,7 @@ public sealed partial class WGFloodSystem : EntitySystem
         Step();
     }
 
-    /// <summary>Snapshot new hulls once. Repairs update only the affected cells and their neighbours.</summary>
+    /// <summary>Start an incremental scan of the hull bounds. Repairs update only the affected cells and their neighbours.</summary>
     private void Rebuild(Entity<MapGridComponent> grid, WGFloodComponent state)
     {
         state.Rebuild = false;
@@ -385,27 +414,13 @@ public sealed partial class WGFloodSystem : EntitySystem
             state.Edges.Clear();
             state.Pending.Clear();
             state.Flooded = 0f;
-            foreach (var at in state.Water.Keys.ToArray())
-            {
-                if (!_map.TryGetTile(grid.Comp, at, out var tile) || tile.IsEmpty)
-                {
-                    state.CoveredBeds.Remove(at);
-                    Set(grid, state, at, 0);
-                }
-            }
-            foreach (var floor in _map.GetAllTiles(grid, grid.Comp))
-            {
-                if (!floor.Tile.IsEmpty)
-                    state.Pending.Enqueue(floor.GridIndices);
-            }
+            // A coordinate cursor stays valid when the deck changes between ticks.
+            state.Cursor = state.ScanStart = (grid.Comp.LocalAABB.BottomLeft / grid.Comp.TileSize).Floored();
+            state.ScanEnd = (grid.Comp.LocalAABB.TopRight / grid.Comp.TileSize).Ceiled();
             state.Reindex = false;
         }
-        else
-        {
-            state.InitialIndex = false;
-            foreach (var at in state.Changes)
-                state.Pending.Enqueue(at);
-        }
+        foreach (var at in state.Changes)
+            state.Pending.Enqueue(at);
         state.Changes.Clear();
     }
 
@@ -465,6 +480,8 @@ public sealed partial class WGFloodSystem : EntitySystem
         var wasEdge = state.Edges.Remove(at);
         if (!open)
         {
+            if (!exists)
+                state.CoveredBeds.Remove(at);
             if (filled > 0)
                 Set(grid, state, at, 0);
             state.Deck.Remove(at);
@@ -502,8 +519,8 @@ public sealed partial class WGFloodSystem : EntitySystem
         CheckContacts();
         _work.Clear();
         _work.AddRange(_active);
-        var budget = 64;
-        var indexing = 1024;
+        var budget = FloodBudget;
+        var indexing = IndexBudget;
         for (var i = 0; i < _work.Count; i++)
         {
             var uid = _work[(_first + i) % _work.Count];
@@ -519,6 +536,23 @@ public sealed partial class WGFloodSystem : EntitySystem
 
             var remaining = _work.Count - i;
             var allowance = (indexing + remaining - 1) / remaining;
+            if (state.InitialIndex)
+            {
+                while (allowance > 0 && state.Cursor.Y < state.ScanEnd.Y)
+                {
+                    var at = state.Cursor;
+                    state.Cursor = at.X + 1 < state.ScanEnd.X
+                        ? at + Vector2i.Right
+                        : new Vector2i(state.ScanStart.X, at.Y + 1);
+                    allowance--;
+                    indexing--;
+                    ScannedCells++;
+                    IndexCell((uid, grid), state, at);
+                }
+                if (state.Cursor.Y < state.ScanEnd.Y)
+                    continue;
+                state.InitialIndex = false;
+            }
             var indexCells = Math.Min(state.Pending.Count, allowance);
             indexing -= indexCells;
             for (var j = 0; j < indexCells; j++)

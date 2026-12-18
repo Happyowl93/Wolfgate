@@ -1,3 +1,6 @@
+using System.Numerics;
+using Content.Shared.Mobs.Components;
+using Robust.Server.GameObjects;
 using Robust.Server.GameStates;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics.Components;
@@ -18,6 +21,7 @@ public sealed partial class WGSeabedViewSystem : EntitySystem
     private const int Limit = 64;
     private readonly Dictionary<EntityUid, List<EntityUid>> _views = new();
     private readonly HashSet<EntityUid> _near = new();
+    private readonly List<(int Rank, float Distance, EntityUid Body)> _candidates = new();
     private TimeSpan _next;
 
     public override void Initialize()
@@ -42,7 +46,9 @@ public sealed partial class WGSeabedViewSystem : EntitySystem
                 ocean.Submerged || !TryComp<MapGridComponent>(surface, out var grid) || TerminatingOrDeleted(ocean.Other))
                 continue;
 
-            var box = Box2.CenteredAround(_transform.GetWorldPosition(xf), new System.Numerics.Vector2(32f));
+            var centre = _transform.GetWorldPosition(xf);
+            var box = Box2.CenteredAround(centre, new Vector2(32f));
+            _candidates.Clear();
             _near.Clear();
             _lookup.GetEntitiesIntersecting(ocean.Other, box, _near, LookupFlags.Uncontained | LookupFlags.Approximate);
             foreach (var body in _near)
@@ -51,12 +57,19 @@ public sealed partial class WGSeabedViewSystem : EntitySystem
                     target.ParentUid != ocean.Other || !box.Contains(target.LocalPosition) ||
                     _water.SeabedViewDepth((surface, grid), target.LocalPosition.Floored()) <= 0f)
                     continue;
-                if (!_views.TryGetValue(uid, out var list))
-                    _views.Add(uid, list = new List<EntityUid>());
-                list.Add(body);
-                if (list.Count == Limit)
-                    break;
+                var rank = HasComp<MobStateComponent>(body) ? 0 :
+                    TryComp<PointLightComponent>(body, out var light) && light.Enabled ? 1 : 2;
+                _candidates.Add((rank, Vector2.DistanceSquared(centre, target.LocalPosition), body));
             }
+            if (_candidates.Count == 0)
+                continue;
+            if (_candidates.Count > Limit)
+                _candidates.Sort(static (a, b) => a.Rank != b.Rank ? a.Rank.CompareTo(b.Rank) :
+                    a.Distance != b.Distance ? a.Distance.CompareTo(b.Distance) : a.Body.Id.CompareTo(b.Body.Id));
+            if (!_views.TryGetValue(uid, out var list))
+                _views.Add(uid, list = new List<EntityUid>());
+            for (var i = 0; i < Math.Min(Limit, _candidates.Count); i++)
+                list.Add(_candidates[i].Body);
         }
 
         foreach (var (uid, view) in _views)

@@ -34,10 +34,19 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
     [Dependency] private Content.Shared.Damage.Systems.StaminaSystem _stamina = default!;
     [Dependency] private Content.Shared.Mobs.Systems.MobStateSystem _mobs = default!;
 
+    private const int PatchLimit = 512;
+    private const int DriftBudget = 64;
+    private const int PatchCapacity = 200;
+    private const int DilutionPerSecond = 10;
+    private const int PlumeLimit = 48;
+    private const int ScentLimit = 32;
+    private const int RinseLimit = 8;
+    internal long SkippedEffects;
     private readonly record struct Cell(EntityUid Grid, Vector2i At);
     private readonly Dictionary<Cell, Solution> _patches = new();
-    private readonly Queue<(Cell Key, Solution Patch)> _pending = new();
-    private readonly List<(Cell Key, Solution Patch)> _moving = new(64);
+    private readonly Queue<(Cell Key, Solution Patch, TimeSpan Since)> _pending = new();
+    internal double DriftWait => _pending.TryPeek(out var oldest) ? (_time.CurTime - oldest.Since).TotalSeconds : 0;
+    private readonly List<(Cell Key, Solution Patch)> _moving = new(DriftBudget);
     private readonly HashSet<EntityUid> _swimmers = new();
     private readonly List<EntityUid> _left = new();
     private readonly Dictionary<EntityUid, TimeSpan> _exposure = new();
@@ -91,13 +100,16 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
             _plumes.Clear();
             _plumeTick = _time.CurTime + TimeSpan.FromSeconds(0.2);
         }
-        if (_plumes.Count >= 48 || !_plumes.Add(new Cell(grid, cell)))
-            return;
         if (blood)
         {
-            if (_blood.Count >= 32)
+            if (_blood.Count >= ScentLimit)
                 _blood.Dequeue();
             _blood.Enqueue((grid, origin, _time.CurTime + TimeSpan.FromSeconds(10)));
+        }
+        if (_plumes.Count >= PlumeLimit || !_plumes.Add(new Cell(grid, cell)))
+        {
+            SkippedEffects++;
+            return;
         }
         SendPlume(grid, origin, depth, color, strength);
     }
@@ -115,7 +127,7 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
             _rinses[cell] = (previous.Origin, previous.Depth,
                 Color.InterpolateBetween(previous.Tint, tint, amount / total), total);
         }
-        else if (_rinses.Count < 8)
+        else if (_rinses.Count < RinseLimit)
             _rinses.Add(cell, (origin, currentDepth, tint, amount));
     }
 
@@ -241,20 +253,20 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
     {
         if (!_patches.TryGetValue(key, out var patch))
         {
-            if (_patches.Count >= 512)
+            if (_patches.Count >= PatchLimit)
             {
                 Diluted += input.Volume.Float();
                 return;
             }
             _patches[key] = patch = new Solution();
-            _pending.Enqueue((key, patch));
+            _pending.Enqueue((key, patch, _time.CurTime));
         }
 
         patch.AddSolution(input, _proto);
-        if (patch.Volume > 200)
+        if (patch.Volume > PatchCapacity)
         {
-            Diluted += (patch.Volume - 200).Float();
-            patch.RemoveSolution(patch.Volume - 200);
+            Diluted += (patch.Volume - PatchCapacity).Float();
+            patch.RemoveSolution(patch.Volume - PatchCapacity);
         }
         if (def.WGBedDepth > 0)
         {
@@ -264,6 +276,7 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         }
         var tint = Color.InterpolateBetween(def.WGWaterColor, patch.GetColor(_proto).WithAlpha(1f), Math.Min(0.9f, patch.Volume.Float() / 50f));
         _water.SetColumn((key.Grid, grid), key.At, new WGLiquidColumn(def.WGLiquidDepth, 0, tint, true));
+        _water.RefreshTile((key.Grid, grid), key.At);
     }
 
     private void OnSwimmerInit(Entity<StaminaComponent> ent, ref MapInitEvent args)
@@ -293,6 +306,33 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
             return;
         stamina.NextUpdate = _time.CurTime + TimeSpan.FromSeconds(3);
         Dirty(uid, stamina);
+    }
+
+    /// <summary>Resolve the exposed reservoir once, with floodwater taking precedence over a pool.</summary>
+    internal WaterSample Sample(EntityUid uid, WGLiquidColumn column)
+    {
+        var xf = Transform(uid);
+        var below = HasComp<WGSwimBelowComponent>(xf.ParentUid);
+        if ((!below && column.Depth <= 0f) || !_turf.TryGetTileRef(xf.Coordinates, out var tile))
+            return default;
+
+        var grid = tile.Value.GridUid;
+        var at = tile.Value.GridIndices;
+        if (below)
+            return new(grid, WGSwimming.MinimumDepth, true, At(grid, at), "Water");
+        if (column.Flood)
+            return new(grid, column.Depth, false, null, CompOrNull<WGFloodComponent>(grid)?.Reagent);
+        if (column.Infinite)
+            return new(grid, column.Depth, true, At(grid, at), _turf.GetContentTileDefinition(tile.Value).Reagent?.Id);
+        return new(grid, column.Depth, false, _pools.Contents(grid, at), null);
+    }
+
+    /// <summary>Shared chemistry for rinsing, firefighting, inspection and touch exposure.</summary>
+    internal readonly record struct WaterSample(EntityUid Grid, float Depth, bool Sea, Solution? Mix, string? Reagent)
+    {
+        internal bool Clean => Mix != null
+            ? Mix.Volume > 0 && Mix.GetTotalPrototypeQuantity("Water") == Mix.Volume && (!Sea || Reagent == "Water")
+            : Reagent == "Water";
     }
 
     /// <summary>Return the surrounding liquid temperature in kelvin, excluding dry compartments.</summary>
@@ -338,7 +378,11 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         if (column.Infinite && Drift(grid, at, depth) is var flow && flow != Vector2i.Zero)
             args.PushMarkup(Loc.GetString(flow == Vector2i.Right ? "wg-water-east" : flow == Vector2i.Left
                 ? "wg-water-west" : flow == Vector2i.Up ? "wg-water-north" : "wg-water-south"));
-        if (column.Flood || (At(grid, at) ?? _pools.Contents(grid, at)) is not { } mix)
+        var water = Sample(ent, column);
+        if (water.Clean)
+            return;
+        args.PushMarkup(Loc.GetString("wg-water-contaminated"));
+        if (water.Mix is not { } mix)
             return;
         var chemistry = _proto.Index(Profile);
         var oily = false;
@@ -373,22 +417,19 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
     private void Expose(EntityUid target, WGLiquidColumn column)
     {
         _exposure.Remove(target);
-        if (column.Depth <= 0 || Transform(target).GridUid is not { } uid || !TryComp<MapGridComponent>(uid, out var grid))
+        if (TerminatingOrDeleted(target))
             return;
-
-        var dose = FixedPoint2.New(Math.Clamp(column.Depth * 2f, 0.5f, 2f));
-        var at = _map.TileIndicesFor(uid, grid, Transform(target).Coordinates);
-        // A flood hides the recessed solution until the deck is pumped dry.
-        var mix = column.Flood ? null : At(uid, at) ?? _pools.Contents(uid, at);
+        var water = Sample(target, column);
+        if (water.Depth <= 0 || water.Clean)
+            return;
+        var dose = FixedPoint2.New(Math.Clamp(water.Depth * 2f, 0.5f, 2f));
+        var mix = water.Mix;
         Solution sample;
-        if (mix != null && mix.Volume > mix.GetTotalPrototypeQuantity("Water"))
+        if (mix != null && mix.Volume > 0 && mix.Volume > mix.GetTotalPrototypeQuantity("Water"))
             sample = mix.Clone().SplitSolution(FixedPoint2.Min(dose, mix.Volume));
         else
         {
-            var reagent = column.Flood && TryComp<WGFloodComponent>(uid, out var hull)
-                ? hull.Reagent
-                : column.Infinite && _map.TryGetTile(grid, at, out var tile)
-                    ? _turf.GetContentTileDefinition(tile).Reagent?.Id : null;
+            var reagent = water.Reagent;
             if (reagent == null || reagent == "Water")
                 return;
             sample = new Solution(reagent, dose);
@@ -462,19 +503,29 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
             stamina, visual: false, immediate: false);
     }
 
-    /// <summary>Advance at most 64 patches. At most 20 steps survive the local dilution rate.</summary>
+    /// <summary>Dilute every live patch once per second. Only drift and its obstruction checks are time-sliced.</summary>
     public void Step()
     {
         // Detach the entire batch so a downstream neighbour cannot carry the same sample twice.
         _moving.Clear();
-        var count = Math.Min(64, _pending.Count);
+        var count = _pending.Count;
         for (var i = 0; i < count; i++)
         {
-            var (key, patch) = _pending.Dequeue();
+            var (key, patch, since) = _pending.Dequeue();
             if (_patches.GetValueOrDefault(key) != patch)
                 continue;
+            var loss = FixedPoint2.Min(DilutionPerSecond, patch.Volume);
+            patch.RemoveSolution(loss);
+            Diluted += loss.Float();
+            if (patch.Volume > 0 && _moving.Count >= DriftBudget)
+            {
+                _pending.Enqueue((key, patch, since));
+                continue;
+            }
+
             _patches.Remove(key);
-            _moving.Add((key, patch));
+            if (patch.Volume > 0)
+                _moving.Add((key, patch));
             if (TryComp<WGLiquidSurfaceComponent>(key.Grid, out var surface) &&
                 surface.Columns.TryGetValue(key.At, out var column) && column.Infinite &&
                 TryComp<MapGridComponent>(key.Grid, out var grid))
@@ -492,11 +543,6 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
                 continue;
             }
 
-            var loss = FixedPoint2.Min(10, patch.Volume);
-            patch.RemoveSolution(loss);
-            Diluted += loss.Float();
-            if (patch.Volume <= 0)
-                continue;
             var def = _turf.GetContentTileDefinition(tile);
             var to = key.At + Drift(uid, key.At, Depth(def));
             if (to != key.At && _map.TryGetTile(grid, to, out var next) &&

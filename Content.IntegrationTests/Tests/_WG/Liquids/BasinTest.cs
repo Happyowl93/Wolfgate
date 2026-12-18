@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Numerics;
 using Content.Server._WG.Liquids;
 using Content.Server.Fluids.EntitySystems;
 using Content.Shared._Mono.Tiles;
@@ -49,6 +50,41 @@ public sealed class BasinTest
             var spills = server.System<PuddleSystem>();
             Assert.That(spills.TryGetPuddle(maps.GetTileRef(grid, grid.Comp, Vector2i.Right), out var pool));
             Assert.That(spills.CurrentVolume(pool).Float(), Is.GreaterThan(240f));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task SameLookingReplacementStillExposesStationarySwimmer()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var pools = server.System<WGBasinSystem>();
+        var water = server.System<WGLiquidSystem>();
+        var em = server.EntMan;
+        await server.WaitAssertion(() =>
+        {
+            maps.SetTile(grid, Vector2i.Zero, new Tile(tiles["WGBasin"].TileId));
+            var gravity = em.EnsureComponent<Content.Shared.Gravity.GravityComponent>(grid);
+            gravity.Enabled = gravity.Inherent = true;
+            var tile = maps.GetTileRef(grid, grid.Comp, Vector2i.Zero);
+            var swimmer = em.SpawnAttachedTo("MobHuman", maps.GridTileToLocal(grid, grid.Comp, Vector2i.Zero));
+            pools.TryPour(tile, new Solution("Water", 650));
+            var acid = new Solution("FluorosulfuricAcid", 650);
+            var tint = acid.GetColor(server.ResolveDependency<Robust.Shared.Prototypes.IPrototypeManager>());
+            var display = water.At(grid, Vector2i.Zero, tile.Tile) with { Tint = tint.WithAlpha(1f) };
+            water.SetColumn(grid, Vector2i.Zero, display);
+            water.Update(0f);
+            Assert.That(water.IsWet(swimmer));
+            Assert.That(em.HasComponent<WGAcidFilmComponent>(swimmer), Is.False);
+            pools.Draw(grid, Vector2i.Zero, 650);
+            pools.TryPour(tile, acid);
+            Assert.That(water.At(grid, Vector2i.Zero, tile.Tile), Is.EqualTo(display));
+            water.Update(0f);
+            Assert.That(em.HasComponent<WGAcidFilmComponent>(swimmer));
         });
         await pair.CleanReturnAsync();
     }
@@ -279,6 +315,9 @@ public sealed class BasinTest
             pools.Update(0f);
             Assert.That(water.At(parent, Vector2i.Zero, bed).Depth, Is.GreaterThan(0.5f));
 
+            var before = water.OccupantQueries;
+            water.Update(0f);
+            Assert.That(water.OccupantQueries - before, Is.EqualTo(5), "Four full chunks and one extra cell");
             maps.SetTiles(parent.Owner, parent.Comp, removed);
             var split = new PostGridSplitEvent(parent, part);
             var start = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -318,6 +357,87 @@ public sealed class BasinTest
             Pour(Vector2i.Up, "WGSea");
             Assert.That(server.System<WGBasinSystem>().Contents(grid.Owner, Vector2i.Zero)?.Volume.Float(), Is.EqualTo(10f));
             Assert.That(server.System<WGSeaSpillSystem>().At(grid.Owner, Vector2i.Up)?.Volume.Float(), Is.EqualTo(10f));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task RepeatedHullSplitsKeepWaterOnTheRightDeck()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var scene = await pair.CreateTestMap();
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var flood = server.System<WGFloodSystem>();
+        var em = server.EntMan;
+        await server.WaitAssertion(() =>
+        {
+            var ocean = em.EnsureComponent<WGOceanLayerComponent>(scene.MapUid);
+            ocean.Submerged = true;
+            var parent = scene.Grid;
+            var floor = new Tile(tiles["FloorSteel"].TileId);
+            for (var x = 0; x < 5; x++)
+                maps.SetTile(parent, new Vector2i(x, 0), floor);
+            flood.Wake(parent);
+            for (var i = 0; i < 5; i++)
+                flood.Step();
+            ocean.Submerged = false;
+            flood.Wake(parent);
+            flood.Step();
+
+            for (var x = 4; x > 0; x--)
+            {
+                var cell = new Vector2i(x, 0);
+                var part = maps.CreateGridEntity(scene.MapId);
+                maps.SetTile(part, cell, floor);
+                maps.SetTile(parent, cell, Tile.Empty);
+                var split = new PostGridSplitEvent(parent, part);
+                em.EventBus.RaiseEvent(EventSource.Local, ref split);
+                flood.Step();
+                Assert.That(em.GetComponent<WGFloodComponent>(parent).Water.Count, Is.EqualTo(x));
+                Assert.That(flood.Pump(part, cell, 2000)?.Volume.Float(), Is.EqualTo(1000f));
+            }
+            Assert.That(flood.Pump(parent, Vector2i.Zero, 2000)?.Volume.Float(), Is.EqualTo(1000f));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task BusyOceanStillDilutesAndCarriesScent()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var maps = server.System<SharedMapSystem>();
+        var sea = server.System<WGSeaSpillSystem>();
+        var water = new Tile(server.ResolveDependency<ITileDefinitionManager>()["WGSea"].TileId);
+        await server.WaitAssertion(() =>
+        {
+            var cells = new List<(Vector2i, Tile)>();
+            var dry = new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId);
+            for (var y = 0; y <= 30; y++)
+            for (var x = 0; x <= 62; x++)
+                cells.Add((new Vector2i(x, y), (x | y) % 2 == 0 ? water : dry));
+            var grid = map.Grid.Owner;
+            maps.SetTiles(grid, map.Grid.Comp, cells);
+            foreach (var (cell, floor) in cells)
+            {
+                if (floor.TypeId != water.TypeId)
+                    continue;
+                var tile = maps.GetTileRef(grid, map.Grid.Comp, cell);
+                Assert.That(sea.Absorb(tile, new Solution("SpaceCleaner", 200)));
+            }
+            Assert.That(sea.Active, Is.EqualTo(512));
+            var last = cells[^1].Item1;
+            var origin = (Vector2) last + new Vector2(0.5f);
+            Assert.That(sea.Bleed(grid, origin, Color.Red, 1f));
+            Assert.That(sea.Scent(grid, origin), Is.EqualTo(origin));
+            sea.Step();
+            Assert.That(sea.At(grid, last)?.Volume.Float(), Is.EqualTo(190f));
+            for (var i = 1; i < 20; i++)
+                sea.Step();
+            Assert.That(sea.Active, Is.Zero);
         });
         await pair.CleanReturnAsync();
     }

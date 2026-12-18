@@ -373,6 +373,22 @@ public sealed class OceanTest
                     Assert.That(world.Invocations.Any(i => i.Method.Name == nameof(DrawingHandleWorld.DrawTextureRect)), Is.True);
                     Assert.That(world.Invocations.Any(i => i.Method.Name == nameof(DrawingHandleWorld.DrawCircle)), Is.True);
                     Assert.That(world.Object.Modulate, Is.EqualTo(Color.White));
+                    var sprites = client.System<Robust.Client.GameObjects.SpriteSystem>();
+                    var stealth = client.ResolveDependency<IPrototypeManager>().Index<ShaderPrototype>("Stealth").InstanceUnique();
+                    sprites.SetPostShader((item.Value, sprite),
+                        new Robust.Client.GameObjects.SpriteComponent.PostShaderArgs("Stealth", stealth));
+                    try
+                    {
+                        world.Invocations.Clear();
+                        var spot = Box2.CenteredAround((Vector2) cell + new Vector2(0.5f), Vector2.One);
+                        overlay.WgDrawSeabedEntities(world.Object, spot, Angle.Zero);
+                        Assert.That(world.Invocations.Any(i => i.Method.Name == nameof(DrawingHandleWorld.DrawCircle)), Is.False);
+                        Assert.That(world.Invocations.Any(i => i.Method.Name == nameof(DrawingHandleWorld.DrawTextureRect)), Is.False);
+                    }
+                    finally
+                    {
+                        sprites.RemovePostShader((item.Value, sprite), "Stealth");
+                    }
                 }
                 finally
                 {
@@ -641,6 +657,11 @@ public sealed class OceanTest
             }
             var large = Hull(10, 32);
             var small = Hull(60, 5);
+            var scanned = flood.ScannedCells;
+            flood.Step();
+            Assert.That(flood.ScannedCells - scanned, Is.InRange(1L, 1024L));
+            Assert.That(em.GetComponent<WGFloodComponent>(large).InitialIndex, Is.True);
+            Assert.That(em.GetComponent<WGFloodComponent>(small).InitialIndex, Is.False);
             int Wet(EntityUid uid) => em.TryGetComponent<WGLiquidSurfaceComponent>(uid, out var surface) ? surface.Columns.Count : 0;
             var corner = Vector2i.Zero;
             var allocations = GC.GetAllocatedBytesForCurrentThread();
@@ -702,11 +723,13 @@ public sealed class OceanTest
             flood.Wake(grid);
             for (var i = 0; i < 8; i++)
                 flood.Step();
+            Assert.That(flood.IntakeStatus(grid, Vector2i.Zero), Is.EqualTo("wg-bilge-ingress"));
             sea.Submerged = false;
             flood.Wake(grid);
             flood.Step();
 
             var inlet = Vector2i.Zero;
+            Assert.That(flood.IntakeStatus(grid, inlet), Is.EqualTo("wg-bilge-isolated"));
             Assert.That(flood.Pump(grid, inlet, 1000)!.Volume.Float(), Is.EqualTo(1000f));
             var wall = em.SpawnAttachedTo("WallReinforced", maps.GridTileToLocal(grid, grid.Comp, Vector2i.Right));
             Assert.That(flood.Pump(grid, inlet, 3000), Is.Null);

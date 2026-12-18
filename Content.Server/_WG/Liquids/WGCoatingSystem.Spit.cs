@@ -33,6 +33,7 @@ public sealed partial class WGCoatingSystem
     {
         SubscribeLocalEvent<WGSpitSplashComponent, ProjectileHitEvent>(OnSpit,
             after: [typeof(XenoProjectileSystem), typeof(XenoAcidSystem), typeof(XenoSpitSystem)]);
+        SubscribeLocalEvent<WGMachineAcidComponent, WGAcidRehitEvent>(OnRehit);
         TrackAcid<WGMachineAcidComponent>();
         TrackAcid<UserAcidedComponent>();
         TrackAcid<TimedCorrodingComponent>();
@@ -54,7 +55,7 @@ public sealed partial class WGCoatingSystem
             var stain = new WGStain(Spit, WGFinish.Acid, 0.85f, _random.NextFloat(1, 100), TimeSpan.MaxValue);
             if (ent.Comp is WGMachineAcidComponent acid)
             {
-                // Contact acid has no projectile. A direct hit supplies its actual location after startup.
+                // Both direct hits and secondary splashes use the source in hull coordinates.
                 stain = stain with { Coverage = 0.25f, Impacts = new WGSpitPattern() };
                 if (TryComp<WGCoatingComponent>(ent.Owner, out var coat) && coat.Own.Impacts != null)
                 {
@@ -63,8 +64,7 @@ public sealed partial class WGCoatingSystem
                     coat.Own = default;
                 }
 
-                // Projectile impacts are marked by OnSpit after the hit resolves.
-                if (acid.Source is { } source && !HasComp<WGSpitSplashComponent>(source))
+                if (acid.Source is { } source)
                 {
                     var marks = HitPatch(stain.Impacts!, ImpactPoint(ent.Owner, source) * 0.86f);
                     stain = stain with { Impacts = marks, Coverage = Strength(marks) };
@@ -130,6 +130,12 @@ public sealed partial class WGCoatingSystem
         return b.Z <= c.Z ? marks with { B = fresh } : marks with { C = fresh };
     }
 
+    private void OnRehit(Entity<WGMachineAcidComponent> target, ref WGAcidRehitEvent hit)
+    {
+        if (CanCoat(target))
+            MarkImpact(target, ImpactPoint(target, hit.Source) * 0.86f);
+    }
+
     private void OnSpit(Entity<WGSpitSplashComponent> shot, ref ProjectileHitEvent hit)
     {
         var uid = hit.Target;
@@ -150,7 +156,8 @@ public sealed partial class WGCoatingSystem
             var local = ImpactPoint(uid, shot.Owner);
             origin = _map.WorldToLocal(grid, map, Vector2.Transform(local, _transform.GetWorldMatrix(uid)));
             // Pull the stain slightly inside the collision edge so it lands on opaque armour.
-            MarkImpact(uid, local * 0.86f);
+            if (!HasComp<WGMachineAcidComponent>(uid))
+                MarkImpact(uid, local * 0.86f);
         }
         else if (xf.Anchored)
         {

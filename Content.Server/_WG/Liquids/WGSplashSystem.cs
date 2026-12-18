@@ -43,6 +43,9 @@ public sealed partial class WGSplashSystem : EntitySystem
     private readonly record struct Film(EntityUid Grid, Vector2i Cell);
     private readonly Dictionary<Film, (Solution Liquid, TimeSpan Until)> _films = new();
     private TimeSpan _next;
+    private const int FilmLimit = 512;
+    private const int RetainedBursts = 4;
+    private readonly Stack<Burst> _bursts = new();
     private readonly Burst _marks = new();
 
     public override void Initialize()
@@ -90,7 +93,7 @@ public sealed partial class WGSplashSystem : EntitySystem
             return false;
 
         CollectFilm(tile, part);
-        if (part.Volume > 6 || _films.Count >= 512)
+        if (part.Volume > 6 || _films.Count >= FilmLimit)
             return false;
 
         _films[new Film(tile.GridUid, tile.GridIndices)] = (part, _time.CurTime + TimeSpan.FromSeconds(12));
@@ -140,6 +143,31 @@ public sealed partial class WGSplashSystem : EntitySystem
         public FixedPoint2? ContactLimit;
         public Vector2i? Wall;
         public int Weight;
+
+        internal void Reset()
+        {
+            Cells.Clear();
+            Traversed.Clear();
+            Blocked.Clear();
+            Impacts.Clear();
+            Nearby.Clear();
+            Targets.Clear();
+            Ends.Clear();
+            Wall = null;
+            ContactLimit = null;
+            Weight = Rays = 0;
+            Reach = 0f;
+        }
+    }
+
+    private Burst Rent() => _bursts.TryPop(out var free) ? free : new Burst();
+
+    private void Return(Burst burst)
+    {
+        if (_bursts.Count >= RetainedBursts)
+            return;
+        burst.Reset();
+        _bursts.Push(burst);
     }
 
     /// <summary>Consume one configured dose, including the last fractional spray, after safety and cooldown checks.</summary>
@@ -154,7 +182,8 @@ public sealed partial class WGSplashSystem : EntitySystem
 
         var start = _map.WorldToLocal(grid, map, _transform.GetWorldPosition(xform)) / map.TileSize;
         var axis = (-_transform.GetWorldRotation(grid)).RotateVec(direction.Normalized());
-        var burst = new Burst { ContactLimit = contactLimit };
+        var burst = Rent();
+        burst.ContactLimit = contactLimit;
         var count = spread <= 0 ? 1 : 5;
         for (var i = 0; i < count; i++)
         {
@@ -163,8 +192,11 @@ public sealed partial class WGSplashSystem : EntitySystem
                 mist, i == count / 2 ? 3 : 1);
         }
 
+        if (burst.Traversed.Count == 0 && burst.Impacts.Count == 0)
+            burst.Traversed.Add(start.Floored());
         var liquid = _solutions.SplitSolution(source, amount);
         Distribute((grid, map), burst, start, user, user, liquid, mist, !mist, out _);
+        Return(burst);
         return true;
     }
 
@@ -180,10 +212,11 @@ public sealed partial class WGSplashSystem : EntitySystem
         var grid = tile.Value.GridUid;
         var at = tile.Value.GridIndices;
         var start = _map.WorldToLocal(grid, map, _transform.ToMapCoordinates(coordinates).Position) / map.TileSize;
-        var burst = new Burst();
+        var burst = Rent();
         burst.Traversed.Add(at);
         Add(burst, at, 12);
         var velocity = CompOrNull<PhysicsComponent>(source)?.LinearVelocity ?? Vector2.Zero;
+        velocity = (-_transform.GetWorldRotation(grid)).RotateVec(velocity);
         var bias = velocity.LengthSquared() > 0.1f ? velocity.Normalized() * Math.Min(0.65f, velocity.Length() / 12f) : Vector2.Zero;
         var radius = Math.Clamp(MathF.Sqrt(liquid.Volume.Float()) * 0.14f, 0.6f, 1.65f);
         var paths = _turf.IsTileBlocked(tile.Value, CollisionGroup.Impassable) ? 0 : 8;
@@ -194,6 +227,7 @@ public sealed partial class WGSplashSystem : EntitySystem
         }
 
         created = Distribute((grid, map), burst, start, source, user, liquid, false, sound, out puddle);
+        Return(burst);
         return true;
     }
 
@@ -264,11 +298,7 @@ public sealed partial class WGSplashSystem : EntitySystem
         Vector2 origin, Vector2 offset, Color tint, WGFinish finish, float coverage, bool slash = false)
     {
         // Cosmetic contacts cannot trigger chemical reactions, so this path can reuse its buffers.
-        _marks.Traversed.Clear();
-        _marks.Blocked.Clear();
-        _marks.Nearby.Clear();
-        _marks.Targets.Clear();
-        _marks.Wall = null;
+        _marks.Reset();
         var last = Trace(grid, _marks, origin, offset, false, 0);
         var wall = _marks.Wall;
         var reach = _marks.Reach;
@@ -301,15 +331,15 @@ public sealed partial class WGSplashSystem : EntitySystem
 
     private void FindTargets(Entity<MapGridComponent> grid, Burst burst, EntityUid source)
     {
+        // Inset the tile to avoid touching a wall on the far side of a shared edge.
         foreach (var cell in burst.Traversed)
-            _lookup.GetLocalEntitiesIntersecting(grid, cell, burst.Nearby, 0f,
-                LookupFlags.Uncontained, grid.Comp);
+            _lookup.GetLocalEntitiesIntersecting(grid, cell, burst.Nearby, -0.02f,
+                LookupFlags.Uncontained & ~LookupFlags.Sensors, grid.Comp);
         foreach (var uid in burst.Nearby)
         {
             if (uid == source || TerminatingOrDeleted(uid) || !HasComp<ReactiveComponent>(uid) && !_coats.CanCoat(uid))
                 continue;
-            var xform = Transform(uid);
-            if (xform.GridUid == grid.Owner && burst.Traversed.Contains(_map.TileIndicesFor(grid, xform.Coordinates)))
+            if (Transform(uid).GridUid == grid.Owner)
                 burst.Targets.Add(uid);
         }
     }

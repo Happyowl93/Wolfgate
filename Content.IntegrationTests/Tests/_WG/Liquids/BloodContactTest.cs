@@ -246,6 +246,38 @@ public sealed class BloodContactTest
     }
 
     [Test]
+    public async Task DryFixtureRotationRetainsOlderBlood()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var coats = server.System<WGCoatingSystem>();
+        var em = server.EntMan;
+        await server.WaitAssertion(() =>
+        {
+            var xf = server.System<SharedTransformSystem>();
+            var initial = coats.DryCount;
+            var first = EntityUid.Invalid;
+            for (var i = 0; i < 2049; i++)
+            {
+                var uid = em.SpawnAttachedTo(null, map.GridCoords);
+                if (i == 0)
+                    first = uid;
+                em.EnsureComponent<Content.Shared.Item.ItemComponent>(uid);
+                xf.AnchorEntity((uid, em.GetComponent<TransformComponent>(uid)));
+                coats.Stain(uid, Color.Red, WGFinish.Blood, 0.3f);
+                var coat = em.GetComponent<WGCoatingComponent>(uid);
+                coat.Own = coat.Visible = coat.Own with { WetUntil = TimeSpan.Zero };
+            }
+            coats.UpdateExposed();
+            Assert.That(coats.DryCount - initial, Is.EqualTo(2049));
+            coats.Wash(first);
+            Assert.That(coats.DryCount - initial, Is.EqualTo(2048));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task RainWashesOnlyExposedBlood()
     {
         await using var pair = await PoolManager.GetServerClient();

@@ -18,6 +18,12 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
+    [Dependency] private WGBasinSystem _pools = default!;
+    [Dependency] private WGFloodSystem _flood = default!;
+    [Dependency] private WGLiquidSystem _water = default!;
+    [Dependency] private WGSeaSpillSystem _sea = default!;
+    [Dependency] private WGCoatingSystem _coats = default!;
+
     private sealed class Chunk
     {
         public readonly Dictionary<byte, WGLiquidColumn> Cells = new();
@@ -126,11 +132,19 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
     private long _startAllocations;
     private int _snapshots;
     private long _previous;
+    private long _lookups;
+    private long _settled;
+    private long _scanned;
+    private long _skipped;
 
     /// <summary>Measure a short live window only on admin request. Traffic includes unrelated traffic on this server.</summary>
     public void StartSample()
     {
         _sample = 0;
+        _lookups = _water.OccupantQueries;
+        _settled = _pools.SettledCells;
+        _scanned = _flood.ScannedCells;
+        _skipped = _sea.SkippedEffects;
         _startAllocations = GC.GetTotalAllocatedBytes();
         _snapshots = 0;
         _previous = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -148,7 +162,10 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
         Array.Sort(_intervals);
         Log.Info($"Liquid sample, 300 tick intervals, p95={_intervals[284]:F2}ms p99={_intervals[296]:F2}ms " +
                  $"sent={_net.Statistics.SentBytes - _startBytes}B sessions={_players.Sessions.Count()} chunks={ActiveChunks} " +
-                 $"allocated={GC.GetTotalAllocatedBytes() - _startAllocations}B snapshots={_snapshots}");
+                 $"allocated={GC.GetTotalAllocatedBytes() - _startAllocations}B snapshots={_snapshots} " +
+                 $"occupantQueries={_water.OccupantQueries - _lookups} basinCells={_pools.SettledCells - _settled} " +
+                 $"hullScanCells={_flood.ScannedCells - _scanned} activeCoatings={_coats.ActiveCount} " +
+                 $"dryFixtures={_coats.DryCount} seaPatches={_sea.Active} oldestDrift={_sea.DriftWait:F2}s skippedPlumes={_sea.SkippedEffects - _skipped}");
     }
 
     public override void Update(float frameTime)

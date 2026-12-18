@@ -33,9 +33,18 @@ public sealed partial class WGBilgePumpSystem : EntitySystem
     {
         if (!args.IsInDetailsRange)
             return;
-        var powered = Transform(ent).Anchored && TryComp<ApcPowerReceiverComponent>(ent, out var power) && power.Powered;
-        args.PushMarkup(Loc.GetString(!powered ? "wg-bilge-offline" :
-            ent.Comp.Pumping ? "wg-bilge-running" : "wg-bilge-ready"));
+        var xf = Transform(ent);
+        if (!xf.Anchored || xf.GridUid is not { } grid || !TryComp<ApcPowerReceiverComponent>(ent, out var power) || !power.Powered)
+        {
+            args.PushMarkup(Loc.GetString("wg-bilge-offline"));
+            return;
+        }
+
+        var status = _flood.IntakeStatus(grid, xf.LocalPosition.Floored());
+        if (status != "wg-bilge-blocked")
+            args.PushMarkup(Loc.GetString(ent.Comp.Pumping ? "wg-bilge-running" : "wg-bilge-ready"));
+        if (status != "wg-bilge-ready")
+            args.PushMarkup(Loc.GetString(status));
     }
 
     public override void Update(float frameTime)
