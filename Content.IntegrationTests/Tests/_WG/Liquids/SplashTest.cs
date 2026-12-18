@@ -1,6 +1,12 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Numerics;
+using Content.Client._WG.BodyRig;
+using Content.Client._WG.Liquids;
+using Content.Client.Interactable.Components;
+using Content.Shared._Shitmed.Targeting;
+using Moq;
+using Robust.Client.Graphics;
 using Content.IntegrationTests.Pair;
 using Content.Server.Atmos.Components;
 using Content.Server.Fluids.Components;
@@ -404,6 +410,70 @@ public sealed class SplashTest
         await pair.CleanReturnAsync();
     }
 
+    private sealed class ItemView : BodyRigSpriteView
+    {
+        public void RenderIcon(IRenderHandle handle) => Draw(handle);
+    }
+
+    /// <summary>A bloody blade must draw itself and leave the struck character selectable.</summary>
+    [Test]
+    public async Task SwordIconAndHoverAfterHit()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var server = pair.Server;
+        var client = pair.Client;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var em = server.EntMan;
+        EntityUid target = default, sword = default;
+        await server.WaitAssertion(() =>
+        {
+            var pos = server.System<SharedMapSystem>().GridTileToLocal(grid, grid.Comp, Vector2i.Zero);
+            var user = em.SpawnAttachedTo("MobHuman", pos);
+            server.PlayerMan.SetAttachedEntity(pair.Player!, user);
+            sword = em.SpawnAttachedTo("Katana", pos);
+            target = em.SpawnAttachedTo("MobHuman", pos);
+            Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(user, sword));
+            server.System<DamageableSystem>().TryChangeDamage(target,
+                new DamageSpecifier { DamageDict = { ["Slash"] = 40 } }, origin: user, tool: sword,
+                targetPart: TargetBodyPart.Torso);
+        });
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        await client.WaitAssertion(() =>
+        {
+            var victim = client.EntMan.GetEntity(em.GetNetEntity(target));
+            var blade = client.EntMan.GetEntity(em.GetNetEntity(sword));
+            var visuals = client.System<WGCoatingVisualsSystem>();
+            visuals.FrameUpdate(0f);
+            var sprites = client.System<Robust.Client.GameObjects.SpriteSystem>();
+            var outline = client.EntMan.GetComponent<InteractionOutlineComponent>(victim);
+            Assert.That(sprites.TryGetPostShader(victim, "WGCoating", out var blood));
+            outline.OnMouseEnter(victim, true, 1);
+            Assert.That(sprites.GetPostShaders(victim)[1].Id, Is.EqualTo("interaction-outline"));
+            outline.UpdateInRange(victim, false, 2);
+            Assert.That(sprites.HasPostShader(victim, "interaction-outline"));
+            outline.OnMouseLeave(victim);
+            Assert.That(sprites.GetPostShaders(victim), Has.Count.EqualTo(1));
+            Assert.That(sprites.GetPostShaders(victim)[0].Shader, Is.SameAs(blood.Shader));
+
+            var handle = new Mock<IRenderHandle>();
+            var world = new Mock<DrawingHandleWorld>(new object[] { null! });
+            handle.SetupGet(h => h.DrawingHandleWorld).Returns(world.Object);
+            world.Setup(h => h.GetShader()).Returns(blood.Shader);
+            using var view = new ItemView();
+            view.SetEntity(blade);
+            view.RenderIcon(handle.Object);
+            var draw = System.Linq.Enumerable.Single(handle.Invocations, i => i.Method.Name == nameof(IRenderHandle.DrawEntity));
+            Assert.That(draw.Arguments[0], Is.EqualTo(blade));
+            Assert.That(draw.Arguments[^1], Is.Null, "The hand icon must bypass pooled post-shader targets.");
+            var icon = visuals.InventoryShader(blade);
+            Assert.That(icon, Is.Not.Null.And.Not.SameAs(blood.Shader));
+            world.Verify(h => h.UseShader(icon), Times.Once);
+            world.Verify(h => h.UseShader(blood.Shader), Times.Once);
+        });
+        await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, null));
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task CoatingAndWaterReplicateIndependently()
     {
@@ -432,8 +502,8 @@ public sealed class SplashTest
         {
             client.System<Content.Client._WG.Liquids.WGCoatingVisualsSystem>().FrameUpdate(0f);
             client.System<Content.Client._Mono.Tiles.TileEntityShaderSystem>().FrameUpdate(0f);
-            var icon = client.System<Content.Client._WG.Liquids.WGCoatingVisualsSystem>().InventoryPass(garment);
-            Assert.That(icon?.Count ?? 0, Is.EqualTo(stained ? 1 : 0));
+            var icon = client.System<Content.Client._WG.Liquids.WGCoatingVisualsSystem>().InventoryShader(garment);
+            Assert.That(icon != null, Is.EqualTo(stained));
             var sprites = client.System<Robust.Client.GameObjects.SpriteSystem>();
             Assert.That(sprites.HasPostShader(viewer, "WGCoating"), Is.EqualTo(stained));
             Assert.That(sprites.HasPostShader(viewer, "TileEntityShader"), Is.EqualTo(wet));

@@ -341,7 +341,11 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
   - light on the bottom has no shoreline foam
   - adjoining depths share a shoreline
   - UV.y carries signed depth alongside each tile tint
-- [`Content.Client/UserInterface/Systems/Storage/Controls/ItemGridPiece.cs`](../../../Content.Client/UserInterface/Systems/Storage/Controls/ItemGridPiece.cs): show the garment's coating in storage
+- [`Content.Client/Interactable/Components/InteractionOutlineComponent.cs`](../../../Content.Client/Interactable/Components/InteractionOutlineComponent.cs): a coating preserves the silhouette and can be outlined normally
+- [`Content.Client/UserInterface/Systems/Storage/Controls/ItemGridPiece.cs`](../../../Content.Client/UserInterface/Systems/Storage/Controls/ItemGridPiece.cs)
+  - coat the stored icon directly
+  - coat only this item during its draw
+  - use the normal sprite draw without a pooled post-shader target
 - [`Content.Server/Fluids/EntitySystems/DrainSystem.cs`](../../Fluids/EntitySystems/DrainSystem.cs): a floor drain fitted in a basin draws from its shared volume first
 - [`Content.Server/Fluids/EntitySystems/PuddleSystem.cs`](../../Fluids/EntitySystems/PuddleSystem.cs)
   - split a single impact across reachable surfaces and targets

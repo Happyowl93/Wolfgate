@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Client._WG.EnergyShield;
 using Content.Shared._WG.Liquids;
 using Content.Shared._WG.Wolfmed.Gore;
@@ -18,10 +19,10 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
     [Dependency] private IGameTiming _time = default!;
     [Dependency] private IOverlayManager _overlays = default!;
 
-    private const string Pass = "WGCoating";
+    internal const string Pass = "WGCoating";
     private readonly Dictionary<EntityUid, ShaderInstance> _instances = new();
     private readonly HashSet<EntityUid> _changed = new();
-    private readonly SpriteComponent.PostShaderEntry[] _icon = new SpriteComponent.PostShaderEntry[1];
+    private readonly Dictionary<EntityUid, ShaderInstance> _icons = new();
     private WGSplashOverlay _splash = default!;
 
     public override void Initialize()
@@ -46,6 +47,9 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
         foreach (var shader in _instances.Values)
             shader.Dispose();
         _instances.Clear();
+        foreach (var shader in _icons.Values)
+            shader.Dispose();
+        _icons.Clear();
         base.Shutdown();
     }
 
@@ -59,6 +63,8 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
 
     private void Release(EntityUid uid)
     {
+        if (_icons.Remove(uid, out var icon))
+            icon.Dispose();
         if (!_instances.Remove(uid, out var shader))
             return;
         if (TryComp<SpriteComponent>(uid, out var sprite))
@@ -85,20 +91,26 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
                 _instances.Add(uid, shader);
                 _sprites.SetPostShader((uid, sprite), new SpriteComponent.PostShaderArgs(Pass, shader)
                 {
-                    Before = new[] { "TileEntityShader", WGEnergyShieldSkinSystem.Pass, "Stealth" },
+                    Before = new[] { "interaction-outline", "TileEntityShader", WGEnergyShieldSkinSystem.Pass, "Stealth" },
                     RaiseShaderEvent = true,
                 });
             }
 
             _placement.PlaceSpriteDefault((uid, sprite), shader);
-            var stain = comp.Visible;
-            shader.SetParameter("tint", stain.Tint);
-            shader.SetParameter("face", stain.Face);
-            shader.SetParameter("coverage", stain.Coverage);
-            shader.SetParameter("seed", stain.Seed);
-            shader.SetParameter("finish", (float) stain.Finish);
+            SetStain(comp.Visible, shader);
+            if (_icons.TryGetValue(uid, out var icon))
+                SetStain(comp.Visible, icon);
         }
         _changed.Clear();
+    }
+
+    private static void SetStain(WGStain stain, ShaderInstance shader)
+    {
+        shader.SetParameter("tint", stain.Tint);
+        shader.SetParameter("face", stain.Face);
+        shader.SetParameter("coverage", stain.Coverage);
+        shader.SetParameter("seed", stain.Seed);
+        shader.SetParameter("finish", (float) stain.Finish);
     }
 
     private void OnDraw(Entity<WGCoatingComponent> ent, ref BeforePostShaderRenderEvent args)
@@ -119,24 +131,45 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
         shader.SetParameter("phase", Math.Max(0f, left));
     }
 
-    /// <summary>GUI draws skip world shader events. Supply only the stain for the immediate icon draw.</summary>
-    public IReadOnlyList<SpriteComponent.PostShaderEntry>? InventoryPass(EntityUid uid)
+    /// <summary>Sample the item's own layers directly. UI clipping can leave stale pixels in pooled world targets.</summary>
+    public ShaderInstance? InventoryShader(EntityUid uid)
     {
-        if (!_instances.TryGetValue(uid, out var shader) || !HasComp<ItemComponent>(uid) ||
+        if (!_instances.ContainsKey(uid) || !HasComp<ItemComponent>(uid) ||
             !TryComp<WGCoatingComponent>(uid, out var coat) || !TryComp<SpriteComponent>(uid, out var sprite))
             return null;
 
-        var entries = _sprites.GetPostShaders(sprite);
-        for (var i = 0; i < entries.Count; i++)
+        if (!_icons.TryGetValue(uid, out var icon))
         {
-            if (entries[i].Id != Pass)
-                continue;
-            _placement.PlaceSpriteDefault((uid, sprite), shader);
-            SetWetness(coat.Visible, shader);
-            _icon[0] = entries[i];
-            return _icon;
+            icon = _proto.Index<ShaderPrototype>(Pass).InstanceUnique();
+            _icons.Add(uid, icon);
+            SetStain(coat.Visible, icon);
+            _placement.PlaceSpriteDefault((uid, sprite), icon);
+            // A layer's UV2 covers its whole quad, with no post-processing margin.
+            icon.SetParameter("sprite_box", new Vector4(0f, 0f, 1f, 1f));
         }
-        return null;
+
+        SetWetness(coat.Visible, icon);
+        return icon;
+    }
+
+    /// <summary>Scope the icon shader to a single draw and restore the caller's shader afterwards.</summary>
+    public IconScope DrawIcon(EntityUid uid, DrawingHandleBase handle) => new(handle, InventoryShader(uid));
+
+    public readonly struct IconScope : IDisposable
+    {
+        private readonly DrawingHandleBase? _handle;
+        private readonly ShaderInstance? _previous;
+
+        internal IconScope(DrawingHandleBase handle, ShaderInstance? shader)
+        {
+            if (shader == null)
+                return;
+            _handle = handle;
+            _previous = handle.GetShader();
+            handle.UseShader(shader);
+        }
+
+        public void Dispose() => _handle?.UseShader(_previous);
     }
 
     private void OnSplash(WGSplashEvent ev)
