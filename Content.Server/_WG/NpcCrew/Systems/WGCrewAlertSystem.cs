@@ -22,14 +22,14 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
 {
     [Dependency] private Robust.Shared.Prototypes.IPrototypeManager _prototypes = default!;
     [Dependency] private MobStateSystem _mobState = default!;
+    [Dependency] private MobAggroSystem _aggro = default!;
+    [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private WGCrewEscortSystem _escorts = default!;
     [Dependency] private WGCrewShipStatusSystem _status = default!;
     [Dependency] private WGCrewSystem _crew = default!;
     [Dependency] private WGCrewStealthSystem _stealth = default!;
     [Dependency] private WGCrewSparedSystem _spared = default!;
-    [Dependency] private MobAggroSystem _aggro = default!;
-    [Dependency] private MobSensesSystem _senses = default!;
 
     /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a crew holds for whoever breaks its ship up.</summary>
     public const string BreakingAggro = "crew-breaking";
