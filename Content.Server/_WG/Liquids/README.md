@@ -102,6 +102,8 @@ Blood, oil, acid and other mixtures leave a tinted coating on the outer garment,
 body, loose item, chassis or fixture. The mark appears on the inventory icon and stays with the garment
 when you remove it. Examine the wearer or the garment up close to see dampness
 and dried stains. Antiseptic leaves a faint sheen that evaporates in nine seconds.
+Stored items keep their own stain, reagent and remaining drying time. Loading a container rebuilds the visible
+coating without applying another dose.
 
 Wolfmed uses the same coating when a hit increases bleeding. Slashes spread blood
 to either side of the impact. At close range the weapon and gloves pick up blood

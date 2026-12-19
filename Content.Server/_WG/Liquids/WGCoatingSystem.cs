@@ -59,6 +59,7 @@ public sealed partial class WGCoatingSystem : EntitySystem
                 args.PushMarkup(Loc.GetString("wg-coating-etched"));
         });
         SubscribeLocalEvent<WolfmedPartDamageEvent>(OnPartDamage);
+        SubscribeLocalEvent<WGCoatingComponent, ComponentStartup>(OnCoatingStartup);
         SubscribeLocalEvent<WGCoatingComponent, EntParentChangedMessage>((Entity<WGCoatingComponent> ent, ref EntParentChangedMessage ev) =>
         {
             if (ent.Comp.Visible.Coverage > 0)
@@ -185,6 +186,13 @@ public sealed partial class WGCoatingSystem : EntitySystem
                 finish == WGFinish.Alcohol ? Math.Min(0.35f, dose / 45f) : dose / 18f, main.Prototype);
             ApplyResidue(uid, ev.Mixture, main.Prototype, dose, profile);
         }
+    }
+
+    /// <summary>Restore the saved surface without replaying the original chemical exposure.</summary>
+    private void OnCoatingStartup(Entity<WGCoatingComponent> ent, ref ComponentStartup args)
+    {
+        if (ent.Comp.Own.Coverage > 0)
+            Refresh(ent);
     }
 
     /// <summary>Apply a stain without creating a second chemical exposure, for example from a Wolfmed spurt.</summary>
