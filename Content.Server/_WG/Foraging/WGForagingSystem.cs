@@ -45,7 +45,7 @@ public sealed partial class WGForageNodeComponent : Component
 }
 
 /// <summary>Foraging.</summary>
-public sealed class WGForagingSystem : EntitySystem
+public sealed partial class WGForagingSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _proto = default!;
@@ -188,7 +188,7 @@ public sealed class WGForagingSystem : EntitySystem
             break;
         }
 
-        Spawn(pick, centre);
+        SpawnAttachedTo(pick, centre);
         return true;
     }
 
@@ -222,7 +222,7 @@ public sealed class WGForagingSystem : EntitySystem
             var count = _random.Next(loot.Min, loot.Max + 1);
             for (var i = 0; i < count; i++)
             {
-                Spawn(loot.Id, where);
+                SpawnAttachedTo(loot.Id, where);
                 found++;
             }
         }

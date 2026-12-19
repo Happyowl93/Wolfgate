@@ -80,7 +80,7 @@ public sealed partial class WGLiquidVisualsSystem
     private void OnDescent(Entity<PhysicsComponent> ent, in MoveEvent args)
     {
         if (!_levels.TryMapUp(args.NewPosition.EntityId, out var sea) ||
-            !TryComp<TransformComponent>(args.OldPosition.EntityId, out var from) || from.MapUid != sea.Owner ||
+            !TryComp(args.OldPosition.EntityId, out TransformComponent? from) || from.MapUid != sea.Owner ||
             !TryComp<SpriteComponent>(ent, out var sprite) || !sprite.Visible || _sprites.HasPostShader(sprite, "Stealth") ||
             !_turf.TryGetTileRef(new EntityCoordinates(sea.Owner, args.NewPosition.Position), out var tile))
             return;

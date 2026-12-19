@@ -1651,7 +1651,7 @@ public sealed class OceanTest
                 }
                 Assert.That(server.System<WGPlanetCommsSystem>().IsCommsUp(ground), Is.False);
                 Assert.That(server.System<WGPlanetCommsSystem>().IsCommsUp(below), Is.False);
-                var mast = em.EntityQuery<WGMassTransceiverComponent>().Single(r => em.GetComponent<TransformComponent>(r.Owner).GridUid == relay);
+                var mast = em.AllEntities<WGMassTransceiverComponent>().Single(r => em.GetComponent<TransformComponent>(r).GridUid == relay);
                 Assert.That(em.GetComponent<MetaDataComponent>(mast.Owner).EntityPrototype?.ID, Is.EqualTo("WGMassTransceiverBroken"));
                 Assert.That(server.System<ConstructionSystem>().ChangeNode(mast.Owner, null, "working"), Is.True);
                 var wreck = sites["wreck"];

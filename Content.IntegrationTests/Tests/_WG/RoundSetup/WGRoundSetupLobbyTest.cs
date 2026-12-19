@@ -30,6 +30,7 @@ using Content.Shared.GameTicking;
 using Content.Shared.Preferences;
 using Content.Shared.Power;
 using Content.Shared.Roles;
+using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
@@ -463,7 +464,7 @@ public sealed partial class WGRoundSetupLobbyTest
             Assert.That(player.AttachedEntity, Is.Null, "An unready player must remain available to set up their start.");
             if (!server.System<SectorServiceSystem>().GetServiceEntity().Valid)
             {
-                var host = server.EntMan.SpawnEntity(null, MapCoordinates.Nullspace);
+                var host = server.EntMan.Spawn(null, MapCoordinates.Nullspace);
                 server.EntMan.AddComponent<StationSectorServiceHostComponent>(host);
             }
             vessel = server.System<WGShipScenarioSystem>().GetVessels().Single(entry => entry.Id == "Guppy");
@@ -829,7 +830,7 @@ public sealed partial class WGRoundSetupLobbyTest
             await server.WaitAssertion(() =>
             {
                 Assert.That(server.System<WGCrashScenarioSystem>().TryGetSpawn(id, out var spawn), Is.True);
-                var speaker = server.EntMan.SpawnEntity("WGWallmountShipPaSpeaker", spawn);
+                var speaker = server.EntMan.SpawnAttachedTo("WGWallmountShipPaSpeaker", spawn);
                 server.EntMan.GetComponent<ApcPowerReceiverComponent>(speaker).NeedsPower = false;
             });
             await ConnectAs("WGCrashRejoinGuest");
@@ -1107,11 +1108,24 @@ public sealed partial class WGRoundSetupLobbyTest
             LobbyId = id, SaveName = "medical rescue",
         });
         Assert.That(state.SavedSetups.Length, Is.EqualTo(1), "A matching name updates the saved scenario.");
-        await pair.Server.WaitPost(() => pair.Server.System<GameTicker>().RestartRound());
+        await pair.Server.WaitPost(() =>
+        {
+            // A retired faction beside a valid setup must not block loading or deleting that setup.
+            var retired = new WGSavedSetup
+            {
+                Id = saved.Id + 1, Name = "Underground", Title = "Freighter",
+                Scenario = WGRoundScenario.FactionShip, Faction = (WGCrewFaction) 5,
+            };
+            var data = pair.Server.ResolveDependency<IResourceManager>().UserData;
+            var path = new Robust.Shared.Utility.ResPath($"/round-setups/{pair.Player!.UserId}.json");
+            using (var stream = data.OpenWrite(path))
+                System.Text.Json.JsonSerializer.Serialize(stream, new { Version = 1, Setups = new[] { saved, retired } });
+            pair.Server.System<GameTicker>().RestartRound();
+        });
         await pair.RunTicksSync(2);
         state = await Request(pair, new WGRoundSetupRequest(WGRoundSetupAction.Refresh));
         Assert.That(state.OwnLobby, Is.Null);
-        Assert.That(state.SavedSetups.Single().Id, Is.EqualTo(saved.Id), "Restart clears the cache and reloads saved data from disk.");
+        Assert.That(state.SavedSetups.Single().Id, Is.EqualTo(saved.Id), "Restart must keep the valid setup and skip Underground.");
         var net = pair.Client.ResolveDependency<IClientNetManager>();
         var originalName = pair.Player!.Name;
         await ConnectAs("WGSavedScenarioOtherAccount");
@@ -1192,9 +1206,9 @@ public sealed partial class WGRoundSetupLobbyTest
         await server.WaitAssertion(() =>
         {
             server.System<GameTicker>().StartRound(force: true);
-            ship = server.EntMan.SpawnEntity("WGRoundSetupQuotaTestStation", MapCoordinates.Nullspace);
+            ship = server.EntMan.Spawn("WGRoundSetupQuotaTestStation", MapCoordinates.Nullspace);
             server.EntMan.AddComponent<ExtraShuttleInformationComponent>(ship);
-            scenario = server.EntMan.SpawnEntity("WGRoundSetupQuotaTestStation", MapCoordinates.Nullspace);
+            scenario = server.EntMan.Spawn("WGRoundSetupQuotaTestStation", MapCoordinates.Nullspace);
             server.EntMan.AddComponent<WGShipScenarioStationComponent>(scenario);
             var setup = server.System<WGRoundSetupSystem>();
             Assert.That(setup.CanSpawnOnStation(pair.Player!, ship), Is.False);
@@ -1235,7 +1249,7 @@ public sealed partial class WGRoundSetupLobbyTest
             server.System<GameTicker>().StartRound(force: true);
             if (!server.System<SectorServiceSystem>().GetServiceEntity().Valid)
             {
-                var host = server.EntMan.SpawnEntity(null, MapCoordinates.Nullspace);
+                var host = server.EntMan.Spawn(null, MapCoordinates.Nullspace);
                 server.EntMan.AddComponent<StationSectorServiceHostComponent>(host);
             }
             vessel = server.System<WGShipScenarioSystem>().GetVessels().Single(entry => entry.Id == "Guppy");

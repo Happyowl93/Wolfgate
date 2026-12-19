@@ -7,12 +7,14 @@ using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Prototypes;
 
 namespace Content.Client._Mono.Water;
 
 public sealed partial class WaterOverlay
 {
     [Dependency] private IResourceCache _wgResources = default!;
+    private static readonly ProtoId<ShaderPrototype> DiverShader = "MonoSubmerged";
     private List<Entity<MapGridComponent>> _wgHulls = new();
     private Texture? _wgHull;
     private readonly HashSet<EntityUid> _wgBelow = new();
@@ -97,7 +99,7 @@ public sealed partial class WaterOverlay
     {
         if (!_wgDiverShaders.TryGetValue(tile.TypeId, out var passes))
         {
-            var shader = _proto.Index<ShaderPrototype>("MonoSubmerged").InstanceUnique();
+            var shader = _proto.Index(DiverShader).InstanceUnique();
             // Put the waterline and tile edges outside the sprite, including oversized equipment.
             shader.SetParameter("TILE_RECT", new Vector4(-32f, -32f, 32f, 32f));
             shader.SetParameter("GROUND", 0f);
@@ -137,7 +139,7 @@ public sealed partial class WaterOverlay
             var matrix = _xformSystem.GetWorldMatrix(grid.Owner);
             var size = grid.Comp.TileSize;
             handle.SetTransform(matrix);
-            var tiles = _mapSystem.GetTilesEnumerator(grid, grid.Comp, bounds, ignoreEmpty: true);
+            var tiles = _mapSystem.GetTilesIntersecting(grid, grid.Comp, bounds, ignoreEmpty: true);
             while (tiles.MoveNext(out var tile))
             {
                 var def = _wgTiles.GetContentTileDefinition(tile);

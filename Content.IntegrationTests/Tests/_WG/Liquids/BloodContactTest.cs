@@ -40,9 +40,9 @@ public sealed class BloodContactTest
         var em = server.EntMan;
         await server.WaitAssertion(() =>
         {
-            var a = em.SpawnEntity("MobHuman", pos);
-            var b = em.SpawnEntity("MobHuman", pos);
-            var boots = em.SpawnEntity("ClothingShoesColorBlack", pos);
+            var a = em.SpawnAttachedTo("MobHuman", pos);
+            var b = em.SpawnAttachedTo("MobHuman", pos);
+            var boots = em.SpawnAttachedTo("ClothingShoesColorBlack", pos);
             var inv = server.System<InventorySystem>();
             var coats = server.System<WGCoatingSystem>();
             var prints = server.System<FootPrintsSystem>();
@@ -219,9 +219,9 @@ public sealed class BloodContactTest
         var em = server.EntMan;
         await server.WaitAssertion(() =>
         {
-            var user = em.SpawnEntity("MobHuman", pos);
-            var patient = em.SpawnEntity("MobHuman", pos);
-            var gloves = em.SpawnEntity("ClothingHandsGlovesColorBlack", pos);
+            var user = em.SpawnAttachedTo("MobHuman", pos);
+            var patient = em.SpawnAttachedTo("MobHuman", pos);
+            var gloves = em.SpawnAttachedTo("ClothingHandsGlovesColorBlack", pos);
             Assert.That(server.System<InventorySystem>().TryEquip(user, gloves, "gloves", silent: true, force: true));
             var coats = server.System<WGCoatingSystem>();
             coats.Stain(patient, Color.Green, WGFinish.Blood, 1f);
@@ -239,9 +239,9 @@ public sealed class BloodContactTest
             Pull();
             Assert.That(em.HasComponent<WGCoatingComponent>(gloves), Is.False);
 
-            var step = em.SpawnEntity(null, pos);
+            var step = em.SpawnAttachedTo(null, pos);
             em.EnsureComponent<SurgeryStepComponent>(step);
-            var part = em.SpawnEntity(null, pos);
+            var part = em.SpawnAttachedTo(null, pos);
             em.EnsureComponent<IncisionOpenComponent>(part);
             var surgery = new SurgeryStepEvent(user, patient, part, new List<EntityUid>(), step);
             em.EventBus.RaiseLocalEvent(step, ref surgery);

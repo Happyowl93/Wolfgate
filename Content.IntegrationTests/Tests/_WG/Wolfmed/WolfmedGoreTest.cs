@@ -86,7 +86,7 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             Assert.That(decals.TryAddDecal("WGWolfmedBloodFloor1", coords, out _, Color.Red, cleanable: true), Is.True);
             Assert.That(decals.TryAddDecal("Dirt", coords, out _, null, cleanable: true), Is.True, "no Dirt decal to keep.");
             // A wall splat sits on its tile's centre, where the spray put it.
-            var wall = entities.SpawnEntity("WGWolfmedBloodSplatWall", new EntityCoordinates(map.Grid, 0.5f, 0.5f));
+            var wall = entities.SpawnAttachedTo("WGWolfmedBloodSplatWall", new EntityCoordinates(map.Grid, 0.5f, 0.5f));
             Assert.That(entities.HasComponent<WolfmedCleanableComponent>(wall), Is.True);
 
             var water = protoMan.Index<ReagentPrototype>(WaterProto);
@@ -118,10 +118,10 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
         {
             var gore = entities.System<WolfmedGoreSystem>();
             var transform = entities.System<SharedTransformSystem>();
-            var body = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var body = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
 
             // Attacker to the west: the spray goes east, away from him.
-            var attacker = entities.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid, -3, 0));
+            var attacker = entities.SpawnAttachedTo("MobHuman", new EntityCoordinates(map.Grid, -3, 0));
             transform.SetWorldPosition(body, new Vector2(0.5f, 0.5f));
             transform.SetWorldPosition(attacker, new Vector2(-2.5f, 0.5f));
 
@@ -146,7 +146,7 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             });
 
             // FIX1: an attacker off the diagonal throws blood off the diagonal, not at the nearest cardinal.
-            var corner = entities.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid, -2, -2));
+            var corner = entities.SpawnAttachedTo("MobHuman", new EntityCoordinates(map.Grid, -2, -2));
             transform.SetWorldPosition(corner, new Vector2(-2.5f, -2.5f));
             var diagonal = gore.GetHitDirection(body, corner, null);
             Assert.That(diagonal, Is.Not.Null);
@@ -184,11 +184,11 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             var transform = entities.System<SharedTransformSystem>();
             var profile = entities.System<WolfmedWoundSfxSystem>().Profile!;
 
-            var body = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var body = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
             transform.SetWorldPosition(body, new Vector2(0.5f, 0.5f));
 
             // A round already at the victim, still carrying the line it came in on: up and to the right.
-            var round = entities.SpawnEntity("Crowbar", map.GridCoords);
+            var round = entities.SpawnAttachedTo("Crowbar", map.GridCoords);
             transform.SetWorldPosition(round, new Vector2(0.5f, 0.5f));
             physics.SetLinearVelocity(round, new Vector2(6f, 6f));
 
@@ -228,14 +228,14 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             maps.SetTile(map.Grid.Owner, map.Grid.Comp, new Vector2i(1, 1), map.Tile.Tile);
             maps.SetTile(map.Grid.Owner, map.Grid.Comp, new Vector2i(2, 2), map.Tile.Tile);
 
-            var body = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var body = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
             transform.SetWorldPosition(body, new Vector2(0.5f, 0.5f));
 
             // A wall on the diagonal two tiles out, and clear floor due east of it.
-            entities.SpawnEntity("WallSolid", new EntityCoordinates(map.Grid, 2.5f, 2.5f));
+            entities.SpawnAttachedTo("WallSolid", new EntityCoordinates(map.Grid, 2.5f, 2.5f));
             maps.SetTile(map.Grid.Owner, map.Grid.Comp, new Vector2i(3, 3), map.Tile.Tile);
-            var nearby = entities.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid, 1.5f, 1.5f));
-            var behind = entities.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid, 3.5f, 3.5f));
+            var nearby = entities.SpawnAttachedTo("MobHuman", new EntityCoordinates(map.Grid, 1.5f, 1.5f));
+            var behind = entities.SpawnAttachedTo("MobHuman", new EntityCoordinates(map.Grid, 3.5f, 3.5f));
             gore.TrySpawnSplatter(body, profile.HitSplatter, new Vector2(1f, 1f), FixedPoint2.New(30));
             Assert.That(entities.GetComponent<WGCoatingComponent>(nearby).Visible.Finish, Is.EqualTo(WGFinish.Blood));
             Assert.That(entities.HasComponent<WGCoatingComponent>(behind), Is.False);
@@ -270,8 +270,8 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             var gore = entities.System<WolfmedGoreSystem>();
             var profile = entities.System<WolfmedWoundSfxSystem>().Profile!;
 
-            var human = entities.SpawnEntity("MobHuman", map.GridCoords);
-            var machine = entities.SpawnEntity("MobIPC", map.GridCoords);
+            var human = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
+            var machine = entities.SpawnAttachedTo("MobIPC", map.GridCoords);
 
             var blood = entities.GetComponent<BloodstreamComponent>(human).BloodReagent;
             var oil = entities.GetComponent<BloodstreamComponent>(machine).BloodReagent;
@@ -319,7 +319,7 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             // A ship lying a quarter turn off the map's axes.
             transform.SetWorldRotation(map.Grid, Angle.FromDegrees(90));
 
-            var body = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var body = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
             spray = gore.TrySpawnSplatter(body, profile.HitSplatter, Vector2.UnitX, FixedPoint2.New(30))!;
             Assert.That(spray.Angle, Is.EqualTo(-MathF.PI / 2f).Within(0.001f),
                 "the grid-relative angle cancels the ship's quarter turn.");
@@ -369,12 +369,12 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             var transform = entities.System<SharedTransformSystem>();
             var profile = entities.System<WolfmedWoundSfxSystem>().Profile!;
 
-            var body = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var body = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
             transform.SetWorldPosition(body, new Vector2(0.5f, 0.5f));
             colour = gore.GetBloodColor(body)!.Value;
 
             // A wall two tiles east, inside a three-tile spray's reach.
-            entities.SpawnEntity("WallSolid", new EntityCoordinates(map.Grid, 2.5f, 0.5f));
+            entities.SpawnAttachedTo("WallSolid", new EntityCoordinates(map.Grid, 2.5f, 0.5f));
 
             gore.TrySpawnSplatter(body, profile.HitSplatter, Vector2.UnitX, FixedPoint2.New(30));
         });
@@ -399,7 +399,7 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             // Nothing in the way: the same spray ends on the deck as a decal instead.
             var gore = entities.System<WolfmedGoreSystem>();
             var profile = entities.System<WolfmedWoundSfxSystem>().Profile!;
-            var body = entities.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid, 0.5f, 1.5f));
+            var body = entities.SpawnAttachedTo("MobHuman", new EntityCoordinates(map.Grid, 0.5f, 1.5f));
             var created = 0;
             void Spawned(Entity<MetaDataComponent> ent) => created++;
             entities.EntityInitialized += Spawned;
@@ -480,9 +480,9 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             var gore = entities.System<WolfmedGoreSystem>();
             var transform = entities.System<SharedTransformSystem>();
             var profile = entities.System<WolfmedWoundSfxSystem>().Profile!;
-            var body = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var body = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
             transform.SetWorldPosition(body, new Vector2(0.5f, 0.5f));
-            entities.SpawnEntity("WallSolid", new EntityCoordinates(map.Grid, 2.5f, 0.5f));
+            entities.SpawnAttachedTo("WallSolid", new EntityCoordinates(map.Grid, 2.5f, 0.5f));
 
             // Far more sprays than the cap allows, all at the same piece of wall.
             for (var i = 0; i < profile.HitSplatter.MaxPerTile + 4; i++)
@@ -526,7 +526,7 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
         await server.WaitAssertion(() =>
         {
             Floor(em, map, 6);
-            EntityUid Spawn(string id, int x) => em.SpawnEntity(id, new EntityCoordinates(map.Grid, x + 0.5f, 0.5f));
+            EntityUid Spawn(string id, int x) => em.SpawnAttachedTo(id, new EntityCoordinates(map.Grid, x + 0.5f, 0.5f));
             var user = Spawn("MobHuman", 0);
             var knife = Spawn("KitchenKnife", 0);
             var gloves = Spawn("ClothingHandsGlovesColorBlack", 0);
@@ -583,7 +583,7 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
         await server.WaitAssertion(() =>
         {
             Floor(em, map, 5);
-            EntityUid Spawn(string id, float x, float y) => em.SpawnEntity(id, new EntityCoordinates(map.Grid, x, y));
+            EntityUid Spawn(string id, float x, float y) => em.SpawnAttachedTo(id, new EntityCoordinates(map.Grid, x, y));
             var user = Spawn("MobHuman", 0.75f, 0.5f);
             var victim = Spawn("MobHuman", 1.75f, 0.5f);
             var bystander = Spawn("MobHuman", 2.5f, 1.5f);
@@ -613,9 +613,9 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
         await server.WaitAssertion(() =>
         {
             Floor(em, map, 3);
-            var user = em.SpawnEntity("MobHuman", map.GridCoords);
-            var victim = em.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid, 1.5f, 0.5f));
-            var spear = em.SpawnEntity("Spear", em.GetComponent<TransformComponent>(victim).Coordinates);
+            var user = em.SpawnAttachedTo("MobHuman", map.GridCoords);
+            var victim = em.SpawnAttachedTo("MobHuman", new EntityCoordinates(map.Grid, 1.5f, 0.5f));
+            var spear = em.SpawnAttachedTo("Spear", em.GetComponent<TransformComponent>(victim).Coordinates);
             var sfx = em.System<WolfmedWoundSfxSystem>();
             var damage = new DamageSpecifier { DamageDict = { [new ProtoId<DamageTypePrototype>("Slash")] = 40 } };
             em.System<DamageableSystem>().TryChangeDamage(victim, damage, targetPart: TargetBodyPart.Torso);
@@ -645,7 +645,7 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
         await server.WaitPost(() =>
         {
             Floor(entities, map, 4);
-            splat = entities.SpawnEntity("WGWolfmedBloodSplatWall", new EntityCoordinates(map.Grid, 2.5f, 0.5f));
+            splat = entities.SpawnAttachedTo("WGWolfmedBloodSplatWall", new EntityCoordinates(map.Grid, 2.5f, 0.5f));
         });
         await Pair.RunTicksSync(5);
 
@@ -681,7 +681,7 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             var wounds = entities.System<WoundSystem>();
             var spec = entities.System<WolfmedWoundSfxSystem>().Profile!.BleedSpurt;
 
-            var body = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var body = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
             var arm = Part(entities, body, BodyPartType.Arm, BodyPartSymmetry.Left);
 
             spurts.Refresh(body);
@@ -803,7 +803,7 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             var bleeding = entities.System<WoundBleedingSystem>();
             var wounds = entities.System<WoundSystem>();
 
-            body = entities.SpawnEntity("MobHuman", map.GridCoords);
+            body = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
             var arm = Part(entities, body, BodyPartType.Arm, BodyPartSymmetry.Left);
             var hand = Part(entities, body, BodyPartType.Hand, BodyPartSymmetry.Right);
 
@@ -894,7 +894,7 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             var fractures = entities.System<WoundFractureSystem>();
             var splints = entities.System<WolfmedSplintSystem>();
 
-            var body = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var body = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
             // 60 Blunt clears the Comminuted threshold at creationChance 1, as WolfmedSplintTest relies on.
             Blunt(entities, body, TargetBodyPart.LeftLeg, 60);
             Blunt(entities, body, TargetBodyPart.RightArm, 60);
@@ -907,8 +907,8 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             Assert.That(Overlay(entities, body, HumanoidVisualLayers.LLeg),
                 Is.EqualTo(WolfmedPartTreatment.None), "an untreated break shows no splint.");
 
-            var splint = entities.SpawnEntity("WGWolfmedSplint", map.GridCoords);
-            var improvised = entities.SpawnEntity("WGWolfmedSplintImprovised", map.GridCoords);
+            var splint = entities.SpawnAttachedTo("WGWolfmedSplint", map.GridCoords);
+            var improvised = entities.SpawnAttachedTo("WGWolfmedSplintImprovised", map.GridCoords);
             Assert.That(splints.TryApply((splint, entities.GetComponent<WolfmedSplintComponent>(splint)),
                 body, leg, body), Is.True);
             Assert.That(splints.TryApply(

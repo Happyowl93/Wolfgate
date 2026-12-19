@@ -293,15 +293,15 @@ public sealed class SplashTest
         var inventory = server.System<InventorySystem>();
         await server.WaitAssertion(() =>
         {
-            var mob = em.SpawnEntity("MobHuman", map.GridCoords);
-            var tool = em.SpawnEntity("Crowbar", map.GridCoords);
+            var mob = em.SpawnAttachedTo("MobHuman", map.GridCoords);
+            var tool = em.SpawnAttachedTo("Crowbar", map.GridCoords);
             var coats = server.System<WGCoatingSystem>();
             coats.Stain(tool, Color.Red, WGFinish.Blood, 0.8f);
             Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(mob, tool));
             Assert.That(em.GetComponent<WGCoatingComponent>(tool).Own.Coverage, Is.EqualTo(0.6f).Within(0.001f));
             Assert.That(em.GetComponent<WGCoatingComponent>(mob).Own.Coverage, Is.EqualTo(0.2f).Within(0.001f));
             coats.Wash(mob);
-            var shoe = em.SpawnEntity("ClothingShoesColorBlack", map.GridCoords);
+            var shoe = em.SpawnAttachedTo("ClothingShoesColorBlack", map.GridCoords);
             void Touch(string reagent) => server.System<ReactiveSystem>().DoEntityReaction(mob,
                 new Solution(reagent, 5), ReactionMethod.Touch);
             Assert.That(inventory.TryEquip(mob, shoe, "shoes", silent: true, force: true));
@@ -347,13 +347,13 @@ public sealed class SplashTest
         var em = server.EntMan;
         await server.WaitAssertion(() =>
         {
-            var wall = em.SpawnEntity("WallSolid", map.GridCoords);
-            var shot = em.SpawnEntity("XenoSpitProjectile", map.GridCoords);
+            var wall = em.SpawnAttachedTo("WallSolid", map.GridCoords);
+            var shot = em.SpawnAttachedTo("XenoSpitProjectile", map.GridCoords);
             var hit = new ProjectileHitEvent(new DamageSpecifier(), wall);
             em.EventBus.RaiseLocalEvent(shot, ref hit);
             Assert.That(em.GetComponent<WGCoatingComponent>(wall).Visible.Finish, Is.EqualTo(WGFinish.Spatter));
             Assert.That(em.HasComponent<WGAcidFilmComponent>(wall), Is.False);
-            var mob = em.SpawnEntity("MobHuman", map.GridCoords);
+            var mob = em.SpawnAttachedTo("MobHuman", map.GridCoords);
             em.EnsureComponent<UserAcidedComponent>(mob);
             server.System<WGCoatingSystem>().Wash(mob);
             Assert.That(em.GetComponent<WGCoatingComponent>(mob).Visible.Finish, Is.EqualTo(WGFinish.Acid));

@@ -41,7 +41,7 @@ public sealed partial class WGBloodDecalSystem : EntitySystem
         {
             var mark = _marks.Dequeue();
             if (!TryComp<DecalGridComponent>(mark.Grid, out var grid) ||
-                !TryComp<TransformComponent>(mark.Grid, out var xf) || xf.MapUid is not { } map)
+                !TryComp(mark.Grid, out TransformComponent? xf) || xf.MapUid is not { } map)
                 continue;
 
             if (!_rain.TryGetValue(map, out var rain))

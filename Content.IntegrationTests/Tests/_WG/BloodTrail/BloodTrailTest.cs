@@ -100,7 +100,7 @@ public sealed class BloodTrailTest
         await server.WaitAssertion(() =>
         {
             walker = SpawnOnFloor(em, map);
-            boots = em.SpawnEntity("ClothingShoesColorBlack", map.GridCoords);
+            boots = em.SpawnAttachedTo("ClothingShoesColorBlack", map.GridCoords);
             Assert.That(server.System<InventorySystem>().TryEquip(walker, boots, "shoes", silent: true, force: true));
             var coats = server.System<WGCoatingSystem>();
             coats.Stain(walker, Color.Red, WGFinish.Blood, 1f);
@@ -181,7 +181,7 @@ public sealed class BloodTrailTest
         await server.WaitAssertion(() =>
         {
             human = SpawnOnFloor(em, map);
-            sole = booted ? em.SpawnEntity("ClothingShoesColorBlack", map.GridCoords) : human;
+            sole = booted ? em.SpawnAttachedTo("ClothingShoesColorBlack", map.GridCoords) : human;
             if (booted)
                 Assert.That(inventory.TryEquip(human, sole, "shoes", silent: true, force: true));
             Assert.That(puddles.TrySpillAt(new EntityCoordinates(map.Grid, 2.5f, 0.5f),
@@ -429,7 +429,7 @@ public sealed class BloodTrailTest
 
             Assert.That(decals.TryAddDecal(Paint, new EntityCoordinates(map.Grid, 2, 0), out _, cleanable: true), Is.True);
 
-            var mop = entMan.SpawnEntity(Mop, new EntityCoordinates(map.Grid, 0.5f, 0.5f));
+            var mop = entMan.SpawnAttachedTo(Mop, new EntityCoordinates(map.Grid, 0.5f, 0.5f));
             entMan.RemoveComponent<UseDelayComponent>(mop);
             Assert.That(solutions.TryGetSolution(mop, AbsorbentComponent.SolutionName, out var soln, out var solution), Is.True);
             Assert.That(solution!.Volume, Is.EqualTo(FixedPoint2.Zero), "the mop no longer starts dry.");
@@ -477,9 +477,9 @@ public sealed class BloodTrailTest
             var human = SpawnOnFloor(entMan, map);
             var spot = new EntityCoordinates(map.Grid, 2.5f, 0.5f);
             Assert.That(decals.TryAddDecal(Paint, new EntityCoordinates(map.Grid, 2, 0), out _, cleanable: true), Is.True);
-            var catwalk = entMan.SpawnEntity("Catwalk", spot);
+            var catwalk = entMan.SpawnAttachedTo("Catwalk", spot);
 
-            var mop = entMan.SpawnEntity(Mop, new EntityCoordinates(map.Grid, 0.5f, 0.5f));
+            var mop = entMan.SpawnAttachedTo(Mop, new EntityCoordinates(map.Grid, 0.5f, 0.5f));
             entMan.RemoveComponent<UseDelayComponent>(mop);
             Assert.That(solutions.TryGetSolution(mop, AbsorbentComponent.SolutionName, out var soln, out _), Is.True);
             Assert.That(solutions.TryAddReagent(soln!.Value, Water, 20), Is.True);
@@ -517,7 +517,7 @@ public sealed class BloodTrailTest
             Assert.That(entMan.System<PuddleSystem>().TrySpillAt(new EntityCoordinates(map.Grid, 2.5f, 0.5f),
                 new Solution("Blood", FixedPoint2.New(0.5f)), out puddle, sound: false), Is.True);
 
-            var mop = entMan.SpawnEntity(Mop, new EntityCoordinates(map.Grid, 1.5f, 0.5f));
+            var mop = entMan.SpawnAttachedTo(Mop, new EntityCoordinates(map.Grid, 1.5f, 0.5f));
             entMan.RemoveComponent<UseDelayComponent>(mop);
             Assert.That(solutions.TryGetSolution(mop, AbsorbentComponent.SolutionName, out var soln, out _), Is.True);
             Assert.That(solutions.TryAddReagent(soln!.Value, Water, 20), Is.True);
@@ -574,6 +574,6 @@ public sealed class BloodTrailTest
             mapSys.SetTile(map.Grid, new Vector2i(x, 0), map.Tile.Tile);
 
         entMan.EnsureComponent<GravityComponent>(map.Grid).Enabled = true;
-        return entMan.SpawnEntity(Human, new EntityCoordinates(map.Grid, 0.5f, 0.5f));
+        return entMan.SpawnAttachedTo(Human, new EntityCoordinates(map.Grid, 0.5f, 0.5f));
     }
 }

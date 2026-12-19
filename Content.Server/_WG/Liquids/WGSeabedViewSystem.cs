@@ -59,7 +59,7 @@ public sealed partial class WGSeabedViewSystem : EntitySystem
             _lookup.GetEntitiesIntersecting(ocean.Other, box, _near, LookupFlags.Uncontained | LookupFlags.Approximate);
             foreach (var body in _near)
             {
-                if (!HasComp<PhysicsComponent>(body) || !TryComp<TransformComponent>(body, out var target) ||
+                if (!HasComp<PhysicsComponent>(body) || !TryComp(body, out TransformComponent? target) ||
                     target.ParentUid != ocean.Other || !box.Contains(target.LocalPosition) ||
                     _water.SeabedViewDepth((surface, grid), target.LocalPosition.Floored()) <= 0f)
                     continue;

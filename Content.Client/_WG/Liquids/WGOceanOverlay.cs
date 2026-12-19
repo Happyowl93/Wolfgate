@@ -13,7 +13,7 @@ using Robust.Shared.Utility;
 namespace Content.Client._WG.Liquids;
 
 /// <summary>Local wet prints, small schools, suspended silt and a fading view into the depths.</summary>
-public sealed class WGOceanOverlay : Overlay
+public sealed partial class WGOceanOverlay : Overlay
 {
     [Dependency] private IEntityManager _entities = default!;
     [Dependency] private IPlayerManager _player = default!;
@@ -24,6 +24,7 @@ public sealed class WGOceanOverlay : Overlay
     private readonly SharedTransformSystem _transform;
     private readonly TurfSystem _turf;
     private readonly ShaderInstance _fog;
+    private static readonly ProtoId<ShaderPrototype> FogShader = "GradientCircleMask";
     private readonly record struct Print(Vector2 Position, float Angle, TimeSpan Born, float Strength);
     private readonly Queue<Print> _prints = new(8);
     private static readonly ResPath Fish = new("/Textures/_WG/Fishing/fishing.rsi");
@@ -46,7 +47,7 @@ public sealed class WGOceanOverlay : Overlay
         _map = _entities.System<SharedMapSystem>();
         _transform = _entities.System<SharedTransformSystem>();
         _turf = _entities.System<TurfSystem>();
-        _fog = _prototypes.Index<ShaderPrototype>("GradientCircleMask").InstanceUnique();
+        _fog = _prototypes.Index(FogShader).InstanceUnique();
         _fog.SetParameter("time", 0f);
         _fog.SetParameter("color", new Vector3(0.005f, 0.045f, 0.085f));
         ZIndex = 14;

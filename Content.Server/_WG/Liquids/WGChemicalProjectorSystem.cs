@@ -16,7 +16,7 @@ public sealed partial class WGChemicalGlobComponent : Component
 }
 
 /// <summary>One direct touch and a grid-local splash share the actual contents of each shot.</summary>
-public sealed class WGChemicalProjectorSystem : EntitySystem
+public sealed partial class WGChemicalProjectorSystem : EntitySystem
 {
     [Dependency] private WGSplashSystem _splash = default!;
     [Dependency] private WGCoatingSystem _coats = default!;
