@@ -130,13 +130,19 @@ public sealed partial class WGOceanSystem : EntitySystem
                 continue;
             var oldBed = previous.WGSeabedTile;
             var newBed = surface.WGSeabedTile;
-            if (newBed == null && (oldBed == null || surface.ID == recipe.BoundaryTile?.Id))
+            // Only the island brushes build foundations. Decks and other construction leave the column intact.
+            if (surface.ID == recipe.BoundaryTile?.Id ||
+                newBed == null && surface.ID is not ("WGBeachSand" or "FloorGrass"))
                 continue;
 
             var at = change.GridIndices;
-            if (_map.TryGetTile(grid, at, out var current) && !current.IsEmpty &&
-                current.TypeId != _proto.Index(oldBed ?? "WGIslandBase").TileId)
-                continue;
+            if (_map.TryGetTile(grid, at, out var current) && !current.IsEmpty)
+            {
+                var existing = _turf.GetContentTileDefinition(current);
+                if (oldBed is { } expected ? existing.ID != expected.Id :
+                    existing.ID != "WGIslandBase" && existing.WGBedDepth <= 0f)
+                    continue;
+            }
 
             var bed = _proto.Index(newBed ?? "WGIslandBase");
             _map.SetTile(below, grid, at, new Tile(bed.TileId, variant: (byte) (change.NewTile.Variant % bed.Variants)));

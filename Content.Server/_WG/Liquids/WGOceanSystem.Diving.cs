@@ -5,6 +5,7 @@ using Content.Shared.DoAfter;
 using Robust.Shared.Timing;
 using Content.Server.Body.Components;
 using Content.Server.Body.Systems;
+using Content.Shared._CE.ZLevels.Core.Components;
 using Content.Shared._CE.ZLevels.Core.EntitySystems;
 using Content.Shared._WG.Liquids;
 using Content.Shared.ActionBlocker;
@@ -164,10 +165,31 @@ public sealed partial class WGOceanSystem
         else
             _biome.WgLoadStairsLanding((to, biome, target), index);
 
-        return _map.TryGetTileRef(to, target, index, out var tile) && !tile.Tile.IsEmpty &&
-               (!ascending || _turf.GetContentTileDefinition(tile).WGSeabedTile != null) &&
-               _map.TryFindGridAt(Transform(to).MapID, position, out var landing, out _) && landing == to &&
+        if (!_map.TryGetTileRef(to, target, index, out var tile) || tile.Tile.IsEmpty)
+            return false;
+        var def = _turf.GetContentTileDefinition(tile);
+        if (ascending ? def.WGSeabedTile == null : !CanOccupyBed(def))
+            return false;
+
+        return _map.TryFindGridAt(Transform(to).MapID, position, out var landing, out _) && landing == to &&
                !_turf.IsTileBlocked(tile, CollisionGroup.MobMask);
+    }
+
+    /// <summary>Custom underwater floors have no natural depth. Only island rock and wading beds exclude divers.</summary>
+    private static bool CanOccupyBed(ContentTileDefinition def) =>
+        def.ID != "WGIslandBase" && def.WGBedDepth is not (> 0f and < WGSwimming.MinimumDepth);
+
+    /// <summary>Clear vertical motion on arrival, including for cargo without a player controller.</summary>
+    private bool CrossLayer(EntityUid uid, WGOceanLayerComponent layer)
+    {
+        if (!_levels.TryMove(uid, layer.Submerged ? 1 : -1) || Transform(uid).MapUid != layer.Other)
+            return false;
+        if (HasComp<CEZPhysicsComponent>(uid))
+        {
+            _levels.SetZPosition(uid, 0);
+            _levels.SetZVelocity(uid, 0);
+        }
+        return true;
     }
 
     /// <summary>Load the far side before moving. A swimmer can surface only in open water.</summary>
@@ -185,22 +207,30 @@ public sealed partial class WGOceanSystem
             !CanLand(xform, layer.Other, ascending))
             return false;
 
-        var to = layer.Other;
+        return CrossWithTow(uid, from, layer, standing: false);
+    }
 
+    /// <summary>Check both ends of a tow before a level change releases the pull joint.</summary>
+    private bool CrossWithTow(EntityUid uid, EntityUid from, WGOceanLayerComponent layer, bool standing)
+    {
         var pulled = CompOrNull<PullerComponent>(uid)?.Pulling;
         if (pulled is { } passenger && !TerminatingOrDeleted(passenger) &&
-            !CanLand(Transform(passenger), to, ascending))
+            (!layer.Submerged && !CanDive(passenger) ||
+             !CanLand(Transform(passenger), layer.Other, layer.Submerged, singleTile: standing)))
             return false;
 
-        if (!_levels.TryMove(uid, ascending ? 1 : -1) || Transform(uid).MapUid != to)
+        if (!CrossLayer(uid, layer))
             return false;
 
-        _levels.SetZPosition(uid, 0);
-        _levels.SetZVelocity(uid, 0);
         if (pulled is { } other && !TerminatingOrDeleted(other) && !HasComp<MapGridComponent>(other) &&
             !Transform(other).Anchored && Transform(other).MapUid == from &&
-            _levels.TryMove(other, ascending ? 1 : -1))
+            CrossLayer(other, layer))
+        {
+            // Stand the load beside its rescuer before the next support check can sink it again.
+            if (standing)
+                _transform.SetCoordinates(other, Transform(uid).Coordinates);
             _rescue.BringPulledSoon(uid, other);
+        }
 
         return true;
     }

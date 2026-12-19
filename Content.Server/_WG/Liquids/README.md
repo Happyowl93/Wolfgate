@@ -204,11 +204,12 @@ Use `seabed:` alone to supply an independent underwater planet.
 | `WGSeaReef` | `WGReefBed` |
 | `WGSea` | `WGChannelBed` |
 | `WGSeaTrench` | `WGTrenchBed` |
-| Land | `WGIslandBase` |
+| `WGBeachSand`, `FloorGrass` | `WGIslandBase` |
 
 The pairs come from `wgSeabedTile` in [terrain.yml](../../../Resources/Prototypes/_WG/Liquids/terrain.yml).
-Paint over existing planet terrain to change the water depth. The bottom updates unless a different
-floor type already occupies it. Separate grids such as a dock or `groundGrid` stay independent.
+Paint ocean or island tiles over existing terrain to change the natural bottom. Ordinary surface
+floors preserve the original depth. A pier over a channel leaves room to swim underneath it,
+while a covered sandbank blocks passage. Custom underwater floors and separate grids stay independent.
 Live edits last for the current map. Edit the biome YAML to reproduce changes on each spawn.
 
 ## Ships and underwater bases
@@ -331,13 +332,14 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   islands. The water batch draws damp sand and wash on the land side of the coastline.
 - `WGOceanSystem.Sinking` checks loose bodies after movement and landing. Below a metre,
   objects rest within wading reach. In deeper water the same entity moves to the seabed.
+  Divers, casualties and loose cargo entering shallow sand or reef rise to the surface.
+  Island foundations and blocked ascents stop the step. Live native fish can swim in shallow reefs.
   Wood planks and flotation vests have `WGBuoyant`. Water bottles float when closed and less
   than half full. Opening one releases the trapped air. Critical and dead bodies sink unless
   supported by a vest. Cargo on the pontoon and anchored catwalks stays dry.
 - `WGOceanSystem.Actions` grants a swimmer one reusable action when they reach deep water on
   Neris. The icon and tooltip change underwater. Leaving the water removes the action from the bar.
-  A diver entering a sand or reef tile shallower than one metre stands up automatically if
-  the surface is clear. A full inland pool costs stamina but never offers a dive.
+  A full inland pool costs stamina but never offers a dive.
   The action stays in the character's container for reuse. No swim hotkeys are registered.
 - `WGLiquidVisualsSystem` measures wading depth from the feet and uses the sprite's vertical
   scale for the floating waterline. The renderer follows cosmetic pixel shifts. Contact and

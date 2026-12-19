@@ -543,9 +543,8 @@ public sealed class OceanTest
                     transform.SetCoordinates(swimmer, maps.GridTileToLocal(bed, lower, shallow));
                     levels.Update(0f);
                     Assert.That(em.GetComponent<TransformComponent>(swimmer).MapUid, Is.EqualTo(bed));
+                    Assert.That(em.GetComponent<TransformComponent>(swimmer).LocalPosition.Floored(), Is.EqualTo(cell));
                     em.DeleteEntity(wall);
-                    transform.SetCoordinates(swimmer, maps.GridTileToLocal(bed, lower, cell));
-                    levels.Update(0f);
                     transform.SetCoordinates(swimmer, maps.GridTileToLocal(bed, lower, shallow));
                     levels.Update(0f);
                     Assert.That(em.GetComponent<TransformComponent>(swimmer).MapUid, Is.EqualTo(ground));
@@ -567,6 +566,106 @@ public sealed class OceanTest
         finally
         {
             await server.WaitPost(() => server.CfgMan.SetCVar(Robust.Shared.CVars.NetPVS, false));
+            if (layers.Count > 0)
+                await PlanetFixture.Teardown(pair, layers);
+        }
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task ConstructionPreservesDepthAndPhysicalBodiesRespectShore()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var layers = new List<EntityUid>();
+        await PlanetFixture.EnableFeature(pair);
+        try
+        {
+            await server.WaitAssertion(() =>
+            {
+                var proto = server.ResolveDependency<IPrototypeManager>().Index(Neris);
+                var built = server.System<WGPlanetNetworkSystem>().BuildNetwork(proto, Vector2.Zero, "Neris", null);
+                var network = em.GetComponent<WGPlanetNetworkComponent>(built!.Value);
+                layers.AddRange(network.Layers);
+                var top = layers[0];
+                var bed = network.LowerLayers[0];
+                var grid = em.GetComponent<MapGridComponent>(top);
+                var lower = em.GetComponent<MapGridComponent>(bed);
+                var biomes = server.System<BiomeSystem>();
+                var maps = server.System<SharedMapSystem>();
+                var tiles = server.ResolveDependency<ITileDefinitionManager>();
+                var ocean = server.System<WGOceanSystem>();
+                var transform = server.System<SharedTransformSystem>();
+                var at = new Vector2i(64, 64);
+                biomes.WgLoadStairsLanding((top, em.GetComponent<BiomeComponent>(top), grid), at);
+                biomes.WgLoadStairsLanding((bed, em.GetComponent<BiomeComponent>(bed), lower), at);
+                void Paint(Vector2i cell, string tile) => maps.SetTile(top, grid, cell, new Tile(tiles[tile].TileId));
+                EntityCoordinates Below(Vector2i cell) => maps.GridTileToLocal(bed, lower, cell);
+                EntityCoordinates Above(Vector2i cell) => maps.GridTileToLocal(top, grid, cell);
+                EntityCoordinates Position(EntityUid uid) => em.GetComponent<TransformComponent>(uid).Coordinates;
+                void Step(EntityUid uid, Vector2i cell)
+                {
+                    transform.SetCoordinates(uid, Below(cell));
+                    ocean.Update(0f);
+                }
+
+                var rock = at + Vector2i.Up;
+                var pier = at + Vector2i.Left;
+                var bank = at + Vector2i.Right;
+                var reef = at + Vector2i.Down;
+                Paint(at, "WGSea");
+                Paint(rock, "WGBeachSand");
+                Paint(pier, "WGSeaTrench");
+                Paint(bank, "WGSeaShallows");
+                Paint(reef, "WGSeaReef");
+                Paint(pier, "FloorSteel");
+                Paint(bank, "FloorSteel");
+                Assert.That(maps.GetTileRef(bed, lower, pier).Tile.TypeId, Is.EqualTo(tiles["WGTrenchBed"].TileId));
+                Assert.That(maps.GetTileRef(bed, lower, bank).Tile.TypeId, Is.EqualTo(tiles["WGSandBed"].TileId));
+
+                var diver = em.SpawnAttachedTo("MobHuman", Below(at));
+                Step(diver, rock);
+                Assert.That(Position(diver), Is.EqualTo(Below(at)));
+                Step(diver, bank);
+                Assert.That(Position(diver), Is.EqualTo(Below(at)));
+                Step(diver, pier);
+                Assert.That(Position(diver), Is.EqualTo(Below(pier)));
+                Assert.That(ocean.TryCross(diver, true), Is.False);
+                Step(diver, at);
+                Paint(bank, "WGSeaShallows");
+                var crate = em.SpawnAttachedTo("CrateGenericSteel", Below(at));
+                Step(crate, rock);
+                Assert.That(Position(crate), Is.EqualTo(Below(at)));
+                Step(crate, bank);
+                Assert.That(Position(crate), Is.EqualTo(Above(bank)));
+                Assert.That(ocean.TryCross(diver, true), Is.True);
+                var pulling = server.System<Content.Shared.Movement.Pulling.Systems.PullingSystem>();
+                Assert.That(pulling.TryStartPull(diver, crate), Is.True);
+                Assert.That(ocean.TryCross(diver, false), Is.False);
+                Assert.That(Position(crate), Is.EqualTo(Above(bank)));
+                em.DeleteEntity(diver);
+                em.DeleteEntity(crate);
+
+                var tool = em.SpawnAttachedTo("Crowbar", Below(reef));
+                ocean.Update(0f);
+                Assert.That(Position(tool), Is.EqualTo(Above(reef)));
+                var casualty = em.SpawnAttachedTo("MobHuman", Below(at));
+                server.System<Content.Shared.Mobs.Systems.MobStateSystem>().ChangeMobState(casualty, Content.Shared.Mobs.MobState.Critical);
+                Step(casualty, reef);
+                Assert.That(Position(casualty), Is.EqualTo(Above(reef)));
+
+                var rescuer = em.SpawnAttachedTo("MobHuman", Below(at));
+                var load = em.SpawnAttachedTo("CrateGenericSteel", Below(at));
+                Assert.That(pulling.TryStartPull(rescuer, load), Is.True);
+                Step(rescuer, bank);
+                ocean.Update(0f);
+                Assert.That(Position(rescuer), Is.EqualTo(Above(bank)));
+                Assert.That(Position(load), Is.EqualTo(Above(bank)));
+            });
+        }
+        finally
+        {
             if (layers.Count > 0)
                 await PlanetFixture.Teardown(pair, layers);
         }

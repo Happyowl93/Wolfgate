@@ -62,11 +62,6 @@ public sealed partial class WGOceanSystem
         {
             if (TerminatingOrDeleted(uid) || !HasComp<ActorComponent>(uid))
                 continue;
-            var xf = Transform(uid);
-            if (HasComp<WGSwimBelowComponent>(xf.ParentUid) && !HasComp<WGAquaticComponent>(uid) &&
-                _turf.TryGetTileRef(xf.Coordinates, out var tile) &&
-                _turf.GetContentTileDefinition(tile.Value).WGBedDepth is > 0f and < WGSwimming.MinimumDepth)
-                TryCross(uid, ascending: true);
             RefreshSwimAction(uid);
         }
         _checkingSwimmers.Clear();

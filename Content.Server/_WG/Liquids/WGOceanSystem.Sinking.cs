@@ -22,8 +22,8 @@ public sealed partial class WGOceanSystem
 {
     [Dependency] private EntityLookupSystem _lookup = default!;
     private readonly HashSet<Entity<PhysicsComponent>> _nearbyBodies = new();
-    private HashSet<EntityUid> _pendingSinks = new();
-    private HashSet<EntityUid> _checkingSinks = new();
+    private Dictionary<EntityUid, EntityCoordinates> _pendingBodies = new();
+    private Dictionary<EntityUid, EntityCoordinates> _checkingBodies = new();
 
     private void InitializeSinking()
     {
@@ -31,14 +31,14 @@ public sealed partial class WGOceanSystem
         SubscribeLocalEvent<WGBuoyantComponent, SolutionContainerChangedEvent>((Entity<WGBuoyantComponent> ent, ref SolutionContainerChangedEvent args) =>
         {
             if (args.SolutionId == ent.Comp.Reservoir && HasComp<WGOceanLayerComponent>(Transform(ent).ParentUid))
-                _pendingSinks.Add(ent.Owner);
+                _pendingBodies.TryAdd(ent.Owner, default);
         });
         SubscribeLocalEvent<WGBuoyantComponent, OpenableOpenedEvent>((Entity<WGBuoyantComponent> ent, ref OpenableOpenedEvent args) =>
-            _pendingSinks.Add(ent.Owner));
+            _pendingBodies.TryAdd(ent.Owner, default));
         SubscribeLocalEvent<DidUnequipEvent>(ev =>
         {
             if (HasComp<WGSwimGearComponent>(ev.Equipment))
-                _pendingSinks.Add(ev.Equipee);
+                _pendingBodies.TryAdd(ev.Equipee, default);
         });
         SubscribeLocalEvent<WGBuoyantComponent, ComponentShutdown>(OnBuoyancyLost);
         SubscribeLocalEvent<PhysicsComponent, MoveEvent>(OnBodyMoved);
@@ -60,64 +60,97 @@ public sealed partial class WGOceanSystem
     {
         _lookup.GetEntitiesInRange(coordinates, 0.8f, _nearbyBodies, LookupFlags.Uncontained);
         foreach (var body in _nearbyBodies)
-            QueueSink(body, grid);
+            QueueBody(body, grid);
         _nearbyBodies.Clear();
     }
 
     private void OnBuoyancyLost(Entity<WGBuoyantComponent> ent, ref ComponentShutdown args)
     {
         if (!TerminatingOrDeleted(ent.Owner))
-            _pendingSinks.Add(ent.Owner);
+            _pendingBodies.TryAdd(ent.Owner, default);
     }
 
     private void OnBodyMoved(Entity<PhysicsComponent> ent, ref MoveEvent args)
     {
         if (args.OldPosition.EntityId != args.NewPosition.EntityId ||
             args.OldPosition.Position.Floored() != args.NewPosition.Position.Floored())
-            QueueSink(ent, args.NewPosition.EntityId);
+            QueueBody(ent, args.NewPosition.EntityId, args.OldPosition);
     }
 
     private void OnContactChanged<T>(Entity<PhysicsComponent> ent, ref T args) =>
-        QueueSink(ent, Transform(ent).ParentUid);
+        QueueBody(ent, Transform(ent).ParentUid);
 
-    private void QueueSink(Entity<PhysicsComponent> ent, EntityUid parent)
+    private void QueueBody(Entity<PhysicsComponent> ent, EntityUid parent, EntityCoordinates previous = default)
     {
-        if (ent.Comp.BodyType is BodyType.Dynamic or BodyType.KinematicController &&
-            TryComp<WGOceanLayerComponent>(parent, out var sea) && !sea.Submerged)
-            _pendingSinks.Add(ent.Owner);
+        if (ent.Comp.BodyType is not (BodyType.Dynamic or BodyType.KinematicController) ||
+            !TryComp<WGOceanLayerComponent>(parent, out var sea))
+            return;
+
+        // Keep the first position on this bed, even if a contact change was queued before the move.
+        if (sea.Submerged && previous.EntityId == parent && _pendingBodies.GetValueOrDefault(ent.Owner).EntityId != parent)
+            _pendingBodies[ent.Owner] = previous;
+        else
+            _pendingBodies.TryAdd(ent.Owner, default);
+    }
+
+    /// <summary>Stand up in open shallows or undo the step into rock or a covered bank.</summary>
+    private void CheckShore(EntityUid uid, PhysicsComponent body, TransformComponent xf,
+        WGOceanLayerComponent sea, EntityCoordinates previous)
+    {
+        if (!_turf.TryGetTileRef(xf.Coordinates, out var tile))
+            return;
+        var bed = _turf.GetContentTileDefinition(tile.Value);
+        if (CanOccupyBed(bed))
+            return;
+
+        if (bed.WGBedDepth > 0f)
+        {
+            if (HasComp<WGAquaticComponent>(uid) && _mobs.IsAlive(uid))
+                return;
+            if (CanLand(xf, sea.Other, true, singleTile: true) && CrossWithTow(uid, xf.ParentUid, sea, standing: true))
+                return;
+        }
+
+        if (previous.EntityId != xf.ParentUid)
+            return;
+        _transform.SetCoordinates(uid, previous);
+        _pendingBodies.Remove(uid); // The correction itself isn't a new step from a safe tile.
+        _physics.SetLinearVelocity(uid, Vector2.Zero, body: body);
     }
 
     /// <summary>Finish throws, pickups and reparenting before testing support. A transfer can itself move other bodies.</summary>
     private void UpdateSinking()
     {
-        if (_pendingSinks.Count == 0)
+        if (_pendingBodies.Count == 0)
             return;
 
-        (_pendingSinks, _checkingSinks) = (_checkingSinks, _pendingSinks);
-        foreach (var uid in _checkingSinks)
+        (_pendingBodies, _checkingBodies) = (_checkingBodies, _pendingBodies);
+        foreach (var (uid, previous) in _checkingBodies)
         {
             if (TerminatingOrDeleted(uid) || !TryComp<PhysicsComponent>(uid, out var body) ||
                 body.BodyType is not (BodyType.Dynamic or BodyType.KinematicController) ||
-                HasComp<MapGridComponent>(uid) || _water.Floats(uid) ||
-                HasComp<ThrownItemComponent>(uid) || HasComp<InputMoverComponent>(uid) && _mobs.IsAlive(uid) ||
-                TryComp<BuckleComponent>(uid, out var buckle) && buckle.Buckled ||
-                TryComp<CEZPhysicsComponent>(uid, out var z) && !z.Fallable)
+                HasComp<MapGridComponent>(uid) || TryComp<BuckleComponent>(uid, out var buckle) && buckle.Buckled)
                 continue;
 
             var xform = Transform(uid);
-            if (xform.Anchored || !TryComp<WGOceanLayerComponent>(xform.ParentUid, out var sea) || sea.Submerged ||
+            if (xform.Anchored || !TryComp<WGOceanLayerComponent>(xform.ParentUid, out var sea))
+                continue;
+            if (sea.Submerged)
+            {
+                CheckShore(uid, body, xform, sea, previous);
+                continue;
+            }
+
+            if (_water.Floats(uid) || HasComp<ThrownItemComponent>(uid) ||
+                HasComp<InputMoverComponent>(uid) && _mobs.IsAlive(uid) ||
+                TryComp<CEZPhysicsComponent>(uid, out var z) && !z.Fallable ||
                 _water.Contact(uid) is not { Infinite: true, Depth: >= WGSwimming.MinimumDepth } ||
-                !CanLand(xform, sea.Other, false, singleTile: true) || !_levels.TryMove(uid, -1))
+                !CanLand(xform, sea.Other, false, singleTile: true) || !CrossLayer(uid, sea))
                 continue;
 
-            if (z != null)
-            {
-                _levels.SetZPosition(uid, 0);
-                _levels.SetZVelocity(uid, 0);
-            }
             _physics.SetLinearVelocity(uid, Vector2.Zero, body: body);
             _physics.SetAngularVelocity(uid, 0f, body: body);
         }
-        _checkingSinks.Clear();
+        _checkingBodies.Clear();
     }
 }

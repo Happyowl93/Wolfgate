@@ -1,6 +1,5 @@
 using System.Numerics;
 using Content.Server.Storage.Components;
-using Content.Shared._CE.ZLevels.Core.Components;
 using Content.Shared._WG.Liquids;
 using Content.Shared.DoAfter;
 using Content.Shared.Examine;
@@ -166,14 +165,9 @@ public sealed partial class WGOceanSystem
             return false;
         var xf = Transform(cargo);
         if (!TryComp<WGOceanLayerComponent>(xf.ParentUid, out var layer) || !layer.Submerged ||
-            !CanLand(xf, layer.Other, true, singleTile: true) || !_levels.TryMove(cargo, 1))
+            !CanLand(xf, layer.Other, true, singleTile: true) || !CrossLayer(cargo, layer))
             return false;
         EnsureComp<WGBuoyantComponent>(cargo).LiftBag = true;
-        if (HasComp<CEZPhysicsComponent>(cargo))
-        {
-            _levels.SetZPosition(cargo, 0);
-            _levels.SetZVelocity(cargo, 0);
-        }
         _physics.SetLinearVelocity(cargo, Vector2.Zero, body: body);
         return true;
     }
