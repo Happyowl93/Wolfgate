@@ -223,15 +223,18 @@ public sealed partial class WGLiquidSystem : EntitySystem
         _inventory.TryGetSlotEntity(uid, "outerClothing", out var suit) &&
         CompOrNull<WGSwimGearComponent>(suit)?.Flotation == true;
 
-    /// <summary>Fins assist propulsion. Armoured outerwear increases the cost of treading water.</summary>
-    public (float Speed, float Effort) SwimmingGear(EntityUid uid)
+    /// <summary>Combine natural swimming ability with flippers and armoured outerwear.</summary>
+    public (float Speed, float Effort) SwimmingModifiers(EntityUid uid)
     {
+        var affinity = CompOrNull<WGSwimAffinityComponent>(uid);
+        var speed = affinity?.Speed ?? 1f;
+        var effort = affinity?.Effort ?? 1f;
         if (!HasComp<InventoryComponent>(uid))
-            return (1f, 1f);
+            return (speed, effort);
         var fins = _inventory.TryGetSlotEntity(uid, "shoes", out var shoes)
             ? CompOrNull<WGSwimGearComponent>(shoes) : null;
         var heavy = _inventory.TryGetSlotEntity(uid, "outerClothing", out var suit) && HasComp<ArmorComponent>(suit);
-        return (fins?.Speed ?? 1f, (fins?.Effort ?? 1f) * (heavy ? 1.35f : 1f));
+        return (speed * (fins?.Speed ?? 1f), effort * (fins?.Effort ?? 1f) * (heavy ? 1.35f : 1f));
     }
 
     /// <summary>One breathing and rendering rule for swimmers, flooded decks and the lower map.</summary>
@@ -364,7 +367,7 @@ public sealed partial class WGLiquidSystem : EntitySystem
     {
         if (_diving.Contains(ent))
         {
-            var underwater = Math.Min(1f, 0.58f * SwimmingGear(ent).Speed);
+            var underwater = Math.Min(1f, 0.58f * SwimmingModifiers(ent).Speed);
             args.ModifySpeed(underwater, underwater);
             return;
         }
@@ -375,7 +378,7 @@ public sealed partial class WGLiquidSystem : EntitySystem
         RaiseLocalEvent(ent, ref cap);
         var speed = column.Speed;
         if (column.Depth >= WGSwimming.MinimumDepth)
-            speed = Math.Min(1f, speed * SwimmingGear(ent).Speed);
+            speed = Math.Min(1f, speed * SwimmingModifiers(ent).Speed);
         args.ModifySpeed(MathF.Max(speed, cap.MaxWalkSlowdown), MathF.Max(speed, cap.MaxSprintSlowdown));
     }
 

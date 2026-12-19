@@ -127,7 +127,7 @@ public sealed partial class WGOceanSystem
         var depth = ascending ? def.WGBedDepth : def.WGLiquidDepth;
         if (depth <= 0f || !ascending && !CanDive(uid))
             return false;
-        var duration = TimeSpan.FromSeconds((0.45f + Math.Min(depth, 8f) * 0.15f) / _water.SwimmingGear(uid).Speed);
+        var duration = TimeSpan.FromSeconds((0.45f + Math.Min(depth, 8f) * 0.15f) / _water.SwimmingModifiers(uid).Speed);
         var ev = new WGSwimStrokeEvent { Ascending = ascending, From = GetNetEntity(from) };
         if (!_strokes.TryStartDoAfter(new DoAfterArgs(EntityManager, uid, duration, ev, uid)
             { BreakOnMove = false, NeedHand = false }))

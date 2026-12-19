@@ -20,6 +20,8 @@ The same spot disappears from both views until it regrows five minutes later.
 
 Examine yourself for depth, temperature, current direction and visible oil or acid.
 A swim stroke takes 0.45 seconds plus 0.15 seconds per metre, up to 1.65 seconds.
+Feroxi breathe underwater through their gills, swim 15% faster and spend half the stamina treading water.
+Their `WGSwimAffinity` stacks with fins and armour. Swimming speed is capped at normal land speed.
 Fins multiply surface and underwater speed by 1.55, divide stroke time by 1.55 and reduce effort by 35%.
 Armoured outerwear adds 35% to swimming effort. The vest supports an exhausted swimmer
 on the surface. It cannot provide air underwater or inside a flooded room.
@@ -356,7 +358,7 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   of drips and up to eight fading prints visible only to the local player.
 - Treading deep open water costs three stamina per second. Underwater, conscious swimmers
   automatically hold their breath at five stamina per second until exhausted. Both costs
-  scale with swimming gear. Reach a dry deck or wade to rest.
+  scale with swimming affinity and gear. Reach a dry deck or wade to rest.
 - `RespiratorSystem.Swimming` pauses the breath cycle while holding air. Internals and
   water-breathing lungs keep working normally. Exhaustion resumes normal oxygen loss and
   `WGOceanSystem` plays bubbles on asphyxiation damage.
@@ -564,12 +566,14 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
   - hold the mover inside the pool until the rim climb completes
 - [`Content.Shared/Parallax/Biomes/SharedBiomeSystem.cs`](../../../Content.Shared/Parallax/Biomes/SharedBiomeSystem.cs): the chart and streamed chunks share the landing island
 - [`Resources/Prototypes/_DEN/Tiles/floor.yml`](../../../Resources/Prototypes/_DEN/Tiles/floor.yml): let pool floors retain finite mixtures
+- [`Resources/Prototypes/_DV/Entities/Mobs/Species/feroxi.yml`](../../../Resources/Prototypes/_DV/Entities/Mobs/Species/feroxi.yml): Feroxi swim faster and tread water with less effort
 - [`Resources/Prototypes/_FarHorizons/Space/systems.yml`](../../../Resources/Prototypes/_FarHorizons/Space/systems.yml): Neris lies between Aerumna and Thrascias, clear of the Wilds
 - [`Resources/Prototypes/Entities/Clothing/Shoes/misc.yml`](../../../Resources/Prototypes/Entities/Clothing/Shoes/misc.yml): configure swimming and buoyancy
 - [`Resources/Prototypes/Entities/Objects/Consumable/Drinks/drinks_bottles.yml`](../../../Resources/Prototypes/Entities/Objects/Consumable/Drinks/drinks_bottles.yml): configure swimming and buoyancy
 - [`Resources/Prototypes/Entities/Objects/Materials/materials.yml`](../../../Resources/Prototypes/Entities/Objects/Materials/materials.yml): configure swimming and buoyancy
 - [`Resources/Prototypes/Recipes/Lathes/Packs/engineering.yml`](../../../Resources/Prototypes/Recipes/Lathes/Packs/engineering.yml): print bilge pump boards at a circuit imprinter
 - [`Resources/Prototypes/Recipes/Lathes/Packs/tiles.yml`](../../../Resources/Prototypes/Recipes/Lathes/Packs/tiles.yml): fabricate recessed pool floors
+- [`Resources/ServerInfo/Guidebook/Mobs/_DV/Feroxi.xml`](../../../Resources/ServerInfo/Guidebook/Mobs/_DV/Feroxi.xml): describe the Feroxi swimming bonus
 - [`Resources/Textures/_Mono/Shaders/submerged.swsl`](../../../Resources/Textures/_Mono/Shaders/submerged.swsl)
   - bob and sink loose objects without moving hitboxes
   - vertical travel relative to the surface

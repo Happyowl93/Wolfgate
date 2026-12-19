@@ -496,10 +496,10 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
             HoldRecovery(uid, stamina);
     }
 
-    /// <summary>Apply swimming gear and leave enough stamina to avoid combat paralysis.</summary>
+    /// <summary>Apply swimming modifiers and leave enough stamina to avoid combat paralysis.</summary>
     internal void SpendEffort(EntityUid uid, StaminaComponent stamina, float cost)
     {
-        _stamina.TakeStaminaDamage(uid, Math.Min(WGSwimming.Reserve(stamina), cost * _water.SwimmingGear(uid).Effort),
+        _stamina.TakeStaminaDamage(uid, Math.Min(WGSwimming.Reserve(stamina), cost * _water.SwimmingModifiers(uid).Effort),
             stamina, visual: false, immediate: false);
     }
 

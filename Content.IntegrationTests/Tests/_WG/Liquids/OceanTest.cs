@@ -28,6 +28,7 @@ using Content.Shared.Doors.Components;
 using Content.Shared.Doors.Systems;
 using Content.Shared.Gravity;
 using Content.Shared.Inventory;
+using Content.Shared.Movement.Components;
 using Content.Shared.Throwing;
 using Content.Shared.Parallax.Biomes;
 using Robust.Shared.GameObjects;
@@ -192,6 +193,59 @@ public sealed class OceanTest
         await pair.CleanReturnAsync();
     }
 
+    [Test]
+    public async Task FeroxiSwimFasterAndTreadAtHalfCost()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var scene = await pair.CreateTestMap();
+        var grid = scene.Grid;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var pools = server.System<WGBasinSystem>();
+        var water = server.System<WGLiquidSystem>();
+        EntityUid human = default, feroxi = default;
+        float Speed(EntityUid uid) => em.GetComponent<MovementSpeedModifierComponent>(uid).CurrentWalkSpeed;
+        float Spent(EntityUid uid) => em.GetComponent<StaminaComponent>(uid).StaminaDamage;
+
+        await server.WaitAssertion(() =>
+        {
+            var air = GroundCover.GroundCoverTest.Air(Atmospherics.T20C);
+            server.System<Content.Server.Atmos.EntitySystems.AtmosphereSystem>().SetMapAtmosphere(scene.MapUid, false, air);
+            var gravity = em.EnsureComponent<GravityComponent>(grid);
+            gravity.Enabled = gravity.Inherent = true;
+            em.Dirty(grid, gravity);
+            var bed = new Tile(tiles["WGBasin"].TileId);
+            maps.SetTile(grid, Vector2i.Zero, bed);
+            maps.SetTile(grid, Vector2i.Right, bed);
+            Assert.That(pools.TryPour(maps.GetTileRef(grid, grid.Comp, Vector2i.Zero), new Solution("Water", 2000)));
+            human = em.SpawnAttachedTo("MobHuman", maps.GridTileToLocal(grid, grid.Comp, Vector2i.Zero));
+            feroxi = em.SpawnAttachedTo("MobFeroxi", maps.GridTileToLocal(grid, grid.Comp, Vector2i.Right));
+        });
+
+        await server.WaitRunTicks(pair.SecondsToTicks(2.5f));
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Spent(human), Is.Positive);
+            Assert.That(Spent(feroxi), Is.EqualTo(Spent(human) * 0.5f).Within(0.01f));
+            Assert.That(Speed(feroxi), Is.EqualTo(Speed(human) * 1.15f).Within(0.001f));
+            var fins = em.SpawnAttachedTo("ClothingShoesFlippers", em.GetComponent<TransformComponent>(feroxi).Coordinates);
+            Assert.That(server.System<InventorySystem>().TryEquip(feroxi, fins, "shoes", silent: true, force: true));
+            Assert.That(water.SwimmingModifiers(feroxi).Speed, Is.EqualTo(1.15f * 1.55f).Within(0.001f));
+            Assert.That(water.SwimmingModifiers(feroxi).Effort, Is.EqualTo(0.5f * 0.65f).Within(0.001f));
+            Assert.That(pools.Draw(grid.Owner, Vector2i.Zero, 1000), Is.Not.Null);
+        });
+
+        await server.WaitRunTicks(3);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(water.Contact(feroxi).Depth, Is.EqualTo(0.5f));
+            Assert.That(Speed(feroxi), Is.EqualTo(Speed(human)).Within(0.001f));
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public async Task ExhaustionStopsSurfaceBreathing(bool pool)
@@ -255,8 +309,8 @@ public sealed class OceanTest
             Assert.That(inventory.TryEquip(swimmer, vest, "outerClothing", silent: true, force: true));
             Assert.That(inventory.TryEquip(swimmer, fins, "shoes", silent: true, force: true));
             var water = server.System<WGLiquidSystem>();
-            Assert.That(water.SwimmingGear(swimmer).Speed, Is.GreaterThan(1f));
-            Assert.That(water.SwimmingGear(swimmer).Effort, Is.LessThan(1f));
+            Assert.That(water.SwimmingModifiers(swimmer).Speed, Is.GreaterThan(1f));
+            Assert.That(water.SwimmingModifiers(swimmer).Effort, Is.LessThan(1f));
             Assert.That(water.HeadUnder(swimmer, water.Contact(swimmer)), Is.False);
             var rescued = new InhaleLocationEvent();
             em.EventBus.RaiseLocalEvent(swimmer, ref rescued);

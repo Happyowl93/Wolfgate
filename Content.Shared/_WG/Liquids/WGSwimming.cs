@@ -38,6 +38,18 @@ public static class WGSwimming
     public static float Reserve(StaminaComponent stamina) =>
         stamina.Critical ? 0f : Math.Max(0f, stamina.CritThreshold - 0.1f - stamina.StaminaDamage);
 }
+
+/// <summary>Natural swimming modifiers applied before equipment.</summary>
+[RegisterComponent, NetworkedComponent]
+public sealed partial class WGSwimAffinityComponent : Component
+{
+    /// <summary>Multiplier for swimming speed and dive strokes.</summary>
+    [DataField] public float Speed = 1f;
+
+    /// <summary>Multiplier for swimming stamina costs.</summary>
+    [DataField] public float Effort = 1f;
+}
+
 /// <summary>Equipment effects apply only in the appropriate worn slots.</summary>
 [RegisterComponent, NetworkedComponent]
 public sealed partial class WGSwimGearComponent : Component
