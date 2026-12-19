@@ -160,5 +160,9 @@ void fragment() {
         highp vec3 pigment = boot_blood.rgb * (0.52 + 0.68 * value + 0.22 * grain);
         rgb = mix(rgb, pigment * src.a, stain * sqrt(boot_blood.a));
     }
+    // This pass receives an already lit sprite. Pigment and glints cannot emit light of their own.
+    highp float light = max(src.r, max(src.g, src.b));
+    highp float peak = max(rgb.r, max(rgb.g, rgb.b));
+    rgb *= min(1.0, light / max(peak, 0.00001));
     COLOR = vec4(rgb, src.a);
 }

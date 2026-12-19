@@ -81,6 +81,8 @@ Spray a bottle or extinguisher toward a target, swing an open bucket with a wide
 or throw a spillable container. A direct click keeps the usual small contact dose. On a
 grid, the first solid face stops each ray and catches a quarter of its remaining dose.
 Closed airlocks, including glass ones, stop sprays. Opening the door lets a spray through.
+Tile fires share the spray's contact dose with other targets in its path. A large fire
+can take several passes to extinguish.
 A tile needs at least 5 units of fluorosulfuric acid or chlorine trifluoride in one
 dose to strip the floor. Smaller splashes can still injure a bystander.
 Liquid left after contact can clean tiles, enter a pool, mix
@@ -342,6 +344,8 @@ normal movement and breathing while still on the lower map.
   objects rest within wading reach. In deeper water the same entity moves to the seabed.
   Divers, casualties and loose cargo entering shallow sand or reef rise to the surface.
   Island foundations and blocked ascents stop the step. Live native fish can swim in shallow reefs.
+  Vehicles with `CanMoveInAir` hover over the water with their riders. A submerged hoverbike
+  rises on its next contact check if the surface is clear.
   Wood planks and flotation vests have `WGBuoyant`. Water bottles float when closed and less
   than half full. Opening one releases the trapped air. Critical and dead bodies sink unless
   supported by a vest. Cargo on the pontoon and anchored catwalks stays dry.
@@ -373,7 +377,8 @@ normal movement and breathing while still on the lower map.
   scale with swimming affinity and gear. Reach a dry deck or wade to rest.
 - `RespiratorSystem.Swimming` pauses the breath cycle while holding air. Internals and
   water-breathing lungs keep working normally. Exhaustion resumes normal oxygen loss and
-  `WGOceanSystem` plays bubbles on asphyxiation damage.
+  `WGOceanSystem` plays bubbles on asphyxiation damage. The client draws breath bubbles
+  only for swimmers with `Internals`, leaving submerged borgs quiet.
 
 See the [checklist](../../../Docs/_WG/Liquids/TASKS.md) and [measurements](../../../Docs/_WG/Liquids/BENCHMARKS.md).
 All maps were built in this checkout using existing Wolfgate prototypes and art.

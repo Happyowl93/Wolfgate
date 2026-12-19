@@ -674,6 +674,79 @@ public sealed class OceanTest
     }
 
     [Test]
+    public async Task HoverbikesStayDryAndShoreThrowsRemainReachable()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var maps = server.System<SharedMapSystem>();
+        var biomes = server.System<BiomeSystem>();
+        var water = server.System<WGLiquidSystem>();
+        var layers = new List<EntityUid>();
+        var at = new Vector2i(64, 64);
+        TransformComponent Position(EntityUid uid) => em.GetComponent<TransformComponent>(uid);
+        EntityUid ground = default, bed = default, bike = default, rider = default, parked = default;
+        EntityUid shore = default, rock = default;
+        await PlanetFixture.EnableFeature(pair);
+        try
+        {
+            await server.WaitAssertion(() =>
+            {
+                var proto = server.ResolveDependency<IPrototypeManager>().Index(Neris);
+                var built = server.System<WGPlanetNetworkSystem>().BuildNetwork(proto, Vector2.Zero, "Neris", null);
+                var network = em.GetComponent<WGPlanetNetworkComponent>(built!.Value);
+                layers.AddRange(network.Layers);
+                ground = layers[0];
+                bed = network.LowerLayers[0];
+                var top = em.GetComponent<MapGridComponent>(ground);
+                var bottom = em.GetComponent<MapGridComponent>(bed);
+                biomes.WgLoadStairsLanding((ground, em.GetComponent<BiomeComponent>(ground), top), at);
+                biomes.WgLoadStairsLanding((bed, em.GetComponent<BiomeComponent>(bed), bottom), at);
+                var tiles = server.ResolveDependency<ITileDefinitionManager>();
+                for (var y = -2; y <= 2; y++)
+                for (var x = -1; x <= 6; x++)
+                {
+                    var type = x < 2 ? "WGSea" : x == 2 && y == 0 ? "WGSeaShallows" : "WGBeachSand";
+                    maps.SetTile(ground, top, at + new Vector2i(x, y), new Tile(tiles[type].TileId));
+                }
+
+                var point = maps.GridTileToLocal(ground, top, at + Vector2i.Down);
+                bike = em.SpawnAttachedTo("VehicleHoverbikeNFKeys", point);
+                rider = em.SpawnAttachedTo("MobHuman", point);
+                Assert.That(server.System<Content.Shared.Buckle.SharedBuckleSystem>().TryBuckle(rider, rider, bike), Is.True);
+                parked = em.SpawnAttachedTo("VehicleHoverbikeMailcarrier", maps.GridTileToLocal(bed, bottom, at + Vector2i.Up));
+                shore = em.SpawnAttachedTo("Crowbar", maps.GridTileToLocal(bed, bottom, at));
+                rock = em.SpawnAttachedTo("Crowbar", maps.GridTileToLocal(bed, bottom, at + Vector2i.Up * 2));
+                var throwing = server.System<ThrowingSystem>();
+                throwing.TryThrow(shore, new Vector2(5, 0), 8f);
+                throwing.TryThrow(rock, new Vector2(5, 0), 8f);
+                Assert.That(em.HasComponent<ThrownItemComponent>(shore), Is.True);
+                Assert.That(em.HasComponent<ThrownItemComponent>(rock), Is.True);
+            });
+            await server.WaitRunTicks(pair.SecondsToTicks(1.5f));
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(Position(bike).MapUid, Is.EqualTo(ground));
+                Assert.That(Position(rider).ParentUid, Is.EqualTo(bike));
+                Assert.That(water.Contact(rider).Depth, Is.Zero);
+                Assert.That(water.Contact(bike).Depth, Is.Zero);
+                Assert.That(Position(parked).MapUid, Is.EqualTo(ground));
+                Assert.That(Position(shore).MapUid, Is.EqualTo(ground));
+                Assert.That(Position(shore).LocalPosition.X, Is.GreaterThanOrEqualTo(at.X + 2));
+                Assert.That(Position(rock).MapUid, Is.EqualTo(bed));
+                Assert.That(Position(rock).LocalPosition.Floored(), Is.EqualTo(at + new Vector2i(1, 2)));
+                Assert.That(em.HasComponent<ThrownItemComponent>(rock), Is.False);
+            });
+        }
+        finally
+        {
+            if (layers.Count > 0)
+                await PlanetFixture.Teardown(pair, layers);
+        }
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task LooseObjectsSinkOnContact()
     {
         await using var pair = await PoolManager.GetServerClient();

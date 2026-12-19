@@ -516,6 +516,12 @@ public sealed class SplashTest
             Fire(8, "FireExtinguisher");
             Assert.That(basins.Contents(grid, new Vector2i(1, 5))?.Volume.Float(), Is.EqualTo(21f));
 
+            var flame = em.SpawnAttachedTo("ESTileFire", Pos(2, -2));
+            var burning = em.GetComponent<Content.Shared.Atmos.Components.FlammableComponent>(flame);
+            Assert.That(burning.OnFire, Is.True);
+            Fire(-2, "FireExtinguisher");
+            Assert.That(burning.OnFire, Is.False, "A spray across ordinary steel must reach the tile fire sensor.");
+
             var bucket = em.SpawnAttachedTo("Bucket", Pos(0, 11));
             var left = em.SpawnAttachedTo("MobHuman", Pos(-1, 11));
             var right = em.SpawnAttachedTo("MobHuman", Pos(1, 11));

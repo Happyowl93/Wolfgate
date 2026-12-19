@@ -13,6 +13,7 @@ using Robust.Shared.Audio;
 using Robust.Shared.Physics.Events;
 using Content.Shared.Maps;
 using Content.Shared.Movement.Components;
+using Content.Shared.Vehicle.Components;
 using Content.Shared.Movement.Events;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Tag;
@@ -196,7 +197,8 @@ public sealed partial class WGLiquidSystem : EntitySystem
             return default;
 
         var column = At(grid, tile.GridIndices, tile.Tile);
-        if (column.Frozen || column.Depth <= 0 || TryComp<PhysicsComponent>(uid, out var body) && body.BodyStatus == BodyStatus.InAir ||
+        if (column.Frozen || column.Depth <= 0 || Hovers(uid) || xform.ParentUid != grid && Hovers(xform.ParentUid) ||
+            TryComp<PhysicsComponent>(uid, out var body) && body.BodyStatus == BodyStatus.InAir ||
             _gravity.IsWeightless(uid))
             return default;
 
@@ -224,11 +226,16 @@ public sealed partial class WGLiquidSystem : EntitySystem
     /// <summary>Both ocean transfers and the visible waterline use the same flotation rule.</summary>
     public bool Floats(EntityUid uid)
     {
+        if (Hovers(uid))
+            return true;
         if (!TryComp<WGBuoyantComponent>(uid, out var item))
             return Supported(uid);
         return item.Reservoir is not { } name || _caps.IsClosed(uid) &&
             _bottles.TryGetSolution(uid, name, out _, out var mix) && mix.Volume < mix.MaxVolume * 0.5f;
     }
+
+    /// <summary>Frontier hover vehicles keep their riders clear of the surface even while parked.</summary>
+    public bool Hovers(EntityUid uid) => HasComp<CanMoveInAirComponent>(uid) && HasComp<VehicleComponent>(uid);
 
     /// <summary>A worn flotation vest supports the head even after incapacitation.</summary>
     public bool Supported(EntityUid uid) => HasComp<InventoryComponent>(uid) &&

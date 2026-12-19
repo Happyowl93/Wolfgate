@@ -200,6 +200,21 @@ public sealed class LiquidReplicationTest
         });
         await pair.RunTicksSync(pair.SecondsToTicks(1));
         await client.WaitAssertion(() => Check(3f));
+        NetEntity borg = default;
+        await server.WaitPost(() =>
+        {
+            var uid = server.EntMan.SpawnAttachedTo("BorgChassisSelectable", maps.GridTileToLocal(grid, grid.Comp, cell));
+            borg = server.EntMan.GetNetEntity(uid);
+        });
+        await pair.RunTicksSync(5);
+        await client.WaitAssertion(() =>
+        {
+            var listener = client.System<WGLiquidImmersionSystem>();
+            Assert.That(listener.Sample(viewer).Bubbles, Is.Positive);
+            var submergedBorg = listener.Sample(client.EntMan.GetEntity(borg));
+            Assert.That(submergedBorg.Submerged, Is.EqualTo(3f));
+            Assert.That(submergedBorg.Bubbles, Is.Zero);
+        });
         await server.WaitPost(() => Lay("WGTrenchBed"));
         await pair.RunTicksSync(pair.SecondsToTicks(1));
         await client.WaitAssertion(() => Check(8f));

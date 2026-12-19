@@ -5,6 +5,7 @@ using Content.Server.Fluids.EntitySystems;
 using Content.Server.Nutrition.EntitySystems;
 using Content.Server._WG.Wolfmed.Medical;
 using Content.Shared.Interaction.Events;
+using Content.Shared._ES.TileFires;
 using Content.Shared.Nutrition.Components;
 using Content.Shared._WG.Liquids;
 using Content.Shared.Chemistry;
@@ -377,8 +378,16 @@ public sealed partial class WGSplashSystem : EntitySystem
     {
         // Inset the tile to avoid touching a wall on the far side of a shared edge.
         foreach (var cell in burst.Traversed)
+        {
             _lookup.GetLocalEntitiesIntersecting(grid, cell, burst.Nearby, -0.02f,
                 LookupFlags.Uncontained & ~LookupFlags.Sensors, grid.Comp);
+            // Tile fires have only a sensor fixture. Keep unrelated trigger volumes out of the dose split.
+            foreach (var anchored in _map.GetAnchoredEntities(grid.Owner, grid.Comp, cell))
+            {
+                if (HasComp<ESTileFireComponent>(anchored))
+                    burst.Nearby.Add(anchored);
+            }
+        }
         foreach (var uid in burst.Nearby)
         {
             if (uid == source || uid == burst.Direct || TerminatingOrDeleted(uid) || !HasComp<ReactiveComponent>(uid) && !_coats.CanCoat(uid))

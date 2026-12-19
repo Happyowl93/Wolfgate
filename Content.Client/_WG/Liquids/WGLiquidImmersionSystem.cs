@@ -1,4 +1,5 @@
 using Content.Shared._WG.Liquids;
+using Content.Shared.Body.Components;
 using Content.Shared.Body.Systems;
 using Content.Shared.CCVar;
 using Content.Shared.Maps;
@@ -16,7 +17,7 @@ using Robust.Shared.Timing;
 namespace Content.Client._WG.Liquids;
 
 /// <summary>What the local player can hear and see at the current waterline.</summary>
-public readonly record struct WGWaterView(float Feet, float Submerged, bool Sea, bool Beach, bool Breathing)
+public readonly record struct WGWaterView(float Feet, float Submerged, bool Sea, bool Beach, int Bubbles)
 {
     /// <summary>Fraction of the way from the surface to the deepest trench.</summary>
     public float Darkness => Math.Clamp(Submerged / 8f, 0f, 1f);
@@ -76,17 +77,20 @@ public sealed partial class WGLiquidImmersionSystem : EntitySystem
 
         var def = _turf.GetContentTileDefinition(tile.Value);
         if (_liquids.OpenSea(grid, tile.Value.GridIndices))
-            return new WGWaterView(0f, Math.Max(0.25f, def.WGBedDepth), true, false, _internals.AreInternalsWorking(uid));
+            return new WGWaterView(0f, Math.Max(0.25f, def.WGBedDepth), true, false, BreathBubbles(uid));
 
         var beach = def.ID == "WGBeachSand";
         if (def.WGLiquidDepth <= 0f && !HasComp<WGLiquidSurfaceComponent>(grid))
-            return new WGWaterView(0f, 0f, false, beach, false);
+            return new WGWaterView(0f, 0f, false, beach, 0);
 
         var water = _liquids.Contact(uid);
         var sea = water.Infinite && def.WGSeabedTile != null;
         var under = _liquids.HeadUnder(uid, water);
-        return new WGWaterView(water.Depth, under ? 0.25f : 0f, sea, beach, under && _internals.AreInternalsWorking(uid));
+        return new WGWaterView(water.Depth, under ? 0.25f : 0f, sea, beach, under ? BreathBubbles(uid) : 0);
     }
+
+    private int BreathBubbles(EntityUid uid) =>
+        !HasComp<InternalsComponent>(uid) ? 0 : _internals.AreInternalsWorking(uid) ? 6 : 3;
 
     public override void Update(float frameTime)
     {

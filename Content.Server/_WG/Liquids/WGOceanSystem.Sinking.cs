@@ -100,6 +100,9 @@ public sealed partial class WGOceanSystem
         if (!_turf.TryGetTileRef(xf.Coordinates, out var tile))
             return;
         var bed = _turf.GetContentTileDefinition(tile.Value);
+        if (_water.Hovers(uid) && _water.OpenSea(xf) && CanLand(xf, sea.Other, true, singleTile: true) &&
+            CrossLayer(uid, sea))
+            return;
         if (CanOccupyBed(bed))
             return;
 

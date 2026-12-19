@@ -236,7 +236,7 @@ public sealed class WGOceanOverlay : Overlay
         }
 
         handle.SetTransform(centre, -(args.Viewport.Eye?.Rotation ?? Angle.Zero));
-        for (var i = 0; i < (_view.Breathing ? 6 : 3); i++)
+        for (var i = 0; i < _view.Bubbles; i++)
         {
             var life = (t / 2.7f + i * 0.075f) % 1f;
             var p = new Vector2(0.15f * MathF.Sin(life * 7f + i), 0.19f + life * 1.4f);
