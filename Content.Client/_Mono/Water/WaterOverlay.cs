@@ -125,7 +125,7 @@ public sealed partial class WaterOverlay : GridOverlay
 
         handle.UseShader(null);
         WgDrawFlora(args); // WOLFGATE(Liquids): draw plants on this grid before decks and characters
-        WgDrawSeabedEntities(handle, args.WorldAABB, args.Viewport.Eye?.Rotation ?? Angle.Zero); // WOLFGATE(Liquids): show loose cargo and swimmers beneath open water
+        WgDrawSeabedEntities(handle, args.WorldAABB, args.Viewport.Eye?.Rotation ?? Angle.Zero, args.Viewport); // WOLFGATE(Liquids): show loose cargo and swimmers beneath open water
         handle.SetTransform(Matrix3x2.Identity);
 
         RequiresFlush = true;

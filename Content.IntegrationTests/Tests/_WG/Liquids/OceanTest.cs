@@ -387,6 +387,7 @@ public sealed class OceanTest
         var cell = new Vector2i(64, 64);
         EntityUid ground = default, bed = default, swimmer = default, flare = default;
         NetEntity surfaceNet = default, flareNet = default, hiddenNet = default, interiorNet = default;
+        NetEntity diverNet = default, pocketNet = default, toolNet = default;
         // The integration pool normally replicates every entity, masking cross-level visibility bugs.
         await server.WaitPost(() => server.CfgMan.SetCVar(Robust.Shared.CVars.NetPVS, true));
         await pair.RunTicksSync(2);
@@ -417,6 +418,23 @@ public sealed class OceanTest
                 flareNet = em.GetNetEntity(flare);
                 var lower = em.GetComponent<MapGridComponent>(bed);
                 biomes.WgLoadStairsLanding((bed, em.GetComponent<BiomeComponent>(bed), lower), cell);
+                var sea = cell + Vector2i.Down;
+                maps.SetTile(ground, grid, sea, new Tile(tiles["WGSea"].TileId));
+                maps.SetTile(bed, lower, sea, new Tile(tiles["WGChannelBed"].TileId));
+                var at = maps.GridTileToLocal(bed, lower, sea);
+                var diver = em.SpawnAttachedTo("MobHuman", at);
+                diverNet = em.GetNetEntity(diver);
+                var inventory = server.System<InventorySystem>();
+                void Equip(string item, string slot) =>
+                    Assert.That(inventory.TryEquip(diver, em.SpawnAttachedTo(item, at), slot, silent: true, force: true));
+                Equip("ClothingOuterArmorBasic", "outerClothing");
+                Equip("ClothingHeadHelmetBasic", "head");
+                var pocket = em.SpawnAttachedTo("Pen", at);
+                Assert.That(inventory.TryEquip(diver, pocket, "pocket1", silent: true, force: true));
+                pocketNet = em.GetNetEntity(pocket);
+                var tool = em.SpawnAttachedTo("Crowbar", at);
+                Assert.That(server.System<Content.Shared.Hands.EntitySystems.SharedHandsSystem>().TryPickupAnyHand(diver, tool));
+                toolNet = em.GetNetEntity(tool);
                 var roof = cell + new Vector2i(2, 0);
                 maps.SetTile(ground, grid, roof, new Tile(tiles["WGSea"].TileId));
                 maps.SetTile(ground, grid, roof + Vector2i.Up, new Tile(tiles["WGBeachSand"].TileId));
@@ -439,6 +457,12 @@ public sealed class OceanTest
                 Assert.That(entities.HasComponent<WGSwimBelowComponent>(bottom.Owner), Is.True);
                 Assert.That(entities.TryGetEntity(hiddenNet, out _), Is.False, "Land must hide the lower level.");
                 Assert.That(entities.TryGetEntity(interiorNet, out _), Is.False, "The roof must not reveal cabin contents.");
+                var diver = entities.GetEntity(diverNet);
+                var worn = entities.GetComponent<Content.Client.Inventory.InventorySlotsComponent>(diver).VisualLayerKeys;
+                foreach (var slot in new[] { "outerClothing", "head" })
+                    Assert.That(worn.TryGetValue(slot, out var keys) && keys.Count > 0, Is.True, $"Missing {slot} visuals.");
+                Assert.That(entities.TryGetEntity(toolNet, out _), Is.True, "Held equipment should be visible.");
+                Assert.That(entities.TryGetEntity(pocketNet, out _), Is.False, "A diver's pockets must remain private.");
                 Assert.That(entities.TryGetEntity(flareNet, out var item), Is.True);
                 var sprite = entities.GetComponent<Robust.Client.GameObjects.SpriteComponent>(item!.Value);
                 Assert.That(sprite.AddToTree, Is.True);
@@ -451,6 +475,10 @@ public sealed class OceanTest
                 {
                     overlay.Grid = map;
                     overlay.WgDrawSeabedEntities(world.Object, Box2.CenteredAround(cell, new Vector2(6f)), Angle.Zero);
+                    var pass = world.Invocations.Single(i => i.Method.Name == nameof(DrawingHandleWorld.RenderSpritePostShaders) &&
+                        i.Arguments[0] is Entity<Robust.Client.GameObjects.SpriteComponent> body && body.Owner == diver);
+                    var shaders = (IReadOnlyList<Robust.Client.GameObjects.SpriteComponent.PostShaderEntry>) pass.Arguments[1];
+                    Assert.That(shaders.Single().Id, Is.EqualTo("WGSeabedDiver"));
                     var hull = client.ResolveDependency<Robust.Client.ResourceManagement.IResourceCache>()
                         .GetResource<Robust.Client.ResourceManagement.TextureResource>("/Textures/Tiles/hull.png").Texture;
                     Assert.That(world.Invocations.Count(i => i.Method.Name == nameof(DrawingHandleWorld.DrawTextureRectRegion) &&

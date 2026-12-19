@@ -1,9 +1,11 @@
 using System.Numerics;
 using Content.Shared._CE.ZLevels.Core.EntitySystems;
 using Content.Shared._WG.Liquids;
+using Content.Shared.Inventory;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
+using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 
 namespace Content.Client._Mono.Water;
@@ -15,9 +17,10 @@ public sealed partial class WaterOverlay
     private Texture? _wgHull;
     private readonly HashSet<EntityUid> _wgBelow = new();
     private readonly List<(Entity<SpriteComponent> Sprite, TransformComponent Xf, float Depth)> _wgVisible = new();
+    private readonly Dictionary<int, SpriteComponent.PostShaderEntry[]> _wgDiverShaders = new();
 
     /// <summary>Draw live sprites in the surface grid pass so decks and characters naturally cover them.</summary>
-    public void WgDrawSeabedEntities(DrawingHandleWorld handle, Box2 bounds, Angle eye)
+    public void WgDrawSeabedEntities(DrawingHandleWorld handle, Box2 bounds, Angle eye, IClydeViewport? viewport = null)
     {
         if (!_entManager.HasComponent<MapComponent>(Grid.Owner) ||
             !_entManager.System<CESharedZLevelsSystem>().TryMapDown(Grid.Owner, out var bed) ||
@@ -49,9 +52,12 @@ public sealed partial class WaterOverlay
         });
         var visuals = _entManager.System<Content.Client._WG.Liquids.WGLiquidVisualsSystem>();
         var old = handle.Modulate;
+        var pixels = viewport == null ? EyeManager.PixelsPerMeter :
+            Vector2.Distance(viewport.WorldToLocal(Vector2.UnitY), viewport.WorldToLocal(Vector2.Zero));
         foreach (var (sprite, xf, depth) in _wgVisible)
         {
-            var clarity = Math.Clamp(1f - depth * 0.075f, 0.38f, 0.92f);
+            var visibility = Math.Clamp(1f - depth * 0.075f, 0.38f, 0.92f);
+            var clarity = visibility;
             var position = xf.LocalPosition;
             var falling = visuals.Descending(sprite.Owner);
             if (falling > 0f)
@@ -71,11 +77,49 @@ public sealed partial class WaterOverlay
                 tint = Color.White.WithAlpha(0.66f + clarity * 0.32f);
             }
 
+            // Composite clothing and hands first. Fading individual layers shows the body through the suit.
+            if (_entManager.HasComponent<InventoryComponent>(sprite.Owner) &&
+                _mapSystem.TryGetTile(Grid.Comp, xf.LocalPosition.Floored(), out var tile))
+            {
+                sprites.RenderSprite(sprite, handle, eye, xf.LocalRotation, position, WgDiverPass(tile, visibility, pixels));
+                continue;
+            }
+
             handle.Modulate = old * tint;
             sprites.RenderSprite(sprite, handle, eye, xf.LocalRotation, position);
             handle.Modulate = old;
         }
         _wgVisible.Clear();
+    }
+
+    /// <summary>One full-immersion pass per ocean tile type, independent of the diver's own view.</summary>
+    private SpriteComponent.PostShaderEntry[] WgDiverPass(Tile tile, float clarity, float pixels)
+    {
+        if (!_wgDiverShaders.TryGetValue(tile.TypeId, out var passes))
+        {
+            var shader = _proto.Index<ShaderPrototype>("MonoSubmerged").InstanceUnique();
+            // Put the waterline and tile edges outside the sprite, including oversized equipment.
+            shader.SetParameter("TILE_RECT", new Vector4(-32f, -32f, 32f, 32f));
+            shader.SetParameter("GROUND", 0f);
+            shader.SetParameter("SUBMERGE_HEIGHT", 32f);
+            shader.SetParameter("TINT", _wgTiles.GetContentTileDefinition(tile).WGWaterColor);
+            shader.SetParameter("TINT_STRENGTH", 0.48f);
+            shader.SetParameter("SUBMERGED_ALPHA", clarity);
+            shader.SetParameter("WAVE_AMPLITUDE", 0.017f);
+            passes = new[] { new SpriteComponent.PostShaderEntry("WGSeabedDiver", shader) };
+            _wgDiverShaders.Add(tile.TypeId, passes);
+        }
+
+        passes[0].Shader.SetParameter("PIXELS_PER_TILE", MathF.Max(1f, pixels));
+        return passes;
+    }
+
+    protected override void DisposeBehavior()
+    {
+        foreach (var passes in _wgDiverShaders.Values)
+            passes[0].Shader.Dispose();
+        _wgDiverShaders.Clear();
+        base.DisposeBehavior();
     }
 
     /// <summary>Project only a submerged grid's solid footprint. Its occupants stay hidden from surface observers.</summary>

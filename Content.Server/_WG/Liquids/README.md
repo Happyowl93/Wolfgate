@@ -319,8 +319,10 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   same surface. Sand, reef, channel and trench share sprite variants with the bed at 0.25, 0.85,
   3 and 8 metres. The surface shows exposed seabed sprites with depth-dependent tint.
   `WGSeabedViewSystem` samples a 32-tile square around each surface observer four times a second.
-  It adds up to 64 existing bodies to normal visibility checks, excluding inventory contents
-  and the interiors of submerged grids. When crowded, mobs and light sources take priority,
+  It adds up to 64 existing bodies to normal visibility checks. Divers also send worn
+  clothing and held items so the client can draw the equipped sprite through the water.
+  Pockets, bag contents and the interiors of submerged grids stay hidden.
+  When crowded, mobs and light sources take priority,
   with the closest bodies selected first in each group. Stealth hides both the projected
   sprite and its glow.
   `WaterOverlay.Seabed` projects submerged grids through open water using their solid

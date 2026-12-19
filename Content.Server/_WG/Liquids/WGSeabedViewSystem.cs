@@ -1,4 +1,7 @@
 using System.Numerics;
+using Content.Shared.Clothing.Components;
+using Content.Shared.Hands.Components;
+using Content.Shared.Inventory;
 using Content.Shared.Mobs.Components;
 using Robust.Server.GameObjects;
 using Robust.Server.GameStates;
@@ -14,11 +17,14 @@ namespace Content.Server._WG.Liquids;
 public sealed partial class WGSeabedViewSystem : EntitySystem
 {
     [Dependency] private WGLiquidSystem _water = default!;
+    [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private IGameTiming _time = default!;
 
     private const int Limit = 64;
+    private const SlotFlags Worn = SlotFlags.WITHOUT_POCKET &
+        ~(SlotFlags.IDCARD | SlotFlags.WALLET | SlotFlags.SUITSTORAGE | SlotFlags.PREVENTEQUIP);
     private readonly Dictionary<EntityUid, List<EntityUid>> _views = new();
     private readonly HashSet<EntityUid> _near = new();
     private readonly List<(int Rank, float Distance, EntityUid Body)> _candidates = new();
@@ -79,7 +85,7 @@ public sealed partial class WGSeabedViewSystem : EntitySystem
         }
     }
 
-    /// <summary>Use ordinary visibility masks. Never expand inventories or follow cargo onto another grid.</summary>
+    /// <summary>Include the direct equipment needed to build a diver's sprite, without expanding storage.</summary>
     private void OnExpand(Entity<ActorComponent> ent, ref ExpandPvsEvent args)
     {
         if (!_views.TryGetValue(ent.Owner, out var list) ||
@@ -87,8 +93,29 @@ public sealed partial class WGSeabedViewSystem : EntitySystem
             return;
         foreach (var uid in list)
         {
-            if (!TerminatingOrDeleted(uid) && Transform(uid).ParentUid == ocean.Other)
-                (args.Entities ??= new List<EntityUid>(list.Count)).Add(uid);
+            if (TerminatingOrDeleted(uid) || Transform(uid).ParentUid != ocean.Other)
+                continue;
+
+            var visible = args.Entities ??= new List<EntityUid>(list.Count);
+            visible.Add(uid);
+            if (!HasComp<MobStateComponent>(uid))
+                continue;
+
+            // Read the current slots, since gear can change between visibility samples.
+            var slots = _inventory.GetSlotEnumerator(uid, Worn);
+            while (slots.NextItem(out var item))
+            {
+                if (HasComp<ClothingComponent>(item))
+                    visible.Add(item);
+            }
+
+            if (!TryComp<HandsComponent>(uid, out var hands) || !hands.ShowInHands)
+                continue;
+            foreach (var hand in hands.Hands.Values)
+            {
+                if (hand.HeldEntity is { } held)
+                    visible.Add(held);
+            }
         }
     }
 }
