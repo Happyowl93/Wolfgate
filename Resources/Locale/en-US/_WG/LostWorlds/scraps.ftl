@@ -108,7 +108,7 @@ wg-lost-worlds-scrap-vorago-manifest = [italic]Manifest of a Union fuel tender, 
 
 wg-lost-worlds-scrap-silva-lane = [italic]Field notes, United Nations survey party, Silva.[/italic]
 
-    Yesterday we cut a lane down to the river with the saws. This morning the lane had grown over again. That is not what troubles me.
+    Yesterday we cut a lane down to the river with the saws. This morning the lane had grown over again.
 
     What troubles me is that the new growth carries our blaze marks, and the paint on them has already weathered.
 
@@ -122,7 +122,7 @@ wg-lost-worlds-scrap-pallor-storms = [italic]Spoken record, transcribed. The spe
 
     The pale giant has two storms, and they have not moved since we began to watch. Storms move. I have watched weather all my life, and I have never known one to stay.
 
-    I do not think they are storms. I think they are the two places where something is leaning on that world from the other side.
+    I think they are the two places where something is leaning on that world from the other side.
 
 wg-lost-worlds-scrap-vestigia-coast = [italic]Surveyor's slate.[/italic]
 
@@ -180,7 +180,7 @@ wg-lost-worlds-scrap-ignis-note = [italic]Prospector's note, left for whoever co
 
     Do not land there. The plates move. I watched one go under with our lander on it, in the time it takes to light a pipe.
 
-    From orbit, the bright seams look narrow enough to step across. They are not seams. They are the places where it opens.
+    From orbit, the bright seams look narrow enough to step across. They are the places where it opens.
 
 wg-lost-worlds-scrap-amoena-letter = [italic]Settler's letter, never sent.[/italic]
 
@@ -456,3 +456,153 @@ wg-lost-worlds-scrap-fallowstone-search = [italic]Survey slate, Astraeus Star Fe
     We have found one piece of Fallowstone: a few buildings, and the ground they stand on, with nothing else of the colony within a day's flying. The tables are laid. There is no dust on anything.
 
     The colony roll gives four hundred and six settlers. We have found none of them, and no graves. The transponder still says that all is well. I have recommended that the search go on.
+
+# A variant doesn't take its parent's name from here, so each names it.
+ent-WGLostWorldsScrapCharts = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapRhyme = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapNotice = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapBeacon = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapShrine = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapSurvey = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapEnvoy = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapHymn = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapInquiry = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapStillWater = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapToll = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapReceipt = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapChart = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapHiemsPost = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapHiemsDoor = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapVoragoManifest = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapSilvaLane = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapSilvaStake = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapPallorStorms = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapVestigiaCoast = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapVestigiaSky = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapVestigiaPriest = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapOculusLog = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapOculusMast = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapNoctisTally = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapNoctisFire = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapFractaGrant = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapFractaShift = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapIgnisNote = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapAmoenaLetter = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapAmoenaDoor = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapPelagusLine = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapVallumDispatch = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapVallumLetter = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapVallumPaper = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapVallumShield = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapReturned = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapPetition = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapMarine = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapBoard = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapCasualty = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapDrawing = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapOneShort = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapStrangers = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapHumming = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapHiemsLetter = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapHiemsTally = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapSilvaLetter = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapSilvaTree = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapVestigiaDoor = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapVestigiaRites = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapNoctisLetter = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapNoctisGrave = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapFractaLetter = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapFractaNotice = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapAmoenaKitchen = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapAmoenaDiary = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapVallumReturn = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapVallumParcels = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapVallumSurgeon = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapVallumCrate = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapVallumGrandson = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapAnswerFracta = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapAnswerVallum = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapAnswerHiems = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapVallumPaperTwo = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapFallowstoneCharter = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapFallowstoneRegister = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapFallowstoneLesson = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapFallowstoneTransponder = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapFallowstoneLetter = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapFallowstoneTable = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapFallowstoneMinute = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
+ent-WGLostWorldsScrapFallowstoneSearch = { ent-WGLostWorldsScrap }
+    .desc = { ent-WGLostWorldsScrap.desc }
