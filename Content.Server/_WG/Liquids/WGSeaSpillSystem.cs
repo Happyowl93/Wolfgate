@@ -281,14 +281,14 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
 
     private void OnSwimmerInit(Entity<StaminaComponent> ent, ref MapInitEvent args)
     {
-        if (HasComp<WGSwimBelowComponent>(Transform(ent).ParentUid))
+        if (_water.OpenSea(Transform(ent)))
             TrackDiver(ent);
     }
 
     private void OnLayerChange(Entity<StaminaComponent> ent, ref MoveEvent args)
     {
         if (args.OldPosition.EntityId != args.NewPosition.EntityId &&
-            HasComp<WGSwimBelowComponent>(args.NewPosition.EntityId))
+            _water.OpenSea(args.Component))
             TrackDiver(ent);
     }
 
@@ -312,7 +312,7 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
     internal WaterSample Sample(EntityUid uid, WGLiquidColumn column)
     {
         var xf = Transform(uid);
-        var below = HasComp<WGSwimBelowComponent>(xf.ParentUid);
+        var below = _water.OpenSea(xf);
         if ((!below && column.Depth <= 0f) || !_turf.TryGetTileRef(xf.Coordinates, out var tile))
             return default;
 
@@ -342,7 +342,7 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         var xf = Transform(uid);
         if (xf.GridUid is not { } grid || xf.ParentUid != grid)
             return null;
-        if (HasComp<WGSwimBelowComponent>(grid))
+        if (_water.OpenSea(xf))
         {
             fraction = 1f;
             return 285.15f;
@@ -371,7 +371,7 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         var grid = xf.ParentUid;
         var at = xf.LocalPosition.Floored();
         var column = _water.Contact(ent);
-        var depth = HasComp<WGSwimBelowComponent>(grid) && _turf.TryGetTileRef(xf.Coordinates, out var tile)
+        var depth = _water.OpenSea(xf) && _turf.TryGetTileRef(xf.Coordinates, out var tile)
             ? _turf.GetContentTileDefinition(tile.Value).WGBedDepth : column.Depth;
         args.PushMarkup(Loc.GetString("wg-water-reading", ("depth", MathF.Round(depth, 2)),
             ("temperature", (int) MathF.Round(kelvin - 273.15f))));
@@ -404,7 +404,7 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
     private void OnWet(Entity<InputMoverComponent> ent, ref WGLiquidContactEvent args)
     {
         if (!args.Column.Flood && args.Column.Depth >= WGSwimming.MinimumDepth ||
-            HasComp<WGSwimBelowComponent>(Transform(ent).ParentUid))
+            _water.OpenSea(Transform(ent)))
             _swimmers.Add(ent);
         else
             _swimmers.Remove(ent);
@@ -457,7 +457,7 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         foreach (var uid in _swimmers)
         {
             if (TryComp<StaminaComponent>(uid, out var diver) && !TerminatingOrDeleted(uid) &&
-                HasComp<WGSwimBelowComponent>(Transform(uid).ParentUid))
+                _water.OpenSea(Transform(uid)))
             {
                 HoldRecovery(uid, diver);
                 var xf = Transform(uid);

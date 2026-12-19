@@ -8,6 +8,7 @@ namespace Content.Client._WG.Liquids;
 
 public sealed partial class WGCoatingVisualsSystem
 {
+    [Dependency] private WGLiquidSystem _liquids = default!;
     private readonly HashSet<EntityUid> _dripping = new();
     private readonly Dictionary<EntityUid, WGStain> _immersion = new();
     private readonly List<EntityUid> _finished = new();
@@ -72,7 +73,7 @@ public sealed partial class WGCoatingVisualsSystem
             }
 
             var xf = Transform(uid);
-            if (xf.GridUid is not { } grid || xf.ParentUid != grid || HasComp<WGSwimBelowComponent>(grid) ||
+            if (xf.GridUid is not { } grid || xf.ParentUid != grid || _liquids.OpenSea(xf) ||
                 _immersion.TryGetValue(uid, out var wet) && wet.WetUntil == TimeSpan.MaxValue ||
                 !TryComp<SpriteComponent>(uid, out var sprite) || !sprite.Visible ||
                 _sprites.HasPostShader(sprite, "Stealth") || MetaData(uid).EntityPaused)

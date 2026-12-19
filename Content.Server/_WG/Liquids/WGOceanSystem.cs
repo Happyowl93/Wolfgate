@@ -88,6 +88,10 @@ public sealed partial class WGOceanSystem : EntitySystem
         var below = _planet.SpawnPlanet(seabed, runMapInit: false);
         _biome.SetSeed(below, Comp<BiomeComponent>(below), args.Surface.Seed ?? 0);
         EnsureComp<Content.Shared._WG.Liquids.WGSwimBelowComponent>(below);
+        // Streamed terrain has no hull bounds. Index only player-built floors as they change.
+        var flood = EnsureComp<WGFloodComponent>(below);
+        flood.Seabed = true;
+        flood.Reindex = false;
         var ocean = EnsureComp<WGOceanLayerComponent>(args.Ground);
         ocean.Other = below;
         var floor = EnsureComp<WGOceanLayerComponent>(below);

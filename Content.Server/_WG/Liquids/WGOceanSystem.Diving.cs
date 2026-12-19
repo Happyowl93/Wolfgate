@@ -105,7 +105,7 @@ public sealed partial class WGOceanSystem
         var uid = ent.Owner;
         var ascending = layer.Submerged;
         AddGatherVerb(uid, args);
-        if (!ascending && !CanDive(uid))
+        if (ascending ? !_water.OpenSea(Transform(uid)) : !CanDive(uid))
             return;
 
         args.Verbs.Add(new Verb
@@ -168,7 +168,7 @@ public sealed partial class WGOceanSystem
         if (!_map.TryGetTileRef(to, target, index, out var tile) || tile.Tile.IsEmpty)
             return false;
         var def = _turf.GetContentTileDefinition(tile);
-        if (ascending ? def.WGSeabedTile == null : !CanOccupyBed(def))
+        if (ascending ? def.WGSeabedTile == null : !CanOccupyBed(def) || !_water.OpenSea(to, index))
             return false;
 
         return _map.TryFindGridAt(Transform(to).MapID, position, out var landing, out _) && landing == to &&
@@ -203,7 +203,7 @@ public sealed partial class WGOceanSystem
         var xform = Transform(uid);
         if (xform.GridUid is not { } from || xform.ParentUid != from ||
             !TryComp<WGOceanLayerComponent>(from, out var layer) || layer.Submerged != ascending ||
-            !ascending && !CanDive(uid) ||
+            (ascending ? !_water.OpenSea(xform) : !CanDive(uid)) ||
             !CanLand(xform, layer.Other, ascending))
             return false;
 

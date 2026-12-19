@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Server._WG.EngineCompat;
+using Content.Server._WG.Planets.Atmosphere;
 using Content.Server.Atmos.EntitySystems;
 using Content.Shared._WG.Liquids;
 using Content.Shared.Chemistry.Components;
@@ -23,6 +24,7 @@ public sealed partial class WGFloodComponent : Component
     internal readonly List<Vector2i> Reroute = new();
     internal int Invalidated;
     internal bool Admitting;
+    internal bool Seabed;
     internal readonly Queue<Vector2i> Frontier = new();
     internal readonly HashSet<Vector2i> Deck = new();
     internal readonly HashSet<Vector2i> Edges = new();
@@ -160,20 +162,45 @@ public sealed partial class WGFloodSystem : EntitySystem
 
         InvalidateDrain(state, ev.Position.Tile);
         state.Changes.Add(ev.Position.Tile);
+        if (state.Seabed)
+        {
+            // A wall on bare rock can seal an adjoining floor even without a floor of its own.
+            foreach (var side in Sides)
+                state.Changes.Add(ev.Position.Tile + side);
+        }
         Wake(ev.Position.Grid);
+    }
+
+    /// <summary>Use the same floor boundary as terrain atmospherics, including on maps with atmos disabled.</summary>
+    private bool BuiltFloor(Tile tile, WGTerrainAtmosphereComponent? terrain)
+    {
+        if (tile.IsEmpty || terrain != null && terrain.OpenTiles.Contains(tile.TypeId))
+            return false;
+        var def = _turf.GetContentTileDefinition(tile);
+        return def.WGBedDepth <= 0f && def.ID != "WGIslandBase" && def.WGLiquidDepth <= 0f;
     }
 
     private void OnFloor(Entity<WGFloodComponent> ent, ref TileChangedEvent ev)
     {
+        var terrain = ent.Comp.Seabed ? CompOrNull<WGTerrainAtmosphereComponent>(ent) : null;
         foreach (var change in ev.Changes)
         {
-            if (change.OldTile.IsEmpty != change.NewTile.IsEmpty)
+            if (ent.Comp.Seabed)
+            {
+                if (BuiltFloor(change.OldTile, terrain) == BuiltFloor(change.NewTile, terrain))
+                    continue;
+                InvalidateDrain(ent.Comp, change.GridIndices);
+            }
+            else if (change.OldTile.IsEmpty != change.NewTile.IsEmpty)
                 InvalidateDrain(ent.Comp, change.GridIndices);
             ent.Comp.Changes.Add(change.GridIndices);
             foreach (var dir in Sides)
                 ent.Comp.Changes.Add(change.GridIndices + dir);
         }
-        _contacts.Add(ent.Owner);
+        if (!ent.Comp.Seabed)
+            _contacts.Add(ent.Owner);
+        else if (ent.Comp.Changes.Count == 0)
+            return;
         Wake(ent);
     }
 
@@ -225,8 +252,10 @@ public sealed partial class WGFloodSystem : EntitySystem
     /// <summary>Keep pool chemistry and its latest level under any floodwater covering the rim.</summary>
     internal void SetBedColumn(Entity<MapGridComponent> grid, Vector2i at, WGLiquidColumn column)
     {
-        if (!TryComp<WGFloodComponent>(grid, out var state) || !state.Water.ContainsKey(at))
+        if (!TryComp<WGFloodComponent>(grid, out var state))
             _liquids.SetColumn(grid, at, column);
+        else if (!state.Water.ContainsKey(at))
+            _liquids.SetColumn(grid, at, column with { Compartment = state.Seabed && state.Deck.Contains(at) });
         else if (column.Depth > 0)
             state.CoveredBeds[at] = column;
         else
@@ -242,7 +271,7 @@ public sealed partial class WGFloodSystem : EntitySystem
         {
             state.Water.Remove(at);
             state.CoveredBeds.Remove(at, out var bed);
-            _liquids.SetColumn(grid, at, bed);
+            _liquids.SetColumn(grid, at, bed with { Compartment = state.Seabed && state.Deck.Contains(at) });
             return;
         }
 
@@ -255,7 +284,7 @@ public sealed partial class WGFloodSystem : EntitySystem
                 state.CoveredBeds[at] = bed;
         }
         var depth = volume.Float() / 1000f;
-        _liquids.SetColumn(grid, at, new WGLiquidColumn(depth, depth, state.Tint, false));
+        _liquids.SetColumn(grid, at, new WGLiquidColumn(depth, depth, state.Tint, false, Compartment: state.Seabed));
     }
 
     private static DrainSearch? SearchAt(WGFloodComponent state, Vector2i at) =>
@@ -287,18 +316,29 @@ public sealed partial class WGFloodSystem : EntitySystem
         }
     }
 
-    private bool Open(Entity<MapGridComponent> grid, Vector2i at)
+    private bool Open(Entity<MapGridComponent> grid, WGFloodComponent? state, Vector2i at)
     {
-        return _map.TryGetTile(grid.Comp, at, out var tile) && !tile.IsEmpty &&
+        return (state is not { Seabed: true } || state.Deck.Contains(at)) &&
+               _map.TryGetTile(grid.Comp, at, out var tile) && !tile.IsEmpty &&
                !_air.IsTileAirBlocked(grid, at, mapGridComp: grid.Comp);
     }
 
     /// <summary>Report only confirmed supply routes. A partial flood search cannot prove a seal.</summary>
     internal string IntakeStatus(EntityUid uid, Vector2i at)
     {
-        if (!TryComp<MapGridComponent>(uid, out var grid) || !Open((uid, grid), at))
+        if (!TryComp<MapGridComponent>(uid, out var grid))
             return "wg-bilge-blocked";
-        if (!TryComp<WGFloodComponent>(uid, out var state))
+        var state = CompOrNull<WGFloodComponent>(uid);
+        if (state is { Seabed: true } && !state.Deck.Contains(at))
+        {
+            if (!_map.TryGetTile(grid, at, out var floor) || !BuiltFloor(floor, CompOrNull<WGTerrainAtmosphereComponent>(uid)))
+                return "wg-bilge-seabed";
+            if (state.Rebuild || state.Pending.Count > 0)
+                return "wg-bilge-checking";
+        }
+        if (!Open((uid, grid), state, at))
+            return "wg-bilge-blocked";
+        if (state == null)
             return "wg-bilge-ready";
         if (state.Rebuild || state.InitialIndex || state.Reroute.Count > 0 || state.Pending.Count > 0)
             return "wg-bilge-checking";
@@ -323,7 +363,7 @@ public sealed partial class WGFloodSystem : EntitySystem
         var search = SearchAt(state, start);
         if (search == null)
         {
-            if (!Open((uid, grid), start))
+            if (!Open((uid, grid), state, start))
                 return FixedPoint2.Zero;
             state.Drains[start] = search = new DrainSearch();
             search.Pending.Enqueue(start);
@@ -366,7 +406,7 @@ public sealed partial class WGFloodSystem : EntitySystem
                         search = search.Join(other);
                     continue;
                 }
-                if (!Open((uid, grid), next))
+                if (!Open((uid, grid), state, next))
                     continue;
 
                 state.Drains[next] = search;
@@ -392,7 +432,7 @@ public sealed partial class WGFloodSystem : EntitySystem
     private void Rebuild(Entity<MapGridComponent> grid, WGFloodComponent state)
     {
         state.Rebuild = false;
-        var admitting = state.Afloat || IsBelow(grid.Owner);
+        var admitting = state.Seabed || state.Afloat || IsBelow(grid.Owner);
         if (state.Reindex || admitting != state.Admitting)
         {
             state.Admitting = admitting;
@@ -407,7 +447,7 @@ public sealed partial class WGFloodSystem : EntitySystem
                     Expose(state, edge, edge);
             }
         }
-        if (state.Reindex)
+        if (state.Reindex && !state.Seabed)
         {
             state.InitialIndex = true;
             state.Deck.Clear();
@@ -475,7 +515,9 @@ public sealed partial class WGFloodSystem : EntitySystem
     private void IndexCell(Entity<MapGridComponent> grid, WGFloodComponent state, Vector2i at)
     {
         var filled = state.Water.GetValueOrDefault(at).Float() / 1000f;
-        var exists = _map.TryGetTile(grid.Comp, at, out var tile) && !tile.IsEmpty;
+        var terrain = state.Seabed ? CompOrNull<WGTerrainAtmosphereComponent>(grid) : null;
+        var exists = _map.TryGetTile(grid.Comp, at, out var tile) && !tile.IsEmpty &&
+                     (!state.Seabed || BuiltFloor(tile, terrain));
         var open = exists && !_air.IsTileAirBlocked(grid, at, mapGridComp: grid.Comp);
         var wasEdge = state.Edges.Remove(at);
         if (!open)
@@ -485,15 +527,32 @@ public sealed partial class WGFloodSystem : EntitySystem
             if (filled > 0)
                 Set(grid, state, at, 0);
             state.Deck.Remove(at);
+            if (state.Seabed && (exists || _liquids.HasColumn(grid, at)))
+            {
+                var column = _liquids.At(grid, at, tile);
+                if (column.Compartment != exists)
+                    _liquids.SetColumn(grid, at, column with { Compartment = exists });
+            }
         }
         else
         {
             if (state.Deck.Add(at))
+            {
                 state.Flooded += filled;
+                // New floors start submerged. Reopening a door between dry rooms adds no water.
+                if (state.Seabed && !_liquids.At(grid, at, tile).Compartment)
+                {
+                    if (state.Water.Count == 0)
+                        SampleSource(grid, state, at);
+                    Set(grid, state, at, 1000);
+                }
+            }
             ExtendDrain(state, at);
             foreach (var dir in Sides)
             {
-                if (_map.TryGetTile(grid.Comp, at + dir, out var adjacent) && !adjacent.IsEmpty)
+                var next = at + dir;
+                if (_map.TryGetTile(grid.Comp, next, out var adjacent) && !adjacent.IsEmpty &&
+                    (!state.Seabed || BuiltFloor(adjacent, terrain) || _air.IsTileAirBlocked(grid, next, mapGridComp: grid.Comp)))
                     continue;
                 state.Edges.Add(at);
                 break;
@@ -600,7 +659,7 @@ public sealed partial class WGFloodSystem : EntitySystem
                         Expose(state, next, at);
                 }
             }
-            if (!CheckBuoyancy((uid, grid), state) && state.Frontier.Count == 0)
+            if ((state.Seabed || !CheckBuoyancy((uid, grid), state)) && state.Frontier.Count == 0)
                 _active.Remove(uid);
         }
         if (_work.Count > 0)

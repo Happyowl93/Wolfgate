@@ -41,7 +41,7 @@ public sealed partial class WGBilgePumpSystem : EntitySystem
         }
 
         var status = _flood.IntakeStatus(grid, xf.LocalPosition.Floored());
-        if (status != "wg-bilge-blocked")
+        if (status is not ("wg-bilge-blocked" or "wg-bilge-seabed"))
             args.PushMarkup(Loc.GetString(ent.Comp.Pumping ? "wg-bilge-running" : "wg-bilge-ready"));
         if (status != "wg-bilge-ready")
             args.PushMarkup(Loc.GetString(status));

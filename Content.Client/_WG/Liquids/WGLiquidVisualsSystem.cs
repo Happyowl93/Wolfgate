@@ -62,7 +62,7 @@ public sealed partial class WGLiquidVisualsSystem : EntitySystem
         var moving = (buttons & MoveButtons.AnyDirection) != 0;
         var phase = (float) _time.CurTime.TotalSeconds * (moving ? 7f : 3.2f) + (int) uid % 17;
         var side = (buttons & MoveButtons.Right) != 0 ? -1 : (buttons & MoveButtons.Left) != 0 ? 1 : 0;
-        var lean = HasComp<WGSwimBelowComponent>(Transform(uid).ParentUid) ? 31f : 13f;
+        var lean = _liquids.OpenSea(Transform(uid)) ? 31f : 13f;
         offset.Y += (moving ? 0.052f : 0.028f) * MathF.Sin(phase);
         tilt += Angle.FromDegrees(side * lean + (moving ? 5f : 1.8f) * MathF.Cos(phase));
     }

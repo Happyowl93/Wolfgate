@@ -91,7 +91,7 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
         if (!chunks.TryGetValue(index, out var chunk))
             chunks[index] = chunk = new Chunk();
         var key = (byte) WGSnowCover.IndexIn(args.Cell);
-        if (args.Column.Depth > 0)
+        if (args.Column.Stored)
             chunk.Cells[key] = args.Column;
         else
             chunk.Cells.Remove(key);

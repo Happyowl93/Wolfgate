@@ -240,15 +240,23 @@ A submerged base samples the surface above it. Missing sources default to freshw
 Currents and transient spill contamination do not alter that inventory.
 Floor drains also remove floodwater. Use a drain or a container for pools.
 
-For a base, load a separate grid on the seabed map with `ForceAnchor` on the grid.
-Use ordinary floors, airtight walls, a two-door airlock and a bilge pump in each compartment.
+Build a base directly on the seabed by laying a continuous floor inside airtight walls.
+Anchor a powered bilge pump on the floor in each compartment. Use a two-door airlock with a pump
+between the doors. Close the outer door and drain the chamber before opening the inner door.
+An exposed patch of natural seabed, a missing floor or a breach admits water again.
+Examine the pump to check for a bare intake or an open route to the sea.
+Mappers can also load a separate grid on the seabed map with `ForceAnchor` on the grid.
 Exposed seats provide no protection from drowning. Keep the landing clear on both sides
 of a dive, including the tile under anyone you are pulling.
 Flooding overlays the deck without displacing atmospheric gas. The bilge pump removes
 liquid only. Neris uses nitrogen at about 180 kPa outside on the seabed. A breach can
 leave a room oxygen-poor after draining. Use normal atmospherics to restore breathable air.
-A bare seabed tile stays underwater
-even when surrounded by walls. The Neris wreck shows a breached grid in `WGOceanSystem.Sites`.
+The Neris wreck shows a breached grid in `WGOceanSystem.Sites`.
+
+The seabed uses the same flood and drain queues as ships. Floor and seal changes index the
+affected tiles and their neighbours. Natural chunks never need a hull scan. Drained floors
+keep a zero-depth compartment marker in the nearby liquid snapshots so swimmers regain
+normal movement and breathing while still on the lower map.
 
 ## Storage and simulation
 

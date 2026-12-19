@@ -47,6 +47,7 @@ ent-WGBilgePumpMachineCircuitboard = bilge pump machine board
 wg-bilge-offline = The pump needs an anchored connection to a powered deck.
 wg-bilge-running = The pump is discharging water overboard.
 wg-bilge-blocked = [color=orange]The intake is obstructed.[/color]
+wg-bilge-seabed = [color=orange]The intake opens onto the seabed. Lay a continuous floor inside airtight walls and anchor the pump on it.[/color]
 wg-bilge-ingress = [color=orange]Water can still enter this compartment from outside.[/color]
 wg-bilge-checking = The intake sensor is checking for incoming water.
 wg-bilge-isolated = The intake sensor detects no open route to outside water.

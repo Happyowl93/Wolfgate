@@ -134,7 +134,7 @@ public sealed partial class FootPrintsSystem : EntitySystem
 
         comp.StepPos = position;
         // The contact event runs after movement. Check the destination before spending the first wet print.
-        if (!IsGrounded(ent) || HasComp<WGSwimBelowComponent>(grid) || _water.Contact(ent).Depth > 0f)
+        if (!IsGrounded(ent) || _water.OpenSea(xform) || _water.Contact(ent).Depth > 0f)
             return;
 
         comp.RightStep = !comp.RightStep;

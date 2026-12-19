@@ -1015,6 +1015,143 @@ public sealed class OceanTest
     }
 
     [Test]
+    public async Task PumpOnSeabedDrainsBuiltRoomAndBreachesRefloodIt()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var em = server.EntMan;
+        var maps = server.System<SharedMapSystem>();
+        var biomes = server.System<BiomeSystem>();
+        var flood = server.System<WGFloodSystem>();
+        var pumps = server.System<WGBilgePumpSystem>();
+        var liquids = server.System<WGLiquidSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var layers = new List<EntityUid>();
+        var at = new Vector2i(64, 64);
+        EntityUid bed = default, wall = default, diver = default, pump = default;
+        NetEntity observer = default;
+        void Advance(int steps)
+        {
+            for (var i = 0; i < steps; i++)
+                flood.Step();
+            liquids.Update(0f);
+        }
+
+        await PlanetFixture.EnableFeature(pair);
+        try
+        {
+            await server.WaitAssertion(() =>
+            {
+                var proto = server.ResolveDependency<IPrototypeManager>().Index(Neris);
+                var built = server.System<WGPlanetNetworkSystem>().BuildNetwork(proto, Vector2.Zero, "Neris", null);
+                var network = em.GetComponent<WGPlanetNetworkComponent>(built!.Value);
+                layers.AddRange(network.Layers);
+                bed = network.LowerLayers[0];
+                var grid = em.GetComponent<MapGridComponent>(bed);
+                var top = layers[0];
+                var surface = em.GetComponent<MapGridComponent>(top);
+                biomes.WgLoadStairsLanding((top, em.GetComponent<BiomeComponent>(top), surface), at);
+                biomes.WgLoadStairsLanding((bed, em.GetComponent<BiomeComponent>(bed), grid), at);
+                var scanned = flood.ScannedCells;
+                EntityCoordinates Point(Vector2i cell) => maps.GridTileToLocal(bed, grid, cell);
+                for (var x = -1; x <= 3; x++)
+                for (var y = -1; y <= 1; y++)
+                {
+                    var cell = at + new Vector2i(x, y);
+                    maps.SetTile(top, surface, cell, new Tile(tiles["WGSea"].TileId));
+                    if (x != -1)
+                        maps.SetTile(bed, grid, cell, new Tile(tiles["FloorSteel"].TileId));
+                    if (y != 0 || x is -1 or 3)
+                    {
+                        var barrier = em.SpawnAttachedTo("WallReinforced", Point(cell));
+                        if (x == -1 && y == 0)
+                            wall = barrier;
+                    }
+                }
+
+                pump = em.SpawnAttachedTo("WGBilgePump", Point(at));
+                diver = em.SpawnAttachedTo("MobHuman", Point(at));
+                server.PlayerMan.SetAttachedEntity(pair.Player!, diver);
+                observer = em.GetNetEntity(diver);
+                Advance(12);
+                var state = em.GetComponent<WGFloodComponent>(bed);
+                Assert.That(flood.ScannedCells - scanned, Is.LessThan(256));
+                Assert.That(state.Deck.Count, Is.EqualTo(3));
+                Assert.That(flood.IntakeStatus(bed, at), Is.EqualTo("wg-bilge-isolated"));
+                Assert.That(flood.IntakeStatus(bed, at + new Vector2i(-2, 0)), Is.EqualTo("wg-bilge-seabed"));
+                Assert.That(liquids.HeadUnder(diver, liquids.Contact(diver)), Is.True);
+                var power = em.GetComponent<ApcPowerReceiverComponent>(pump);
+                power.Powered = false;
+                pumps.Step();
+                Assert.That(state.Water[at].Float(), Is.EqualTo(1000f));
+                power.Powered = true;
+                pumps.Step();
+                Assert.That(state.Water[at].Float(), Is.EqualTo(500f));
+                for (var i = 0; i < 5; i++)
+                    pumps.Step();
+                Advance(8);
+                Assert.That(state.Water, Is.Empty);
+                Assert.That(liquids.HeadUnder(diver, liquids.Contact(diver)), Is.False);
+                Assert.That(liquids.Swimming(diver), Is.False);
+                Assert.That(server.System<WGSeaSpillSystem>().Immersion(diver, out _), Is.Null);
+                Assert.That(server.System<WGOceanSystem>().TryCross(diver, true), Is.False);
+            });
+            await pair.RunTicksSync(pair.SecondsToTicks(1));
+            await pair.Client.WaitAssertion(() =>
+            {
+                var uid = pair.Client.EntMan.GetEntity(observer);
+                var view = pair.Client.System<Content.Client._WG.Liquids.WGLiquidImmersionSystem>().Sample(uid);
+                Assert.That(view.Submerged, Is.Zero);
+                Assert.That(view.Feet, Is.Zero);
+            });
+            await server.WaitAssertion(() =>
+            {
+                var grid = em.GetComponent<MapGridComponent>(bed);
+                var state = em.GetComponent<WGFloodComponent>(bed);
+                em.GetComponent<ApcPowerReceiverComponent>(pump).Powered = false;
+                var middle = maps.GridTileToLocal(bed, grid, at + Vector2i.Right);
+                var door = em.SpawnAttachedTo("Airlock", middle);
+                Advance(4);
+                Assert.That(state.Deck.Count, Is.EqualTo(2));
+                var seal = em.GetComponent<Content.Server.Atmos.Components.AirtightComponent>(door);
+                server.System<Content.Server.Atmos.EntitySystems.AirtightSystem>().SetAirblocked((door, seal), false);
+                Advance(8);
+                Assert.That(state.Deck.Count, Is.EqualTo(3));
+                Assert.That(state.Water, Is.Empty, "Opening an interior door between dry rooms must not create water.");
+                em.DeleteEntity(door);
+                em.DeleteEntity(wall);
+                Advance(16);
+                Assert.That(flood.IntakeStatus(bed, at), Is.EqualTo("wg-bilge-ingress"));
+                Assert.That(state.Water.Count, Is.EqualTo(3));
+                Assert.That(liquids.HeadUnder(diver, liquids.Contact(diver)), Is.True);
+                em.SpawnAttachedTo("WallReinforced", maps.GridTileToLocal(bed, grid, at + Vector2i.Left));
+                Advance(8);
+                Assert.That(flood.Pump(bed, at, 4000)?.Volume.Float(), Is.EqualTo(3000f));
+                Advance(8);
+                Assert.That(state.Water, Is.Empty);
+                var hole = at + Vector2i.Right;
+                maps.SetTile(bed, grid, hole, new Tile(tiles["WGChannelBed"].TileId));
+                Advance(12);
+                Assert.That(state.Water.Count, Is.EqualTo(2));
+                Assert.That(liquids.OpenSea(bed, hole), Is.True);
+                Assert.That(flood.Pump(bed, hole, 1000), Is.Null);
+                maps.SetTile(bed, grid, hole, new Tile(tiles["FloorSteel"].TileId));
+                Advance(12);
+                Assert.That(flood.Pump(bed, at, 4000)?.Volume.Float(), Is.EqualTo(3000f));
+                Advance(12);
+                Assert.That(state.Water, Is.Empty);
+                server.PlayerMan.SetAttachedEntity(pair.Player!, null);
+            });
+        }
+        finally
+        {
+            if (layers.Count > 0)
+                await PlanetFixture.Teardown(pair, layers);
+        }
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task FloodingAndSinking()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });

@@ -74,7 +74,7 @@ public sealed partial class WGOceanSystem
         var state = CompOrNull<WGSwimmerActionComponent>(uid);
         if (xform.GridUid is not { } grid || grid != xform.ParentUid ||
             !TryComp<WGOceanLayerComponent>(grid, out var sea) || !HasComp<InputMoverComponent>(uid) ||
-            !sea.Submerged && !CanDive(uid))
+            !(sea.Submerged ? _water.OpenSea(xform) : CanDive(uid)))
         {
             if (state?.Action is { } old && TryComp<InstantActionComponent>(old, out var previous) &&
                 previous.AttachedEntity == uid)

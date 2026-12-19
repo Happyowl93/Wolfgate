@@ -144,7 +144,7 @@ public sealed partial class WGOceanSystem
     private bool CanLift(EntityUid cargo)
     {
         if (TerminatingOrDeleted(cargo) || HasComp<WGBuoyantComponent>(cargo) || HasComp<MobStateComponent>(cargo) ||
-            Transform(cargo) is not { Anchored: false } xf || !HasComp<WGSwimBelowComponent>(xf.ParentUid))
+            Transform(cargo) is not { Anchored: false } xf || !_water.OpenSea(xf))
             return false;
         if (!TryComp<EntityStorageComponent>(cargo, out var crate))
             return HasComp<ItemComponent>(cargo);

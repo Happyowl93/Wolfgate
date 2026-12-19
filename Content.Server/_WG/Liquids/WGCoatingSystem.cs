@@ -363,7 +363,7 @@ public sealed partial class WGCoatingSystem : EntitySystem
     private bool RinseGear(EntityUid item, EntityUid wearer)
     {
         if (!HasComp<MobStateComponent>(wearer) ||
-            !_water.IsWet(wearer) && !HasComp<WGSwimBelowComponent>(Transform(wearer).ParentUid))
+            !_water.IsWet(wearer) && !_water.OpenSea(Transform(wearer)))
             return false;
 
         var shoes = Sole(wearer) == item;

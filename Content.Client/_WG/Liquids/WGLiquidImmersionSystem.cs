@@ -75,7 +75,7 @@ public sealed partial class WGLiquidImmersionSystem : EntitySystem
             return default;
 
         var def = _turf.GetContentTileDefinition(tile.Value);
-        if (HasComp<WGSwimBelowComponent>(grid))
+        if (_liquids.OpenSea(grid, tile.Value.GridIndices))
             return new WGWaterView(0f, Math.Max(0.25f, def.WGBedDepth), true, false, _internals.AreInternalsWorking(uid));
 
         var beach = def.ID == "WGBeachSand";

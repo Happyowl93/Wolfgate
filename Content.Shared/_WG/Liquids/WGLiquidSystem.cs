@@ -36,8 +36,12 @@ public sealed partial class WGBuoyantComponent : Component
 
 /// <summary>Visible water column above a tile, in metres relative to the rim.</summary>
 [Serializable, Robust.Shared.Serialization.NetSerializable]
-public readonly record struct WGLiquidColumn(float Depth, float Surface, Color Tint, bool Infinite, bool Frozen = false)
+public readonly record struct WGLiquidColumn(float Depth, float Surface, Color Tint, bool Infinite, bool Frozen = false,
+    bool Compartment = false)
 {
+    /// <summary>A dry constructed floor still overrides the surrounding underwater map.</summary>
+    public bool Stored => Depth > 0f || Compartment;
+
     /// <summary>Floodwater rises above deck level. Recessed pools stop at the rim.</summary>
     public bool Flood => !Infinite && Surface > 0f;
 
@@ -122,11 +126,11 @@ public sealed partial class WGLiquidSystem : EntitySystem
         var old = surface.Columns.GetValueOrDefault(cell);
         if (old == column)
             return;
-        if (column.Depth <= 0)
+        if (!column.Stored)
             surface.Columns.Remove(cell);
         else
             surface.Columns[cell] = column;
-        if (old.Speed != column.Speed || old.Tint != column.Tint ||
+        if (old.Compartment != column.Compartment || old.Speed != column.Speed || old.Tint != column.Tint ||
             old.Infinite != column.Infinite || old.Flood != column.Flood || old.Frozen != column.Frozen ||
             (old.Depth >= 0.45f) != (column.Depth >= 0.45f) ||
             (old.Depth >= 0.9f) != (column.Depth >= 0.9f))
@@ -145,6 +149,14 @@ public sealed partial class WGLiquidSystem : EntitySystem
     /// <summary>Whether a finite or disturbed column overrides the underlying terrain.</summary>
     public bool HasColumn(EntityUid grid, Vector2i cell) =>
         TryComp<WGLiquidSurfaceComponent>(grid, out var surface) && surface.Columns.ContainsKey(cell);
+
+    /// <summary>Only exposed seabed has unlimited water. Constructed floors use the local flood level.</summary>
+    public bool OpenSea(EntityUid grid, Vector2i cell) =>
+        HasComp<WGSwimBelowComponent>(grid) && (!TryComp<WGLiquidSurfaceComponent>(grid, out var surface) ||
+            !surface.Columns.TryGetValue(cell, out var column) || !column.Compartment);
+
+    /// <summary>Whether a body is directly on the submerged terrain outside a compartment.</summary>
+    public bool OpenSea(TransformComponent xf) => OpenSea(xf.ParentUid, xf.LocalPosition.Floored());
 
     /// <summary>Returns the current surface without allocating state for ordinary terrain.</summary>
     public WGLiquidColumn At(EntityUid grid, Vector2i index, Tile tile)
@@ -241,7 +253,8 @@ public sealed partial class WGLiquidSystem : EntitySystem
     public bool HeadUnder(EntityUid uid, WGLiquidColumn water)
     {
         var xform = Transform(uid);
-        if (xform.GridUid is { } grid && HasComp<WGSwimBelowComponent>(grid) && Exposed(uid, xform, grid))
+        if (xform.GridUid is { } grid && HasComp<WGSwimBelowComponent>(grid) && Exposed(uid, xform, grid) &&
+            (!TryComp<MapGridComponent>(grid, out var map) || OpenSea(grid, _map.TileIndicesFor(grid, map, xform.Coordinates))))
             return true;
         if (water.Flood && water.Depth >= 0.9f)
             return true;
@@ -397,7 +410,7 @@ public sealed partial class WGLiquidSystem : EntitySystem
                 continue;
 
             var column = Contact(uid);
-            var diving = HasComp<WGSwimBelowComponent>(Transform(uid).ParentUid) && HasComp<StaminaComponent>(uid);
+            var diving = OpenSea(Transform(uid)) && HasComp<StaminaComponent>(uid);
             var layerChanged = diving ? _diving.Add(uid) : _diving.Remove(uid);
             var previous = _wet.GetValueOrDefault(uid);
             // Equal-looking reservoirs can have different touch reactions.
