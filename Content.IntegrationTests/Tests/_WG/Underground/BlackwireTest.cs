@@ -17,7 +17,10 @@ using Content.Server.Stack;
 using Content.Shared._NF.Bank.Components;
 using Content.Shared._WG.Contracts;
 using Content.Shared._WG.Traders;
+using Content.Shared.Cuffs;
+using Content.Shared.Cuffs.Components;
 using Content.Shared.GameTicking;
+using Content.Shared.Interaction;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Mind;
@@ -112,7 +115,8 @@ public sealed class BlackwireTest
             Assert.That(em.Deleted(tool), Is.True, "The read should consume the skimmer.");
             Assert.That(Held(i), Is.EqualTo(i == 2 ? 1_690_000 : 90_000), "The reserve disappeared after extraction.");
             token = hands.EnumerateHeld(thief).Single(id => em.HasComponent<WGBlackwireTokenComponent>(id));
-            hands.TryDrop(thief, pda);
+            if (hands.IsHolding(thief, pda))
+                hands.TryDrop(thief, pda);
             Assert.That(Balance(i), Is.EqualTo(StartingBalance(i)));
             Assert.That(bank.TryBankWithdraw(bodies[i], StartingBalance(i) - Held(i) + 1), Is.False);
             Assert.That(em.System<WGNarcoticHeatSystem>().Warrant(thief), Is.Not.Null);
@@ -124,6 +128,34 @@ public sealed class BlackwireTest
             Assert.That(contracts.Locked(contracts.HolderOf(thief), job, thief), Is.Not.Null);
             Assert.That(contracts.Locked(contracts.HolderOf(bodies[i]), job, bodies[i]), Is.Not.Null);
             Assert.That(contracts.View(job).Coordinates, Is.Null);
+        }
+
+        var cuffs = em.System<SharedCuffableSystem>();
+        var transform = em.System<SharedTransformSystem>();
+        EntityUid restraint = default;
+        async Task Scan()
+        {
+            var target = bodies[4];
+            await server.WaitAssertion(() =>
+            {
+                restraint = em.SpawnAttachedTo("Handcuffs", em.GetComponent<TransformComponent>(target).Coordinates);
+                hands.PickupOrDrop(thief, restraint);
+                Assert.That(cuffs.TryCuffing(thief, target, restraint), Is.True);
+            });
+            await pair.RunTicksSync(rate * 5);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(cuffs.IsCuffed((target, em.GetComponent<CuffableComponent>(target))), Is.True);
+                var at = em.GetComponent<TransformComponent>(target).Coordinates;
+                em.EventBus.RaiseLocalEvent(tool, new AfterInteractEvent(thief, tool, target, at, true));
+            });
+        }
+
+        void Release()
+        {
+            var target = bodies[4];
+            cuffs.Uncuff(target, target, restraint);
+            Assert.That(cuffs.IsCuffed((target, em.GetComponent<CuffableComponent>(target))), Is.False);
         }
 
         void Redeem()
@@ -247,9 +279,48 @@ public sealed class BlackwireTest
                 Assert.That(bench.State(bodies[5]).Dispatch.Any(c => c.Id == job.Id), Is.False);
                 Assert.That(Balance(2), Is.EqualTo(StartingBalance(2)));
                 Assert.That(em.Deleted(token), Is.True);
-                Read(4);
+                var at = new EntityCoordinates(grail, 2.5f, 2.5f);
+                transform.SetCoordinates(bodies[4], at);
+                tool = em.SpawnAttachedTo("WGBlackwireSkimmer", at);
+                hands.PickupOrDrop(thief, tool);
             });
-            await pair.RunTicksSync(rate * 32);
+            await Scan();
+            await pair.RunTicksSync(rate * 5);
+            await server.WaitAssertion(Release);
+            await pair.RunTicksSync(rate * 6);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(em.GetComponent<WGBlackwireSkimmerComponent>(tool).Scan, Is.Null, "Uncuffing interrupts the read.");
+                Assert.That(Held(4), Is.Zero);
+            });
+            await Scan();
+            await pair.RunTicksSync(rate * 11);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(em.GetComponent<WGBlackwireSkimmerComponent>(tool).Scan, Is.Not.Null);
+                Release();
+                hands.TryDrop(thief, tool);
+            });
+            await pair.RunTicksSync(rate * 31);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(Held(4), Is.Zero, "Dropping the reader cancels processing.");
+                Assert.That(em.GetComponent<WGBlackwireSkimmerComponent>(tool).Scan, Is.Null);
+                hands.PickupOrDrop(thief, tool);
+            });
+            await Scan();
+            await pair.RunTicksSync(rate * 11);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(em.GetComponent<WGBlackwireSkimmerComponent>(tool).Scan, Is.Not.Null);
+                Assert.That(Held(4), Is.Zero, "A scan alone cannot freeze funds.");
+                Release();
+                transform.SetCoordinates(bodies[4], new EntityCoordinates(central, 2.5f, 2.5f));
+                transform.SetCoordinates(thief, new EntityCoordinates(grail, 3.5f, 2.5f));
+            });
+            await pair.RunTicksSync(rate * 26);
+            await server.WaitAssertion(() => Assert.That(Held(4), Is.Zero));
+            await pair.RunTicksSync(rate * 5);
             await server.WaitAssertion(() =>
             {
                 VerifyToken(4);

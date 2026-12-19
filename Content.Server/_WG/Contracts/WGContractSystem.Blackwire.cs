@@ -6,9 +6,12 @@ using Content.Shared._Mono.Traits.Physical;
 using Content.Shared._NF.Bank.Components;
 using Content.Shared._WG.Contracts;
 using Content.Shared._WG.Traders;
+using Content.Shared.Cuffs;
+using Content.Shared.Cuffs.Components;
 using Content.Shared.Database;
 using Content.Shared.DoAfter;
 using Content.Shared.Examine;
+using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
 using Content.Shared.PDA;
 using Content.Shared.Preferences;
@@ -19,10 +22,11 @@ using Robust.Shared.Network;
 
 namespace Content.Server._WG.Contracts;
 
-/// <summary>One transferable token against a reserve on the PDA owner's character account.</summary>
+/// <summary>One transferable token against a reserve on the victim's character account.</summary>
 public sealed partial class WGContractSystem
 {
     [Dependency] private SharedDoAfterSystem _doAfter = default!;
+    [Dependency] private SharedCuffableSystem _cuffs = default!;
 
     private const string WireRecovery = "WGContractBlackwire";
     private readonly Dictionary<EntityUid, Wire> _wires = new();
@@ -50,7 +54,9 @@ public sealed partial class WGContractSystem
     private void InitializeBlackwire()
     {
         SubscribeLocalEvent<WGBlackwireSkimmerComponent, UseInHandEvent>(OnSkimmerUsed);
-        SubscribeLocalEvent<WGBlackwireSkimmerComponent, DoAfterAttemptEvent<WGSkimDoAfterEvent>>(CheckHeldPda);
+        SubscribeLocalEvent<WGBlackwireSkimmerComponent, AfterInteractEvent>(OnScan);
+        SubscribeLocalEvent<WGBlackwireSkimmerComponent, DoAfterAttemptEvent<WGSkimDoAfterEvent>>(CheckScanTarget);
+        SubscribeLocalEvent<WGBlackwireSkimmerComponent, WGProcessScanDoAfterEvent>(OnProcessed);
         SubscribeLocalEvent<WGBlackwireSkimmerComponent, WGSkimDoAfterEvent>(OnSkim);
         SubscribeLocalEvent<WGBlackwireTokenComponent, WGLaunderDoAfterEvent>(OnLaunder);
         SubscribeLocalEvent<WGBlackwireTokenComponent, ExaminedEvent>(OnTokenExamined);
@@ -86,25 +92,36 @@ public sealed partial class WGContractSystem
         return true;
     }
 
-    private bool ReadPda(EntityUid user, EntityUid pda, out WGContractHolder victim, out int slot,
-        out int amount, out bool persistent)
+    /// <summary>Recheck both accounts and calculate the current exposure before issuing either kind of token.</summary>
+    private bool CanSkim(EntityUid user, EntityUid owner, out WGBlackwireScan scan, out int amount)
     {
-        victim = default;
-        slot = amount = 0;
-        persistent = false;
-        if (!_hands.IsHolding(user, pda) || !_mobState.IsAlive(user) || !IsIndependent(user)
-            || HolderOf(user) is not { } thief || !Account(user, thief, out _, out _, out var thiefPersistent)
-            || !TryComp<PdaComponent>(pda, out var device) || device.PdaOwner is not { } owner
-            || TerminatingOrDeleted(owner) || HolderOf(owner) is not { } who
-            || !TryComp<IdCardOwnerComponent>(device.ContainedId, out var card) || card.UserId != who.User
-            || _skimmed.Contains(who.User) || _crews.CrewMembers(thief.User).Contains(who.User)
-            || !Account(owner, who, out slot, out var balance, out persistent) || thiefPersistent != persistent)
+        scan = default;
+        amount = 0;
+        if (TerminatingOrDeleted(owner) || !IsIndependent(user)
+            || HolderOf(user) is not { } reader || !Account(user, reader, out _, out _, out var thiefPersistent)
+            || HolderOf(owner) is not { } who || reader.User == who.User
+            || _skimmed.Contains(who.User) || _crews.CrewMembers(reader.User).Contains(who.User)
+            || !Account(owner, who, out var slot, out var balance, out var persistent) || thiefPersistent != persistent)
             return false;
 
-        victim = who;
+        scan = new WGBlackwireScan(reader, owner, who, slot, persistent);
         amount = Skimmable(balance - _bank.ViperHold(who.User, slot));
         return amount > 0;
     }
+
+    private EntityUid? PdaOwner(EntityUid user, EntityUid pda)
+    {
+        if (!_hands.IsHolding(user, pda) || !TryComp<PdaComponent>(pda, out var device)
+            || device.PdaOwner is not { } owner || TerminatingOrDeleted(owner)
+            || !TryComp<IdCardOwnerComponent>(device.ContainedId, out var card)
+            || HolderOf(owner) is not { } who || card.UserId != who.User)
+            return null;
+
+        return owner;
+    }
+
+    private bool Restrained(EntityUid body) =>
+        TryComp<CuffableComponent>(body, out var cuffs) && _cuffs.IsCuffed((body, cuffs)) && _mobState.IsAlive(body);
 
     private void OnSkimmerUsed(Entity<WGBlackwireSkimmerComponent> ent, ref UseInHandEvent args)
     {
@@ -114,41 +131,120 @@ public sealed partial class WGContractSystem
         args.Handled = true;
         var mob = args.User;
         var pda = _hands.EnumerateHeld(mob).FirstOrDefault(uid => HasComp<PdaComponent>(uid));
-        if (!pda.Valid || !ReadPda(mob, pda, out _, out _, out _, out _))
+        if (!pda.Valid || PdaOwner(mob, pda) is not { } owner || !CanSkim(mob, owner, out _, out _))
         {
             _popup.PopupEntity(Loc.GetString("wg-wire-denied"), mob, mob);
             return;
         }
 
-        _doAfter.TryStartDoAfter(new DoAfterArgs(EntityManager, mob, 30f, new WGSkimDoAfterEvent(), ent, pda, ent)
+        StartRead(ent, mob, pda, 30f);
+    }
+
+    private void OnScan(Entity<WGBlackwireSkimmerComponent> ent, ref AfterInteractEvent args)
+    {
+        if (args.Handled || !args.CanReach || args.Target is not { } target || !HasComp<CuffableComponent>(target))
+            return;
+
+        args.Handled = true;
+        if (!Restrained(target) || !CanSkim(args.User, target, out var scan, out _))
+        {
+            _popup.PopupEntity(Loc.GetString("wg-wire-scan-denied"), args.User, args.User);
+            return;
+        }
+
+        if (StartRead(ent, args.User, target, 10f))
+            Tell(scan.Victim, Loc.GetString("wg-wire-scanning"));
+    }
+
+    private bool StartRead(EntityUid tool, EntityUid user, EntityUid target, float seconds) =>
+        _hands.GetActiveItem(user) == tool &&
+        _doAfter.TryStartDoAfter(new DoAfterArgs(EntityManager, user, seconds, new WGSkimDoAfterEvent(), tool, target, tool)
         {
             NeedHand = true,
             BreakOnMove = true,
             BreakOnDamage = true,
+            MultiplyDelay = false,
+            DuplicateCondition = DuplicateConditions.SameTool,
+            CancelDuplicate = false,
             AttemptFrequency = AttemptFrequency.EveryTick,
         });
-    }
 
-    private void CheckHeldPda(Entity<WGBlackwireSkimmerComponent> ent, ref DoAfterAttemptEvent<WGSkimDoAfterEvent> args)
+    private void CheckScanTarget(Entity<WGBlackwireSkimmerComponent> ent, ref DoAfterAttemptEvent<WGSkimDoAfterEvent> args)
     {
-        if (args.DoAfter.Args.Target is not { } pda || !_hands.IsHolding(args.DoAfter.Args.User, pda))
+        if (args.DoAfter.Args.Target is not { } target || (HasComp<PdaComponent>(target)
+                ? !_hands.IsHolding(args.DoAfter.Args.User, target)
+                : !Restrained(target)))
             args.Cancel();
     }
 
     private void OnSkim(Entity<WGBlackwireSkimmerComponent> ent, ref WGSkimDoAfterEvent args)
     {
-        if (args.Cancelled || args.Handled || TerminatingOrDeleted(ent.Owner))
+        if (args.Cancelled || args.Handled || TerminatingOrDeleted(ent.Owner) || args.Target is not { } target)
             return;
 
         args.Handled = true;
         var mob = args.User;
-        if (args.Target is not { } pda || !_hands.IsHolding(mob, ent.Owner) || HolderOf(mob) is not { } thief
-            || !ReadPda(mob, pda, out var victim, out var slot, out var amount, out var persistent))
+        var pda = HasComp<PdaComponent>(target);
+        var owner = pda ? PdaOwner(mob, target) : target;
+        if (!_hands.IsHolding(mob, ent.Owner) || owner is not { } body || !pda && !Restrained(body)
+            || !CanSkim(mob, body, out var scan, out var amount))
         {
             _popup.PopupEntity(Loc.GetString("wg-wire-denied"), mob, mob);
             return;
         }
 
+        if (pda)
+        {
+            IssueToken(ent, mob, scan, amount);
+            return;
+        }
+
+        // Processing needs the reader in hand, but no longer needs the victim nearby.
+        if (!_doAfter.TryStartDoAfter(new DoAfterArgs(EntityManager, mob, 30f, new WGProcessScanDoAfterEvent(), ent, null, ent)
+            {
+                NeedHand = true,
+                MultiplyDelay = false,
+                DuplicateCondition = DuplicateConditions.SameTool,
+                CancelDuplicate = false,
+            }))
+            return;
+
+        ent.Comp.Scan = scan;
+        Tell(scan.Thief, Loc.GetString("wg-wire-processing"));
+        var at = _transform.GetMapCoordinates(body);
+        var distress = Loc.GetString("wg-wire-distress", ("x", MathF.Round(at.X / 100f) * 100f),
+            ("y", MathF.Round(at.Y / 100f) * 100f));
+        foreach (var officer in Officers())
+        {
+            if (HolderOf(officer) is { } judge)
+                Tell(judge, distress);
+        }
+    }
+
+    private void OnProcessed(Entity<WGBlackwireSkimmerComponent> ent, ref WGProcessScanDoAfterEvent args)
+    {
+        if (args.Handled || ent.Comp.Scan is not { } scan)
+            return;
+
+        ent.Comp.Scan = null;
+        if (args.Cancelled || TerminatingOrDeleted(ent.Owner))
+            return;
+
+        args.Handled = true;
+        if (!_hands.IsHolding(args.User, ent.Owner)
+            || !CanSkim(args.User, scan.Body, out var current, out var amount) || current != scan)
+        {
+            _popup.PopupEntity(Loc.GetString("wg-wire-scan-denied"), args.User, args.User);
+            return;
+        }
+
+        IssueToken(ent, args.User, scan, amount);
+    }
+
+    /// <summary>Both reads compete for the same once-per-shift reserve and recovery contract.</summary>
+    private void IssueToken(EntityUid ent, EntityUid mob, WGBlackwireScan scan, int amount)
+    {
+        var (thief, _, victim, slot, persistent) = scan;
         var token = SpawnAtPosition("WGBlackwireToken", Transform(mob).Coordinates);
         var excluded = _crews.CrewMembers(thief.User).Concat(_crews.CrewMembers(victim.User)).ToHashSet();
         var wire = new Wire(token, victim, slot, persistent, amount, excluded, _timing.CurTime);
@@ -156,8 +252,8 @@ public sealed partial class WGContractSystem
         _skimmed.Add(victim.User);
         _bank.ChangeViperHold(victim.User, slot, amount);
         // Free the active hand before deferred deletion.
-        _hands.TryDrop(mob, ent.Owner, checkActionBlocker: false, doDropInteraction: false);
-        QueueDel(ent.Owner);
+        _hands.TryDrop(mob, ent, checkActionBlocker: false, doDropInteraction: false);
+        QueueDel(ent);
         _hands.PickupOrDrop(mob, token);
         TrackWire(wire, _timing.CurTime);
         _heat.Sold(mob, mob, Transform(mob).GridUid ?? mob, 1_000_000,

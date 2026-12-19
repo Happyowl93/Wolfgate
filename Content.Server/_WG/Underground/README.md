@@ -12,7 +12,9 @@ The shipyard requires Rook standing for the Excelsior (250), Bluefin (750), Muds
 
 ## Blackwire
 
-Rook sells a skimmer for 8 TC at Trusted standing. A Vagrant activates it with another crew's issued PDA in the other hand. A 30-second read consumes the reader, raises Customs heat and creates a transferable token. The bank alerts the owner directly. A powered ATM's context menu starts a five-minute reversal.
+Rook sells a skimmer for 8 TC at Trusted standing. A Vagrant activates it with another crew's issued PDA in the other hand. That read takes 30 seconds. Alternatively, using the skimmer on a fully cuffed player warns them immediately. A successful 10-second scan alerts on-duty Judges and the Overseer to the approximate location. The reader can move during the next 30 seconds of processing but must keep the skimmer in the active hand.
+
+Both methods recheck the account before consuming the reader, raising Customs heat and creating a transferable token. The bank alerts the owner directly. A powered ATM's context menu starts a five-minute reversal.
 
 WGContractSystem.Blackwire reserves 10% of available character funds between 100,000 and one million, 15% between one and five million, then 20% above five million. Existing holds and account savings are excluded. One successful read per victim account per shift is allowed even if the hold is later released.
 
@@ -30,6 +32,8 @@ Rook has 22 templates. The seven circulating offers draw from 20 templates, incl
 - WGContractSystem.Opportunities checks handoffs to players at staffed ports and tracks individual crates on NPC runs. Under the counter and Second-hand goods use manifest parcels so players can source goods through trade or other RP. Under the counter and Private order require the full original doses in the pens and bricks. The contract system checks them again at delivery.
 
 WGContractSystem.Evidence checks witnesses and recorded ship hits. A quiet recovery, courier run or download against a named client incurs 25% less heat. Witnesses add 125,000, as do tier-five hits. Destroying a targeted freighter with combat credit adds 400,000. Identified work costs 25 standing per tier with the affected client. An absent signer keeps account heat even when there is no body for a warrant.
+
+Spare keys uses WGContractRecovery. Rook needs both marked MMC communications keys from the wreck. A responder can intercept either key and return it to Central. Ordinary radio keys do not count.
 
 WGContractSystem.Responses pairs Bench work with a live Rook job. The two sides use the same encounter, evidence or manifest. Winning closes the other assignment before settlement. Public offers and PDA tracking keep the criminal crew's identity private. Neither assignment permits attacking players outside the usual rules.
 

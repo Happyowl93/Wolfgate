@@ -563,6 +563,40 @@ public sealed class HollowTest
             Assert.That(await ContractReputationTest.Stored(pair, db, second, client, points), Is.EqualTo(points), client);
         }
 
+        // Spare keys needs both original chips, even with a store-bought key already at the Grail.
+        WGContract keys = default!;
+        var drop = new EntityCoordinates(hollow, 2.5f, 2.5f);
+        await server.WaitAssertion(() =>
+        {
+            transform.SetCoordinates(lead, drop);
+            keys = contracts.PostOffer("WGContractHollowInsideJob")!;
+            Assert.That(contracts.ForceAccept(lead, keys.Id, board), Is.True);
+            Assert.That(keys.WreckGrid, Is.Not.Null);
+            Assert.That(keys.Items, Has.Count.EqualTo(2));
+            foreach (var key in keys.Items)
+            {
+                Assert.That(em.GetComponent<MetaDataComponent>(key).EntityPrototype!.ID, Is.EqualTo("WGContractMMCKey"));
+                Assert.That(em.GetComponent<TransformComponent>(key).GridUid, Is.EqualTo(keys.WreckGrid));
+            }
+            response = contracts.Get(keys.Opponent!.Value)!;
+            Assert.That(response.Prototype.ToString(), Is.EqualTo("WGContractGrailIntercept"));
+            em.SpawnAttachedTo("EncryptionKeySyndie", drop);
+            transform.SetCoordinates(keys.Items[0], drop);
+        });
+        await pair.RunTicksSync(100);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(keys.Delivered, Is.EqualTo(1));
+            Assert.That(keys.Status, Is.EqualTo(WGContractStatus.Active));
+            transform.SetCoordinates(keys.Items[1], drop);
+        });
+        await pair.RunTicksSync(100);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(keys.Status, Is.EqualTo(WGContractStatus.Completed));
+            Assert.That(contracts.Get(response.Id), Is.Null);
+        });
+        await PoolManager.WaitUntil(server, () => contracts.SavesComplete);
         await server.RemoveAllDummySessions();
         await pair.CleanReturnAsync();
     }

@@ -53,7 +53,11 @@
 
   ## Blackwire
 
-  Trusted Vagrants can buy a single-use skimmer from Rook for 8 TC. Hold it in your active hand and another crew's PDA in the other, with its issued ID inside. Activate the reader and stay still for 30 seconds. The owner must be alive and connected. The first successful read protects their account against repeat attempts this shift.
+  Trusted Vagrants can buy a single-use skimmer from Rook for 8 TC. Hold it in your active hand and another crew's PDA in the other, with its issued ID inside. Activate the reader and stay still for 30 seconds.
+
+  You can also use the skimmer directly on a fully cuffed person, even without a PDA. They get an immediate warning. Stay still and within reach for 10 seconds. Damage to you or the victim getting free interrupts the scan. Once it finishes, Judges and the Overseer get the approximate location. You can move away, but keep the skimmer in your active hand for 30 more seconds to process the scan.
+
+  Both methods require the account owner to be alive and connected. The first successful read protects their account against repeat attempts this shift.
 
   The bank reserves a share of the character's available balance. Savings and the first 100,000 credits are safe. The next 900,000 lose 10%, the next four million lose 15%, and credits above five million lose 20%. A million-credit balance puts 90,000 at risk.
 

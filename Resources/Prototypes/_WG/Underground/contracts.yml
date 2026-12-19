@@ -200,11 +200,26 @@
   objective: !type:WGContractFence
     count: 2
 
+- type: entity
+  id: WGContractMMCKey
+  parent: BaseItem
+  components:
+  - type: Sprite
+    sprite: Objects/Devices/encryption_keys.rsi
+    layers:
+    - state: crypt_silver
+    - state: miner_label
+  - type: Item
+    size: Tiny
+  - type: StaticPrice
+    price: 0
+
 - type: wgContract
   id: WGContractHollowInsideJob
   victim: WGContractorMMC
+  response: WGContractGrailIntercept
   contractor: WGContractorHollow
-  category: Supply
+  category: Salvage
   tier: 3
   title: wg-hollow-job-insidejob
   briefing: wg-hollow-job-insidejob-brief
@@ -214,11 +229,12 @@
   credits: 3
   creditEntity: Telecrystal
   heat: 190000
-  objective: !type:WGContractSupply
-    premium: 0
-    goods:
-    - entity: EncryptionKeySyndie
-      count: 2, 2
+  objective: !type:WGContractRecovery
+    item: WGContractMMCKey
+    count: 2, 2
+    to: Contractor
+    wrecks:
+    - /Maps/Salvage/medium-crashed-shuttle.yml
 
 - type: wgContract
   id: WGContractHollowBlackBox
