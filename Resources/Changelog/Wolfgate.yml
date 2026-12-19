@@ -13062,3 +13062,49 @@ Entries:
   id: 100795
   time: '2026-12-19T00:35:01.0000000+00:00'
   url: https://github.com/VanguardControl/Wolfgate/pull/1203
+- author: ImogenOC
+  changes:
+    - type: Fix
+      message: >-
+        Fixed typos and mismatched terms in Xenonid, medical, drydock and
+        species text.
+    - type: Tweak
+      message: Admin-help canned replies are shorter.
+  id: 100796
+  time: '2026-12-19T01:44:58.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1217
+- author: ImogenOC
+  changes:
+    - type: Fix
+      message: Fixed typos, stray markup and two broken links across the guidebook.
+    - type: Fix
+      message: The Diona guide page no longer says Diona can't wear shoes.
+  id: 100797
+  time: '2026-12-19T02:10:34.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1218
+- author: ImogenOC
+  changes:
+    - type: Fix
+      message: >-
+        The turret controller window updates while it is open and can be opened
+        again after closing it.
+    - type: Fix
+      message: The chat highlight button has its tooltip.
+    - type: Fix
+      message: >-
+        Crew who take a post aboard the Lupercal arrive with its uniform and
+        gear.
+    - type: Fix
+      message: >-
+        A stack of scratch tickets, glass bottles or bait worms sells for the
+        price of every item in it.
+  id: 100798
+  time: '2026-12-19T12:33:58.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1205
+- author: NEWSUI
+  changes:
+    - type: Add
+      message: Add a new house ship, the Pearl
+  id: 100799
+  time: '2026-12-19T15:35:46.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/948
