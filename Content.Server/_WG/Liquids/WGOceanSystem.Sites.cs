@@ -117,15 +117,15 @@ public sealed partial class WGOceanSystem
         {
             var angle = n * 2.399963f;
             var spot = (Vector2) dock + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (14f + n * 2.8f);
-            if (Vector2.Distance(spot, centre) < radius - 4f &&
-                _map.TryGetTile(grid, spot.Floored(), out var water) && !water.IsEmpty &&
-                _turf.GetContentTileDefinition(water) is { WGSeabedTile: not null, WGLiquidDepth: >= 0.8f } bed)
-            {
-                var table = n > 12 && bed.WGLiquidDepth >= 8f ? "WGNerisTrench" : "WGNerisFish";
-                _fauna.AddEncounter(new EntityCoordinates(below, spot), table, prepare);
-                if (n % 4 == 0)
-                    _fauna.AddEncounter(new EntityCoordinates(uid, spot), "WGNerisShoal", prepare);
-            }
+            if (Vector2.Distance(spot, centre) >= radius - 4f)
+                continue;
+            var depth = _water.SeabedViewDepth((uid, grid), spot.Floored());
+            if (depth < 0.8f)
+                continue;
+            var table = n > 12 && depth >= 8f ? "WGNerisTrench" : "WGNerisFish";
+            _fauna.AddEncounter(new EntityCoordinates(below, spot), table, prepare);
+            if (n % 4 == 0)
+                _fauna.AddEncounter(new EntityCoordinates(uid, spot), "WGNerisShoal", prepare);
         }
 
         bool Clear(Vector2i at, int width, int height, bool wet)

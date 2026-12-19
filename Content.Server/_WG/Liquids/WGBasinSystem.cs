@@ -67,6 +67,7 @@ public sealed partial class WGBasinSystem : EntitySystem
 
     private static readonly Vector2i[] Neighbours = { Vector2i.Up, Vector2i.Right, Vector2i.Down, Vector2i.Left };
     private readonly Queue<Entity<WGBasinFillComponent>> _fills = new();
+    private readonly Queue<Vector2i> _pendingBeds = new();
     private readonly HashSet<EntityUid> _rebuild = new();
     private readonly List<(EntityUid Grid, WGBasin Basin)> _updates = new();
     private readonly HashSet<(EntityUid Grid, WGBasin Basin)> _levels = new();
@@ -102,10 +103,9 @@ public sealed partial class WGBasinSystem : EntitySystem
     /// <summary>Discover a connected depression only on first fill or when its footprint changes.</summary>
     private WGBasin Discover(Entity<MapGridComponent> grid, WGBasinGridComponent state, Vector2i start)
     {
-        var pending = new Queue<Vector2i>();
         var basin = new WGBasin { NextClimate = _time.CurTime + ClimateInterval };
-        pending.Enqueue(start);
-        while (pending.TryDequeue(out var at))
+        _pendingBeds.Enqueue(start);
+        while (_pendingBeds.TryDequeue(out var at))
         {
             if (state.Cells.ContainsKey(at))
                 continue;
@@ -119,7 +119,7 @@ public sealed partial class WGBasinSystem : EntitySystem
             basin.Level.Add(depth);
             basin.Capacity += FixedPoint2.New(depth);
             foreach (var dir in Neighbours)
-                pending.Enqueue(at + dir);
+                _pendingBeds.Enqueue(at + dir);
         }
 
         var holder = SpawnAttachedTo(null, _map.GridTileToLocal(grid, grid.Comp, start));
@@ -409,11 +409,12 @@ public sealed partial class WGBasinSystem : EntitySystem
         foreach (var cell in source.Beds.Keys)
             state.Cells.Remove(cell);
         var next = new HashSet<WGBasin>();
+        var shares = new Dictionary<WGBasin, double>();
         foreach (var source in old)
         {
             _levels.Remove((grid.Owner, source));
-            var shares = new Dictionary<WGBasin, double>();
-            var level = source.Level.Surface(source.Mix.Volume);
+            shares.Clear();
+            var levelMm = 1000d * source.Level.Surface(source.Mix.Volume);
             double total = 0;
             foreach (var (cell, depth) in source.Beds)
             {
@@ -425,17 +426,13 @@ public sealed partial class WGBasinSystem : EntitySystem
                     _flood.SetBedColumn(grid, cell, default);
                     continue;
                 }
-                if (!state.Cells.TryGetValue(cell, out var target))
-                    target = Discover(grid, state, cell);
-                next.Add(target);
-                var share = Math.Max(0, depth + 1000d * level);
-                shares[target] = shares.GetValueOrDefault(target) + share;
-                total += share;
+                total += AddShare(grid, state, cell, depth + levelMm, shares);
             }
 
             var left = shares.Count;
             foreach (var (target, share) in shares)
             {
+                next.Add(target);
                 var volume = source.Mix.Volume;
                 var take = --left == 0 ? volume : FixedPoint2.FromCents((int) Math.Round(volume.Value *
                     (total > 0 ? share / total : 1d / (left + 1))));
@@ -456,7 +453,24 @@ public sealed partial class WGBasinSystem : EntitySystem
             }
             QueueDel(source.Holder);
         }
-        foreach (var basin in next)
+        SettleTransfers(grid, state, next);
+    }
+
+    /// <summary>Group surviving columns by destination before rounding any transferred volume.</summary>
+    private double AddShare(Entity<MapGridComponent> grid, WGBasinGridComponent state, Vector2i cell,
+        double depthMm, Dictionary<WGBasin, double> shares)
+    {
+        if (!state.Cells.TryGetValue(cell, out var target))
+            target = Discover(grid, state, cell);
+        var share = Math.Max(0, depthMm);
+        shares[target] = shares.GetValueOrDefault(target) + share;
+        return share;
+    }
+
+    /// <summary>React each destination once after all contributing basins have transferred.</summary>
+    private void SettleTransfers(Entity<MapGridComponent> grid, WGBasinGridComponent state, HashSet<WGBasin> changed)
+    {
+        foreach (var basin in changed)
         {
             _solutions.UpdateChemicals(basin.Holder);
             Settle(grid, state, basin);

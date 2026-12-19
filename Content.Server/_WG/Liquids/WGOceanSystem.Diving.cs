@@ -61,10 +61,26 @@ public sealed partial class WGOceanSystem
 
     private bool HeadUnder(EntityUid uid) => _water.HeadUnder(uid, _water.Contact(uid));
 
-    private bool CanDive(EntityUid uid) =>
-        _water.Contact(uid) is { Infinite: true, Depth: >= WGSwimming.MinimumDepth } &&
-        _turf.TryGetTileRef(Transform(uid).Coordinates, out var tile) &&
-        _turf.GetContentTileDefinition(tile.Value).WGSeabedTile != null;
+    /// <summary>Check the departure tile for both controls and the stroke itself. Zero depth means rock overhead.</summary>
+    private bool TrySwimDepth(EntityUid uid, bool ascending, out float depth)
+    {
+        depth = 0f;
+        if (ascending)
+        {
+            var xf = Transform(uid);
+            if (!_water.OpenSea(xf))
+                return false;
+            if (_turf.TryGetTileRef(xf.Coordinates, out var bed))
+                depth = _turf.GetContentTileDefinition(bed.Value).WGBedDepth;
+            return true;
+        }
+
+        if (_water.Contact(uid, out var tile) is not { Infinite: true, Depth: >= WGSwimming.MinimumDepth })
+            return false;
+        var def = _turf.GetContentTileDefinition(tile);
+        depth = def.WGLiquidDepth;
+        return def.WGSeabedTile != null;
+    }
 
     /// <summary>Only actual oxygen loss makes noise. Breathing checks and functioning internals stay quiet.</summary>
     private void OnDrowning(Entity<RespiratorComponent> ent, ref DamageChangedEvent args)
@@ -105,7 +121,7 @@ public sealed partial class WGOceanSystem
         var uid = ent.Owner;
         var ascending = layer.Submerged;
         AddGatherVerb(uid, args);
-        if (ascending ? !_water.OpenSea(Transform(uid)) : !CanDive(uid))
+        if (!TrySwimDepth(uid, ascending, out _))
             return;
 
         args.Verbs.Add(new Verb
@@ -122,11 +138,7 @@ public sealed partial class WGOceanSystem
     /// <summary>Let the swimmer drift while stroking. Recheck both ends at completion.</summary>
     private bool BeginCross(EntityUid uid, bool ascending)
     {
-        if (Transform(uid).GridUid is not { } from || !_turf.TryGetTileRef(Transform(uid).Coordinates, out var tile))
-            return false;
-        var def = _turf.GetContentTileDefinition(tile.Value);
-        var depth = ascending ? def.WGBedDepth : def.WGLiquidDepth;
-        if (depth <= 0f || !ascending && !CanDive(uid))
+        if (Transform(uid).GridUid is not { } from || !TrySwimDepth(uid, ascending, out var depth) || depth <= 0f)
             return false;
         var duration = TimeSpan.FromSeconds((0.45f + Math.Min(depth, 8f) * 0.15f) / _water.SwimmingModifiers(uid).Speed);
         var ev = new WGSwimStrokeEvent { Ascending = ascending, From = GetNetEntity(from) };
@@ -203,7 +215,7 @@ public sealed partial class WGOceanSystem
         var xform = Transform(uid);
         if (xform.GridUid is not { } from || xform.ParentUid != from ||
             !TryComp<WGOceanLayerComponent>(from, out var layer) || layer.Submerged != ascending ||
-            (ascending ? !_water.OpenSea(xform) : !CanDive(uid)) ||
+            !TrySwimDepth(uid, ascending, out _) ||
             !CanLand(xform, layer.Other, ascending))
             return false;
 
@@ -215,7 +227,7 @@ public sealed partial class WGOceanSystem
     {
         var pulled = CompOrNull<PullerComponent>(uid)?.Pulling;
         if (pulled is { } passenger && !TerminatingOrDeleted(passenger) &&
-            (!layer.Submerged && !CanDive(passenger) ||
+            (!layer.Submerged && !TrySwimDepth(passenger, false, out _) ||
              !CanLand(Transform(passenger), layer.Other, layer.Submerged, singleTile: standing)))
             return false;
 

@@ -527,8 +527,11 @@ public sealed class BasinTest
             Assert.That(fills.TryFill((bucket, refill), Position(cell), actor), Is.True);
             Assert.That(mix.Volume.Float(), Is.EqualTo(250f));
             Assert.That(pools.Contents(grid, cell), Is.Null);
-            pools.CollectRain(map.Grid, em.GetComponent<WGBasinGridComponent>(grid), 1f);
+            var state = em.GetComponent<WGBasinGridComponent>(grid);
+            pools.CollectRain(map.Grid, state, 1f);
             Assert.That(pools.Contents(grid, cell)?.Volume.Float(), Is.EqualTo(5f));
+            pools.CollectRain(map.Grid, state, 0.5f);
+            Assert.That(pools.Contents(grid, cell)?.Volume.Float(), Is.EqualTo(7.5f));
             Assert.That(pools.Contents(grid, covered), Is.Null);
         });
         await pair.CleanReturnAsync();

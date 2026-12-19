@@ -161,14 +161,18 @@ public sealed partial class WGFloodSystem : EntitySystem
             return;
 
         InvalidateDrain(state, ev.Position.Tile);
-        state.Changes.Add(ev.Position.Tile);
-        if (state.Seabed)
-        {
-            // A wall on bare rock can seal an adjoining floor even without a floor of its own.
-            foreach (var side in Sides)
-                state.Changes.Add(ev.Position.Tile + side);
-        }
+        // A wall on bare rock can seal an adjoining floor even without a floor of its own.
+        QueueChange(state, ev.Position.Tile, neighbours: state.Seabed);
         Wake(ev.Position.Grid);
+    }
+
+    private static void QueueChange(WGFloodComponent state, Vector2i at, bool neighbours)
+    {
+        state.Changes.Add(at);
+        if (!neighbours)
+            return;
+        foreach (var side in Sides)
+            state.Changes.Add(at + side);
     }
 
     /// <summary>Use the same floor boundary as terrain atmospherics, including on maps with atmos disabled.</summary>
@@ -185,17 +189,11 @@ public sealed partial class WGFloodSystem : EntitySystem
         var terrain = ent.Comp.Seabed ? CompOrNull<WGTerrainAtmosphereComponent>(ent) : null;
         foreach (var change in ev.Changes)
         {
-            if (ent.Comp.Seabed)
-            {
-                if (BuiltFloor(change.OldTile, terrain) == BuiltFloor(change.NewTile, terrain))
-                    continue;
+            if (ent.Comp.Seabed && BuiltFloor(change.OldTile, terrain) == BuiltFloor(change.NewTile, terrain))
+                continue;
+            if (ent.Comp.Seabed || change.OldTile.IsEmpty != change.NewTile.IsEmpty)
                 InvalidateDrain(ent.Comp, change.GridIndices);
-            }
-            else if (change.OldTile.IsEmpty != change.NewTile.IsEmpty)
-                InvalidateDrain(ent.Comp, change.GridIndices);
-            ent.Comp.Changes.Add(change.GridIndices);
-            foreach (var dir in Sides)
-                ent.Comp.Changes.Add(change.GridIndices + dir);
+            QueueChange(ent.Comp, change.GridIndices, neighbours: true);
         }
         if (!ent.Comp.Seabed)
             _contacts.Add(ent.Owner);
@@ -264,14 +262,15 @@ public sealed partial class WGFloodSystem : EntitySystem
 
     private void Set(Entity<MapGridComponent> grid, WGFloodComponent state, Vector2i at, FixedPoint2 volume)
     {
-        var wasWet = state.Water.ContainsKey(at);
-        if (state.Deck.Contains(at))
-            state.Flooded += (volume - state.Water.GetValueOrDefault(at)).Float() / 1000f;
+        var wasWet = state.Water.TryGetValue(at, out var previous);
+        var onDeck = state.Deck.Contains(at);
+        if (onDeck)
+            state.Flooded += (volume - previous).Float() / 1000f;
         if (volume <= 0)
         {
             state.Water.Remove(at);
             state.CoveredBeds.Remove(at, out var bed);
-            _liquids.SetColumn(grid, at, bed with { Compartment = state.Seabed && state.Deck.Contains(at) });
+            _liquids.SetColumn(grid, at, bed with { Compartment = state.Seabed && onDeck });
             return;
         }
 

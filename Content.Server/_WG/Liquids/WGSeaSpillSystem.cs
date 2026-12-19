@@ -48,7 +48,6 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
     internal double DriftWait => _pending.TryPeek(out var oldest) ? (_time.CurTime - oldest.Since).TotalSeconds : 0;
     private readonly List<(Cell Key, Solution Patch)> _moving = new(DriftBudget);
     private readonly HashSet<EntityUid> _swimmers = new();
-    private readonly List<EntityUid> _left = new();
     private readonly Dictionary<EntityUid, TimeSpan> _exposure = new();
     private readonly List<EntityUid> _due = new();
     private static readonly ProtoId<WGSurfaceChemistryPrototype> Profile = "WGSurfaceChemistry";
@@ -350,17 +349,15 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         if (!HasComp<WGLiquidSurfaceComponent>(grid) && !HasComp<BiomeComponent>(grid) &&
             !_water.IsWet(uid))
             return null;
-        var water = _water.Contact(uid);
+        var water = _water.Contact(uid, out var tile);
         if (water.Depth <= 0f)
             return null;
         fraction = Math.Min(1f, water.Depth);
-        var at = xf.LocalPosition.Floored();
-        if (!water.Infinite && !water.Flood && _pools.Contents(grid, at) is { } mix)
+        if (!water.Infinite && !water.Flood && _pools.Contents(grid, tile.GridIndices) is { } mix)
             return mix.Temperature;
         if (water.Flood && HasComp<WGSwimBelowComponent>(xf.MapUid))
             return 285.15f;
-        return _turf.TryGetTileRef(xf.Coordinates, out var tile) &&
-               _turf.GetContentTileDefinition(tile.Value).ID == "WGPolarLake" ? 275.15f : 298.15f;
+        return _turf.GetContentTileDefinition(tile).ID == "WGPolarLake" ? 275.15f : 298.15f;
     }
 
     private void OnExamine(Entity<InputMoverComponent> ent, ref ExaminedEvent args)
@@ -454,40 +451,45 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         foreach (var uid in _due)
             Expose(uid, TerminatingOrDeleted(uid) ? default : _water.Contact(uid));
         _due.Clear();
-        foreach (var uid in _swimmers)
+        // Touch reactions can change contact while this batch is running.
+        _due.AddRange(_swimmers);
+        foreach (var uid in _due)
         {
-            if (TryComp<StaminaComponent>(uid, out var diver) && !TerminatingOrDeleted(uid) &&
-                _water.OpenSea(Transform(uid)))
+            if (TerminatingOrDeleted(uid))
             {
-                HoldRecovery(uid, diver);
-                var xf = Transform(uid);
+                _swimmers.Remove(uid);
+                continue;
+            }
+            var xf = Transform(uid);
+            TryComp<StaminaComponent>(uid, out var stamina);
+            if (stamina != null && _water.OpenSea(xf))
+            {
+                HoldRecovery(uid, stamina);
                 if (!_exposure.ContainsKey(uid) && At(xf.ParentUid, xf.LocalPosition.Floored()) != null)
-                    Expose(uid, new WGLiquidColumn(1f, 0f, Color.White, true));
+                    Expose(uid, default);
                 continue;
             }
-            if (TerminatingOrDeleted(uid) || !TryComp<PhysicsComponent>(uid, out var body) ||
-                _water.Contact(uid) is not { Flood: false, Depth: >= WGSwimming.MinimumDepth } column)
+            if (!TryComp<PhysicsComponent>(uid, out var body) ||
+                _water.Contact(uid, out var tile) is not { Flood: false, Depth: >= WGSwimming.MinimumDepth } column)
             {
-                _left.Add(uid);
+                _swimmers.Remove(uid);
                 continue;
             }
-            TreadWater(uid);
+            if (stamina != null)
+                TreadWater(uid, stamina);
             if (!column.Infinite)
                 continue;
-            var flow = Flow(Transform(uid).GridUid!.Value, Transform(uid).LocalPosition.Floored(), column.Depth);
+            var flow = Flow(tile.GridUid, tile.GridIndices, column.Depth);
             _physics.ApplyLinearImpulse(uid, (Vector2) flow * (0.45f * body.Mass), body: body);
         }
-        foreach (var uid in _left)
-            _swimmers.Remove(uid);
-        _left.Clear();
+        _due.Clear();
         Step();
     }
 
     /// <summary>Charge for keeping the head up even at rest. The shore restores ordinary recovery.</summary>
-    private void TreadWater(EntityUid uid)
+    private void TreadWater(EntityUid uid, StaminaComponent stamina)
     {
-        if (!TryComp<Content.Shared.Damage.Components.StaminaComponent>(uid, out var stamina) ||
-            stamina.Critical || _mobs.IsIncapacitated(uid) || _water.Supported(uid))
+        if (stamina.Critical || _mobs.IsIncapacitated(uid) || _water.Supported(uid))
             return;
 
         if (WGSwimming.Reserve(stamina) > 0f)

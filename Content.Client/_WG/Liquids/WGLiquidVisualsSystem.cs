@@ -86,12 +86,11 @@ public sealed partial class WGLiquidVisualsSystem : EntitySystem
     {
         if (!_immersed.ContainsKey(ent) || !HasComp<InputMoverComponent>(ent) ||
             ev.NewPosition.Position.Floored() == ev.OldPosition.Position.Floored() ||
-            _liquids.Contact(ent) is not { Depth: > 0 } water)
+            _liquids.Contact(ent, out var tile) is not { Depth: > 0 } water)
             return;
         var glow = 0f;
         if (water.Infinite && TryComp<MapLightComponent>(ev.Component.MapUid, out var light) &&
-            light.AmbientLightColor.G < 0.36f && _turf.TryGetTileRef(ev.NewPosition, out var tile) &&
-            _turf.GetContentTileDefinition(tile.Value).WGSeabedTile != null)
+            light.AmbientLightColor.G < 0.36f && _turf.GetContentTileDefinition(tile).WGSeabedTile != null)
             glow = Math.Clamp((0.36f - light.AmbientLightColor.G) * 4f, 0f, 1f);
 
         _wake.Add(ev.Component.MapID, _transform.GetWorldPosition(ent.Owner),

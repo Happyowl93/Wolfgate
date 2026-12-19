@@ -74,7 +74,7 @@ public sealed partial class WGOceanSystem
         var state = CompOrNull<WGSwimmerActionComponent>(uid);
         if (xform.GridUid is not { } grid || grid != xform.ParentUid ||
             !TryComp<WGOceanLayerComponent>(grid, out var sea) || !HasComp<InputMoverComponent>(uid) ||
-            !(sea.Submerged ? _water.OpenSea(xform) : CanDive(uid)))
+            !TrySwimDepth(uid, sea.Submerged, out var depth))
         {
             if (state?.Action is { } old && TryComp<InstantActionComponent>(old, out var previous) &&
                 previous.AttachedEntity == uid)
@@ -90,8 +90,8 @@ public sealed partial class WGOceanSystem
             state.Depth = null;
         }
 
-        var depth = sea.Submerged && _turf.TryGetTileRef(xform.Coordinates, out var tile)
-            ? _turf.GetContentTileDefinition(tile.Value).WGBedDepth : 0f;
+        if (!sea.Submerged)
+            depth = 0f;
         var action = state.Action!.Value;
         if (state.Depth == depth && current?.Toggled == sea.Submerged)
             return;

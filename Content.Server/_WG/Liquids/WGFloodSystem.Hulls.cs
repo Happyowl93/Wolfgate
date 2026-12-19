@@ -62,7 +62,9 @@ public sealed partial class WGFloodSystem
         if (_contacts.Count == 0)
             return;
 
-        foreach (var uid in _contacts.ToArray())
+        _work.Clear();
+        _work.AddRange(_contacts);
+        foreach (var uid in _work)
         {
             _contacts.Remove(uid);
             if (TerminatingOrDeleted(uid) || !TryComp<MapGridComponent>(uid, out var grid) || HasComp<MapComponent>(uid))
@@ -158,8 +160,7 @@ public sealed partial class WGFloodSystem
                 continue;
             count++;
             var at = TileBelow((map, surface), matrix, size, cell);
-            if (!_map.TryGetTile(surface, at, out var water) || water.IsEmpty ||
-                _turf.GetContentTileDefinition(water) is not { WGSeabedTile: not null, WGLiquidDepth: >= WGSwimming.MinimumDepth })
+            if (_liquids.SeabedViewDepth((map, surface), at) < WGSwimming.MinimumDepth)
                 supported++;
             if (supported * 4 >= columns * rows)
                 return false;
@@ -183,12 +184,9 @@ public sealed partial class WGFloodSystem
             if (tile.Tile.IsEmpty)
                 continue;
             var at = TileBelow((map, surface), matrix, hull.Comp.TileSize, tile.GridIndices);
-            if (!_map.TryGetTile(surface, at, out var water) || water.IsEmpty)
+            depth = Math.Min(depth, _liquids.SeabedViewDepth((map, surface), at));
+            if (depth <= 0f)
                 return 0f;
-            var def = _turf.GetContentTileDefinition(water);
-            if (def.WGSeabedTile == null)
-                return 0f;
-            depth = Math.Min(depth, def.WGLiquidDepth);
         }
         return depth == float.MaxValue ? 0f : depth;
     }

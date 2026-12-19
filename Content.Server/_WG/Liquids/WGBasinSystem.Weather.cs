@@ -1,4 +1,3 @@
-using System.Linq;
 using Content.Server._WG.EngineCompat;
 using Content.Server._WG.GroundCover;
 using Content.Shared._WG.Liquids;
@@ -16,6 +15,8 @@ public sealed partial class WGBasinSystem
     [Dependency] private WGGroundCoverSystem _weather = default!;
     [Dependency] private WGGridSplitOriginSystem _splits = default!;
     [Dependency] private IGameTiming _time = default!;
+    private readonly List<Vector2i> _rainBeds = new();
+    private readonly Dictionary<WGBasin, int> _rainArea = new();
     private TimeSpan _environmentAt;
 
     private void InitializeWeather()
@@ -78,26 +79,29 @@ public sealed partial class WGBasinSystem
     /// <summary>Batch all exposed cells of one connected bed into one chemical update.</summary>
     public void CollectRain(Entity<MapGridComponent> grid, WGBasinGridComponent state, float intensity)
     {
-        var wet = new Dictionary<WGBasin, int>();
-        foreach (var cell in state.Beds.ToArray())
+        // Discover can add beds while the first rain fills a dry pool.
+        _rainBeds.AddRange(state.Beds);
+        foreach (var cell in _rainBeds)
         {
             state.Cells.TryGetValue(cell, out var basin);
             if (basin != null && basin.Mix.Volume >= basin.Capacity ||
                 Bed(grid, cell) <= 0 || !_weather.IsOpen(grid, cell))
                 continue;
             basin ??= Discover(grid, state, cell);
-            wet[basin] = wet.GetValueOrDefault(basin) + 1;
+            _rainArea[basin] = _rainArea.GetValueOrDefault(basin) + 1;
         }
+        _rainBeds.Clear();
 
-        foreach (var (basin, area) in wet)
+        foreach (var (basin, area) in _rainArea)
         {
-            var volume = FixedPoint2.Min(basin.Capacity - basin.Mix.Volume, FixedPoint2.New(area * intensity * 5f));
+            var volume = FixedPoint2.Min(basin.Capacity - basin.Mix.Volume, FixedPoint2.New(area * intensity * ClimateSeconds));
             if (volume <= 0 && basin.Mix.Volume > 0)
                 continue;
             if (volume > 0)
                 _solutions.ForceAddSolution(basin.Holder, new Solution("Water", volume));
             Settle(grid, state, basin);
         }
+        _rainArea.Clear();
     }
 
     /// <summary>Transfer the detached columns before normal tile-change reconciliation displaces their share.</summary>
@@ -123,19 +127,17 @@ public sealed partial class WGBasinSystem
 
         var target = EnsureComp<WGBasinGridComponent>(args.Grid);
         var changed = new HashSet<WGBasin>();
+        var shares = new Dictionary<WGBasin, double>();
         TryComp<MapGridComponent>(args.OldGrid, out var grid);
         foreach (var (basin, cells) in moved)
         {
-            var level = basin.Level.Surface(basin.Mix.Volume);
-            var shares = new Dictionary<WGBasin, double>();
+            shares.Clear();
+            var levelMm = 1000d * basin.Level.Surface(basin.Mix.Volume);
             foreach (var cell in cells)
             {
                 var oldCell = cell + origin;
                 var depth = basin.Beds[oldCell];
-                if (!target.Cells.TryGetValue(cell, out var dest))
-                    dest = Discover((args.Grid, part), target, cell);
-                changed.Add(dest);
-                shares[dest] = shares.GetValueOrDefault(dest) + Math.Max(0, depth + 1000d * level);
+                AddShare((args.Grid, part), target, cell, depth + levelMm, shares);
                 basin.Beds.Remove(oldCell);
                 basin.Level.Remove(depth);
                 old.Cells.Remove(oldCell);
@@ -148,6 +150,7 @@ public sealed partial class WGBasinSystem
             var left = shares.Count;
             foreach (var (dest, share) in shares)
             {
+                changed.Add(dest);
                 var amount = --left == 0 && basin.Beds.Count == 0
                     ? basin.Mix.Volume
                     : FixedPoint2.Min(basin.Mix.Volume, FixedPoint2.FromCents((int) Math.Round(100d * share)));
@@ -158,10 +161,6 @@ public sealed partial class WGBasinSystem
             old.DirtyBasins.Add(basin);
             _rebuild.Add(args.OldGrid);
         }
-        foreach (var dest in changed)
-        {
-            _solutions.UpdateChemicals(dest.Holder);
-            Settle((args.Grid, part), target, dest);
-        }
+        SettleTransfers((args.Grid, part), target, changed);
     }
 }

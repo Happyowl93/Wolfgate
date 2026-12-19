@@ -51,7 +51,7 @@ public readonly record struct WGLiquidColumn(float Depth, float Surface, Color T
     {
         <= 0f => 1f,
         < 0.35f => 0.8f,
-        < 1f => 0.5f,
+        < WGSwimming.MinimumDepth => 0.5f,
         _ => 0.38f,
     };
 }
@@ -188,12 +188,16 @@ public sealed partial class WGLiquidSystem : EntitySystem
         Transform(xform.ParentUid).ParentUid == grid;
 
     /// <summary>Accounts for bridges and airborne travellers before applying contact effects.</summary>
-    public WGLiquidColumn Contact(EntityUid uid)
+    public WGLiquidColumn Contact(EntityUid uid) => Contact(uid, out _);
+
+    /// <summary>Return the tile used for the contact check so callers can also inspect its terrain.</summary>
+    public WGLiquidColumn Contact(EntityUid uid, out TileRef tile)
     {
+        tile = default;
         var xform = Transform(uid);
         if (xform.GridUid is not { } grid || !Exposed(uid, xform, grid) ||
             !TryComp<MapGridComponent>(grid, out var mapGrid) ||
-            !_map.TryGetTileRef(grid, mapGrid, xform.Coordinates, out var tile))
+            !_map.TryGetTileRef(grid, mapGrid, xform.Coordinates, out tile))
             return default;
 
         var column = At(grid, tile.GridIndices, tile.Tile);
