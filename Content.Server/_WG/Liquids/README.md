@@ -28,8 +28,17 @@ on the surface. It cannot provide air underwater or inside a flooded room.
 Water exchanges heat with swimmers. A pressure suit with a matching protective helmet
 prevents this direct exposure. Finite baths use the solution temperature.
 
-Print recessed pool tiles at the cutter machine, lay them edge to edge, then use an open bucket. A filled vessel pours
-and an empty one draws. A 3 by 3 bed holds 9,000 units. The Homestead guide covers filling and rescue.
+Print pool tiles at the cutter machine, lay them edge to edge, then use an open bucket. A filled vessel pours
+and an empty one draws. The Homestead guide covers filling and rescue.
+
+| Mapper tile | Depth | Capacity per tile |
+|---|---:|---:|
+| `WGBasinShallow` | 0.5 m | 500 units |
+| `WGBasin` | 1 m | 1,000 units |
+| `WGBasinDeep` | 1.5 m | 1,500 units |
+
+Mix depths to build a wading shelf and a swimming lane. The lowest tiles fill first. A local water depth of
+one metre starts swimming and stamina use. Place drains in the deep end so they stay wet until the pool empties.
 
 The light and dark pool tiles and the Goon, Aurora, Bubber, Nova and Paradise pool floors
 all have the same one-metre recess. You can mix styles in a single pool. Existing mapped
@@ -38,11 +47,12 @@ Hold a movement direction against the rim for one second to climb onto the deck,
 in an empty pool. A holding pool ladder tile shortens the climb to 0.4 seconds.
 Letting go, changing direction or taking damage interrupts the climb. Catwalks span the recess.
 
-For a mapped pool, paint `WGBasin` or any of the pool floors above. Put one `WGBasinFill` marker on an open tile in
+For a mapped pool, paint any combination of the pool floors above. Put one `WGBasinFill` marker on an open tile in
 each connected bed. Before initializing the map, edit its `WGBasinFill` component in server
 View Variables. Set `Reagent` to an exact reagent prototype ID such as `Water`, `Blood` or
 `SulfuricAcid`, and `Fraction` to a share of capacity. Save the uninitialized map with the marker.
-The defaults give a full water pool. A fraction of 0.5 gives a half-full wading pool.
+The defaults give a full water pool. The fraction applies to total capacity. With one shallow and one deep tile,
+a fraction of 0.75 gives 0.25 m of water on the shelf and 1.25 m in the deep end.
 Four-way neighbours share one mixture. The marker fills an empty bed once and disappears.
 Additional markers in the same bed cannot top it up or mix in other chemicals.
 Keep the fraction at 1 for swimming. Only open sea supports a separate diving level.
@@ -494,6 +504,8 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Resources/Textures/_WG/Liquids/Shaders/coating.swsl`](../../../Resources/Textures/_WG/Liquids/Shaders/coating.swsl)
 - [`Resources/Textures/_WG/Liquids/Tiles/attributions.yml`](../../../Resources/Textures/_WG/Liquids/Tiles/attributions.yml)
 - [`Resources/Textures/_WG/Liquids/Tiles/basin.png`](../../../Resources/Textures/_WG/Liquids/Tiles/basin.png)
+- [`Resources/Textures/_WG/Liquids/Tiles/basin_deep.png`](../../../Resources/Textures/_WG/Liquids/Tiles/basin_deep.png)
+- [`Resources/Textures/_WG/Liquids/Tiles/basin_shallow.png`](../../../Resources/Textures/_WG/Liquids/Tiles/basin_shallow.png)
 
 ### Audio
 

@@ -105,6 +105,22 @@
   wgBasinDepth: 1000
   itemDrop: WGBasinTile
 
+- type: tile
+  id: WGBasinShallow
+  parent: WGBasin
+  sprite: /Textures/_WG/Liquids/Tiles/basin_shallow.png
+  name: wg-liquids-basin-shallow
+  wgBasinDepth: 500
+  itemDrop: WGBasinShallowTile
+
+- type: tile
+  id: WGBasinDeep
+  parent: WGBasin
+  sprite: /Textures/_WG/Liquids/Tiles/basin_deep.png
+  name: wg-liquids-basin-deep
+  wgBasinDepth: 1500
+  itemDrop: WGBasinDeepTile
+
 # The surface uses the same sprites and variant selection as the actual lower layer.
 - type: tile
   id: WGSandBed

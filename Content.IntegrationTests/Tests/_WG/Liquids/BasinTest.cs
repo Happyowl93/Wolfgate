@@ -94,6 +94,7 @@ public sealed class BasinTest
     }
 
     [TestCase("WGBasin", "FloorSteel", true, false)]
+    [TestCase("WGBasinDeep", "WGBasinShallow", false, false)]
     [TestCase("FloorSteel", "FloorTilePoolDark", false, false)]
     [TestCase("WGSeaShallows", "FloorSteel", false, false)]
     [TestCase("ParaFloorPlasteelReactorPoolLadder", "FloorSteel", false, true)]
@@ -139,6 +140,56 @@ public sealed class BasinTest
     }
 
     [Test]
+    public async Task MixedDepthPoolFillsFromTheBottomAndExposesTheShelfFirst()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var em = server.EntMan;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var pools = server.System<WGBasinSystem>();
+        var water = server.System<WGLiquidSystem>();
+        await server.WaitAssertion(() =>
+        {
+            EntityUid Place(string id, Vector2i cell)
+            {
+                var floor = (Content.Shared.Maps.ContentTileDefinition) tiles[id];
+                maps.SetTile(grid, cell, new Tile(floor.TileId));
+                var pos = maps.GridTileToLocal(grid, grid.Comp, cell);
+                var stack = em.SpawnAttachedTo(floor.ItemDropPrototypeName, pos);
+                Assert.That(em.GetComponent<Content.Shared.Stacks.StackComponent>(stack).StackTypeId, Is.EqualTo(id + "Tile"));
+                Assert.That(em.GetComponent<Content.Shared.Tiles.FloorTileComponent>(stack).OutputTiles,
+                    Is.EqualTo(new[] { "Plating", id }));
+                return em.SpawnAttachedTo("MobHuman", pos);
+            }
+
+            var gravity = em.EnsureComponent<Content.Shared.Gravity.GravityComponent>(grid);
+            gravity.Enabled = gravity.Inherent = true;
+            var wader = Place("WGBasinShallow", Vector2i.Zero);
+            var swimmer = Place("WGBasinDeep", Vector2i.Right);
+            var shelf = maps.GetTileRef(grid, grid.Comp, Vector2i.Zero);
+            Assert.That(pools.TryPour(shelf, new Solution("Water", 1000)));
+            Assert.That(water.Contact(wader).Depth, Is.Zero);
+            Assert.That(water.Contact(swimmer).Depth, Is.EqualTo(WGSwimming.MinimumDepth));
+            Assert.That(pools.TryPour(shelf, new Solution("Water", 1000)));
+            Assert.That(water.Contact(wader).Depth, Is.EqualTo(0.5f));
+            Assert.That(water.Contact(swimmer).Depth, Is.EqualTo(1.5f));
+            Assert.That(pools.Draw(grid, Vector2i.Zero, 250)?.Volume.Float(), Is.EqualTo(250f));
+            water.Update(0f);
+            Assert.That(water.Swimming(wader), Is.False);
+            Assert.That(water.Swimming(swimmer));
+            Assert.That(water.Contact(swimmer).Depth, Is.EqualTo(1.375f));
+            Assert.That(pools.Draw(grid, Vector2i.Zero, 1000)?.Volume.Float(), Is.EqualTo(750f));
+            Assert.That(pools.Draw(grid, Vector2i.Zero, 1), Is.Null);
+            Assert.That(pools.Draw(grid, Vector2i.Right, 1)?.Volume.Float(), Is.EqualTo(1f));
+            water.Update(0f);
+            Assert.That(water.Swimming(swimmer), Is.False);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task MarkerFillsEachConnectedPoolOnce()
     {
         await using var pair = await PoolManager.GetServerClient();
@@ -160,8 +211,8 @@ public sealed class BasinTest
             var bed = new Tile(tiles["WGBasin"].TileId);
             maps.SetTiles(grid, grid.Comp, new List<(Vector2i, Tile)>
             {
-                (Vector2i.Zero, bed),
-                (Vector2i.Right, bed),
+                (Vector2i.Zero, new Tile(tiles["WGBasinShallow"].TileId)),
+                (Vector2i.Right, new Tile(tiles["WGBasinDeep"].TileId)),
                 (new Vector2i(2, 0), new Tile(tiles["FloorSteel"].TileId)),
                 (separate, bed),
             });
@@ -186,6 +237,9 @@ public sealed class BasinTest
             Assert.That(mix, Is.Not.Null);
             Assert.That(mix!.Volume.Float(), Is.EqualTo(1500f));
             Assert.That(mix.GetTotalPrototypeQuantity("Blood").Float(), Is.EqualTo(1500f));
+            var columns = em.GetComponent<WGLiquidSurfaceComponent>(loadedGrid).Columns;
+            Assert.That(columns[Vector2i.Zero].Depth, Is.EqualTo(0.25f));
+            Assert.That(columns[Vector2i.Right].Depth, Is.EqualTo(1.25f));
             var water = pools.Contents(loadedGrid, separate);
             Assert.That(water, Is.Not.Null);
             Assert.That(water!.GetTotalPrototypeQuantity("Water").Float(), Is.EqualTo(1000f));

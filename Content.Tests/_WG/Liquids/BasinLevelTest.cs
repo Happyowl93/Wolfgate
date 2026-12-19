@@ -39,6 +39,19 @@ public sealed class BasinLevelTest
     }
 
     [Test]
+    public void IntakeStopsAtItsShelf()
+    {
+        var bed = new WGBasinLevel();
+        foreach (var depth in new[] { 1500, 1000, 500, 1500 })
+            bed.Add(depth);
+        var volume = FixedPoint2.FromCents(250001);
+        Assert.That(bed.AvailableAbove(500, volume), Is.EqualTo(FixedPoint2.FromCents(1)));
+        Assert.That(bed.AvailableAbove(500, 2499), Is.EqualTo(FixedPoint2.Zero));
+        Assert.That(bed.AvailableAbove(1000, volume), Is.EqualTo(FixedPoint2.FromCents(150001)));
+        Assert.That(bed.AvailableAbove(1500, volume), Is.EqualTo(volume));
+    }
+
+    [Test]
     public void Flat()
     {
         var bed = new WGBasinLevel();

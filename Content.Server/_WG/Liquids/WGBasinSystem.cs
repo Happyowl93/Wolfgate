@@ -174,16 +174,12 @@ public sealed partial class WGBasinSystem : EntitySystem
             !TryComp<WGLiquidSurfaceComponent>(uid, out var surface) ||
             surface.Columns.GetValueOrDefault(at).Flood)
             return null;
-        // Deferred irregular pools can expose or submerge a shelf between two withdrawals.
-        if (!basin.Level.Uniform && _levels.Contains((uid, basin)))
-        {
-            if (basin.Beds[at] / 1000d + basin.Level.Surface(basin.Mix.Volume) <= 0)
-                return null;
-        }
-        else if (!surface.Columns.ContainsKey(at))
+
+        var available = basin.Level.AvailableAbove(basin.Beds[at], basin.Mix.Volume);
+        if (available <= 0)
             return null;
 
-        var portion = _solutions.SplitSolution(basin.Holder, FixedPoint2.Min(amount, basin.Mix.Volume));
+        var portion = _solutions.SplitSolution(basin.Holder, FixedPoint2.Min(amount, available));
         Settle((uid, grid), state, basin, batch: true);
         return portion;
     }

@@ -23,6 +23,50 @@
   parent: BaseTileRecipe
   result: WGBasinTile
 
+- type: stack
+  id: WGBasinShallowTile
+  name: wg-liquids-basin-shallow
+  spawn: WGBasinShallowTile
+  maxCount: 30
+
+- type: entity
+  id: WGBasinShallowTile
+  parent: WGBasinTile
+  components:
+  - type: Sprite
+    color: "#A0FFDF"
+  - type: FloorTile
+    outputs: [Plating, WGBasinShallow]
+  - type: Stack
+    stackType: WGBasinShallowTile
+
+- type: latheRecipe
+  id: WGBasinShallowTile
+  parent: BaseTileRecipe
+  result: WGBasinShallowTile
+
+- type: stack
+  id: WGBasinDeepTile
+  name: wg-liquids-basin-deep
+  spawn: WGBasinDeepTile
+  maxCount: 30
+
+- type: entity
+  id: WGBasinDeepTile
+  parent: WGBasinTile
+  components:
+  - type: Sprite
+    color: "#537BDB"
+  - type: FloorTile
+    outputs: [Plating, WGBasinDeep]
+  - type: Stack
+    stackType: WGBasinDeepTile
+
+- type: latheRecipe
+  id: WGBasinDeepTile
+  parent: BaseTileRecipe
+  result: WGBasinDeepTile
+
 - type: entity
   id: WGBasinFill
   parent: MarkerBase

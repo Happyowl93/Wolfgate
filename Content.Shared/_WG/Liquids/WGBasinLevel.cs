@@ -40,6 +40,24 @@ public sealed class WGBasinLevel
         }
     }
 
+    /// <summary>Subtract the volume below an intake, even if the visible waterline has not updated yet.</summary>
+    public FixedPoint2 AvailableAbove(int intakeDepth, FixedPoint2 volume)
+    {
+        if (Uniform)
+            return volume;
+
+        var available = (long) volume.Value;
+        foreach (var (depth, count) in _steps)
+        {
+            if (depth <= intakeDepth)
+                break;
+            available -= 100L * count * (depth - intakeDepth);
+            if (available <= 0)
+                return FixedPoint2.Zero;
+        }
+        return FixedPoint2.FromCents((int) available);
+    }
+
     /// <summary>Fill each shelf up to the next one, retaining fractional units until the final division.</summary>
     public double Surface(FixedPoint2 volume)
     {

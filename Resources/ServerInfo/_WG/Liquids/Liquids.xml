@@ -2,13 +2,17 @@
 # Pools and open water
 
 <Box>
+<GuideEntityEmbed Entity="WGBasinShallowTile"/>
 <GuideEntityEmbed Entity="WGBasinTile"/>
+<GuideEntityEmbed Entity="WGBasinDeepTile"/>
 <GuideEntityEmbed Entity="Bucket"/>
 <GuideEntityEmbed Entity="FloorDrain"/>
 </Box>
 
 ## Building a pool
-Print recessed pool tiles at a cutter machine and lay them edge to edge. Each square holds 1,000 units. Nine squares take 4,500 units to fill halfway.
+Print pool tiles at a cutter machine and lay them edge to edge. Each shallow tile holds 500 units (0.5 m), each standard recessed tile holds 1,000 units (1 m) and each deep tile holds 1,500 units (1.5 m).
+
+Mix depths to build a wading shelf beside a swimming lane. The deep end fills first. With one deep tile and one shallow tile, the first 1,000 units fill the deep end to swimming depth. The next 1,000 cover the shelf and bring both ends to the rim.
 
 Click the floor with an open bucket to pour its contents. An empty bucket draws from the pool. You can draw at the far end as soon as the water reaches it. Anything you add mixes throughout the pool. Watch the rim when you top it up.
 
@@ -16,7 +20,9 @@ Pool tile styles can share the same pool. Hold your movement key toward the deck
 
 Dropped gear splashes and settles in the pool. You can still pick it up through the liquid. Wood planks, flotation vests and sealed water bottles less than half full bob on the surface.
 
-A full pool takes stamina to swim in. You can only dive to the seabed from the open sea. A drain fitted in the pool empties it. Rain fills uncovered pools. To fish through lake ice, work a hole with a pickaxe or a prying tool.
+At one metre of water you start swimming and spending stamina. Move to the shallow end before you tire out or you can drown. Only the open sea lets you dive to the seabed.
+
+Put a drain at the deepest point to empty the entire pool. A drain on a shelf stops drawing when the shelf dries out. Rain fills uncovered pools. To fish through lake ice, work a hole with a pickaxe or a prying tool.
 
 A hole in the pool floor drains the connected pool. Patch the hole to stop the leak. In vacuum, volatile ingredients evaporate and cool the rest of the mixture.
 
