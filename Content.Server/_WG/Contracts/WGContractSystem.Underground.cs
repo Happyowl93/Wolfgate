@@ -80,20 +80,36 @@ public sealed partial class WGContractSystem
         && _station.GetOwningStation(board) == home && _mobState.IsAlive(mob)
         && _interaction.InRangeUnobstructed(mob, board, 2.5f, popup: false);
 
-    private bool CanSign(EntityUid mob, WGContractHolder who, WGContract job)
+    /// <summary>Only the lead's current crew may see an invitation at the ledger.</summary>
+    private bool CanInvite(EntityUid mob, WGContractHolder who, WGContract job)
     {
         if (job.Status != WGContractStatus.Active || job.Signatures is not { } signed
             || job.User is not { } lead || signed.Any(h => h.User == who.User)
             || !_crews.CrewMembers(lead).Contains(who.User) || !IsIndependent(mob))
             return false;
 
-        var template = _proto.Index(job.Prototype);
-        if (job.Prototype == Commission && !RankWith(who, Fixer).FirstLook)
-            return false;
-
         return (Opponent(job)?.User is not { } rival || !_crews.CrewMembers(rival).Contains(who.User))
-            && RecruitmentOpen(job) && !ActiveForCrew(who.User).Any(PrivateJob)
-            && RankWith(who, Fixer).Tier >= template.Tier && RepeatRestriction(who, template) == null;
+            && RecruitmentOpen(job);
+    }
+
+    private bool CanSign(EntityUid mob, WGContractHolder who, WGContract job) =>
+        CanInvite(mob, who, job) && SignRestriction(who, job) == null;
+
+    /// <summary>The ledger and the signature action enforce the same personal requirements.</summary>
+    private string? SignRestriction(WGContractHolder who, WGContract job)
+    {
+        if (ActiveForCrew(who.User).Any(PrivateJob))
+            return Loc.GetString("wg-hollow-busy");
+
+        var template = _proto.Index(job.Prototype);
+        var rank = RankWith(who, Fixer);
+        if (job.Prototype == Commission && !rank.FirstLook)
+            return Loc.GetString("wg-hollow-inner-only");
+        if (rank.Tier < template.Tier)
+            return Loc.GetString("wg-hollow-join-rank", ("points", Rank(RankForTier(template.Tier)).From),
+                ("current", Standing(who, Fixer)));
+
+        return RepeatRestriction(who, template);
     }
 
     /// <summary>Close recruitment at departure, first objective progress or three minutes after acceptance.</summary>

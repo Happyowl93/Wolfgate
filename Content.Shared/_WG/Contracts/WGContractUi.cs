@@ -66,6 +66,9 @@ public sealed class WGContractView
     /// <summary>Whether the viewer holds it and so may abandon it.</summary>
     public bool Mine;
 
+    /// <summary>Rook's offers start with one signer and split pay as others join.</summary>
+    public bool Ledger;
+
     /// <summary>In-person invitation to co-sign an active ledger job.</summary>
     public bool JoinCrew;
 
@@ -295,6 +298,12 @@ public sealed record WGContractStandingChange(int Points, string Reason);
 [Serializable, NetSerializable]
 public sealed class WGContractBoardState
 {
+    /// <summary>Unmapped crew invitations, separate from the filtered offers.</summary>
+    public List<WGContractView> Invitations = new();
+
+    /// <summary>Reasons the viewer cannot join their crew, without disclosing the job.</summary>
+    public List<string> CrewNotices = new();
+
     public List<WGContractView> Offers = new();
     public List<WGContractView> Active = new();
     public List<WGContractView> History = new();

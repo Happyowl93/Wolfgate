@@ -321,9 +321,16 @@ public sealed partial class WGContractSystem
 
         if (!pda && board == HollowBoard && at is { } ledger)
         {
-            foreach (var job in _contracts.Values.Where(j => j.Signatures != null && CanSign(viewer, who, j)
+            foreach (var job in _contracts.Values.Where(j => j.Signatures != null && CanInvite(viewer, who, j)
                          && AtLedger(viewer, ledger, j.Home)))
             {
+                if (SignRestriction(who, job) is { } reason)
+                {
+                    state.CrewNotices.Add(Loc.GetString("wg-hollow-join-blocked",
+                        ("lead", ShownName(job.Character)), ("reason", reason)));
+                    continue;
+                }
+
                 // Use offer mode without disclosing a live target to a prospective signer.
                 var invite = View(job);
                 invite.Status = WGContractStatus.Offered;
@@ -335,7 +342,7 @@ public sealed partial class WGContractSystem
                 invite.Deadline = job.Accepted + TimeSpan.FromMinutes(3);
                 SetPay(invite, job, 1);
                 LedgerTerms(invite, job, who, viewer);
-                state.Offers.Insert(0, invite);
+                state.Invitations.Add(invite);
             }
         }
 
@@ -403,6 +410,7 @@ public sealed partial class WGContractSystem
             Briefing = contract.CustomBriefing ?? Loc.GetString(proto.Briefing, Args(contract)),
             Contractor = Loc.GetString(contractor.Name),
             ContractorColor = contractor.Color,
+            Ledger = proto.Contractor == Fixer,
             Category = proto.Category,
             Tier = proto.Tier,
             Reward = contract.Reward,

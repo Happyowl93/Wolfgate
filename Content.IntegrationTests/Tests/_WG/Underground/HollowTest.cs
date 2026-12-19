@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using System.Threading.Tasks;
+using Content.Client._WG.Contracts;
 using Content.IntegrationTests.Tests._WG.Contracts;
 using Content.IntegrationTests.Tests._WG.TradeGoods;
 using Content.Server._WG.Contracts;
@@ -33,6 +34,7 @@ using Content.Shared.Store.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.Mind;
 using Content.Shared.Roles;
+using Robust.Client.UserInterface;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
@@ -48,6 +50,62 @@ namespace Content.IntegrationTests.Tests._WG.Underground;
 [TestOf(typeof(WGContractSystem))]
 public sealed class HollowTest
 {
+    /// <summary>An invitation without a map pin must be reachable in either view of a small board.</summary>
+    [Test]
+    public async Task CrewInvitationLayout()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var client = pair.Client;
+        WGContractBoardWindow window = default!;
+        var invite = new WGContractView
+        {
+            Id = 42, Ledger = true, JoinCrew = true, Status = WGContractStatus.Offered,
+            Title = "Crew invite", Contractor = "Rook", Tier = 3, PayCrew = 2,
+            Deadline = TimeSpan.FromMinutes(3), Briefing = new string('x', 500),
+        };
+        var state = new WGContractBoardState { Invitations = { invite }, CanHold = true, CrewSize = 5 };
+        await client.WaitPost(() =>
+        {
+            window = new WGContractBoardWindow { SetSize = new Vector2(1040, 660) };
+            window.OpenCentered();
+            window.UpdateState(state);
+        });
+
+        static System.Collections.Generic.IEnumerable<Control> Visible(Control root)
+        {
+            foreach (var child in root.Children.Where(c => c.VisibleInTree))
+            {
+                yield return child;
+                foreach (var control in Visible(child))
+                    yield return control;
+            }
+        }
+
+        foreach (var chart in new[] { true, false })
+        {
+            await client.WaitPost(() =>
+            {
+                window.SetView(chart);
+                window.Select(invite.Id);
+            });
+            await pair.RunTicksSync(5);
+            await client.WaitAssertion(() =>
+            {
+                var labels = Visible(window).OfType<WGContractLetters>().ToList();
+                var review = labels.Single(l => l.Text == "REVIEW");
+                var join = labels.Single(l => l.Text.StartsWith("JOIN CONTRACT (", StringComparison.Ordinal));
+                foreach (var label in new[] { review, join })
+                {
+                    Assert.That(label.Width, Is.Positive);
+                    Assert.That(label.GlobalPosition.Y, Is.GreaterThanOrEqualTo(window.GlobalPosition.Y));
+                    Assert.That(label.GlobalPosition.Y + label.Height, Is.LessThanOrEqualTo(window.GlobalPosition.Y + window.Height));
+                }
+            });
+        }
+        await client.WaitPost(window.Close);
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task PrivateWorkAndSettlement()
     {
@@ -143,12 +201,22 @@ public sealed class HollowTest
                 Assert.That(contracts.State(partner, pda: true).Active, Is.Empty);
                 Assert.That(contracts.State(lead, pda: true).Active.Single().Id, Is.EqualTo(job.Id));
                 Assert.That(contracts.State(lead, pda: true).Active.Single().PayCrew, Is.EqualTo(1));
-                var invitation = contracts.State(partner, "Hollow", at: board).Offers.Single(v => v.JoinCrew);
+                Assert.That(contracts.State(partner, pda: true).Invitations, Is.Empty);
+                var invitation = contracts.State(partner, "Hollow", at: board).Invitations.Single();
+                Assert.That(invitation.JoinCrew && invitation.Ledger, Is.True);
+                Assert.That(invitation.Coordinates, Is.Null);
+                Assert.That(invitation.Map, Is.Null);
                 Assert.That(invitation.Id, Is.EqualTo(job.Id));
                 Assert.That(invitation.PayCrew, Is.EqualTo(2));
                 Assert.That(invitation.Deposit, Is.Zero);
                 Assert.That(contracts.CrewSlots(first.User).Held, Is.Zero);
-                Assert.That(contracts.Sign(partner, board, job), Is.True);
+                var ui = em.System<SharedUserInterfaceSystem>();
+                ui.OpenUi(board, WGContractBoardUiKey.Key, partner);
+                Assert.That(ui.IsUiOpen(board, WGContractBoardUiKey.Key, partner), Is.True);
+                ui.RaiseUiMessage(board, WGContractBoardUiKey.Key,
+                    new WGContractAcceptMessage(invitation.Id, invitation.JoinCrew) { Actor = partner });
+                ui.CloseUi(board, WGContractBoardUiKey.Key, partner);
+                Assert.That(contracts.State(partner, "Hollow", at: board).Invitations, Is.Empty);
                 Assert.That(contracts.State(lead, pda: true).Active.Single().PayCrew, Is.EqualTo(2));
                 Assert.That(contracts.Sign(partner, board, job), Is.False);
                 Assert.That(contracts.State(partner, pda: true).Active.Single().Id, Is.EqualTo(job.Id));
@@ -571,6 +639,25 @@ public sealed class HollowTest
             transform.SetCoordinates(lead, drop);
             keys = contracts.PostOffer("WGContractHollowInsideJob")!;
             Assert.That(contracts.ForceAccept(lead, keys.Id, board), Is.True);
+            var crew = SeedCrew(em.System<WGRoundSetupSystem>(), first.User, second.User);
+            try
+            {
+                transform.SetCoordinates(partner, drop);
+                contracts.GrantStanding(second, "WGContractorHollow", 249 - contracts.Standing(second, "WGContractorHollow"));
+                var locked = contracts.State(partner, "Hollow", at: board);
+                Assert.That(locked.CrewNotices.Single(), Does.Contain("250").And.Contain("249"));
+                Assert.That(locked.Invitations, Is.Empty);
+                Assert.That(contracts.Sign(partner, board, keys), Is.False);
+                contracts.GrantStanding(second, "WGContractorHollow", 1);
+                var eligible = contracts.State(partner, "Hollow", at: board);
+                Assert.That(eligible.CrewNotices, Is.Empty);
+                Assert.That(eligible.Invitations.Single().Id, Is.EqualTo(keys.Id));
+                Assert.That(contracts.Sign(partner, board, keys), Is.True);
+            }
+            finally
+            {
+                crew.Remove(-1);
+            }
             Assert.That(keys.WreckGrid, Is.Not.Null);
             Assert.That(keys.Items, Has.Count.EqualTo(2));
             foreach (var key in keys.Items)
