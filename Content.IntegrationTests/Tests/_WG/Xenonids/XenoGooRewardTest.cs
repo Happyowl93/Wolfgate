@@ -49,7 +49,7 @@ public sealed class XenoGooRewardTest
         }
 
         Task Play(int seconds) => Persist(() => rewards.Sample(session, seconds));
-        await Persist(() => prefs.SetProfile(user, 0, initial.WithBioAugments("", 0, 250, 1)));
+        await Persist(() => prefs.SetProfile(user, 0, initial.WithBioAugments("", 0, 250)));
         EntityUid larva = default, drone = default;
         await server.WaitPost(() =>
         {
@@ -105,7 +105,6 @@ public sealed class XenoGooRewardTest
         await Play(600);
         Assert.That(Stored(0).BankedGoo, Is.EqualTo(150));
         Assert.That(Stored(0).BankedIchor, Is.EqualTo(250));
-        Assert.That(Stored(0).BankedExtract, Is.EqualTo(1));
         await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(session, null));
         await pair.CleanReturnAsync();
     }

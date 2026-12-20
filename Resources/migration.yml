@@ -5326,3 +5326,7 @@ WGCrateBiomassSolution: WGCrateStemCellSerum
 # 2026-12-17
 WeaponEnergyShotgunOverseer: WeaponEnergyShotgunDignity
 # WOLFGATE END
+
+# WOLFGATE(Carcinoma) START: retire the Avatar nucleus now that the crest is its only trophy
+WGAvatarNucleus: null
+# WOLFGATE END

@@ -17,16 +17,12 @@ public sealed record WGBankedChemical(string Reagent, LocId Name,
     public static readonly WGBankedChemical Ichor = new("WGProgenitorIchor", "wg-chimera-ichor",
         profile => profile.BankedIchor, (profile, total) => profile.WithBioAugments(profile.BioAugments, ichor: total));
 
-    /// <summary>One unit of extract per ground Avatar nucleus.</summary>
-    public static readonly WGBankedChemical Extract = new("WGAvatarExtract", "wg-chimera-extract",
-        profile => profile.BankedExtract, (profile, total) => profile.WithBioAugments(profile.BioAugments, extract: total));
-
     /// <summary>Compare every server-owned balance when accepting or refreshing a creator save.</summary>
     public static bool SameBalances(HumanoidCharacterProfile first, HumanoidCharacterProfile second) =>
         All.All(c => c.Balance(first) == c.Balance(second));
 
     /// <summary>The ATM offers only chemicals registered here.</summary>
-    public static readonly IReadOnlyList<WGBankedChemical> All = new[] { BlackGoo, Ichor, Extract };
+    public static readonly IReadOnlyList<WGBankedChemical> All = new[] { BlackGoo, Ichor };
 }
 
 /// <summary>Request whole units of one banked reagent at a personal ATM.</summary>

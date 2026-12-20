@@ -36,6 +36,9 @@ public sealed partial class WGBioAugmentSystem
         SubscribeLocalEvent<WGBioHostComponent, WGBioAcidEvent>(OnAcid);
         SubscribeLocalEvent<WGBioHostComponent, WGBioShroudEvent>(OnShroud);
         SubscribeLocalEvent<WGBioHostComponent, WGBioBoilEvent>(OnBoil);
+        SubscribeLocalEvent<WGBioHostComponent, WGVisceralRecoilEvent>(OnRecoil);
+        SubscribeLocalEvent<WGBioHostComponent, WGMarrowVaultEvent>(OnVault);
+        SubscribeLocalEvent<WGBioHostComponent, WGRibRampartEvent>(OnRampart);
         SubscribeLocalEvent<WGBioHostComponent, WGBioRuptureEvent>(OnRupture);
         SubscribeLocalEvent<WGBioRuptureComponent, TimedDespawnEvent>(OnRuptureImpact);
         SubscribeLocalEvent<WGBioHostComponent, ComponentShutdown>(OnHostShutdown);

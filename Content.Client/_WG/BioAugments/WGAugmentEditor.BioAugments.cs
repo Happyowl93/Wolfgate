@@ -90,9 +90,6 @@ public sealed partial class WGAugmentEditor
         if (_biological || profile.BankedIchor > 0 || quote.IchorCost > 0)
             yield return new ChemicalRow(WGBankedChemical.Ichor.Name,
                 new SpriteSpecifier.Rsi(new ResPath("_WG/BioAugments/implants.rsi"), "transfusion"), profile.BankedIchor, quote.IchorCost);
-        if (_biological || profile.BankedExtract > 0 || quote.ExtractCost > 0)
-            yield return new ChemicalRow(WGBankedChemical.Extract.Name,
-                new SpriteSpecifier.Rsi(new ResPath("_WG/Fauna/Mobs/VG/gourmonger_heart.rsi"), "heart"), profile.BankedExtract, quote.ExtractCost);
     }
 
     /// <summary>Preview the next spawn and itemize all banked doses spent on this save.</summary>
@@ -205,10 +202,10 @@ public sealed partial class WGAugmentEditor
         {
             (false, 0) => "wg-bio-install",
             (false, _) => "wg-bio-upgrade",
-            (true, 0) => mutation.ExtractCost > 0 ? "wg-chimera-install-elite" : "wg-chimera-install",
+            (true, 0) => "wg-chimera-install",
             _ => "wg-chimera-upgrade",
         };
         return Loc.GetString(key, ("fee", mutation.Fee), (mutation.Chimera ? "ichor" : "goo", mutation.Costs[stage]),
-            ("extract", mutation.ExtractCost), ("rate", mutation.Upkeep[stage]));
+            ("rate", mutation.Upkeep[stage]));
     }
 }

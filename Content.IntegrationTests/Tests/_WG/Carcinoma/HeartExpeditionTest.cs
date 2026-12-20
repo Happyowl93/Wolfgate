@@ -10,7 +10,6 @@ using Content.Server.Cargo.Systems;
 using Content.Server.Power.Components;
 using Content.Shared._WG.Contracts;
 using Content.Shared.Chemistry.EntitySystems;
-using Content.Shared.Containers.ItemSlots;
 using Content.Shared.FixedPoint;
 using Content.Shared.Interaction;
 using Content.Shared.Kitchen;
@@ -40,7 +39,6 @@ public sealed class HeartExpeditionTest
         var em = server.EntMan;
         var map = await pair.CreateTestMap();
         var board = server.System<WGContractSystem>();
-        var slots = server.System<ItemSlotsSystem>();
         var hearts = server.System<WGProgenitorHeartSystem>();
         var solutions = server.System<SharedSolutionContainerSystem>();
         var prices = server.System<PricingSystem>();
@@ -67,13 +65,12 @@ public sealed class HeartExpeditionTest
 
             hearts.Pump((uid, heart));
             Assert.That(Orders(), Is.Empty);
-            Assert.That(slots.TryInsert(uid, "collector", em.SpawnAttachedTo("Jug", center), null));
+            em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(crew, uid));
             hearts.Pump((uid, heart));
             Assert.That(Orders(), Has.Length.EqualTo(2));
-            Assert.That(slots.TryEject(uid, "collector", null, out _));
-            Assert.That(slots.TryInsert(uid, "collector", em.SpawnAttachedTo("Jug", center), null));
             hearts.Pump((uid, heart));
-            Assert.That(slots.TryEject(uid, "collector", null, out _));
+            em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(crew, uid));
+            Assert.That(heart.Spent);
             Assert.That(Orders(), Has.Length.EqualTo(2));
 
             var order = Orders().Single(job => job.Prototype.Id == (science ? Lab : Hunt));
@@ -87,8 +84,8 @@ public sealed class HeartExpeditionTest
             var point = new EntityCoordinates(ContractFlowTest.Largest(server, station), 2.5f, 2.5f);
             server.System<SharedContainerSystem>().TryRemoveFromContainer(parcel);
             server.System<SharedTransformSystem>().SetCoordinates(parcel, point);
-            var nucleus = em.SpawnAttachedTo("WGAvatarNucleus", point);
-            board.FillParcel(parcel, nucleus, crew);
+            var bladder = em.SpawnAttachedTo("WGIchorBladder", point);
+            board.FillParcel(parcel, bladder, crew);
             Assert.That(board.Packed(order, parcel).Sum(), Is.Zero);
 
             if (science)
@@ -110,7 +107,7 @@ public sealed class HeartExpeditionTest
             Assert.That(board.FillParcel(parcel, proof, crew));
             Assert.That(order.Status, Is.EqualTo(WGContractStatus.Completed));
             Assert.That(board.Withdraw(Orders().Single().Id));
-            Assert.That(em.GetComponent<TransformComponent>(nucleus).ParentUid, Is.Not.EqualTo(parcel));
+            Assert.That(em.GetComponent<TransformComponent>(bladder).ParentUid, Is.Not.EqualTo(parcel));
         });
         await pair.RunTicksSync(5);
         await server.WaitAssertion(() =>
@@ -131,7 +128,6 @@ public sealed class HeartExpeditionTest
         var em = server.EntMan;
         var map = await pair.CreateTestMap();
         var previous = pair.Player!.AttachedEntity;
-        var slots = server.System<ItemSlotsSystem>();
         var containers = server.System<SharedContainerSystem>();
         EntityUid drop = default, vial = default;
         await server.WaitAssertion(() =>
@@ -145,9 +141,9 @@ public sealed class HeartExpeditionTest
             heart.Seconds = index * 30;
             heart.NextWave = index;
             heart.Delivered = heart.Waves[index - 1].Yield;
-            Assert.That(slots.TryInsert(uid, "collector", em.SpawnAttachedTo("Jug", point), null));
+            em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(crew, uid));
             server.System<WGProgenitorHeartSystem>().Pump((uid, heart));
-            Assert.That(slots.TryEject(uid, "collector", null, out _));
+            em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(crew, uid));
 
             var target = heart.Defenders.Single(mob => em.GetComponent<MetaDataComponent>(mob).EntityPrototype?.ID == guard);
             server.System<MobStateSystem>().ChangeMobState(target, MobState.Dead);

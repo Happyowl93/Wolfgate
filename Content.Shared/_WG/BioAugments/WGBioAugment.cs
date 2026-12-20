@@ -22,8 +22,6 @@ public sealed partial class WGBioAugmentPrototype : IPrototype
     [DataField] public EntProtoId[] Actions = Array.Empty<EntProtoId>();
     /// <summary>Chimera stages cost progenitor ichor in place of black goo.</summary>
     [DataField] public bool Chimera;
-    /// <summary>Additional units of Avatar extract on first acquisition only.</summary>
-    [DataField] public int ExtractCost;
     [DataField] public int Fee = 25000;
     [DataField] public int[] Costs = { 30, 75, 150 };
     [DataField] public int[] Upkeep = { 5, 15, 40 };
@@ -197,6 +195,15 @@ public sealed partial class WGBioShroudEvent : WorldTargetActionEvent;
 
 /// <summary>Activate blood boil.</summary>
 public sealed partial class WGBioBoilEvent : WorldTargetActionEvent;
+
+/// <summary>Expel nearby creatures with a muscular shockwave.</summary>
+public sealed partial class WGVisceralRecoilEvent : InstantActionEvent;
+
+/// <summary>Launch the host across an open stretch of floor.</summary>
+public sealed partial class WGMarrowVaultEvent : WorldTargetActionEvent;
+
+/// <summary>Raise temporary cover across the targeted floor.</summary>
+public sealed partial class WGRibRampartEvent : WorldTargetActionEvent;
 
 /// <summary>Mark a floor tile for a delayed Chimera strike.</summary>
 public sealed partial class WGBioRuptureEvent : WorldTargetActionEvent;

@@ -162,11 +162,10 @@ public sealed partial class WGAugmentSystem
         var state = stored?.BioAugments ?? "";
         var bank = stored?.BankedGoo ?? 0;
         var ichor = stored?.BankedIchor ?? 0;
-        var extract = stored?.BankedExtract ?? 0;
         var pending = sent.BioOrder.Count > 0;
         if (state.Length == 0 && !pending)
         {
-            sent = sent.WithBioAugments("", bank, ichor, extract);
+            sent = sent.WithBioAugments("", bank, ichor);
             return true;
         }
 
@@ -180,7 +179,7 @@ public sealed partial class WGAugmentSystem
             return false;
 
         sent = sent.WithBioAugments(order.Reserve.PackDna(), bank - order.GooCost,
-                ichor - order.IchorCost, extract - order.ExtractCost)
+                ichor - order.IchorCost)
             .WithBankBalance(sent.BankBalance - order.Credits);
         return true;
     }

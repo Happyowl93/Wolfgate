@@ -7,11 +7,13 @@ using Content.Client.Lobby;
 using Content.IntegrationTests.Tests._WG.Numob;
 using Content.Server._WG.Augments;
 using Content.Server._WG.BioAugments;
+using Content.Server._WG.Carcinoma;
 using Content.Server.Database;
 using Content.Server.Power.Components;
 using Content.Server.Preferences.Managers;
 using Content.Shared._WG.BioAugments;
 using Content.Shared.Actions;
+using Content.Shared.Audio;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
@@ -19,14 +21,13 @@ using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
-using Content.Shared.Interaction.Events;
-using Content.Shared.Kitchen;
 using Content.Shared.Preferences;
+using Content.Shared.Throwing;
 using Robust.Client.State;
-using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
+using Robust.Shared.Spawners;
 using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._WG.Carcinoma;
@@ -39,9 +40,9 @@ public sealed class ChimeraMutationTest
     private const string Marrow = "WGChimeraMarrow";
     private const string Carapace = "WGChimeraCarapace";
 
-    /// <summary>Grinding consumes a nucleus. The ATM rejects mixtures and credits only pure whole units.</summary>
+    /// <summary>Harvest an early draw straight into an empty hand and bank it at a powered ATM.</summary>
     [Test]
-    public async Task GrindAndDeposit()
+    public async Task BankHarvestedBladder()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
         var server = pair.Server;
@@ -49,50 +50,84 @@ public sealed class ChimeraMutationTest
         var prefs = server.ResolveDependency<IServerPreferencesManager>();
         var user = pair.Player!.UserId;
         var map = await pair.CreateTestMap();
-        var containers = server.System<SharedContainerSystem>();
-        var solutions = server.System<SharedSolutionContainerSystem>();
-        var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human").WithBioAugments("", 15, 990, 0);
+        var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human").WithBioAugments("", 0, 0);
         Task save = default!;
         await server.WaitPost(() => save = prefs.SetProfile(user, 0, profile));
         await save;
-        EntityUid nucleus = default, vial = default, mob = default;
         await server.WaitAssertion(() =>
         {
-            mob = em.SpawnAttachedTo("MobHuman", map.GridCoords);
+            NumobTestKit.Floor(pair, map, 26, 26, gravity: true);
+            var at = NumobTestKit.Tile(map, 13, 13);
+            var mob = em.SpawnAttachedTo("MobHuman", at);
             server.PlayerMan.SetAttachedEntity(pair.Player, mob);
             server.System<WGAugmentSystem>().Track(user, new WGAugmentSystem.PlayedCharacter(0, EntityUid.Invalid, mob, new(), new()));
-            var grinder = em.SpawnAttachedTo("KitchenReagentGrinder", map.GridCoords);
-            vial = em.SpawnAttachedTo("BaseChemistryEmptyVial", map.GridCoords);
-            nucleus = em.SpawnAttachedTo("WGAvatarNucleus", map.GridCoords);
-            Assert.That(containers.Insert(vial, containers.GetContainer(grinder, SharedReagentGrinder.BeakerSlotId)));
-            var insert = new InteractUsingEvent(mob, nucleus, grinder, map.GridCoords);
-            em.EventBus.RaiseLocalEvent(grinder, insert);
-            Assert.That(insert.Handled);
-            em.GetComponent<ApcPowerReceiverComponent>(grinder).Powered = true;
-            em.EventBus.RaiseLocalEvent(grinder, new ReagentGrinderStartMessage(GrinderProgram.Grind));
+            var uid = em.SpawnAttachedTo("WGProgenitorHeart", at);
+            var heart = em.GetComponent<WGProgenitorHeartComponent>(uid);
+            var hands = server.System<SharedHandsSystem>();
+            void Touch() => em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(mob, uid));
+
+            var jug = em.SpawnAttachedTo("Jug", at);
+            Assert.That(hands.TryPickup(mob, jug));
+            Touch();
+            Assert.That(heart.Growing, Is.False);
+            em.DeleteEntity(jug);
+            Touch();
+            for (var i = 0; i < 30; i++)
+                server.System<WGProgenitorHeartSystem>().Pump((uid, heart));
+            Touch();
+            var held = hands.GetActiveItem(mob);
+            Assert.That(held, Is.Not.Null);
+            var bladder = held!.Value;
+            var chemistry = server.System<SharedSolutionContainerSystem>();
+            Assert.That(chemistry.TryGetDrainableSolution(bladder, out _, out var liquid));
+            Assert.That(liquid!.Volume, Is.EqualTo(FixedPoint2.New(25)));
+            Assert.That(em.GetComponent<AmbientSoundComponent>(bladder).Enabled);
+            var atm = em.SpawnAttachedTo("ComputerBankATM", at);
+            em.GetComponent<ApcPowerReceiverComponent>(atm).Powered = true;
+            em.EventBus.RaiseLocalEvent(bladder, new BeforeRangedInteractEvent(mob, bladder, atm, at, true));
+            var stored = (HumanoidCharacterProfile) prefs.GetPreferences(user).Characters[0];
+            Assert.That(stored.BankedIchor, Is.EqualTo(25));
+            Assert.That(liquid.Volume, Is.EqualTo(FixedPoint2.Zero));
+            Assert.That(em.GetComponent<AmbientSoundComponent>(bladder).Enabled, Is.False);
         });
-        await pair.RunTicksSync(320);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>The ATM rejects mixed ichor and leaves excess liquid when the bank fills.</summary>
+    [Test]
+    public async Task IchorDepositLimit()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var em = server.EntMan;
+        var prefs = server.ResolveDependency<IServerPreferencesManager>();
+        var user = pair.Player!.UserId;
+        var map = await pair.CreateTestMap();
+        var solutions = server.System<SharedSolutionContainerSystem>();
+        var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human").WithBioAugments("", 15, 990);
+        Task save = default!;
+        await server.WaitPost(() => save = prefs.SetProfile(user, 0, profile));
+        await save;
         await server.WaitAssertion(() =>
         {
+            var mob = em.SpawnAttachedTo("MobHuman", map.GridCoords);
+            server.PlayerMan.SetAttachedEntity(pair.Player, mob);
+            server.System<WGAugmentSystem>().Track(user, new WGAugmentSystem.PlayedCharacter(0, EntityUid.Invalid, mob, new(), new()));
             HumanoidCharacterProfile Stored() => (HumanoidCharacterProfile) prefs.GetPreferences(user).Characters[0];
-            Assert.That(em.Deleted(nucleus));
+            var vial = em.SpawnAttachedTo("BaseChemistryEmptyVial", map.GridCoords);
             Assert.That(solutions.TryGetDrainableSolution(vial, out var source, out var liquid));
-            Assert.That(liquid!.GetTotalPrototypeQuantity("WGAvatarExtract"), Is.EqualTo(FixedPoint2.New(1)));
             Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(mob, vial));
             var atm = em.SpawnAttachedTo("ComputerBankATM", map.GridCoords);
             em.GetComponent<ApcPowerReceiverComponent>(atm).Powered = true;
             void Deposit() => em.EventBus.RaiseLocalEvent(vial,
                 new BeforeRangedInteractEvent(mob, vial, atm, map.GridCoords, true));
-            solutions.TryAddReagent(source!.Value, "WGProgenitorIchor", 1);
+            Assert.That(solutions.TryAddReagent(source!.Value, "WGProgenitorIchor", 12.5f));
+            Assert.That(solutions.TryAddReagent(source.Value, "Water", 1));
             Deposit();
-            Assert.That(Stored().BankedExtract, Is.Zero);
-            Assert.That(liquid.Volume, Is.EqualTo(FixedPoint2.New(2)));
-            solutions.RemoveReagent(source.Value, "WGProgenitorIchor", 1);
+            Assert.That(Stored().BankedIchor, Is.EqualTo(990));
+            Assert.That(liquid!.Volume, Is.EqualTo(FixedPoint2.New(13.5f)));
+            solutions.RemoveReagent(source.Value, "Water", 1);
             Deposit();
-            Deposit();
-            Assert.That(Stored().BankedExtract, Is.EqualTo(1));
-            Assert.That(liquid.Volume, Is.EqualTo(FixedPoint2.Zero));
-            Assert.That(solutions.TryAddReagent(source.Value, "WGProgenitorIchor", 12.5f));
             Deposit();
             Assert.That(Stored().BankedIchor, Is.EqualTo(1000));
             Assert.That(liquid.Volume, Is.EqualTo(FixedPoint2.New(2.5f)));
@@ -125,21 +160,20 @@ public sealed class ChimeraMutationTest
         }
 
         var initial = HumanoidCharacterProfile.DefaultWithSpecies("Human").WithBankBalance(100000)
-            .WithBioAugments("", 60, 800, 0);
+            .WithBioAugments("", 60, 349);
         await Save(initial, true);
         var order = new Dictionary<string, int> { ["WGSecondaryHeart"] = 1, [Mantle] = 3, [Carapace] = 1 };
         await Save(Stored().WithBioOrder(order));
         Assert.That(Stored().BioAugments, Is.Empty);
         Assert.That(Stored().BankBalance, Is.EqualTo(100000));
-        Assert.That(Stored().BankedIchor, Is.EqualTo(800));
+        Assert.That(Stored().BankedIchor, Is.EqualTo(349));
         Assert.That(Stored().BankedGoo, Is.EqualTo(60));
-        await Save(Stored().WithBioAugments("", extract: 1).WithBioOrder(order));
-        Assert.That(Stored().BankedExtract, Is.Zero, "A creator save cannot invent an extract dose.");
-        await Save(Stored().WithBioAugments("", extract: 1), true);
+        await Save(Stored().WithBioAugments("", ichor: 800).WithBioOrder(order));
+        Assert.That(Stored().BankedIchor, Is.EqualTo(349), "The editor cannot invent ichor.");
+        await Save(Stored().WithBioAugments("", ichor: 800), true);
         var pending = Stored().WithBioOrder(order);
         await Save(pending);
         Assert.That(Stored().BankedIchor, Is.EqualTo(450));
-        Assert.That(Stored().BankedExtract, Is.Zero);
         Assert.That(Stored().BankedGoo, Is.EqualTo(30));
         Assert.That(Stored().BankBalance, Is.EqualTo(25000));
         await Save(pending);
@@ -147,15 +181,13 @@ public sealed class ChimeraMutationTest
         Assert.That(Stored().BankBalance, Is.EqualTo(25000));
         await Save(Stored().WithBioOrder(new() { [Carapace] = 3 }));
         Assert.That(Stored().BankedIchor, Is.EqualTo(50));
-        Assert.That(Stored().BankedExtract, Is.Zero);
         Assert.That(Stored().BioAugments, Does.Contain(Carapace + "=3"));
         await Save(Stored().WithBioOrder(new() { [Carapace] = 0 }));
-        Assert.That(Stored().BankedExtract, Is.Zero);
         Assert.That(Stored().BankedIchor, Is.EqualTo(50));
 
         var db = server.ResolveDependency<IServerDbManager>();
         var copy = new NetUserId(Guid.NewGuid());
-        var saved = Stored().WithBioAugments(Stored().BioAugments, extract: 2);
+        var saved = Stored();
         await db.InitPrefsAsync(copy, saved, default);
         var loaded = (HumanoidCharacterProfile) (await db.GetPlayerPreferencesAsync(copy, default))!.Characters[0];
         Assert.That(WGBankedChemical.SameBalances(saved, loaded));
@@ -299,52 +331,151 @@ public sealed class ChimeraMutationTest
         await pair.CleanReturnAsync();
     }
 
-    /// <summary>Adaptation expires, switches damage types and respects the same suppression as other mutations.</summary>
+    /// <summary>Old DNA grants three actions without passive mitigation. Recoil respects cover and suppression.</summary>
     [Test]
-    public async Task LiveEffects()
+    public async Task Recoil()
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
         var em = server.EntMan;
         var map = await pair.CreateTestMap();
-        EntityUid mob = default;
-
-        float Hit(string type)
-        {
-            var damage = new DamageSpecifier(server.ProtoMan.Index<DamageTypePrototype>(type), 20);
-            var ev = new DamageModifyEvent(damage);
-            em.EventBus.RaiseLocalEvent(mob, ev);
-            return ev.Damage.DamageDict[type].Float();
-        }
-
         await server.WaitAssertion(() =>
         {
-            mob = em.SpawnAttachedTo("MobHuman", map.GridCoords);
+            NumobTestKit.Floor(pair, map, 12, 12, gravity: true);
+            var mob = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 5, 5));
+            var near = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 6, 5));
+            var hidden = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 5, 7));
+            em.SpawnAttachedTo("WallSolid", NumobTestKit.Tile(map, 5, 6));
             var state = new WGBioReserve { Fuel = WGBioReserve.Capacity };
             state.Stages[Mantle] = state.Stages[Marrow] = state.Stages[Carapace] = 3;
             server.System<WGBioAugmentSystem>().Restore(mob, state.Pack());
             var host = em.GetComponent<WGBioHostComponent>(mob);
-            var bleed = new WGBloodLostEvent(100);
-            em.EventBus.RaiseLocalEvent(mob, ref bleed);
-            Assert.That(host.Reserve.Fuel, Is.EqualTo(WGBioReserve.Capacity - WGBioReserve.Units));
+            Assert.That(host.Actions, Has.Count.EqualTo(3));
             var stamina = new BeforeStaminaDamageEvent(20);
             em.EventBus.RaiseLocalEvent(mob, ref stamina);
-            Assert.That(stamina.Value, Is.EqualTo(14).Within(0.01));
-            Assert.That(Hit("Caustic"), Is.EqualTo(2).Within(0.01));
-            Assert.That(Hit("Heat"), Is.EqualTo(14).Within(0.01));
-            Assert.That(Hit("Piercing"), Is.EqualTo(20));
-            Assert.That(Hit("Piercing"), Is.EqualTo(11).Within(0.01));
-            Assert.That(Hit("Slash"), Is.EqualTo(20));
-            Assert.That(Hit("Piercing"), Is.EqualTo(20));
+            Assert.That(stamina.Value, Is.EqualTo(20));
+            foreach (var type in new[] { "Caustic", "Heat", "Piercing", "Piercing" })
+            {
+                var damage = new DamageSpecifier(server.ProtoMan.Index<DamageTypePrototype>(type), 20);
+                var ev = new DamageModifyEvent(damage);
+                em.EventBus.RaiseLocalEvent(mob, ev);
+                Assert.That(ev.Damage.DamageDict[type], Is.EqualTo(FixedPoint2.New(20)));
+            }
+
+            var cast = new WGVisceralRecoilEvent { Performer = mob };
+            host.Reserve.DormantTicks = 1;
+            em.EventBus.RaiseLocalEvent(mob, cast);
+            Assert.That(cast.Handled, Is.False);
+            host.Reserve.DormantTicks = 0;
+            em.EventBus.RaiseLocalEvent(mob, cast);
+            Assert.That(cast.Handled);
+            Assert.That(host.Reserve.Fuel, Is.EqualTo(WGBioReserve.Capacity - 4 * WGBioReserve.Units));
+            Assert.That(em.HasComponent<ThrownItemComponent>(near));
+            Assert.That(em.HasComponent<ThrownItemComponent>(mob), Is.False);
+            Assert.That(em.HasComponent<ThrownItemComponent>(hidden), Is.False);
+            Assert.That(em.EntityQuery<MetaDataComponent>().Any(m => m.EntityPrototype?.ID == "WGChimeraShockwave"));
         });
-        await pair.RunSeconds(6.5f);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Vaulting spends serum only on launch and leaves a short-lived strand behind.</summary>
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(3)]
+    public async Task Vault(int stage)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        EntityUid caster = default;
+        bool Anchor() => em.EntityQuery<MetaDataComponent>().Any(m => m.EntityPrototype?.ID == "WGChimeraAnchor");
         await server.WaitAssertion(() =>
         {
-            Assert.That(Hit("Piercing"), Is.EqualTo(20));
-            em.GetComponent<WGBioHostComponent>(mob).Reserve.DormantTicks = 1;
-            Assert.That(Hit("Piercing"), Is.EqualTo(20));
-            Assert.That(Hit("Caustic"), Is.EqualTo(20));
+            NumobTestKit.Floor(pair, map, 15, 10, gravity: true);
+            caster = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 3, 3));
+            em.SpawnAttachedTo("WallSolid", NumobTestKit.Tile(map, 3, 4));
+            server.System<WGBioAugmentSystem>().Restore(caster, $"Bio:1200:0:0:0:WGChimeraMarrow={stage}");
+            var host = em.GetComponent<WGBioHostComponent>(caster);
+            var id = host.Actions[Marrow];
+            var action = em.GetComponent<WorldTargetActionComponent>(id);
+            var cast = (WGMarrowVaultEvent) action.Event!;
+            bool Cast(int x, int y)
+            {
+                cast.Target = NumobTestKit.Tile(map, x, y);
+                server.System<SharedActionsSystem>().PerformAction(caster, null, id, action, cast,
+                    server.ResolveDependency<IGameTiming>().CurTime, false);
+                return cast.Handled;
+            }
+
+            Assert.That(Cast(3, 5), Is.False);
+            Assert.That(Cast(7 + stage, 3), Is.False);
+            Assert.That(host.Reserve.Fuel, Is.EqualTo(10 * WGBioReserve.Units));
+            Assert.That(Cast(6 + stage, 3));
+            Assert.That(host.Reserve.Fuel, Is.EqualTo(7 * WGBioReserve.Units));
+            Assert.That(action.Cooldown, Is.Not.Null);
+            Assert.That(Anchor());
+            Assert.That(em.HasComponent<ThrownItemComponent>(caster));
         });
+        await pair.RunSeconds(1);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Anchor(), Is.False);
+            Assert.That(em.GetComponent<TransformComponent>(caster).Coordinates.Position.X,
+                Is.GreaterThan(NumobTestKit.Tile(map, 5, 3).Position.X));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Ribs leave occupied tiles open and collapse when broken or when their timer expires.</summary>
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(3)]
+    public async Task Rampart(int stage)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var ribs = new List<EntityUid>();
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 14, 10, gravity: true);
+            var caster = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 3, 4));
+            var occupied = NumobTestKit.Tile(map, 6, 3);
+            em.SpawnAttachedTo("MobHuman", occupied);
+            server.System<WGBioAugmentSystem>().Restore(caster, $"Bio:1200:0:0:0:WGChimeraCarapace={stage}");
+            var host = em.GetComponent<WGBioHostComponent>(caster);
+            var cast = new WGRibRampartEvent { Performer = caster, Target = occupied };
+            em.EventBus.RaiseLocalEvent(caster, cast);
+            Assert.That(cast.Handled, Is.False);
+            cast.Target = NumobTestKit.Tile(map, 6, 4);
+            em.EventBus.RaiseLocalEvent(caster, cast);
+            Assert.That(cast.Handled);
+            Assert.That(host.Reserve.Fuel, Is.EqualTo(4 * WGBioReserve.Units));
+            var query = em.EntityQueryEnumerator<MetaDataComponent, TimedDespawnComponent>();
+            while (query.MoveNext(out var uid, out var meta, out var timer))
+            {
+                if (meta.EntityPrototype?.ID != "WGChimeraRibs")
+                    continue;
+
+                Assert.That(timer.Lifetime, Is.EqualTo(2 + 2 * stage));
+                Assert.That(em.GetComponent<TransformComponent>(uid).Coordinates, Is.Not.EqualTo(occupied));
+                ribs.Add(uid);
+            }
+
+            Assert.That(ribs, Has.Count.EqualTo(2));
+            var blunt = server.ProtoMan.Index<DamageTypePrototype>("Blunt");
+            server.System<DamageableSystem>().TryChangeDamage(ribs[0], new DamageSpecifier(blunt, 60), true);
+        });
+        await pair.RunSeconds(0.5f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(em.Deleted(ribs[0]));
+            Assert.That(em.Deleted(ribs[1]), Is.False);
+        });
+        await pair.RunSeconds(2 + 2 * stage);
+        await server.WaitAssertion(() => Assert.That(em.Deleted(ribs[1])));
         await pair.CleanReturnAsync();
     }
 }

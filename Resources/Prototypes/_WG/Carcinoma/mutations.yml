@@ -1,17 +1,8 @@
-- type: reagent
-  id: WGAvatarExtract
-  name: wg-chimera-extract
-  desc: wg-chimera-extract-desc
-  group: Biological
-  physicalDesc: reagent-physical-desc-gloopy
-  flavor: metallic
-  color: "#ec7359"
-  metabolisms: {}
-
 - type: wgBioAugment
   id: WGChimeraMantle
   name: wg-chimera-mantle
   description: wg-chimera-mantle-desc
+  actions: [ WGActionVisceralRecoil ]
   icon: { sprite: _WG/Fauna/Mobs/Sojourn/psi.rsi, state: floaterx }
   chimera: true
   costs: [50, 75, 125]
@@ -20,6 +11,7 @@
   id: WGChimeraMarrow
   name: wg-chimera-marrow
   description: wg-chimera-marrow-desc
+  actions: [ WGActionMarrowVault, WGActionMarrowVaultII, WGActionMarrowVaultIII ]
   icon: { sprite: _WG/Fauna/Mobs/TauCeti/meatland.rsi, state: sovmeat }
   chimera: true
   costs: [50, 75, 125]
@@ -28,11 +20,184 @@
   id: WGChimeraCarapace
   name: wg-chimera-carapace
   description: wg-chimera-carapace-desc
-  icon: { sprite: _WG/Fauna/Mobs/VG/gourmonger_heart.rsi, state: heart }
+  actions: [ WGActionRibRampart ]
+  icon: { sprite: ADT/Structures/Decoration/Ancient_bones/ribs.rsi, state: rib_left }
   chimera: true
   costs: [100, 150, 250]
-  extractCost: 1
   upkeep: [10, 25, 50]
+
+- type: entity
+  id: WGActionVisceralRecoil
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    useDelay: 24
+    itemIconStyle: NoItem
+    icon: { sprite: _WG/Fauna/Mobs/Sojourn/psi.rsi, state: floaterx }
+    event: !type:WGVisceralRecoilEvent
+
+- type: entity
+  id: WGActionMarrowVault
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: WorldTargetAction
+    useDelay: 18
+    range: 4
+    itemIconStyle: NoItem
+    icon: { sprite: _WG/Fauna/Mobs/TauCeti/meatland.rsi, state: sovmeat }
+    event: !type:WGMarrowVaultEvent
+
+- type: entity
+  id: WGActionMarrowVaultII
+  parent: WGActionMarrowVault
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: WorldTargetAction
+    range: 5
+
+- type: entity
+  id: WGActionMarrowVaultIII
+  parent: WGActionMarrowVault
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: WorldTargetAction
+    range: 6
+
+- type: entity
+  id: WGActionRibRampart
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: WorldTargetAction
+    useDelay: 40
+    range: 5
+    itemIconStyle: NoItem
+    icon: { sprite: ADT/Structures/Decoration/Ancient_bones/ribs.rsi, state: rib_left }
+    event: !type:WGRibRampartEvent
+
+- type: entity
+  id: WGBioCastRecoil
+  parent: WGBioCast
+  components:
+  - type: Sprite
+    sprite: _WG/Fauna/Mobs/Sojourn/psi.rsi
+    state: floaterx
+
+- type: entity
+  id: WGBioCastVault
+  parent: WGBioCast
+  components:
+  - type: Sprite
+    sprite: _WG/Fauna/Mobs/TauCeti/meatland.rsi
+    state: sovmeat
+
+- type: entity
+  id: WGBioCastRampart
+  parent: WGBioCast
+  components:
+  - type: Sprite
+    sprite: ADT/Structures/Decoration/Ancient_bones/ribs.rsi
+    state: rib_left
+    scale: 0.45,0.45
+
+- type: entity
+  id: WGChimeraShockwave
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    noRot: true
+    drawdepth: Effects
+    layers:
+    - sprite: _WG/ShipModules/smoke_ring.rsi
+      state: ring
+      scale: 5.5,8
+      color: "#e03750b0"
+    - sprite: Effects/arcs.rsi
+      state: smash
+      scale: 4.8,4.8
+      color: "#ff9761b0"
+  - type: PointLight
+    color: "#ff374c"
+    radius: 3
+    energy: 2
+  - type: TimedDespawn
+    lifetime: 0.3
+  - type: Tag
+    tags: [ HideContextMenu ]
+
+- type: entity
+  id: WGChimeraAnchor
+  parent: WGBioTether
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _WG/Fauna/Mobs/TauCeti/meatland.rsi
+    state: lair
+    scale: 0.9,0.65
+  - type: TimedDespawn
+    lifetime: 0.55
+
+- type: entity
+  id: WGChimeraRibs
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Transform
+    anchored: true
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Sprite
+    noRot: true
+    drawdepth: BlastDoors
+    layers:
+    - sprite: _WG/Fauna/Mobs/TauCeti/meatland.rsi
+      state: lair
+      scale: 1,0.8
+      offset: 0,-0.12
+    - sprite: ADT/Structures/Decoration/Ancient_bones/ribs.rsi
+      state: rib_left
+      color: "#ffa799"
+      scale: 0.68,0.65
+      offset: -0.18,0.16
+    - sprite: ADT/Structures/Decoration/Ancient_bones/ribs.rsi
+      state: rib_right
+      color: "#ffdec4"
+      scale: 0.65,0.72
+      offset: 0.18,0.23
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeAabb
+          bounds: "-0.5,-0.5,0.5,0.5"
+        mask: [ FullTileMask ]
+        layer: [ WallLayer ]
+  - type: Damageable
+    damageContainer: StructuralInorganic
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 60
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+  - type: TimedDespawn
+    lifetime: 4
+  - type: SpawnOnDespawn
+    prototype: WGChimeraRibBreak
+
+- type: entity
+  id: WGChimeraRibBreak
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: Effects/arcs.rsi
+    state: smash
+    drawdepth: Effects
+    color: "#ffd0a6"
+  - type: TimedDespawn
+    lifetime: 0.3
+  - type: Tag
+    tags: [ HideContextMenu ]
 
 - type: wgBioAugment
   id: WGChimeraRupture
@@ -97,7 +262,6 @@
   icon: { sprite: _WG/Fauna/Mobs/Sojourn/psi_large.rsi, state: dreaming_king }
   chimera: true
   costs: [100, 150, 250]
-  extractCost: 1
   upkeep: [10, 25, 50]
   actions: [ WGActionChimeraMolt ]
 

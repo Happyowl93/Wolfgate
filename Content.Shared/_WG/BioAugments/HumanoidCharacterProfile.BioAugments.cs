@@ -19,7 +19,6 @@ public sealed partial class HumanoidCharacterProfile
     }
 
     private int _bankedIchor;
-    private int _bankedExtract;
 
     /// <summary>Whole units of progenitor ichor held by this slot.</summary>
     [DataField]
@@ -27,14 +26,6 @@ public sealed partial class HumanoidCharacterProfile
     {
         get => _bankedIchor;
         set => _bankedIchor = Math.Clamp(value, 0, WGBioOrder.BankCapacity);
-    }
-
-    /// <summary>Whole units of Avatar nucleus extract held by this slot.</summary>
-    [DataField]
-    public int BankedExtract
-    {
-        get => _bankedExtract;
-        set => _bankedExtract = Math.Clamp(value, 0, WGBioOrder.BankCapacity);
     }
 
     /// <summary>Requested stage changes on the next save. Zero removes a mutation.</summary>
@@ -46,13 +37,12 @@ public sealed partial class HumanoidCharacterProfile
 
     /// <summary>Replace the settled state and discard the pending order.</summary>
     public HumanoidCharacterProfile WithBioAugments(string state, int? bank = null,
-        int? ichor = null, int? extract = null) =>
+        int? ichor = null) =>
         new(this)
         {
             BioAugments = state,
             BankedGoo = bank ?? BankedGoo,
             BankedIchor = ichor ?? BankedIchor,
-            BankedExtract = extract ?? BankedExtract,
             BioOrder = new(),
         };
 
@@ -61,13 +51,12 @@ public sealed partial class HumanoidCharacterProfile
         BioAugments = other.BioAugments;
         BankedGoo = other.BankedGoo;
         BankedIchor = other.BankedIchor;
-        BankedExtract = other.BankedExtract;
         BioOrder = new(other.BioOrder);
     }
 
     private bool BioEqual(HumanoidCharacterProfile other) =>
         BioAugments == other.BioAugments && BankedGoo == other.BankedGoo
-        && BankedIchor == other.BankedIchor && BankedExtract == other.BankedExtract
+        && BankedIchor == other.BankedIchor
         && BioOrder.Count == other.BioOrder.Count
         && BioOrder.All(p => other.BioOrder.TryGetValue(p.Key, out var value) && value == p.Value);
 }

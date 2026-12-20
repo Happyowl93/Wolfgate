@@ -65,7 +65,6 @@ public sealed partial class HumanoidCharacterProfile
             BioAugments = other.BioAugments,
             BankedGoo = other.BankedGoo,
             BankedIchor = other.BankedIchor,
-            BankedExtract = other.BankedExtract,
             BioOrder = new(),
         };
     }

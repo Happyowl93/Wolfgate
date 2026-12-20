@@ -26,28 +26,28 @@ public sealed class AvatarMoltTest
 {
     private const string Molt = "WGChimeraMolt";
 
-    /// <summary>The carapace and molt each require their own nucleus, even on one order.</summary>
+    /// <summary>Two full draws cover both top-tier mutations. Existing DNA only pays for new stages.</summary>
     [Test]
-    public async Task SeparateNuclei()
+    public async Task IchorOnly()
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
         await server.WaitAssertion(() =>
         {
             var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human")
-                .WithBioAugments("", ichor: 1000, extract: 1)
+                .WithBioAugments("", ichor: 1000)
                 .WithBioOrder(new() { [Molt] = 3, ["WGChimeraCarapace"] = 3 });
             var both = WGBioOrder.Quote(profile, server.ProtoMan)!;
             Assert.That(both.IchorCost, Is.EqualTo(1000));
-            Assert.That(both.ExtractCost, Is.EqualTo(2));
-            Assert.That(both.CoversChemicals(profile), Is.False);
-            Assert.That(both.CoversChemicals(profile.WithBioAugments("", extract: 2)));
+            Assert.That(both.GooCost, Is.Zero);
+            Assert.That(both.CoversChemicals(profile));
+            Assert.That(both.CoversChemicals(profile.WithBioAugments("", ichor: 999)), Is.False);
+            Assert.That(WGBankedChemical.All, Is.EquivalentTo(new[] { WGBankedChemical.BlackGoo, WGBankedChemical.Ichor }));
 
-            var upgrade = profile.WithBioAugments("Bio:1200:0:0:0:WGChimeraMolt=1", extract: 0)
+            var upgrade = profile.WithBioAugments("Bio:1200:0:0:0:WGChimeraMolt=1")
                 .WithBioOrder(new() { [Molt] = 3 });
             var quote = WGBioOrder.Quote(upgrade, server.ProtoMan)!;
             Assert.That(quote.IchorCost, Is.EqualTo(400));
-            Assert.That(quote.ExtractCost, Is.Zero);
             Assert.That(quote.Credits, Is.Zero);
         });
         await pair.CleanReturnAsync();

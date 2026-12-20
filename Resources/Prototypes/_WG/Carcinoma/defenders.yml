@@ -13,7 +13,7 @@
   components:
   - type: MobHive
     maxShare: 1
-    maxCommitted: 8
+    maxCommitted: 16
     withdrawShare: 1
   - type: MobSenses
     visionRange: 16
@@ -52,6 +52,8 @@
   parent: [ BaseMobAsteroid, FaunaMobCore ]
   components:
   - type: WGHeartDefender
+  - type: VehicleDamageMultiplier
+    multiplier: 2.5
   - type: BreathingImmunity
   - type: NpcFactionMember
     factions: [ AberrantFleshExpeditionNF ]
@@ -76,8 +78,8 @@
     animation: WeaponArcBite
     damage:
       types:
-        Slash: 22
-        Caustic: 5
+        Slash: 26
+        Caustic: 8
 
 - type: entity
   id: WGHeartLeukocyte
@@ -131,7 +133,8 @@
     knockdown: 1
     damage:
       types:
-        Slash: 32
+        Slash: 42
+        Caustic: 10
   - type: FaunaAbilities
     abilities:
     - action: WGActionHeartCharge
@@ -209,19 +212,21 @@
     sprite: _WG/Fauna/Mobs/Sojourn/psi.rsi
     state: floaterx
   - type: MovementSpeedModifier
-    baseWalkSpeed: 1
-    baseSprintSpeed: 1.5
+    baseWalkSpeed: 2.5
+    baseSprintSpeed: 3.2
   - type: FaunaProjectileBurst
     projectile: WGHeartBile
-    spreadCount: 3
+    spreadCount: 5
+    speed: 21
     spreadStep: 8
-    windup: 1
+    windup: 0.7
     windupPopup: wg-heart-spit
   - type: FaunaAbilities
     abilities:
     - action: WGActionHeartSpit
       maxRange: 11
-      hold: 1
+      hold: 0.7
+      corpses: true
   - type: MobPattern
     phases:
     - steps:
@@ -236,7 +241,9 @@
   - type: Projectile
     damage:
       types:
-        Caustic: 26
+        Caustic: 38
+  - type: VehicleDamageMultiplier
+    multiplier: 3
 
 - type: entity
   id: WGHeartOsteoclast
@@ -250,14 +257,15 @@
   - type: MobThresholds
     thresholds:
       0: Alive
-      450: Dead
+      600: Dead
   - type: MovementSpeedModifier
     baseWalkSpeed: 2
     baseSprintSpeed: 2.5
   - type: MeleeWeapon
     damage:
       types:
-        Blunt: 38
+        Blunt: 48
+        Caustic: 14
   - type: FaunaCharge
     range: 7
     windup: 1.5
@@ -265,7 +273,10 @@
     knockdown: 1.5
     damage:
       types:
-        Blunt: 48
+        Blunt: 60
+    structureDamage:
+      types:
+        Slash: 95
   - type: FaunaSlam
     arc: 360
     range: 2
@@ -284,6 +295,7 @@
       minRange: 3
       maxRange: 7
       hold: 1.5
+      corpses: true
     - action: WGActionHeartSlam
       maxRange: 2
       hold: 0.5
@@ -302,7 +314,7 @@
   components:
   - type: WGHeartAvatar
     track: WGCombatTrackVitamass
-  # The ordinary 400 blunt gib would skip both attack phases and destroy the nucleus.
+  # The ordinary 400 blunt gib would skip both attack phases and destroy the crest.
   - type: Destructible
     thresholds: []
   - type: FaunaDeathSpawn
@@ -311,8 +323,6 @@
   - type: Butcherable
     butcherDelay: 6
     spawned:
-    - id: WGAvatarNucleus
-      amount: 1
     - id: WGAvatarCrest
       amount: 1
   - type: Sprite
@@ -325,15 +335,19 @@
       3500: Dead
   - type: MovementSpeedModifier
     baseWalkSpeed: 3
-    baseSprintSpeed: 3.5
+    baseSprintSpeed: 4.2
   - type: MeleeWeapon
     damage:
       types:
-        Blunt: 42
-        Caustic: 12
+        Blunt: 50
+        Caustic: 18
   - type: FaunaCharge
     range: 10
-    windup: 1
+    windup: 0.8
+    speed: 20
+    structureDamage:
+      types:
+        Slash: 160
     damage:
       types:
         Blunt: 60
@@ -358,48 +372,113 @@
   - type: FaunaProjectileBurst
     projectile: WGHeartBile
     spreadCount: 7
+    speed: 24
     spreadStep: 8
-    windup: 1
+    windup: 0.7
     windupPopup: wg-heart-spit
+  - type: FaunaBlastCaster
   - type: FaunaAbilities
     abilities:
+    - action: WGActionHeartRift
+      maxRange: 13
+      hold: 0.6
+      corpses: true
+    - action: WGActionHeartDeluge
+      maxRange: 13
+      hold: 0.6
+      corpses: true
     - action: WGActionHeartCharge
       minRange: 3
       maxRange: 10
-      hold: 1
+      hold: 0.8
+      corpses: true
     - action: WGActionHeartSlam
       maxRange: 4
       hold: 1
     - action: WGActionHeartSpit
       maxRange: 11
-      hold: 1
+      hold: 0.7
+      corpses: true
   - type: MobPattern
     phases:
     - moveDuringRecovery: true
       steps:
       - actions:
+          WGActionHeartRift: 1
+          WGActionHeartDeluge: 1
+          WGActionHeartSpit: 1
           WGActionHeartCharge: 1
           WGActionHeartSlam: 1
-          WGActionHeartSpit: 1
-        recovery: 1.5
+        recovery: 1
     - healthAtMost: 0.65
       speed: 1.2
       moveDuringRecovery: true
       steps:
       - actions:
+          WGActionHeartRift: 1
+          WGActionHeartDeluge: 1
           WGActionHeartSpit: 1
           WGActionHeartCharge: 1
           WGActionHeartSlam: 1
-        recovery: 1
+        recovery: 0.65
     - healthAtMost: 0.3
       speed: 1.4
       moveDuringRecovery: true
       steps:
       - actions:
+          WGActionHeartRift: 1
+          WGActionHeartDeluge: 1
           WGActionHeartSpit: 1
-          WGActionHeartCharge: 2
-          WGActionHeartSlam: 2
-        recovery: 0.5
+          WGActionHeartCharge: 1
+          WGActionHeartSlam: 1
+        recovery: 0.35
+
+- type: entity
+  id: WGActionHeartRift
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: EntityTargetAction
+    useDelay: 7
+    range: 13
+    canTargetSelf: false
+    checkCanAccess: false
+    itemIconStyle: NoItem
+    icon: /Textures/_WG/FontAwesome/Solid/bolt.svg.192dpi.png
+    event: !type:FaunaBlastActionEvent
+      pattern: WGHeartRift
+
+- type: entity
+  id: WGHeartRift
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: FaunaBlastPattern
+    effect: WGHeartTendrilWarning
+    shape: Cross
+    radius: 4
+    cross: All
+
+- type: entity
+  id: WGActionHeartDeluge
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: EntityTargetAction
+    useDelay: 8
+    range: 13
+    canTargetSelf: false
+    checkCanAccess: false
+    itemIconStyle: NoItem
+    icon: /Textures/_WG/FontAwesome/Solid/flask.svg.192dpi.png
+    event: !type:FaunaBlastActionEvent
+      pattern: WGHeartDeluge
+
+- type: entity
+  id: WGHeartDeluge
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: FaunaBlastPattern
+    effect: WGHeartAcidWarning
+    shape: Square
+    radius: 1
 
 - type: entity
   parent: RMCEffectXenoTelegraphRed
@@ -408,30 +487,6 @@
   components:
   - type: TimedDespawn
     lifetime: 1
-
-- type: entity
-  id: WGAvatarNucleus
-  parent: BaseItem
-  components:
-  - type: SolutionContainerManager
-    solutions:
-      nucleus:
-        maxVol: 1
-        reagents:
-        - ReagentId: WGAvatarExtract
-          Quantity: 1
-  - type: Extractable
-    grindableSolutionName: nucleus
-  - type: Sprite
-    sprite: _WG/Fauna/Mobs/VG/gourmonger_heart.rsi
-    state: heart
-    color: "#ffc35e"
-  - type: Item
-    size: Small
-  - type: PointLight
-    color: "#ff963d"
-    radius: 1.5
-    energy: 0.8
 
 - type: entity
   id: WGActionHeartCharge
@@ -464,7 +519,7 @@
   categories: [ HideSpawnMenu ]
   components:
   - type: EntityTargetAction
-    useDelay: 5
+    useDelay: 3.5
     range: 11
     canTargetSelf: false
     checkCanAccess: false

@@ -18,6 +18,7 @@ using Content.Shared.Physics;
 using Content.Shared.Throwing;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
+using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Spawners;
@@ -46,6 +47,7 @@ public sealed partial class WGBioRuptureComponent : Component
 
 public sealed partial class WGBioAugmentSystem
 {
+    [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private BloodstreamSystem _blood = default!;
     [Dependency] private GunSystem _gun = default!;
     [Dependency] private SharedMapSystem _map = default!;
@@ -209,13 +211,110 @@ public sealed partial class WGBioAugmentSystem
         acid.NextPulse = _time.CurTime;
     }
 
-    /// <summary>Check the floor both before charging serum and when the warning expires.</summary>
-    private bool TryRuptureFloor(EntityUid grid, EntityCoordinates target, out EntityCoordinates center)
+    private bool CanLaunch(EntityUid mob) =>
+        !Transform(mob).Anchored && !_containers.IsEntityInContainer(mob) &&
+        !HasComp<ThrownItemComponent>(mob) && CompOrNull<BuckleComponent>(mob) is not { Buckled: true };
+
+    /// <summary>Push exposed bodies away from the caster, including friendly crew.</summary>
+    private void OnRecoil(Entity<WGBioHostComponent> ent, ref WGVisceralRecoilEvent args)
+    {
+        var stage = ActiveStage(ent, "WGChimeraMantle");
+        if (args.Handled || stage == 0 || _containers.IsEntityInContainer(ent.Owner) ||
+            !Spend(ent, args, 4, "Recoil", sound: "Boil"))
+            return;
+
+        var origin = _transform.GetMapCoordinates(ent);
+        SpawnAttachedTo("WGChimeraShockwave", Transform(ent).Coordinates);
+        foreach (var target in Exposed(origin, 2.5f))
+        {
+            if (target == ent.Owner || !CanLaunch(target))
+                continue;
+
+            var delta = _transform.GetWorldPosition(target) - origin.Position;
+            var direction = delta.LengthSquared() < 0.001f ? Vector2.UnitX : Vector2.Normalize(delta);
+            _throwing.TryThrow(target, direction * (stage + 1), 11f, ent.Owner, pushbackRatio: 0f,
+                compensateFriction: true, recoil: false, animated: false, playSound: false, doSpin: false);
+        }
+    }
+
+    /// <summary>The tendon stays at takeoff and stretches behind the moving host until it snaps.</summary>
+    private void OnVault(Entity<WGBioHostComponent> ent, ref WGMarrowVaultEvent args)
+    {
+        var stage = ActiveStage(ent, "WGChimeraMarrow");
+        if (args.Handled || stage == 0 || !CanLaunch(ent.Owner))
+            return;
+
+        var start = Transform(ent).Coordinates;
+        if (Transform(ent).GridUid is not { } grid || _transform.GetGrid(args.Target) != grid ||
+            !TryChimeraFloor(grid, args.Target, out var end, CollisionGroup.MobMask) ||
+            !_interaction.InRangeUnobstructed(ent.Owner, end, stage + 3))
+            return;
+
+        var delta = _transform.ToMapCoordinates(end).Position - _transform.GetWorldPosition(ent);
+        if (delta.LengthSquared() < 1f || !Spend(ent, args, 3, "Vault", Launch, "Tendril"))
+            return;
+
+        var anchor = SpawnAttachedTo("WGChimeraAnchor", start);
+        var strand = Comp<RMCTetherComponent>(anchor);
+        strand.TetherOrigin = ent.Owner;
+        Dirty(anchor, strand);
+
+        bool Launch()
+        {
+            _throwing.TryThrow(ent.Owner, delta, 13f, pushbackRatio: 0f, compensateFriction: true,
+                recoil: false, animated: true, playSound: false, doSpin: false);
+            return HasComp<ThrownItemComponent>(ent);
+        }
+    }
+
+    /// <summary>Grow a short line perpendicular to the cast. Never wall in an occupied or hidden tile.</summary>
+    private void OnRampart(Entity<WGBioHostComponent> ent, ref WGRibRampartEvent args)
+    {
+        var stage = ActiveStage(ent, "WGChimeraCarapace");
+        if (args.Handled || stage == 0 || _containers.IsEntityInContainer(ent.Owner) ||
+            Transform(ent).GridUid is not { } grid || _transform.GetGrid(args.Target) != grid ||
+            !TryComp<MapGridComponent>(grid, out var map))
+            return;
+
+        var tile = _map.TileIndicesFor(grid, map, args.Target);
+        var offset = tile - _map.TileIndicesFor(grid, map, Transform(ent).Coordinates);
+        var across = Math.Abs(offset.X) >= Math.Abs(offset.Y) ? new Vector2i(0, 1) : new Vector2i(1, 0);
+        var sections = new List<EntityCoordinates>(3);
+        foreach (var index in new[] { tile, tile - across, tile + across })
+        {
+            var point = _map.GridTileToLocal(grid, map, index);
+            if (!TryChimeraFloor(grid, point, out _, CollisionGroup.MobMask) ||
+                !_interaction.InRangeUnobstructed(ent.Owner, point, 5f) ||
+                _lookup.GetEntitiesInRange<MobStateComponent>(point, 0.5f).Count > 0)
+            {
+                if (index != tile)
+                    continue;
+
+                _popup.PopupEntity(Loc.GetString("wg-chimera-rampart-blocked"), ent, ent);
+                return;
+            }
+
+            sections.Add(point);
+        }
+
+        if (!Spend(ent, args, 6, "Rampart", sound: "Spines"))
+            return;
+
+        foreach (var point in sections)
+        {
+            var ribs = SpawnAttachedTo("WGChimeraRibs", point);
+            Comp<TimedDespawnComponent>(ribs).Lifetime = 2 + 2 * stage;
+        }
+    }
+
+    /// <summary>Find a real floor tile with enough space for the selected growth.</summary>
+    private bool TryChimeraFloor(EntityUid grid, EntityCoordinates target, out EntityCoordinates center,
+        CollisionGroup mask = CollisionGroup.Impassable)
     {
         center = default;
         if (!TryComp<MapGridComponent>(grid, out var map) ||
             !_map.TryGetTileRef(grid, map, target, out var tile) ||
-            _turf.IsSpace(tile) || _turf.IsTileBlocked(tile, CollisionGroup.Impassable))
+            _turf.IsSpace(tile) || _turf.IsTileBlocked(tile, mask))
             return false;
 
         center = _map.GridTileToLocal(grid, map, tile.GridIndices);
@@ -230,7 +329,7 @@ public sealed partial class WGBioAugmentSystem
             return;
 
         if (_transform.GetGrid(args.Target) is not { } grid || Transform(ent).GridUid != grid ||
-            !TryRuptureFloor(grid, args.Target, out var center))
+            !TryChimeraFloor(grid, args.Target, out var center))
         {
             _popup.PopupEntity(Loc.GetString("wg-chimera-rupture-floor"), ent, ent);
             return;
@@ -251,7 +350,7 @@ public sealed partial class WGBioAugmentSystem
     {
         var transform = Transform(ent);
         if (!transform.Anchored || transform.GridUid is not { } grid ||
-            !TryRuptureFloor(grid, transform.Coordinates, out _))
+            !TryChimeraFloor(grid, transform.Coordinates, out _))
             return;
 
         SpawnAttachedTo("WGChimeraRuptureStrike", transform.Coordinates);

@@ -55,7 +55,7 @@ public sealed partial class ServerPreferencesManager
                 return true;
             }
 
-            profile = profile.WithBioAugments("", 0, 0, 0);
+            profile = profile.WithBioAugments("", 0, 0);
         }
 
         var storedUnlocks = stored?.AugmentUnlocks ?? new();

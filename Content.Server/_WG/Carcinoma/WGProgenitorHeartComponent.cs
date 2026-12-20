@@ -18,9 +18,27 @@ public sealed partial class WGProgenitorHeartComponent : Component
 
     /// <summary>Maximum simultaneous defenders from this heart.</summary>
     [DataField]
-    public int MaxAlive = 16;
+    public int MaxAlive = 32;
 
-    /// <summary>Survivors count against later waves even after a container swap.</summary>
+    /// <summary>Time of the next full draw after harvesting any amount.</summary>
+    public TimeSpan? RecoverAt;
+
+    /// <summary>A sealed vein cannot be tapped while it heals.</summary>
+    public bool Spent => RecoverAt != null;
+
+    /// <summary>The faint pulse returns halfway through recovery.</summary>
+    public bool RecoveringPulse;
+
+    /// <summary>The attached bladder remains vulnerable to a wipe even at full capacity.</summary>
+    public bool Growing;
+
+    /// <summary>Public orders are offered only once, including across wipes.</summary>
+    public bool OrdersPosted;
+
+    /// <summary>Track bodies between ticks even if their players have ghosted.</summary>
+    public readonly HashSet<EntityUid> Attendants = new();
+
+    /// <summary>Survivors count against later waves and reinforcements.</summary>
     public readonly HashSet<EntityUid> Defenders = new();
 
     /// <summary>Hatch after the death event, even when the collector is detached.</summary>
@@ -32,12 +50,16 @@ public sealed partial class WGProgenitorHeartComponent : Component
     /// <summary>Number of waves started.</summary>
     public int NextWave;
 
-    /// <summary>Whole seconds pumped across all containers.</summary>
+    /// <summary>Whole seconds pumped during this attempt.</summary>
     public int Seconds;
 
-    /// <summary>Actual volume collected, including partially filled containers.</summary>
+    /// <summary>Ichor drawn this attempt, transferred to the item only on harvest.</summary>
     public FixedPoint2 Delivered;
 }
+
+/// <summary>A harvested bladder that falls silent when emptied.</summary>
+[RegisterComponent]
+public sealed partial class WGIchorBladderComponent : Component;
 
 /// <summary>Defenders and cumulative yield at the end of one interval.</summary>
 [DataDefinition]

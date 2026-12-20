@@ -41,9 +41,6 @@ public sealed partial class WGBioHostComponent : Component
     public bool Sleeping;
     public TimeSpan NextTick;
     public float Shell;
-    /// <summary>Most recent dominant physical damage type and when the adaptation expires.</summary>
-    public string? AdaptedType;
-    public TimeSpan AdaptedUntil;
     public Component? Night;
     public Component? Thermal;
 }
@@ -234,7 +231,6 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
         var host = EnsureComp<WGBioHostComponent>(uid);
         host.Reserve = state;
         host.BleedRemainder = 0;
-        host.AdaptedType = null;
         host.MoltUntil = TimeSpan.Zero;
         host.SurgeUntil = TimeSpan.Zero;
         GrantAbilities(uid, host);

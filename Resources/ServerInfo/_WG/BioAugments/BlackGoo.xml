@@ -33,29 +33,42 @@
 
   Three predators roam the Gut. Get behind a wall when the Butcher lowers its shoulders. Finish off the Choir before its scream draws blood leeches. Close ranks when the Burrower dives. Each leaves a valuable specimen you can sell.
 
-  Follow the heartbeat in Carcinoma's Gut. Attach an empty jug to the progenitor heart and stay within five metres and in sight. Take the jug with an empty hand. Every thirty seconds of pumping brings more defenders.
+  Follow the heartbeat in Carcinoma's Gut. Touch the heart with an [bold]empty hand[/bold] to grow an ichor bladder. Keep someone within five metres and in sight of the heart. The bladder swells as it fills. Examine the heart to see how much you've drawn.
+
+  Touch the heart again with an empty hand to tear the bladder free. You keep the ichor inside, up to 500u. The rest is lost. Carry the bladder back and use it directly on a powered personal deposit ATM.
+
+  Taking even a small draw seals the vein for [bold]one hour[/bold]. A faint heartbeat returns halfway through. Examine the heart to see how long it needs to recover. If everyone in the chamber dies before harvest, the heart reabsorbs the bladder and refills immediately.
+
+  The first minute yields 60u. After that, reinforcements arrive between waves. Shoot swelling pustules from a distance. Leave green patches and red fissures immediately, even in a vehicle. At 350u the Avatar joins the fight. Dodge its eight lines of tendrils and move out of the square of acid.
 
   <Box>
     <GuideEntityEmbed Entity="WGProgenitorHeart"/>
+    <GuideEntityEmbed Entity="WGIchorBladder"/>
     <GuideReagentEmbed Reagent="WGProgenitorIchor"/>
-    <GuideEntityEmbed Entity="WGAvatarNucleus"/>
+    <GuideEntityEmbed Entity="WGAvatarCrest"/>
   </Box>
 
-  Gastric mantle, reserve marrow and tendon rupture each cost 250u of progenitor ichor to reach stage III. Tendon rupture marks the floor in red. You have 1.5 seconds to step away, even if a crewmate cast it.
+  Visceral Recoil, Marrow Vault and Tendon Rupture each cost 250u of progenitor ichor to reach stage III.
 
-  Adaptive carapace and Avatar molt each take 500u of ichor in total and 1u of Avatar extract on acquisition. Cut the nucleus from a fallen Avatar with a knife. Grind it into a separate empty vial to get the extract.
+  - [bold]Visceral Recoil[/bold] flings nearby creatures away. Check where your crewmates are standing before you use it.
+  - [bold]Marrow Vault[/bold] launches you across open ground. A tendon marks where you jumped from.
+  - [bold]Tendon Rupture[/bold] marks the floor in red. You have 1.5 seconds to step away, even if a crewmate cast it.
 
-  Avatar molt gives you claws for 12 seconds. You keep your equipment, but the claws take over in melee and prevent you from firing guns. Start with more than 10u of serum. The molt spends 10u and collapses if the rest runs out.
+  Rib Rampart and Predatory Metamorphosis each cost 500u of progenitor ichor to reach stage III. A full bladder covers either one.
+
+  Rib Rampart raises up to three sections of bone across your line of sight. They block movement and gunfire for 4 to 8 seconds. Shoot through a section to break it early.
+
+  Predatory Metamorphosis gives you claws for 12 seconds. You keep your equipment, but the claws take over in melee and prevent you from firing guns. Start with more than 10u of serum. The transformation spends 10u and collapses if the rest runs out.
 
   ## Expedition rewards
 
   Check the public contracts on your PDA when a heart first yields ichor. The Anomalous Lab buys a conductor ganglion and a broodmother sac together. Collect them where the defenders fell. Pack them whole for the contract, sell them separately or grind the ganglion for 10u of puncturase and the sac for 10u of omnizine.
 
-  The Bench offers a bounty for the Avatar's crest. Cut it free with the nucleus and deliver just the crest in the manifest parcel. The nucleus is yours to keep.
+  The Bench offers a bounty for the Avatar's crest. Use a knife on the fallen Avatar and deliver the crest in the manifest parcel.
 
   ## Banking and withdrawing
 
-  Use a container of pure black goo, progenitor ichor or Avatar extract on a powered personal deposit ATM. Each character can store 1,000u of each. The ATM takes whole units and leaves any excess in your container.
+  Use a container of pure black goo or progenitor ichor on a powered personal deposit ATM. Each character can store 1,000u of each. The ATM takes whole units and leaves any excess in your container.
 
   To get a chemical back, open a personal ATM. Enter whole units under its name and press [bold]Withdraw[/bold]. A large beaker appears at your feet for up to 120u. Larger withdrawals arrive in a metal barrel.
 </Document>

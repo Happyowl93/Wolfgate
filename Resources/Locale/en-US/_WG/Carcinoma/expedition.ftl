@@ -9,4 +9,4 @@ wg-heart-orders = New Carcinoma contracts on the public board ({ $count }). Chec
 wg-heart-order-specimens = Carcinoma field specimens
 wg-heart-order-specimens-brief = Collect one ganglion from a synaptic conductor and one sac from a broodmother near a progenitor heart in the Gut. Pack both intact in the manifest parcel and deliver it to { $destination }. Ground specimens are worthless to us.
 wg-heart-order-crest = Hunt the Avatar of Carcinoma
-wg-heart-order-crest-brief = Draw more than 350u from a progenitor heart in the Gut to lure out the Avatar. Kill it and cut its crest free with a knife. Pack the crest in the manifest parcel and return it to { $destination }. Keep the nucleus.
+wg-heart-order-crest-brief = Draw more than 350u from a progenitor heart in the Gut to lure out the Avatar. Kill it and cut its crest free with a knife. Pack the crest in the manifest parcel and return it to { $destination }.

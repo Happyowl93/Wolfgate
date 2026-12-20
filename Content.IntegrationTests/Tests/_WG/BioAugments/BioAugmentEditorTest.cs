@@ -244,9 +244,9 @@ public sealed class BioAugmentEditorTest
                 .WithBioOrder(new() { ["WGChimeraCarapace"] = 3 });
             bool ConfirmDisabled() => Children(editor).OfType<Button>()
                 .Single(button => button.Text == Loc.GetString("wg-augments-confirm")).Disabled;
+            editor.SetProfile(elite.WithBioAugments(elite.BioAugments, ichor: 499).WithBioOrder(elite.BioOrder));
+            Assert.That(ConfirmDisabled(), Is.True);
             editor.SetProfile(elite);
-            Assert.That(ConfirmDisabled(), Is.True, "Ichor alone cannot buy the carapace.");
-            editor.SetProfile(elite.WithBioAugments(elite.BioAugments, extract: 1).WithBioOrder(elite.BioOrder));
             Assert.That(ConfirmDisabled(), Is.False);
             var order = WGBioOrder.Quote(profile, proto);
             Assert.That(order, Is.Not.Null);

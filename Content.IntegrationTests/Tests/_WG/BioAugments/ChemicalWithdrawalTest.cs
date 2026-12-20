@@ -153,7 +153,7 @@ public sealed class ChemicalWithdrawalTest
     [TestCase("ComputerWithdrawBankATM", 121, "MetalBarrelBlack", "tank")]
     [TestCase("ComputerBankATM", 1000, "MetalBarrelBlack", "tank")]
     [TestCase("ComputerBankATM", 500, "MetalBarrelBlack", "tank", 1)]
-    [TestCase("ComputerWithdrawBankATM", 1, "LargeBeaker", "beaker", 2)]
+    [TestCase("ComputerWithdrawBankATM", 1, "LargeBeaker", "beaker", 1)]
     public async Task WithdrawFromAtm(string prototype, int amount, string vessel, string solution, int rowIndex = 0)
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });

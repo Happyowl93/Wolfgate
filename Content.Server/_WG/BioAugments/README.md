@@ -44,7 +44,7 @@ before switching paths. Cybernetic traits, autosurgeons and grafts carrying cybe
 during suppression. Losing or transplanting tissue never removes or transfers a mutation. As with cyberware,
 survive in your own body or enter cryo to keep your mutations. Death, cloning and respawning forfeit them.
 
-The [Carcinoma](../Carcinoma/README.md) mutations spend progenitor ichor and, for adaptive carapace, Avatar extract. Every chemical has its own 1000u limit. Grind a nucleus into a separate container for 1u of extract. The character editor prices each stage in its own currency. The server verifies all three balances and settles them together on save.
+[Chimera mutations](../Carcinoma/README.md) use progenitor ichor. Xenonid mutations use black goo. Each character can bank 1,000u of each. The server verifies both balances and settles the whole order on save.
 
 Each xenonid mutation costs 25,000 thalers and 30u of black goo, then 75u and 150u to evolve.
 The chemical reserves list shows the saved balance and projected spending. Removal gives no refund.
@@ -75,7 +75,7 @@ list each mutation and its stage under Organs, including suppressed mutations.
 
 `WGBioAugmentSystem.RefreshAppearance` counts installed stages from prototypes flagged `chimera`.
 At 1, 3 and 6 stages the client adds veins, arm plates and pulsing back limbs respectively. Only the tier
-is replicated to observers. Suppression and serum loss leave the anatomy in place. Avatar molt replaces
+is replicated to observers. Suppression and serum loss leave the anatomy in place. Predatory Metamorphosis replaces
 these layers until it ends. Examine the host at close range for a description.
 
 `WGChimeraAppearanceSystem` tints existing CC BY-SA 3.0 markings by gravastardragon
@@ -84,7 +84,7 @@ these layers until it ends. Examine the host at close range for a description.
 and from Meridian Rift ([arms](../../../Resources/Textures/_WG/MeridianMarkings/body_arms.rsi/meta.json),
 [back](../../../Resources/Textures/_WG/MeridianMarkings/wings.rsi/meta.json)).
 
-## Avatar molt
+## Predatory Metamorphosis
 
 Each activation costs 10u and needs serum left over. For 12 seconds, claws replace held weapons in melee and add
 12/18/24 slash damage to the body's own attack. The stronger of adrenaline and the molt's 15% sprint bonus applies.

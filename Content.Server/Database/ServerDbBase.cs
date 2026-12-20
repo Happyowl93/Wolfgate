@@ -367,8 +367,6 @@ namespace Content.Server.Database
                     out var doses) ? Math.Max(0, doses) : 0,
                 BankedIchor = int.TryParse(profile.Augments?.Split(';').FirstOrDefault(e => e.StartsWith("Ichor:", StringComparison.Ordinal))?[6..],
                     out var ichor) ? ichor : 0,
-                BankedExtract = int.TryParse(profile.Augments?.Split(';').FirstOrDefault(e => e.StartsWith("Extract:", StringComparison.Ordinal))?[8..],
-                    out var extract) ? extract : 0,
                 // WOLFGATE END
                 BioAugments = profile.Augments?.Split(';').FirstOrDefault(e => e.StartsWith("Bio:", StringComparison.Ordinal)) ?? "", // WOLFGATE(BioAugments): read the reserved mutation entry
                 Augments = WGAugmentRules.FromStored(profile.Augments), // WOLFGATE(Augments)
@@ -434,8 +432,6 @@ namespace Content.Server.Database
                 profile.Augments += (profile.Augments.Length > 0 ? ";" : "") + $"Goo:{humanoid.BankedGoo}";
             if (humanoid.BankedIchor > 0)
                 profile.Augments += (profile.Augments.Length > 0 ? ";" : "") + $"Ichor:{humanoid.BankedIchor}";
-            if (humanoid.BankedExtract > 0)
-                profile.Augments += (profile.Augments.Length > 0 ? ";" : "") + $"Extract:{humanoid.BankedExtract}";
             if (humanoid.BioAugments.Length > 0)
                 profile.Augments += (profile.Augments.Length > 0 ? ";" : "") + humanoid.BioAugments;
             // WOLFGATE END
