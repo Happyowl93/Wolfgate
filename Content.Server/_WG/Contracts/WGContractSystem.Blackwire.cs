@@ -28,7 +28,7 @@ public sealed partial class WGContractSystem
     [Dependency] private SharedDoAfterSystem _doAfter = default!;
     [Dependency] private SharedCuffableSystem _cuffs = default!;
 
-    private const int WireCap = 500_000;
+    private const int WireCap = 1_500_000;
     private const string WireRecovery = "WGContractBlackwire";
     private readonly Dictionary<EntityUid, Wire> _wires = new();
     private readonly HashSet<NetUserId> _skimmed = new();

@@ -62,7 +62,7 @@
 
   Both methods require the account owner to be alive and connected. The first successful read protects their account against repeat attempts this shift.
 
-  Savings and the first 100,000 available credits are safe. The bank holds 20% of the rest, up to 500,000 credits per account per shift. A million-credit balance puts 180,000 at risk.
+  Savings and the first 100,000 available credits are safe. The bank holds 20% of the rest, up to 1,500,000 credits per account per shift. A million-credit balance puts 180,000 at risk.
 
   If the read succeeds, Customs issues a warrant for your arrest. The Bench posts a recovery contract. Judges and the responding crew get a rough position every 15 to 45 seconds, even if the token is inside a container. Bigger thefts signal more often. Bring the token to Central in hand for the recovery fee.
 

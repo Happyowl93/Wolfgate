@@ -47,10 +47,11 @@ public sealed class BlackwireTest
     [TestCase(250_000, 30_000)]
     [TestCase(500_000, 80_000)]
     [TestCase(1_000_000, 180_000)]
-    [TestCase(2_599_999, 499_999)]
     [TestCase(2_600_000, 500_000)]
-    [TestCase(10_000_000, 500_000)]
-    [TestCase(int.MaxValue, 500_000)]
+    [TestCase(7_599_999, 1_499_999)]
+    [TestCase(7_600_000, 1_500_000)]
+    [TestCase(10_000_000, 1_500_000)]
+    [TestCase(int.MaxValue, 1_500_000)]
     public void ProtectedBalanceAndCap(int balance, int exposed)
     {
         Assert.That(WGContractSystem.Skimmable(balance), Is.EqualTo(exposed));
@@ -115,7 +116,7 @@ public sealed class BlackwireTest
         void VerifyToken(int i)
         {
             Assert.That(em.Deleted(tool), Is.True, "The read should consume the skimmer.");
-            Assert.That(Held(i), Is.EqualTo(i == 2 ? 500_000 : 180_000), "The reserve disappeared after extraction.");
+            Assert.That(Held(i), Is.EqualTo(i == 2 ? 1_500_000 : 180_000), "The reserve disappeared after extraction.");
             token = hands.EnumerateHeld(thief).Single(id => em.HasComponent<WGBlackwireTokenComponent>(id));
             if (hands.IsHolding(thief, pda))
                 hands.TryDrop(thief, pda);
@@ -124,7 +125,7 @@ public sealed class BlackwireTest
             Assert.That(em.System<WGNarcoticHeatSystem>().Warrant(thief), Is.Not.Null);
             job = contracts.All.Single(c => c.Prototype == "WGContractBlackwire");
             // The recovery pays 15% of the actual hold, including at the cap.
-            Assert.That(job.Reward, Is.EqualTo(i == 2 ? 75_000 : 27_000));
+            Assert.That(job.Reward, Is.EqualTo(i == 2 ? 225_000 : 27_000));
             Assert.That(contracts.Title(job), Does.Contain($"#{job.Id}"));
             Assert.That(em.GetComponent<MetaDataComponent>(token).EntityName, Does.Contain($"#{job.Id}"));
             Assert.That(contracts.Locked(contracts.HolderOf(thief), job, thief), Is.Not.Null);
