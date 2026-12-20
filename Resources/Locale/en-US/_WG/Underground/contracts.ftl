@@ -54,7 +54,7 @@ wg-hollow-job-silentpartner-brief = A prospector wants the probe readings before
 wg-hollow-job-baddebt = Overdue loan
 wg-hollow-job-baddebt-brief = I put up the money for that smuggler's refit. Haven't seen a payment since.
 wg-hollow-job-manifest = Short shipment
-wg-hollow-job-manifest-brief = I'm short two crates. Keep the seals intact. I'll pay the difference between the listed fee and what you get at the chute.
+wg-hollow-job-manifest-brief = I need two crates from a freight run. Examine each for a manifest seal. Use trade goods on the fence chute, or pull an unopened storage crate alongside and right-click the chute. Any cash you get there comes off my fee.
 ent-WGContractMMCKey = MMC communications key
     .desc = A sealed encryption chip from an MMC communications shuttle. Its contacts fit a relay rack.
 wg-hollow-job-insidejob = Spare keys
@@ -148,3 +148,7 @@ wg-hollow-cooling = { " " }| Clear in { $minutes } min without new heat
 wg-hollow-drop-point = Alternate drop at { $port } (X { $x }, Y { $y }).
 wg-hollow-drop-freight = Sell the marked freight at this cargo chute instead of the Grail fence.
 wg-hollow-drop-evidence = Bring the required items within 2.5 metres of this cargo chute instead of returning to the Grail.
+
+wg-hollow-fence-verb = Turn in pulled crate for Short shipment
+wg-hollow-seal-intact = Manifest seal intact. Short shipment accepts this crate unopened.
+wg-hollow-seal-broken = Manifest seal broken. This crate no longer counts for Short shipment.

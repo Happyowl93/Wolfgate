@@ -457,6 +457,7 @@ the carrier. The client joins the two through `WGContractInbox`.
 - [`Content.Server/_WG/Contracts/WGContractSystem.Errands.cs`](WGContractSystem.Errands.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Evidence.cs`](WGContractSystem.Evidence.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Favours.cs`](WGContractSystem.Favours.cs)
+- [`Content.Server/_WG/Contracts/WGContractSystem.Fence.cs`](WGContractSystem.Fence.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Field.cs`](WGContractSystem.Field.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.FollowUps.cs`](WGContractSystem.FollowUps.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Markers.cs`](WGContractSystem.Markers.cs)

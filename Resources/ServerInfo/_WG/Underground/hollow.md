@@ -50,6 +50,8 @@
   - Smuggling crates cost 25,000 credits at the cargo bay. Check Market for the current drop. Customs gets the location five minutes after it moves.
   - For sealed freight taken from NPC haulers, use the fence at the Grail. On a freight contract you can also sell at the chute in your briefing. Any cash the chute pays counts toward the fee. Rook pays the rest.
 
+  For Short shipment, examine the hauler's crates for a manifest seal. Trade goods go into the chute by hand. For a storage crate, leave it unopened, pull it next to the chute and right-click the chute to turn it in. The crate and its contents go to Rook. The chute pays no advance for storage crates.
+
   Lost in transit pays for a specific shipment. Match both the ship and the destination in your contract. Rook refunds the deposit if the whole shipment disappears before you can sell a crate. Ask Mara about inbound freight and shortages.
 
   The drop pays 55,000 credits and 3 TC per crate. Heat can cut the cash to 38,500. Even with a clean record, selling three crates in quick succession puts a warrant on you.

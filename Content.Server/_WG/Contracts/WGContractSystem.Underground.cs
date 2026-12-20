@@ -5,7 +5,6 @@ using Content.Server._WG.Traders;
 using Content.Server._WG.TradeGoods;
 using Content.Server._WG.TradeGoods.Systems;
 using Content.Server._WG.WolfChem.Narcotics;
-using Content.Shared._Crescent.Dispenser;
 using Content.Shared._WG.Contracts;
 using Content.Shared._WG.TradeGoods;
 using Content.Shared.Database;
@@ -36,7 +35,7 @@ public sealed partial class WGContractSystem
         SubscribeLocalEvent<WGHollowLedgerComponent, GetVerbsEvent<AlternativeVerb>>(OnCrewSignatures);
         SubscribeLocalEvent<WGHollowContactComponent, TraderActionEvent>(OnContact);
         SubscribeLocalEvent<WGHollowVendorComponent, MapInitEvent>(OnVendorInit, after: [typeof(StoreSystem)]);
-        SubscribeLocalEvent<DispenserComponent, GetVerbsEvent<AlternativeVerb>>(OnCashOutVerb);
+        InitializeFence();
         SubscribeLocalEvent<WGTradeSaleEvent>(OnFreightFenced);
         SubscribeLocalEvent<WGContractHolderRenamedEvent>(OnSignerRenamed);
     }
@@ -204,8 +203,14 @@ public sealed partial class WGContractSystem
 
         var who = HolderOf(sale.Seller);
         var job = who is { } signer ? FreightJob(signer, sale.Crate) : null;
-        if (!_market.IsSealedOnly(sale.Chute) && (job?.DeadDrop is not { } drop || drop.Chute != sale.Chute || !DropOpen(drop)))
+        if (!AtFence(sale.Chute, job))
             return;
+        RecordFenceSale(sale, job, who);
+    }
+
+    /// <summary>Both kinds of freight add heat. Only a paid advance reduces the remaining fee.</summary>
+    private void RecordFenceSale(WGTradeSaleEvent sale, WGContract? job, WGContractHolder? who)
+    {
         if (job != null && !job.Fenced.TryAdd(sale.Crate, who!.Value))
             return;
 
