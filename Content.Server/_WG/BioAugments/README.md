@@ -71,6 +71,13 @@ Close examination describes mutation severity in Remarks. Sum installed stages t
 A total of 1–3 is slight, 4–8 moderate, 9–17 heavy and 18 or more extreme. The health analyzer and autodoc
 list each mutation and its stage under Organs, including suppressed mutations.
 
+## Avatar molt
+
+Each activation costs 10u and needs serum left over. For 12 seconds, claws replace held weapons in melee and add
+12/18/24 slash damage to the body's own attack. The stronger of adrenaline and the molt's 15% sprint bonus applies.
+Guns cannot fire during the molt. Losing consciousness, suppression, cryosleep, removal or serum depletion ends
+it early. The 90 second cooldown stays on the action. `WGChimeraMoltSystem` handles melee selection and damage.
+
 ## Targeted powers
 
 These actions also spend serum per cast. Select a hotbar action and click a visible point or a
@@ -164,6 +171,7 @@ mono Vorbis cues. Art and sound direction by Happyowl93. The original art and so
 - [`Content.Shared/_WG/BioAugments/WGBioMovementSystem.cs`](../../../Content.Shared/_WG/BioAugments/WGBioMovementSystem.cs)
 - [`Content.Shared/_WG/BioAugments/WGBioOrder.cs`](../../../Content.Shared/_WG/BioAugments/WGBioOrder.cs)
 - [`Content.Shared/_WG/BioAugments/WGBioSwarmSystem.cs`](../../../Content.Shared/_WG/BioAugments/WGBioSwarmSystem.cs)
+- [`Content.Shared/_WG/BioAugments/WGChimeraMoltSystem.cs`](../../../Content.Shared/_WG/BioAugments/WGChimeraMoltSystem.cs)
 
 ### Client
 
@@ -171,6 +179,7 @@ mono Vorbis cues. Art and sound direction by Happyowl93. The original art and so
 - [`Content.Client/_WG/BioAugments/WGBioOverlay.cs`](../../../Content.Client/_WG/BioAugments/WGBioOverlay.cs)
 - [`Content.Client/_WG/BioAugments/WGBioScanList.cs`](../../../Content.Client/_WG/BioAugments/WGBioScanList.cs)
 - [`Content.Client/_WG/BioAugments/WGChemicalWithdrawal.cs`](../../../Content.Client/_WG/BioAugments/WGChemicalWithdrawal.cs)
+- [`Content.Client/_WG/BioAugments/WGChimeraMoltVisualsSystem.cs`](../../../Content.Client/_WG/BioAugments/WGChimeraMoltVisualsSystem.cs)
 
 ### Integration tests
 

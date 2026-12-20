@@ -89,3 +89,32 @@
   - type: Sprite
     sprite: Mobs/Aliens/Asteroid/goliath.rsi
     state: goliath_tentacle_wiggle
+
+- type: wgBioAugment
+  id: WGChimeraMolt
+  name: wg-chimera-molt
+  description: wg-chimera-molt-desc
+  icon: { sprite: _WG/Fauna/Mobs/Sojourn/psi_large.rsi, state: dreaming_king }
+  chimera: true
+  costs: [100, 150, 250]
+  extractCost: 1
+  upkeep: [10, 25, 50]
+  actions: [ WGActionChimeraMolt ]
+
+- type: entity
+  id: WGActionChimeraMolt
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    useDelay: 90
+    itemIconStyle: NoItem
+    icon: { sprite: _WG/Fauna/Mobs/Sojourn/psi_large.rsi, state: dreaming_king }
+    event: !type:WGChimeraMoltEvent
+
+- type: entity
+  id: WGBioCastMolt
+  parent: WGBioCast
+  components:
+  - type: Sprite
+    sprite: _WG/Fauna/Mobs/VG/gourmonger_heart.rsi
+    state: heart

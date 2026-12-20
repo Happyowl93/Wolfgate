@@ -32,6 +32,8 @@ public sealed partial class WGBioHostComponent : Component
     public WGBioReserve Reserve = new();
     public int BleedRemainder;
     public readonly Dictionary<string, EntityUid> Actions = new();
+    /// <summary>Deadline of the live form, never part of saved DNA.</summary>
+    public TimeSpan MoltUntil;
     public TimeSpan SurgeUntil;
     public EntityUid? SurgeVisual;
     public TimeSpan SenseUntil;
@@ -224,6 +226,7 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
         host.Reserve = state;
         host.BleedRemainder = 0;
         host.AdaptedType = null;
+        host.MoltUntil = TimeSpan.Zero;
         host.SurgeUntil = TimeSpan.Zero;
         GrantAbilities(uid, host);
         host.NextTick = _time.CurTime + Interval;
@@ -237,7 +240,11 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
 
     internal void SetSleeping(EntityUid uid, bool sleeping)
     {
-        if (TryComp<WGBioHostComponent>(uid, out var host))
-            host.Sleeping = sleeping;
+        if (!TryComp<WGBioHostComponent>(uid, out var host))
+            return;
+
+        host.Sleeping = sleeping;
+        if (sleeping && host.MoltUntil != TimeSpan.Zero)
+            Refresh(uid, host);
     }
 }

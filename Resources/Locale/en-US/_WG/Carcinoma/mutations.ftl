@@ -22,3 +22,13 @@ ent-WGBioCastRupture = { wg-chimera-rupture }
 ent-WGChimeraRuptureWarning = bulging tendons
     .desc = The floor is about to split open!
 ent-WGChimeraRuptureStrike = ruptured tendons
+
+wg-chimera-molt = Avatar molt
+wg-chimera-molt-desc = Grow claws for 12 seconds. Your own strikes replace held weapons and gain 12/18/24 slash damage. You sprint 15% faster unless adrenaline gives you more. You cannot fire guns. Costs 10u of serum and ends if you run dry. Recharges in 90s.
+wg-chimera-molt-low = You need more than 10u of serum to sustain the molt.
+wg-chimera-molt-start = Claws curl over your hands. You can feel the Avatar's heartbeat.
+wg-chimera-molt-end = The claws draw back into your skin.
+wg-chimera-molt-gun = Your claws are too thick to pull the trigger.
+ent-WGActionChimeraMolt = { wg-chimera-molt }
+    .desc = { wg-chimera-molt-desc }
+ent-WGBioCastMolt = { wg-chimera-molt }

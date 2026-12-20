@@ -152,6 +152,7 @@ public sealed partial class WGBioAugmentSystem
         var status = EnsureComp<WGBioStatusComponent>(uid);
         status.Rate = host.Reserve.Rate(_proto);
         status.Muscle = Level(host, Muscle);
+        RefreshMolt((uid, host));
         RefreshAbilities(host, status);
         status.Weak = status.Rate > 0 && host.Reserve is { EmptyTicks: >= 10, DormantTicks: 0 };
         status.State = host.Reserve.Pack();
@@ -175,7 +176,8 @@ public sealed partial class WGBioAugmentSystem
                 continue;
             }
 
-            if (host.SurgeUntil != TimeSpan.Zero && host.SurgeUntil <= now)
+            if (host.SurgeUntil != TimeSpan.Zero && host.SurgeUntil <= now ||
+                host.MoltUntil != TimeSpan.Zero && host.MoltUntil <= now)
                 Refresh(uid, host);
             if (host.NextTick > now)
                 continue;

@@ -6,7 +6,9 @@ Follow the heartbeat in the Gut to a progenitor chamber. Fit a clean beaker or j
 
 The nearest living Avatar within 12 metres on the same grid gets a health bar with marks at 65% and 30%. `WGAvatarFightSystem` plays the existing combat track Vitae Mass (RudolVe, `WGCombatTrackVitamass`, see [CombatMusic credits](../../../Resources/Audio/_WG/CombatMusic/attributions.yml)) at the player's combat volume. Muting combat music leaves the bar visible. When the Avatar dies, use a knife on its body to take one `WGAvatarNucleus`. Grind it into an empty vial or beaker for 1u of Avatar extract. Deposit that separately from ichor.
 
-Open Augments → Bioaugments in the character editor. Gastric mantle protects against acid and heat. Reserve marrow reduces stamina damage and serum lost through bleeding. Tendon rupture marks a floor tile in red for 1.5 seconds, then strikes everyone in reach except the caster. All three cost 50/75/125u of ichor. Adaptive carapace costs 100/150/250u plus one unit of extract on installation. It learns the dominant physical damage type of each hit for six seconds. Changing weapons can defeat the adaptation. See [BioAugments](../BioAugments/README.md) for deployment, upkeep and loss rules.
+Open Augments → Bioaugments in the character editor. Gastric mantle protects against acid and heat. Reserve marrow reduces stamina damage and serum lost through bleeding. Tendon rupture marks a floor tile in red for 1.5 seconds, then strikes everyone in reach except the caster. All three cost 50/75/125u of ichor. Adaptive carapace and Avatar molt each cost 100/150/250u plus one unit of extract on installation. The carapace learns the dominant physical damage type of each hit for six seconds. Changing weapons can defeat the adaptation.
+
+Avatar molt grants claws and a sprint bonus for 12 seconds. The host retains its wounds, items and identity. The visible form reuses the Avatar's Sojourn Station `dreaming_king` sprite ([source and CC BY-SA 3.0 credit](../../../Resources/Textures/_WG/Fauna/Mobs/Sojourn/psi_large.rsi/meta.json)). See [BioAugments](../BioAugments/README.md) for deployment, upkeep and loss rules.
 
 The heartbeat quickens at 50u, races at 350u and stops at 500u. At 125u, 250u and 375u the floor raises up to one, two and three pustules respectively. Each swells for three seconds before bursting. Step away or shoot it from a distance. Swapping jugs leaves an armed pustule ticking. These use LivingWorld's surface pimple with a smaller, shorter spore cloud.
 
@@ -40,6 +42,7 @@ For an admin test, spawn `WGProgenitorHeart` on a clear floor with at least six 
 ### Integration tests
 
 - [`Content.IntegrationTests/Tests/_WG/Carcinoma/AvatarFightTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Carcinoma/AvatarFightTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Carcinoma/AvatarMoltTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Carcinoma/AvatarMoltTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Carcinoma/ChimeraMutationTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Carcinoma/ChimeraMutationTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Carcinoma/ProgenitorHeartTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Carcinoma/ProgenitorHeartTest.cs)
 
