@@ -82,6 +82,15 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
         if (!args.IsInDetailsRange)
             return;
         args.PushMarkup(Loc.GetString(MutationRemark(ent.Comp.Reserve)));
+        if (TryComp<WGChimeraAppearanceComponent>(ent, out var appearance))
+        {
+            args.PushMarkup(Loc.GetString(appearance.Tier switch
+            {
+                1 => "wg-chimera-veins",
+                2 => "wg-chimera-chitin",
+                _ => "wg-chimera-growths",
+            }));
+        }
         if (ent.Comp.Reserve is { Fuel: 0, DormantTicks: 0 })
             args.PushMarkup(Loc.GetString("wg-bio-symptoms"));
     }

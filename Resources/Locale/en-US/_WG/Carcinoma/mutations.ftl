@@ -32,3 +32,7 @@ wg-chimera-molt-gun = Your claws are too thick to pull the trigger.
 ent-WGActionChimeraMolt = { wg-chimera-molt }
     .desc = { wg-chimera-molt-desc }
 ent-WGBioCastMolt = { wg-chimera-molt }
+
+wg-chimera-veins = Dark red veins branch across their skin.
+wg-chimera-chitin = Jagged plates of chitin jut from their upper arms.
+wg-chimera-growths = Segmented limbs sprout from their back. The flesh between the plates pulses.

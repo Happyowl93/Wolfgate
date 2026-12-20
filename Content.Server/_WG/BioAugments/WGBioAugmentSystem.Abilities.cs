@@ -85,8 +85,12 @@ public sealed partial class WGBioAugmentSystem
 
     private void OnHostShutdown(Entity<WGBioHostComponent> ent, ref ComponentShutdown args)
     {
-        if (!TerminatingOrDeleted(ent) && RemComp<WGChimeraMoltComponent>(ent))
-            _speed.RefreshMovementSpeedModifiers(ent);
+        if (!TerminatingOrDeleted(ent))
+        {
+            RemComp<WGChimeraAppearanceComponent>(ent);
+            if (RemComp<WGChimeraMoltComponent>(ent))
+                _speed.RefreshMovementSpeedModifiers(ent);
+        }
         QueueDel(ent.Comp.SurgeVisual);
         foreach (var action in ent.Comp.Actions.Values)
             QueueDel(action);

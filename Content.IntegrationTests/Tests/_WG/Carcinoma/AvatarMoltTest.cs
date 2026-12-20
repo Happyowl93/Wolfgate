@@ -192,7 +192,9 @@ public sealed class AvatarMoltTest
         {
             Assert.That(client.EntMan.HasComponent<WGBioStatusComponent>(body), Is.False);
             Assert.That(client.EntMan.HasComponent<WGChimeraMoltComponent>(body), Is.EqualTo(active));
+            Assert.That(client.EntMan.HasComponent<WGChimeraAppearanceComponent>(body), Is.EqualTo(!active));
             var sprite = client.EntMan.GetComponent<SpriteComponent>(body);
+            Assert.That(sprites.LayerMapTryGet((body, sprite), "wg-chimera-left", out _, false), Is.EqualTo(!active));
             Assert.That(sprites.LayerMapTryGet((body, sprite), "wg-avatar-molt", out var index, false), Is.EqualTo(active));
             if (active)
                 Assert.That(sprite[index].Visible);

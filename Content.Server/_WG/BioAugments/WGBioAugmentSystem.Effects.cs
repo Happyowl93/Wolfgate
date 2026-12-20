@@ -153,11 +153,37 @@ public sealed partial class WGBioAugmentSystem
         status.Rate = host.Reserve.Rate(_proto);
         status.Muscle = Level(host, Muscle);
         RefreshMolt((uid, host));
+        RefreshAppearance(uid, host.Reserve);
         RefreshAbilities(host, status);
         status.Weak = status.Rate > 0 && host.Reserve is { EmptyTicks: >= 10, DormantTicks: 0 };
         status.State = host.Reserve.Pack();
         _speed.RefreshMovementSpeedModifiers(uid);
         Dirty(uid, status);
+    }
+
+    /// <summary>Installed stages leave a physical mark even while their powers are dormant.</summary>
+    private void RefreshAppearance(EntityUid uid, WGBioReserve reserve)
+    {
+        var stages = 0;
+        foreach (var (id, stage) in reserve.Stages)
+        {
+            if (_proto.Index<WGBioAugmentPrototype>(id).Chimera)
+                stages += stage;
+        }
+
+        if (stages == 0 || HasComp<WGChimeraMoltComponent>(uid))
+        {
+            RemComp<WGChimeraAppearanceComponent>(uid);
+            return;
+        }
+
+        byte tier = stages switch { < 3 => 1, < 6 => 2, _ => 3 };
+        var appearance = EnsureComp<WGChimeraAppearanceComponent>(uid);
+        if (appearance.Tier == tier)
+            return;
+
+        appearance.Tier = tier;
+        Dirty(uid, appearance);
     }
 
     public override void Update(float frameTime)

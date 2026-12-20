@@ -71,6 +71,19 @@ Close examination describes mutation severity in Remarks. Sum installed stages t
 A total of 1–3 is slight, 4–8 moderate, 9–17 heavy and 18 or more extreme. The health analyzer and autodoc
 list each mutation and its stage under Organs, including suppressed mutations.
 
+## Visible Chimera traits
+
+`WGBioAugmentSystem.RefreshAppearance` counts installed stages from prototypes flagged `chimera`.
+At 1, 3 and 6 stages the client adds veins, arm plates and pulsing back limbs respectively. Only the tier
+is replicated to observers. Suppression and serum loss leave the anatomy in place. Avatar molt replaces
+these layers until it ends. Examine the host at close range for a description.
+
+`WGChimeraAppearanceSystem` tints existing CC BY-SA 3.0 markings by gravastardragon
+([head](../../../Resources/Textures/_HL/Mobs/Customization/Synth/Orchids/head.rsi/meta.json),
+[chest](../../../Resources/Textures/_HL/Mobs/Customization/Synth/Orchids/chest.rsi/meta.json))
+and from Meridian Rift ([arms](../../../Resources/Textures/_WG/MeridianMarkings/body_arms.rsi/meta.json),
+[back](../../../Resources/Textures/_WG/MeridianMarkings/wings.rsi/meta.json)).
+
 ## Avatar molt
 
 Each activation costs 10u and needs serum left over. For 12 seconds, claws replace held weapons in melee and add
@@ -171,6 +184,7 @@ mono Vorbis cues. Art and sound direction by Happyowl93. The original art and so
 - [`Content.Shared/_WG/BioAugments/WGBioMovementSystem.cs`](../../../Content.Shared/_WG/BioAugments/WGBioMovementSystem.cs)
 - [`Content.Shared/_WG/BioAugments/WGBioOrder.cs`](../../../Content.Shared/_WG/BioAugments/WGBioOrder.cs)
 - [`Content.Shared/_WG/BioAugments/WGBioSwarmSystem.cs`](../../../Content.Shared/_WG/BioAugments/WGBioSwarmSystem.cs)
+- [`Content.Shared/_WG/BioAugments/WGChimeraAppearanceComponent.cs`](../../../Content.Shared/_WG/BioAugments/WGChimeraAppearanceComponent.cs)
 - [`Content.Shared/_WG/BioAugments/WGChimeraMoltSystem.cs`](../../../Content.Shared/_WG/BioAugments/WGChimeraMoltSystem.cs)
 
 ### Client
@@ -179,6 +193,7 @@ mono Vorbis cues. Art and sound direction by Happyowl93. The original art and so
 - [`Content.Client/_WG/BioAugments/WGBioOverlay.cs`](../../../Content.Client/_WG/BioAugments/WGBioOverlay.cs)
 - [`Content.Client/_WG/BioAugments/WGBioScanList.cs`](../../../Content.Client/_WG/BioAugments/WGBioScanList.cs)
 - [`Content.Client/_WG/BioAugments/WGChemicalWithdrawal.cs`](../../../Content.Client/_WG/BioAugments/WGChemicalWithdrawal.cs)
+- [`Content.Client/_WG/BioAugments/WGChimeraAppearanceSystem.cs`](../../../Content.Client/_WG/BioAugments/WGChimeraAppearanceSystem.cs)
 - [`Content.Client/_WG/BioAugments/WGChimeraMoltVisualsSystem.cs`](../../../Content.Client/_WG/BioAugments/WGChimeraMoltVisualsSystem.cs)
 
 ### Integration tests
