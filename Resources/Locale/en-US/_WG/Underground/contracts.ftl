@@ -122,7 +122,7 @@ wg-hollow-jurisdiction = This assignment grants no police powers. Judges handle 
 wg-hollow-conflict = Your crew cannot work both sides of this job.
 wg-hollow-lost = The opposing crew finished first.
 wg-hollow-cancel = The opposing job ended. The assignment has been withdrawn.
-wg-hollow-disputed = The Bench can post a competing job for this target.
+wg-hollow-disputed = Other players can take a Bench assignment against you. The first side to finish wins. Normal escalation rules apply.
 wg-hollow-return = Return marked evidence in hand to { $home }.
 wg-hollow-identified = If identified, you lose { $points } standing with { $client }.
 wg-hollow-evidence-ledger = Identified on { $job }.
@@ -134,3 +134,17 @@ wg-hollow-dead-letter = Dead letter
 wg-hollow-dead-letter-brief = MMC left its informant registry on a wreck. Stay by the terminal for six minutes and get me the names before the scavengers get you.
 wg-hollow-insider = The { $ship } is bound for { $port }. Last sighting at X { $x }, Y { $y }. Keep that between us.
 wg-hollow-partner = Inner Circle partner
+
+wg-hollow-posted = The Bench posted a response. Another player crew can take it and finish first. Normal escalation rules apply.
+wg-hollow-contested = Another player crew has taken the opposing assignment. Only the first side to finish gets paid. Normal escalation rules apply.
+wg-hollow-response-risk = You are competing against another player crew. The first side to finish wins. Normal escalation rules apply.
+wg-hollow-tipped = Customs radioed security. { $tip }
+wg-hollow-customs = Heat { $heat } / { $hot }{ $cooling } | Customs warrant { $wanted ->
+    [true] active
+   *[false] none
+    }
+wg-hollow-cooling = { " " }| Clear in { $minutes } min without new heat
+
+wg-hollow-drop-point = Alternate drop at { $port } (X { $x }, Y { $y }).
+wg-hollow-drop-freight = Sell the marked freight at this cargo chute instead of the Grail fence.
+wg-hollow-drop-evidence = Bring the required items within 2.5 metres of this cargo chute instead of returning to the Grail.

@@ -799,6 +799,18 @@ public sealed partial class WGVgContractTest
         await db.SaveViperPaymentAsync(new[] { debit with { Fee = 150 }, credit });
         Assert.That(await Balance(client), Is.EqualTo(999));
         Assert.That(await Balance(lead), Is.EqualTo(4850));
+
+        await db.SetMonoCoinsAsync(client, 1200);
+        var savings = debit with { Fee = 150, FromSavings = true };
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await db.SaveViperPaymentAsync(new[] { savings, credit }));
+        Assert.That(await db.GetMonoCoinsAsync(client), Is.EqualTo(1200), "A stale recipient must roll back the debit.");
+        await db.SaveViperPaymentAsync(new[] { savings, new WGVgPayment(lead, 0, 850, 4850) });
+        Assert.That(await db.GetMonoCoinsAsync(client), Is.EqualTo(200));
+        Assert.That(await Balance(client), Is.EqualTo(999));
+        Assert.That(await Balance(lead), Is.EqualTo(5700));
+        Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await db.SaveViperPaymentAsync(new[] { savings, new WGVgPayment(lead, 0, 850, 5700) }));
+        Assert.That(await Balance(lead), Is.EqualTo(5700));
         await pair.CleanReturnAsync();
     }
 

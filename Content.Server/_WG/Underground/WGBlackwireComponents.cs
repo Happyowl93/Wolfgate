@@ -4,7 +4,7 @@ namespace Content.Server._WG.Underground;
 
 /// <summary>The parties and account must still match when processing finishes.</summary>
 internal readonly record struct WGBlackwireScan(WGContractHolder Thief, EntityUid Body, WGContractHolder Victim,
-    int Slot, bool Persistent);
+    int Slot, bool Persistent, bool FromSavings);
 
 /// <summary>Single-use reader sold by Rook.</summary>
 [RegisterComponent]

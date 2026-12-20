@@ -450,6 +450,7 @@ the carrier. The client joins the two through `WGContractInbox`.
 - [`Content.Server/_WG/Contracts/WGContractSystem.Contacts.cs`](WGContractSystem.Contacts.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Crew.cs`](WGContractSystem.Crew.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.cs`](WGContractSystem.cs)
+- [`Content.Server/_WG/Contracts/WGContractSystem.DeadDrops.cs`](WGContractSystem.DeadDrops.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Depth.cs`](WGContractSystem.Depth.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Dispatch.cs`](WGContractSystem.Dispatch.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.DropPods.cs`](WGContractSystem.DropPods.cs)

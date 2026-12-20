@@ -16,9 +16,13 @@ Rook sells a skimmer for 5 TC at Trusted standing. A Vagrant activates it with a
 
 Both methods recheck the account before consuming the reader, raising Customs heat and creating a transferable token. The bank alerts the owner directly. A powered ATM's context menu starts a five-minute reversal.
 
-WGContractSystem.Blackwire reserves 20% of available character funds above 100,000, capped at 1,500,000 per account per shift. A balance of 7.6 million reaches the cap. Existing holds and account savings are excluded. One successful read per victim account per shift is allowed even if the hold is later released.
+WGContractSystem.Blackwire first checks the character bank after existing holds. If that yields no whole credit, it checks account-wide savings instead. It reserves 20% above 100,000 from one source, up to 2,000,000 at a balance of 10.1 million. MonoCoinsManager excludes reserved savings from spending and V.NET commits the savings debit and recipient credit together. One successful read per victim account per shift is allowed even if the hold is later released.
 
-WGContractSystem.BlackwireSettlement posts a Bench response with 15% base pay. Judges and the responder get a position rounded to 100 metres every 45 seconds, every 30 at 250,000 and every 15 at the 1,500,000 cap. The original crews cannot claim it. Hand delivery to Central, token loss, expiry at 15 minutes or reversal releases the hold. After two minutes another Vagrant can spend 15 seconds presenting the token to Rook. The shared V.NET transfer commits both balances and the 15% fee together. Server logs identify the original reader and final recipient.
+WGContractSystem.BlackwireSettlement posts a Bench response with 15% base pay. Judges and the responder get a position rounded to 100 metres every 45 seconds, every 30 at 250,000 and every 15 at the 2,000,000 cap. The original crews cannot claim it. Hand delivery to Central, token loss, expiry at 15 minutes or reversal releases the hold. After two minutes another Vagrant can spend 15 seconds presenting the token to Rook or the assigned chute. The shared V.NET transfer commits both balances and the 15% fee together. Server logs identify the original reader and final recipient.
+
+## Alternate drops
+
+WGContractSystem.DeadDrops rotates recovery, supply, freight and Blackwire handoffs across open cargo ports. Each job keeps one chute. Central, hidden markets, blockaded ports and exempt grids are excluded when choosing. Signers see the alternative in their briefing. Token holders examine the token in hand and use the chute's cash-out verb. The Grail still accepts deliveries.
 
 ## Private contracts
 
@@ -35,6 +39,8 @@ WGContractSystem.Evidence checks witnesses and recorded ship hits. A quiet recov
 
 Spare keys uses WGContractRecovery. Rook needs both marked MMC communications keys from the wreck. A responder can intercept either key and return it to Central. Ordinary radio keys do not count.
 
+The Contracts app and ledger summary show personal heat, time to cool and live Customs warrants. Sellers see the radio tip only when Customs sends one. Competing offers warn about player involvement, and both crews hear when a response is taken.
+
 WGContractSystem.Responses pairs Bench work with a live Rook job. The two sides use the same encounter, evidence or manifest. Winning closes the other assignment before settlement. Public offers and PDA tracking keep the criminal crew's identity private. Neither assignment permits attacking players outside the usual rules.
 
 Admins can use `contractlist` to inspect jobs and `contractpost WGContractHollowNoQuestions` to post a delivery. Check the action log for signers and payouts. Old Underground locks are cleared at login. Legacy role IDs remain available for saved data and have no slots or starting equipment.
@@ -46,6 +52,7 @@ Admins can use `contractlist` to inspect jobs and `contractpost WGContractHollow
 
 ### Server
 
+- [`Content.Server/_WG/Underground/MonoCoinsManager.Blackwire.cs`](MonoCoinsManager.Blackwire.cs)
 - [`Content.Server/_WG/Underground/WGBlackwireComponents.cs`](WGBlackwireComponents.cs)
 - [`Content.Server/_WG/Underground/WGHollowComponents.cs`](WGHollowComponents.cs)
 - [`Content.Server/_WG/Underground/WGHollowStandingCondition.cs`](WGHollowStandingCondition.cs)
@@ -75,7 +82,11 @@ Admins can use `contractlist` to inspect jobs and `contractpost WGContractHollow
 
 ## Non-modular edits
 
+- [`Content.Server/_Mono/MonoCoins/MonoCoinsManager.cs`](../../_Mono/MonoCoins/MonoCoinsManager.cs): exclude Blackwire holds from spendable savings
 - [`Content.Server/_NF/Shipyard/Systems/ShipyardSystem.Consoles.cs`](../../_NF/Shipyard/Systems/ShipyardSystem.Consoles.cs): Rook requires standing even with a voucher
+- [`Content.Server/Database/ServerDbManager.cs`](../../Database/ServerDbManager.cs)
+  - serialize savings writes with Blackwire transfers
+  - order savings adjustments with Blackwire transfers
 - [`Resources/Locale/en-US/_Mono/job/department.ftl`](../../../Resources/Locale/en-US/_Mono/job/department.ftl): retire the Underground department description
 - [`Resources/Locale/en-US/_Mono/poi/stations.ftl`](../../../Resources/Locale/en-US/_Mono/poi/stations.ftl): replace the wanted-role notice with the cantina listing
 - [`Resources/Maps/_Mono/POI/underground.yml`](../../../Resources/Maps/_Mono/POI/underground.yml): Refit the southern cantina, private ledger and meeting rooms and remove faction spawns and locks.

@@ -273,15 +273,23 @@ public sealed class HollowTest
             var listing = contracts.View(premium);
             Assert.That(listing.Location, Does.Contain("NPC").And.Not.Contain("sector radar"));
             Assert.That(listing.Credits, Does.Contain("22 TC").And.Contain("lead only"));
-            Assert.That(listing.Briefing, Does.Contain("High heat"));
+            Assert.That(listing.Briefing, Does.Contain("High heat").And.Contain("Other players"));
+            Assert.That(contracts.State(lead, pda: true).Customs, Does.Contain("Heat").And.Contain("Clear in"));
+            Assert.That(contracts.State(lead, "Hollow", at: board).Customs, Does.Contain("warrant none"));
+            Assert.That(contracts.State(lead).Customs, Is.Null);
             Assert.That(contracts.Locked(first, premium, lead), Is.Not.Null);
             contracts.GrantStanding(first, "WGContractorHollow", 1699);
             Assert.That(contracts.Locked(first, premium, lead), Is.Not.Null);
             contracts.GrantStanding(first, "WGContractorHollow", 1);
             Assert.That(contracts.Locked(first, premium, lead), Is.Null);
+            var firstDrop = TradeTestWorld.MarketChute(em, map);
+            var (_, secondDrop) = TradeTestWorld.Station(em, map, new Vector2(2200, 0), "Alternate");
             var freight = contracts.PostOffer("WGContractHollowManifest")!;
             Assert.That(contracts.ForceAccept(lead, freight.Id, board), Is.True);
             var chute = em.SpawnAttachedTo("WGCargoChuteUnderground", new EntityCoordinates(hollow, 0.5f, 0.5f));
+            Assert.That(freight.DeadDrop?.Chute, Is.AnyOf(firstDrop, secondDrop));
+            Assert.That(contracts.State(lead, pda: true).Active.Single(v => v.Id == freight.Id).Briefing,
+                Does.Contain("Alternate drop"));
             var price = freight.Reward;
             var crate = em.SpawnAttachedTo(null, map.GridCoords);
             void Sale(EntityUid item, EntityUid seller)
@@ -301,7 +309,9 @@ public sealed class HollowTest
             Assert.That(heat.Heat(lead), Is.EqualTo(before + 75_000).Within(0.001));
             var other = em.SpawnAttachedTo(null, map.GridCoords);
             em.EnsureComponent<WGTradeOriginComponent>(other).Run = "test";
-            Sale(other, lead);
+            var alternate = freight.DeadDrop!.Value.Chute;
+            var alternateGrid = em.GetComponent<TransformComponent>(alternate).GridUid!.Value;
+            em.EventBus.RaiseEvent(EventSource.Local, new WGTradeSaleEvent(alternateGrid, alternate, "test", 5000, lead, null, other));
             Assert.That(freight.Status, Is.EqualTo(WGContractStatus.Completed));
             Assert.That(freight.Reward, Is.EqualTo(price - 10000));
             Assert.That(heat.Heat(lead), Is.EqualTo(before + 180_000).Within(0.001), "Fence heat counted twice");
@@ -311,6 +321,7 @@ public sealed class HollowTest
             // Ordinary freight work leaves room below the warrant line.
             var ring = contracts.PostOffer("WGContractHollowFreightRing")!;
             Assert.That(contracts.ForceAccept(lead, ring.Id, board), Is.True);
+            Assert.That(ring.DeadDrop?.Chute, Is.EqualTo(alternate == firstDrop ? secondDrop : firstDrop));
             for (var i = 0; i < ring.Count; i++)
             {
                 var shipment = em.SpawnAttachedTo(null, map.GridCoords);
@@ -342,7 +353,10 @@ public sealed class HollowTest
             var defense = contracts.Get(transit.Opponent!.Value)!;
             Assert.That(defense.Prototype.Id, Is.EqualTo("WGContractGrailFreight"));
             Assert.That(contracts.Locked(first, defense, lead), Is.Not.Null);
+            Assert.That(contracts.View(transit).Briefing, Does.Contain("posted a response"));
+            Assert.That(contracts.View(defense).Briefing, Does.Contain("another player crew").And.Not.Contain("Alternate drop"));
             Assert.That(contracts.ForceAccept(partner, defense.Id, board), Is.True);
+            Assert.That(contracts.View(transit).Briefing, Does.Contain("has taken the opposing assignment"));
             Sale(wrongRun, lead);
             Assert.That(heat.Warrant(lead)?.Description, Does.Contain("stolen freight"));
             Assert.That(transit.Delivered, Is.Zero, "A different run cannot fulfil this order");
@@ -675,7 +689,8 @@ public sealed class HollowTest
         {
             Assert.That(keys.Delivered, Is.EqualTo(1));
             Assert.That(keys.Status, Is.EqualTo(WGContractStatus.Active));
-            transform.SetCoordinates(keys.Items[1], drop);
+            Assert.That(keys.DeadDrop, Is.Not.Null);
+            transform.SetCoordinates(keys.Items[1], em.GetComponent<TransformComponent>(keys.DeadDrop!.Value.Chute).Coordinates);
         });
         await pair.RunTicksSync(100);
         await server.WaitAssertion(() =>

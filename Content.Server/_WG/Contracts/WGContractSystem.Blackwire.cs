@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Server._Mono.MonoCoins;
 using Content.Server.Power.EntitySystems;
 using Content.Server._WG.Underground;
 using Content.Shared._Mono.CCVar;
@@ -22,24 +23,29 @@ using Robust.Shared.Network;
 
 namespace Content.Server._WG.Contracts;
 
-/// <summary>One transferable token against a reserve on the victim's character account.</summary>
+/// <summary>One transferable token against a reserve on the victim's checking or savings account.</summary>
 public sealed partial class WGContractSystem
 {
     [Dependency] private SharedDoAfterSystem _doAfter = default!;
     [Dependency] private SharedCuffableSystem _cuffs = default!;
 
-    private const int WireCap = 1_500_000;
+    [Dependency] private MonoCoinsManager _coins = default!;
+
+    private const int WireCap = 2_000_000;
     private const string WireRecovery = "WGContractBlackwire";
     private readonly Dictionary<EntityUid, Wire> _wires = new();
     private readonly HashSet<NetUserId> _skimmed = new();
 
-    private sealed class Wire(EntityUid token, WGContractHolder owner, int slot, bool persistent,
-        int amount, HashSet<NetUserId> excluded, TimeSpan now)
+    private sealed class Wire(EntityUid token, WGContractHolder reader, WGContractHolder owner, int slot, bool persistent,
+        bool fromSavings, int amount, HashSet<NetUserId> excluded, TimeSpan now)
     {
         public readonly EntityUid Token = token;
+        public readonly WGContractHolder Reader = reader;
+        public WGDeadDrop? Drop;
         public readonly WGContractHolder Owner = owner;
         public readonly int Slot = slot;
         public readonly bool Persistent = persistent;
+        public readonly bool FromSavings = fromSavings;
         public readonly int Amount = amount;
         public readonly int Fee = (int) (amount * 15L / 100);
         public readonly HashSet<NetUserId> Excluded = excluded;
@@ -65,12 +71,12 @@ public sealed partial class WGContractSystem
     }
 
     /// <summary>Reserve 20% above the protected balance, rounded down and capped per shift.</summary>
-    internal static int Skimmable(int balance)
+    internal static int Skimmable(long balance)
     {
         if (balance <= 100_000)
             return 0;
 
-        return Math.Min((balance - 100_000) / 5, WireCap);
+        return (int) Math.Min((balance - 100_000) / 5, WireCap);
     }
 
     private bool Account(EntityUid body, WGContractHolder who, out int slot, out int balance, out bool persistent)
@@ -103,8 +109,11 @@ public sealed partial class WGContractSystem
             || !Account(owner, who, out var slot, out var balance, out var persistent) || thiefPersistent != persistent)
             return false;
 
-        scan = new WGBlackwireScan(reader, owner, who, slot, persistent);
         amount = Skimmable(balance - _bank.ViperHold(who.User, slot));
+        var fromSavings = amount == 0;
+        if (fromSavings)
+            amount = Skimmable(_coins.GetMonoCoinsBalance(who.User) ?? 0);
+        scan = new WGBlackwireScan(reader, owner, who, slot, persistent, fromSavings);
         return amount > 0;
     }
 
@@ -243,13 +252,19 @@ public sealed partial class WGContractSystem
     /// <summary>Both reads compete for the same once-per-shift reserve and recovery contract.</summary>
     private void IssueToken(EntityUid ent, EntityUid mob, WGBlackwireScan scan, int amount)
     {
-        var (thief, _, victim, slot, persistent) = scan;
+        var (thief, _, victim, slot, persistent, fromSavings) = scan;
+        if (fromSavings && !_coins.ReserveSavings(victim.User, amount))
+        {
+            Tell(thief, Loc.GetString("wg-wire-denied"));
+            return;
+        }
         var token = SpawnAtPosition("WGBlackwireToken", Transform(mob).Coordinates);
         var excluded = _crews.CrewMembers(thief.User).Concat(_crews.CrewMembers(victim.User)).ToHashSet();
-        var wire = new Wire(token, victim, slot, persistent, amount, excluded, _timing.CurTime);
+        var wire = new Wire(token, thief, victim, slot, persistent, fromSavings, amount, excluded, _timing.CurTime) { Drop = PickDeadDrop() };
         _wires.Add(token, wire);
         _skimmed.Add(victim.User);
-        _bank.ChangeViperHold(victim.User, slot, amount);
+        if (!fromSavings)
+            _bank.ChangeViperHold(victim.User, slot, amount);
         // Free the active hand before deferred deletion.
         _hands.TryDrop(mob, ent, checkActionBlocker: false, doDropInteraction: false);
         QueueDel(ent);
@@ -257,10 +272,10 @@ public sealed partial class WGContractSystem
         TrackWire(wire, _timing.CurTime);
         _heat.Sold(mob, mob, Transform(mob).GridUid ?? mob, 1_000_000,
             "wg-wire-fraud", ("wg-hollow-heat", "wg-wire-warrant"), Math.Max(25000, amount));
-        Tell(victim, Loc.GetString("wg-wire-alert", ("amount", amount)));
+        Tell(victim, Loc.GetString("wg-wire-alert", ("amount", amount), ("savings", fromSavings)));
         Tell(thief, Loc.GetString("wg-wire-taken", ("amount", amount), ("net", amount - wire.Fee)));
         _adminLog.Add(LogType.Action, LogImpact.High,
-            $"Blackwire {ToPrettyString(token)} reserved {amount} from {victim.User} slot {slot} for {ToPrettyString(mob):player}");
+            $"Blackwire {ToPrettyString(token)} reserved {amount} from {victim.User} slot {slot}, savings {fromSavings} for {ToPrettyString(mob):player}");
     }
 
     private bool Live(Wire wire) => !wire.Saving && !TerminatingOrDeleted(wire.Token)
@@ -296,6 +311,8 @@ public sealed partial class WGContractSystem
         if (!args.IsInDetailsRange || !_wires.TryGetValue(ent.Owner, out var wire))
             return;
 
+        if (wire.Drop is { } chute && DropOpen(chute) && _hands.GetActiveItem(args.Examiner) == ent.Owner)
+            args.PushText(DropDirections(chute) + " " + Loc.GetString("wg-wire-drop"));
         var now = _timing.CurTime;
         args.PushMarkup(Loc.GetString("wg-wire-examine", ("net", wire.Amount - wire.Fee),
             ("wait", Math.Max(0, (int) Math.Ceiling((wire.Ready - now).TotalSeconds))),
