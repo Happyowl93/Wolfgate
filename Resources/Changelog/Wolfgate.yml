@@ -13217,3 +13217,170 @@ Entries:
   id: 100805
   time: '2026-12-19T22:03:48.0000000+00:00'
   url: https://github.com/VanguardControl/Wolfgate/pull/1219
+- author: ImogenOC
+  changes:
+    - type: Tweak
+      message: >-
+        The rules foreword and a lobby tip name Wolfgate where they named
+        Monolith.
+    - type: Remove
+      message: The Monolith tab is gone from the changelog window.
+  id: 100806
+  time: '2026-12-20T00:17:14.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1237
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: >-
+        The guidebook has a new window with search across every page, Back and
+        Forward, a path above each page, and an outline for long pages.
+    - type: Add
+      message: >-
+        Guidebook pages are regrouped into ten sections, and every rule has its
+        own row.
+    - type: Add
+      message: >-
+        Guidebook rows have icons, and pages end with related pages and the
+        pages that link to them.
+    - type: Add
+      message: A glossary, with definitions shown when you hover a term on any page.
+    - type: Add
+      message: 'Guidebook settings: text size, start page, hidden sections and more.'
+    - type: Add
+      message: Shift+F1 opens the guide for the item under your cursor or in your hand.
+  id: 100807
+  time: '2026-12-20T01:03:21.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1220
+- author: ImogenOC
+  changes:
+    - type: Fix
+      message: The buttons in a window's title bar now fit inside the bar.
+  id: 100808
+  time: '2026-12-20T01:03:27.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1235
+- author: Happyowl93
+  changes:
+    - type: Fix
+      message: >-
+        Boiler acid globs damage turrets, crates and walls. Boiler gas and
+        Sapper shotgun blasts spare wild xenonids.
+    - type: Fix
+      message: >-
+        Sapper traps and mines target correctly on rotated ships and in open
+        space. Aiming them no longer swings your claws.
+  id: 100809
+  time: '2026-12-20T01:46:11.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1240
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: >-
+        Mentors: experienced players who answer questions about how the game
+        works.
+    - type: Add
+      message: >-
+        Mentor Help (Shift+F1): ask a Mentor from the menu bar, the lobby or the
+        Admin Help's new "How Do I…?" topic.
+    - type: Add
+      message: Getting Help and the Mentor Code of Conduct in the guidebook.
+    - type: Add
+      message: Show Mentor Icons in the options shows a crown over on-duty Mentors.
+  id: 100810
+  time: '2026-12-20T03:38:59.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/764
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: >-
+        Mentors can watch what you see, or join you as a small critter, to help
+        with a question, but only if you allow it.
+    - type: Tweak
+      message: >-
+        The Mentor Help window has a new layout: questions on the left, the
+        conversation as chat bubbles, and the actions in a column on the right.
+    - type: Tweak
+      message: >-
+        Replying to a question that was marked answered in the last 10 minutes
+        reopens it.
+    - type: Fix
+      message: >-
+        Your own conversation shows in the Mentor Help window again, and the
+        reply button says Reply.
+  id: 100811
+  time: '2026-12-20T03:39:31.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/800
+- author: Rayforx
+  changes:
+    - type: Add
+      message: VG app history
+    - type: Tweak
+      message: the amount that can be in a contract from 5mill to 20mill
+  id: 100812
+  time: '2026-12-20T15:56:29.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1216
+- author: Layla-Veridian
+  changes:
+    - type: Fix
+      message: >-
+        Speech in Lux, Sign, Nal'rasan and Siik'tajr shows its speech bubble
+        over the speaker again.
+  id: 100813
+  time: '2026-12-20T15:57:22.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1239
+- author: Sushiburger
+  changes:
+    - type: Add
+      message: Greatshield suitstorage sprites.
+    - type: Tweak
+      message: Greatshield numbers tweaked.
+    - type: Tweak
+      message: Greatshield and Atrocity should now both be storable on back.
+  id: 100814
+  time: '2026-12-20T17:11:16.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1227
+- author: Happyowl93
+  changes:
+    - type: Add
+      message: Neris.
+    - type: Add
+      message: Build pools for any reagent. Watch loose gear splash, sink or float.
+    - type: Add
+      message: bilge pumps can be used to drain flooded ships and underwater bases.
+    - type: Add
+      message: >-
+        Use refillable chemical projectors to pressure-wash surfaces or deliver
+        focused chemical jets.
+    - type: Tweak
+      message: >-
+        Blood and chemicals cling to clothing, gear and surfaces. Wash off acid
+        quickly to limit burns.
+    - type: Tweak
+      message: >-
+        Existing pool floors start empty. Hold movement toward the rim to climb
+        out, or use a ladder.
+  id: 100815
+  time: '2026-12-20T18:18:09.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1207
+- author: Happyowl93
+  changes:
+    - type: Tweak
+      message: >-
+        Smuggling crates are more expensive to purchase but award significantly
+        more cash and telecrystals.
+    - type: Tweak
+      message: >-
+        Customs discovers smuggling drops sooner and issues warrants after fewer
+        sales.
+    - type: Tweak
+      message: Increased telecrystal rewards across all Underground contracts.
+    - type: Tweak
+      message: >-
+        Blackwire skimmers now cost 5 TC and extract 20% of available funds
+        above 100,000 credits.
+    - type: Tweak
+      message: >-
+        Blackwire losses are now capped at 1,500,000 credits per account per
+        shift.
+  id: 100816
+  time: '2026-12-20T20:34:10.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1241

@@ -49,9 +49,14 @@ The loop: drones plant weeds and order resin structures (walls, doors, nests, tu
 fruit), queens and carriers lay eggs, a facehugger infects a host, the incubated larva bursts out and joins the hive.
 Entry points: `XenoSystem`, `SharedXenoHiveSystem`, `XenoEvolutionSystem`, `SharedXenoParasiteSystem`,
 `SharedXenoWeedsSystem`, `XenoConstruction*`, `XenoEggSystem`, `XenoHiveChatSystem` and the client `XenoHudOverlay`.
-Charged spit coats mechs and vehicle frames for eight seconds. Repeated hits do not prolong the coating.
-A crew member outside can use Wipe off corrosive acid for two uninterrupted seconds.
-`SharedXenoAcidSystem.CoatMachine` also keeps contact acid from dissolving a mech outright.
+Charged spit, acid shotgun pellets, acid ball fragments, Praetorian spit, acid bombardment,
+sprays, traps, acid mines, acid slashes and area attacks can corrode exposed mechs, vehicle
+frames and destructible walls. Walls take two 36-point structural hits four seconds apart,
+subject to armour. Acid gas reaches the bordering wall faces. Ordinary spit
+keeps its direct damage. Neurotoxin and slowing spit do not corrode armour.
+`SharedXenoAcidSystem.CoatSurface` applies one eight-second coating. Repeated hits do not
+prolong it. A crew member outside can use Wipe off corrosive acid for two uninterrupted
+seconds. Deliberate contact acid can still melt a wall and never dissolves a chassis outright.
 
 A hive works on planet terrain like on a station: weeds, resin, nodes, eggs, tunnels and burrows go on any solid ground tile,
 stay when their chunk unloads, and stay on their layer (a tunnel or burrow never reaches the cavern below). Water, lava, liquid
@@ -1052,6 +1057,7 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
 - [`Content.Shared/_WG/Xenonids/Tantrum/XenoTantrumActionEvent.cs`](../../../Content.Shared/_WG/Xenonids/Tantrum/XenoTantrumActionEvent.cs)
 - [`Content.Shared/_WG/Xenonids/Tantrum/XenoTantrumComponent.cs`](../../../Content.Shared/_WG/Xenonids/Tantrum/XenoTantrumComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Tantrum/XenoTantrumSystem.cs`](../../../Content.Shared/_WG/Xenonids/Tantrum/XenoTantrumSystem.cs)
+- [`Content.Shared/_WG/Xenonids/Targeting/XenoSapperTargetingSystem.cs`](../../../Content.Shared/_WG/Xenonids/Targeting/XenoSapperTargetingSystem.cs)
 - [`Content.Shared/_WG/Xenonids/Tracker/LeaderTrackerSelectTargetEvent.cs`](../../../Content.Shared/_WG/Xenonids/Tracker/LeaderTrackerSelectTargetEvent.cs)
 - [`Content.Shared/_WG/Xenonids/Tracker/RequestTrackableNameEvent.cs`](../../../Content.Shared/_WG/Xenonids/Tracker/RequestTrackableNameEvent.cs)
 - [`Content.Shared/_WG/Xenonids/Tracker/RMCTrackableComponent.cs`](../../../Content.Shared/_WG/Xenonids/Tracker/RMCTrackableComponent.cs)
@@ -1246,6 +1252,7 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoBalanceTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoBalanceTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoBiodomeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoBiodomeTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoBloodTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoBloodTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoBoilerTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoBoilerTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoBurstRepairTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoBurstRepairTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoClientShaderTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoClientShaderTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoConstructionReachTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoConstructionReachTest.cs)
@@ -1793,32 +1800,32 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
 
 ### Guidebook
 
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideDesignerHivelord.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideDesignerHivelord.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideHiveStructures.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideHiveStructures.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideResinHoles.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideResinHoles.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleBoiler.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleBoiler.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleBurrower.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleBurrower.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleCarrier.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleCarrier.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleCrusher.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleCrusher.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleDefender.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleDefender.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleDrone.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleDrone.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleEggsac.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleEggsac.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleHivelord.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleHivelord.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleLurker.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleLurker.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleOppressor.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleOppressor.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleParasite.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleParasite.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRolePraetorian.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRolePraetorian.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleQueen.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleQueen.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleRavager.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleRavager.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleRunner.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleRunner.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleSapper.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleSapper.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleSentinel.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleSentinel.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleSpitter.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleSpitter.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleValkyrie.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleValkyrie.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleVampire.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleVampire.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleVanguard.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleVanguard.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleWarrior.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleWarrior.xml)
-- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideXenonidRoles.xml`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideXenonidRoles.xml)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideDesignerHivelord.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideDesignerHivelord.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideHiveStructures.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideHiveStructures.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideResinHoles.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideResinHoles.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleBoiler.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleBoiler.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleBurrower.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleBurrower.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleCarrier.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleCarrier.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleCrusher.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleCrusher.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleDefender.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleDefender.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleDrone.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleDrone.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleEggsac.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleEggsac.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleHivelord.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleHivelord.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleLurker.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleLurker.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleOppressor.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleOppressor.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleParasite.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleParasite.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRolePraetorian.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRolePraetorian.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleQueen.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleQueen.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleRavager.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleRavager.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleRunner.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleRunner.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleSapper.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleSapper.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleSentinel.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleSentinel.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleSpitter.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleSpitter.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleValkyrie.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleValkyrie.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleVampire.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleVampire.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleVanguard.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleVanguard.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleWarrior.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideRoleWarrior.md)
+- [`Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideXenonidRoles.md`](../../../Resources/ServerInfo/_WG/Xenonids/Guides/RMCGuideXenonidRoles.md)
 
 ### Tools
 

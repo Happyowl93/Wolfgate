@@ -9,6 +9,12 @@ and the mob-state thresholds, the health alert, the damage overlay, health bars,
 all read those wounds instead of the flat damage total. NPCs re-roll the part they aim at every second from their
 `TargetingComponent` odds (`WolfmedNpcAimSystem`); without it every mob only ever hit the torso.
 
+For combat blood, `WolfmedWoundSfxSystem` checks the increase in bleeding and limits
+bursts per victim. `WolfmedGoreSystem` sends the animation to nearby clients and uses
+the Liquids module to stain equipment, bystanders and walls. Removing an embedded
+melee weapon from a bleeding body can trigger a small spray under the same limit.
+The spray itself causes no damage or extra blood loss.
+
 In the Medical guide, Health Bars and Crew Monitoring uses `WolfmedMeterEmbed` to show all ten
 conditions with the same renderer as the HUD and crew monitor.
 
@@ -943,10 +949,10 @@ Skipped ("dirty-disposed").
 
 ### Guidebook
 
-- [`Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/Autodoc.xml`](../../../Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/Autodoc.xml)
-- [`Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/HealthBars.xml`](../../../Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/HealthBars.xml)
-- [`Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/Wounds.xml`](../../../Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/Wounds.xml)
-- [`Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/WoundTreatment.xml`](../../../Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/WoundTreatment.xml)
+- [`Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/Autodoc.md`](../../../Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/Autodoc.md)
+- [`Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/HealthBars.md`](../../../Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/HealthBars.md)
+- [`Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/Wounds.md`](../../../Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/Wounds.md)
+- [`Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/WoundTreatment.md`](../../../Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/WoundTreatment.md)
 
 ### Tools
 

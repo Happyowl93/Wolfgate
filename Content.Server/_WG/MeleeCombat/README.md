@@ -224,7 +224,7 @@ scratch for SS14. No code was ported.
 
 ### Guidebook
 
-- [`Resources/ServerInfo/_WG/MeleeCombat/Guidebook/MeleeCombat.xml`](../../../Resources/ServerInfo/_WG/MeleeCombat/Guidebook/MeleeCombat.xml)
+- [`Resources/ServerInfo/_WG/MeleeCombat/Guidebook/MeleeCombat.md`](../../../Resources/ServerInfo/_WG/MeleeCombat/Guidebook/MeleeCombat.md)
 
 ## Non-modular edits
 
@@ -270,7 +270,6 @@ scratch for SS14. No code was ported.
 - [`Resources/Prototypes/_Mono/Entities/Objects/Weapons/Melee/sword.yml`](../../../Resources/Prototypes/_Mono/Entities/Objects/Weapons/Melee/sword.yml)
   - the wield bonus's Shock moves to Heat, so a wielded heavy stays under the internal burn's 15
   - Shock stays under the internal burn's 15 through every melee multiplier, so a hit can't spasm-stun
-- [`Resources/Prototypes/_NF/Guidebook/nf14.yml`](../../../Resources/Prototypes/_NF/Guidebook/nf14.yml): melee combat guide
 - [`Resources/Prototypes/Entities/Mobs/Cyborgs/base_borg_chassis.yml`](../../../Resources/Prototypes/Entities/Mobs/Cyborgs/base_borg_chassis.yml): melee swings cost cell charge in place of stamina
 - [`Resources/Prototypes/Entities/Mobs/Species/base.yml`](../../../Resources/Prototypes/Entities/Mobs/Species/base.yml): species fight with guard, parry, dodge and windups
 - [`Resources/Prototypes/Entities/Objects/Weapons/Melee/stunprod.yml`](../../../Resources/Prototypes/Entities/Objects/Weapons/Melee/stunprod.yml): batons are clubs in melee; only a thrown prod still stuns
@@ -283,9 +282,5 @@ scratch for SS14. No code was ported.
   - was 15; oni no longer trade guns for a melee damage bonus
   - oni hold out longer in melee instead of hitting harder
   - a deeper stamina pool; with half breath it recovers 8 a second in a fight
-- [`Resources/ServerInfo/Guidebook/Mobs/_DV/Oni.xml`](../../../Resources/ServerInfo/Guidebook/Mobs/_DV/Oni.xml)
-  - resistances were cut from 15% to 10%
-  - oni hold out longer in melee instead of hitting harder
-  - oni catch their breath at half rate in melee
 
 <!-- WOLFGATE-GENERATED END -->

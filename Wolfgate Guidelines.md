@@ -1,6 +1,6 @@
 # Wolfgate Guidelines
 
-Wolfgate is a fork of Monolith. We merge from upstream a lot, so the whole point of these rules is to keep our stuff separate from theirs. Follow them and merges stay easy.
+Wolfgate is its own project, built from Monolith's code. These rules keep each feature in one place, so you can find everything it adds or changes.
 
 ## 1. Put your stuff in `_WG`
 
@@ -22,9 +22,11 @@ Every feature is a module with a PascalCase name (`Traders`, `ShipPa`, `Tether`)
 - Namespaces follow the folder (`Content.Server._WG.Traders`).
 - Stuff ported from another fork can keep that fork's folder (`_HL`, `_Floof`, ...).
 
-## 2. Mark anything you touch outside `_WG`
+## 2. Mark your edits to Starlight and MPL-2.0 files
 
-If you have to edit an upstream file, mark it with the module it's for.
+Files under the Starlight License or MPL-2.0 need a marker on every edit, naming the module it's for. It shows which lines are ours. Everywhere else a marker is optional.
+
+Starlight files are the code in `_Starlight`, `_StarLight` and `_FarHorizons` folders. MPL-2.0 files have an `MPL-2.0` SPDX header or are listed in `Tools/_WG/Ci/mpl-2.0.txt`. The full rule is `licenses` in `Tools/_WG/Ci/modules.yml`.
 
 One line:
 
@@ -44,16 +46,16 @@ A block:
 - Small edit that belongs to no module: `// WOLFGATE: reason`. The reason is required here.
 - YAML, Fluent, Python use `#`. XAML and XML use `<!-- WOLFGATE(Traders): reason -->`.
 - In Fluent files put the marker on its own line, never at the end of one.
-- Files that can't hold a comment (JSON, sprites, audio, maps) get listed under `unmarked` in
+- A Starlight or MPL-2.0 file that can't hold a comment (JSON, sprites, audio, maps) gets listed under `unmarked` in
   `Tools/_WG/Ci/modules.yml` instead.
 
-Keep upstream edits as small as you can. Try these in order:
+Keep a feature's code in its module. Try these in order:
 
 1. A new `_WG` system that subscribes to existing events
 2. A partial class in `_WG`
 3. A marked edit
 
-Don't reformat, reorder or delete upstream code. Comment it out or branch around it inside a marked block.
+In a Starlight or MPL-2.0 file every changed line needs a marker, reformatted lines included. If you only delete lines from one, leave a marker in it.
 
 ## 3. Give your module a README
 
@@ -80,8 +82,10 @@ fails until you replace it.
 You don't write the rest. The script adds its part to the bottom of your README. The autogenerator reads the module folders and your markers and fills in:
 
 - The file lists in each module README (between the `WOLFGATE-GENERATED` comments): every file in the module
-  and every upstream file it edits, with the reasons from your markers.
+  and every file outside `_WG` it edits with a marker, with the reasons from your markers.
 - `Docs/_WG/NONMODULAR.md`: every standalone `// WOLFGATE: reason` edit.
+
+An unmarked edit to any other file isn't listed.
 
 Run it after adding, moving or removing files or markers, and commit the result:
 
@@ -97,11 +101,11 @@ To see what CI will complain about before you push:
 python Tools/_WG/Ci/modules.py --check
 ```
 
-CI fails if the docs are stale or an edit outside `_WG` has no marker, and it prints the marker to add.
+CI fails if the docs are stale or an edit to a Starlight or MPL-2.0 file has no marker, and it prints the marker to add.
 
 ## 4. Check it doesn't already exist
 
-Before building something, grep for it. Upstream SS14 or one of the fork layers (`_NF`, `_Mono`, `_DV`, `_CE`, `_Goobstation`) might already have it. If you're porting from another fork, check the systems it depends on exist here too. HardLight especially has renames that will bite you.
+Before building something, grep for it. Space Station 14 itself or one of the fork layers (`_NF`, `_Mono`, `_DV`, `_CE`, `_Goobstation`) might already have it. If you're porting from another fork, check the systems it depends on exist here too. HardLight especially has renames that will bite you.
 
 Porting also means checking the license. Code under MIT, MPL-2.0, AGPL, GPL-3.0 or GPL-2.0-or-later, or the Starlight License, is fine. Code under GPL-2.0-only, a non-commercial license or no license at all isn't, so ask first. Name the original author, the source PR and the license in the module README, keep each asset's `license` and `copyright` in its `meta.json`, and add a `Co-authored-by:` line for the original author. Never strip an existing SPDX header or copyright line. AGENTS.md has the full list.
 
@@ -111,7 +115,7 @@ Porting also means checking the license. Code under MIT, MPL-2.0, AGPL, GPL-3.0 
 - Short comments. A one line `/// <summary>` on types and public stuff, and a `//` only where it isn't obvious.
 - `[Dependency] private X _x = default!;` with no `readonly`.
 - No hard-coded player text. Everything goes through Fluent in `Resources/Locale/en-US/_WG`.
-- Prototype IDs start with `WG` (`WGTractorBeamEmitter`), unless you're overriding an upstream ID or porting.
+- Prototype IDs start with `WG` (`WGTractorBeamEmitter`), unless you're overriding an existing ID or porting.
 - Renaming an entity ID needs a `Resources/migration.yml` entry.
 - `Content.Server/_WG/SafetyDepositBox` is a good example to copy from.
 
@@ -126,6 +130,18 @@ How a string is capitalized depends on what it is.
 - Counts and readouts stay lower case after the number: "3 selected", "12 pages".
 - Acronyms keep their case: FPS, OOC, LOOC, HUD, PDA, AHelp.
 - No full stop at the end of a button, label or dropdown value.
+
+### Buttons that can't be undone
+
+Use `WGWarnButton` (`Content.Client/_WG/UserInterface/Controls`) for a button whose action can't be taken back, such
+as resigning, denying an application or deleting something. The first press shakes it, turns it red and opens a
+popup under it with the warning. The second press does it.
+
+- Keep the label short, the same words it would have without a warning: "Deny", "Stop Being a Mentor".
+- Put the consequence in `Warning`, as a sentence: "They'll see your reason and can't apply again for 30 days."
+  The popup adds "Press again to confirm." under it, so don't write that yourself.
+- Don't use `ConfirmButton` with a long `ConfirmationText`. It swaps the label for the warning, which then runs out
+  of the button.
 
 ### Icons
 
