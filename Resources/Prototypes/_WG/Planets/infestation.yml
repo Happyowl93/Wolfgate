@@ -7,7 +7,7 @@
     anchored: true
   - type: Sprite
     drawdepth: OverMobs
-    # Native 32px layers. The roots spill over the edge while the jaws stay on the hull tile.
+    # Native 32px layers. The roots spill over the edge while the hooks stay on the hull tile.
     layers:
     - sprite: _WG/Fauna/Objects/Shiptest/mining.rsi
       state: sinew
@@ -18,36 +18,35 @@
       state: clamp
       offset: 0,-0.59375
       color: "#e4c4ca"
-    - sprite: Mobs/Aliens/flesh.rsi
-      state: clamp
-      offset: 0,-0.21875
     - sprite: _WG/Fauna/Objects/Shiptest/mining.rsi
       state: sinew
-      offset: -0.03125,0.09375
+      offset: 0,-0.125
     - sprite: _WG/Fauna/Objects/Sojourn/helldiver_tooth.rsi
       state: icon
-      offset: -0.34375,0.25
+      offset: -0.3125,0.28125
       rotation: 180
       color: "#ffcfd6"
     - sprite: _WG/Fauna/Objects/Sojourn/helldiver_tooth.rsi
       state: icon
-      offset: 0.34375,0.25
+      offset: 0.28125,0.1875
       scale: 1,-1
       color: "#ffcfd6"
       map: [ "right-hook" ]
     - sprite: Mobs/Aliens/flesh.rsi
       state: clamp
-      offset: -0.21875,0.0625
+      offset: -0.15625,0.09375
       rotation: 180
+      color: "#ffe4df"
     - sprite: Mobs/Aliens/flesh.rsi
       state: clamp
-      offset: 0.21875,0.0625
+      offset: 0.15625,0.03125
       rotation: 180
+      color: "#eccbd8"
       map: [ "right-grip" ]
-    - sprite: _NF/Mobs/Aliens/flesh.rsi
-      state: maw
-      offset: 0.0625,0.0625
-      map: [ "throat" ]
+    - sprite: Mobs/Aliens/flesh.rsi
+      state: clamp
+      offset: 0,-0.21875
+      map: [ "knot" ]
   - type: Appearance
   - type: GenericVisualizer
     visuals:

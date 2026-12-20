@@ -247,12 +247,11 @@ cargo weight into lift and gravgen support. The flight panel shows a cargo row w
 (`WGConsoleOrbitTargetComponent.CargoLoad`).
 
 `WGCarcinomaInfestationSystem` faces each tendril's roots over an exposed edge of the landed grid.
-The hooks and pulsing mouth sit on the wall tile. One hook tears off at 20 damage and the anchor breaks at 40.
+The hooks and knot of sinew sit on the wall tile. One hook tears off at 20 damage and the anchor breaks at 40.
 The layered sprite in `Resources/Prototypes/_WG/Planets/infestation.yml` uses existing CC BY-SA 3.0 art from
 [Shiptest](../../../Resources/Textures/_WG/Fauna/Objects/Shiptest/mining.rsi/meta.json) (sinew),
 [EmoGarbage404 and Aleksh](../../../Resources/Textures/Mobs/Aliens/flesh.rsi/meta.json) (clamp),
-[Sojourn Station](../../../Resources/Textures/_WG/Fauna/Objects/Sojourn/helldiver_tooth.rsi/meta.json) (hooks)
-and [wax391 and erhardsteinhauer](../../../Resources/Textures/_NF/Mobs/Aliens/flesh.rsi/meta.json) (maw).
+and [Sojourn Station](../../../Resources/Textures/_WG/Fauna/Objects/Sojourn/helldiver_tooth.rsi/meta.json) (hooks).
 
 Planet navmesh is built lazily where players and awake NPCs are, and freed again where nobody has been for
 `wg.pathfinding.evict_idle_seconds` (300; 0 keeps it all) by `PathfindingSystem.WGEvict.cs`. A sweep looks at 256 chunks

@@ -76,7 +76,8 @@ public sealed class CarcinomaTendrilAttackTest
             var sprite = client.EntMan.GetComponent<SpriteComponent>(uid);
             bool Visible(string key) => sprite[sprites.LayerMapGet((uid, sprite), key)].Visible;
             Assert.That(Visible("rootlets"));
-            Assert.That(Visible("throat"));
+            Assert.That(Visible("knot"));
+            Assert.That(sprite[sprites.LayerMapGet((uid, sprite), "knot")].RsiState.Name, Is.EqualTo("clamp"));
             Assert.That(Visible("right-hook"), Is.EqualTo(intact));
             Assert.That(Visible("right-grip"), Is.EqualTo(intact));
         }
