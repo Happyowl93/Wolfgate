@@ -3,11 +3,13 @@ using Content.Server._WG.Contracts;
 using Content.Server._WG.Fauna;
 using Content.Server._WG.LivingWorld;
 using Content.Server._WG.Numob;
+using Content.Shared._WG.Carcinoma;
 using Content.Shared._WG.Caverns;
 using Content.Shared._WG.LivingWorld;
 using Content.Shared._WG.Vehicles.Core;
 using Content.Shared.Audio;
 using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.DoAfter;
 using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.Components;
@@ -38,6 +40,7 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private WGContractSystem _contracts = default!;
     [Dependency] private WGReactiveFloraSystem _flora = default!;
+    [Dependency] private SharedDoAfterSystem _doAfter = default!;
     [Dependency] private FaunaHelperSystem _fauna = default!;
     [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private MovementSpeedModifierSystem _movement = default!;
@@ -59,6 +62,8 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         { "WGHeartStalker", "WGHeartSpitter", "WGHeartHemophage", "WGHeartOsteoclast", "WGHeartLeukocyte" };
 
     private const int Interval = 30;
+    private const int MinimumDraw = 10;
+    private const int AvatarReserve = 100;
     private const string Ichor = "WGProgenitorIchor";
     private readonly List<Vector2i> _tiles = new();
     private TimeSpan _nextCheck;
@@ -69,6 +74,7 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         base.Initialize();
         SubscribeLocalEvent<WGProgenitorHeartComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<WGProgenitorHeartComponent, InteractHandEvent>(OnHand);
+        SubscribeLocalEvent<WGProgenitorHeartComponent, WGHarvestDoAfterEvent>(OnHarvest);
         SubscribeLocalEvent<WGProgenitorHeartComponent, ExaminedEvent>(OnExamine);
         SubscribeLocalEvent<WGIchorBladderComponent, SolutionContainerChangedEvent>(OnBladderChanged);
         SubscribeLocalEvent<WGHeartDefenderComponent, MobGroupKeyEvent>(OnGroup);
@@ -112,12 +118,31 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
             return;
         }
 
-        if (heart.Delivered <= 0)
+        if (heart.Delivered < MinimumDraw)
         {
-            _popup.PopupEntity(Loc.GetString("wg-heart-empty"), ent.Owner, args.User);
+            _popup.PopupEntity(Loc.GetString("wg-heart-empty", ("minimum", MinimumDraw)), ent.Owner, args.User);
             return;
         }
 
+        _doAfter.TryStartDoAfter(new DoAfterArgs(EntityManager, args.User, TimeSpan.FromSeconds(2),
+            new WGHarvestDoAfterEvent(), ent, target: ent)
+        {
+            BreakOnMove = true,
+            BreakOnDamage = true,
+            NeedHand = true,
+        });
+    }
+
+    /// <summary>Only the first successful pickup seals the vein.</summary>
+    private void OnHarvest(Entity<WGProgenitorHeartComponent> ent, ref WGHarvestDoAfterEvent args)
+    {
+        var heart = ent.Comp;
+        if (args.Handled || args.Cancelled || !heart.Growing || heart.Delivered < MinimumDraw ||
+            !_mobs.IsAlive(args.User) || _hands.GetActiveHand(args.User) is not { HeldEntity: null } ||
+            !_interaction.InRangeUnobstructed(args.User, ent.Owner))
+            return;
+
+        args.Handled = true;
         var bladder = SpawnAttachedTo("WGIchorBladder", Transform(ent).Coordinates);
         if (!_solutions.TryGetDrainableSolution(bladder, out var solution, out var liquid) ||
             liquid.AvailableVolume < heart.Delivered ||
@@ -190,8 +215,12 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         else if (!heart.Growing)
             args.PushMarkup(Loc.GetString("wg-heart-ready"));
         else
+        {
             args.PushMarkup(Loc.GetString("wg-heart-status", ("drawn", heart.Delivered.ToString()),
                 ("wave", heart.NextWave), ("waves", heart.Waves.Count)));
+            if (heart.Avatar != null)
+                args.PushMarkup(Loc.GetString("wg-heart-locked", ("reserve", AvatarReserve)));
+        }
     }
 
     /// <inheritdoc/>
@@ -250,8 +279,17 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
     private void OnDeath(Entity<WGHeartDefenderComponent> ent, ref MobStateChangedEvent args)
     {
         if (args.NewMobState != MobState.Dead ||
-            ent.Comp.Heart is not { } uid || !TryComp<WGProgenitorHeartComponent>(uid, out var heart) ||
-            Transform(uid).GridUid is not { } grid || Transform(ent).GridUid != grid ||
+            ent.Comp.Heart is not { } uid || !TryComp<WGProgenitorHeartComponent>(uid, out var heart))
+            return;
+
+        if (heart.Avatar == ent.Owner)
+        {
+            heart.Avatar = null;
+            if (heart.Growing)
+                _popup.PopupEntity(Loc.GetString("wg-heart-unlocked"), uid, PopupType.Medium);
+        }
+
+        if (Transform(uid).GridUid is not { } grid || Transform(ent).GridUid != grid ||
             !TryComp<MapGridComponent>(grid, out var map))
             return;
 
@@ -361,6 +399,7 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         }
 
         heart.Defenders.Clear();
+        heart.Avatar = null;
         heart.Broods.Clear();
         heart.Delivered = 0;
         heart.Seconds = 0;
@@ -382,8 +421,20 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
     {
         var heart = ent.Comp;
         CheckRecovery(ent);
-        if (!heart.Growing || !Attended(ent) || heart.Delivered >= heart.Waves[^1].Yield)
+        if (heart.PendingOrders is { Count: > 0 } && _timing.CurTime >= heart.RetryOrdersAt)
+            PostOrders(ent);
+
+        var total = heart.Waves[^1].Yield;
+        if (!heart.Growing || !Attended(ent) || heart.Delivered >= total)
             return;
+
+        if (heart.Avatar is { } avatar && heart.Delivered >= total - AvatarReserve)
+        {
+            // Replace an Avatar removed without a death so the reserve stays obtainable.
+            if (TerminatingOrDeleted(avatar))
+                Defend(ent, new WGHeartWave { Guards = { "WGHeartAvatar" } }, replacement: true);
+            return;
+        }
 
         var index = heart.Seconds / Interval;
         var wave = heart.Waves[index];
@@ -399,6 +450,11 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         var start = index == 0 ? 0 : heart.Waves[index - 1].Yield;
         var target = start + FixedPoint2.New((wave.Yield - start) * (heart.Seconds % Interval + 1)) / Interval;
         var previous = heart.Delivered;
+        if (heart.Avatar != null && target >= total - AvatarReserve)
+        {
+            target = total - AvatarReserve;
+            _popup.PopupEntity(Loc.GetString("wg-heart-locked", ("reserve", AvatarReserve)), ent.Owner, PopupType.MediumCaution);
+        }
         heart.Delivered = target;
         heart.Seconds++;
         ShowBladder(ent);
@@ -409,22 +465,21 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
             _popup.PopupEntity(Loc.GetString("wg-heart-collect"), ent.Owner, PopupType.Medium);
     }
 
+    /// <summary>Retry unavailable stations without duplicating accepted or expired offers.</summary>
+    private void PostOrders(Entity<WGProgenitorHeartComponent> ent)
+    {
+        var pending = ent.Comp.PendingOrders ??= new(ent.Comp.Orders);
+        ent.Comp.RetryOrdersAt = _timing.CurTime + TimeSpan.FromSeconds(15);
+        var posted = pending.RemoveWhere(order => _contracts.PostOffer(order) != null);
+        if (posted > 0)
+            _popup.PopupEntity(Loc.GetString("wg-heart-orders", ("count", posted)), ent.Owner, PopupType.Medium);
+    }
+
     /// <summary>Trigger each response when the growing bladder crosses its threshold.</summary>
     private void React(Entity<WGProgenitorHeartComponent> ent, FixedPoint2 previous)
     {
-        // Starting a second attempt after a wipe cannot post duplicate orders.
-        if (!ent.Comp.OrdersPosted && previous == 0 && ent.Comp.Delivered > 0)
-        {
-            ent.Comp.OrdersPosted = true;
-            var posted = 0;
-            foreach (var order in ent.Comp.Orders)
-            {
-                if (_contracts.PostOffer(order) != null)
-                    posted++;
-            }
-            if (posted > 0)
-                _popup.PopupEntity(Loc.GetString("wg-heart-orders", ("count", posted)), ent.Owner, PopupType.Medium);
-        }
+        if (ent.Comp.PendingOrders == null)
+            PostOrders(ent);
 
         var total = ent.Comp.Waves[^1].Yield;
         bool Crossed(int percent)
@@ -581,7 +636,7 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
     }
 
     /// <summary>Require the full primary wave. Reserve the rim for arrivals and keep a five-tile crew buffer.</summary>
-    private bool Defend(Entity<WGProgenitorHeartComponent> ent, WGHeartWave? wave, int extras = 0)
+    private bool Defend(Entity<WGProgenitorHeartComponent> ent, WGHeartWave? wave, int extras = 0, bool replacement = false)
     {
         var xform = Transform(ent);
         if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map))
@@ -592,7 +647,7 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         if (slots == 0 || slots < required)
             return false;
 
-        if (ent.Comp.Seconds >= 60)
+        if (!replacement && ent.Comp.Seconds >= 60)
             extras += Math.Min(8, (_crew.Count - 1) * 2 + _armor.Count * 3);
 
         var centre = _map.TileIndicesFor(grid, map, xform.Coordinates);
@@ -627,5 +682,7 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         Comp<WGHeartDefenderComponent>(guard).Heart = ent.Owner;
         _groups.Refresh(guard);
         ent.Comp.Defenders.Add(guard);
+        if (HasComp<WGHeartAvatarComponent>(guard))
+            ent.Comp.Avatar = guard;
     }
 }

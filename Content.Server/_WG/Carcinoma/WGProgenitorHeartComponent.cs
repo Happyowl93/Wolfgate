@@ -32,8 +32,13 @@ public sealed partial class WGProgenitorHeartComponent : Component
     /// <summary>The attached bladder remains vulnerable to a wipe even at full capacity.</summary>
     public bool Growing;
 
-    /// <summary>Public orders are offered only once, including across wipes.</summary>
-    public bool OrdersPosted;
+    /// <summary>Unposted orders survive harvest and wipes until their stations arrive.</summary>
+    public HashSet<ProtoId<WGContractPrototype>>? PendingOrders;
+
+    public TimeSpan RetryOrdersAt;
+
+    /// <summary>Only this draw's Avatar can hold back the final 100u.</summary>
+    public EntityUid? Avatar;
 
     /// <summary>Track bodies between ticks even if their players have ghosted.</summary>
     public readonly HashSet<EntityUid> Attendants = new();

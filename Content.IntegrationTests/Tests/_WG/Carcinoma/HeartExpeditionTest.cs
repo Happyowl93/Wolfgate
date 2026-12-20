@@ -12,6 +12,7 @@ using Content.Shared._WG.Contracts;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.FixedPoint;
 using Content.Shared.Interaction;
+using Content.Shared.Tag;
 using Content.Shared.Kitchen;
 using Content.Shared.Mind;
 using Content.Shared.Mobs;
@@ -48,7 +49,8 @@ public sealed class HeartExpeditionTest
         {
             NumobTestKit.Floor(pair, map, 26, 26, gravity: true);
             var central = ContractFlowTest.Station(server, map, new Vector2(1500, 0), "Frontier");
-            var lab = ContractFlowTest.Station(server, map, new Vector2(0, 3000), "AnomalousLab");
+            EntityUid SpawnLab() => ContractFlowTest.Station(server, map, new Vector2(0, 3000), "AnomalousLab");
+            var lab = science ? EntityUid.Invalid : SpawnLab();
             var terminal = em.SpawnAttachedTo("WGContractBoard",
                 new EntityCoordinates(ContractFlowTest.Largest(server, central), 4.5f, 4.5f));
             var center = NumobTestKit.Tile(map, 13, 13);
@@ -67,10 +69,22 @@ public sealed class HeartExpeditionTest
             Assert.That(Orders(), Is.Empty);
             em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(crew, uid));
             hearts.Pump((uid, heart));
-            Assert.That(Orders(), Has.Length.EqualTo(2));
-            hearts.Pump((uid, heart));
+            Assert.That(Orders(), Has.Length.EqualTo(science ? 1 : 2));
+            for (var tick = 1; tick < 12; tick++)
+                hearts.Pump((uid, heart));
+            server.System<TagSystem>().AddTag(crew, "InstantDoAfters");
             em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(crew, uid));
             Assert.That(heart.Spent);
+            if (science)
+            {
+                Assert.That(Orders().Single().Prototype.Id, Is.EqualTo(Hunt));
+                lab = SpawnLab();
+                heart.RetryOrdersAt = default;
+                hearts.Pump((uid, heart));
+            }
+            Assert.That(heart.PendingOrders, Is.Empty);
+            heart.RetryOrdersAt = default;
+            hearts.Pump((uid, heart));
             Assert.That(Orders(), Has.Length.EqualTo(2));
 
             var order = Orders().Single(job => job.Prototype.Id == (science ? Lab : Hunt));
@@ -143,6 +157,7 @@ public sealed class HeartExpeditionTest
             heart.Delivered = heart.Waves[index - 1].Yield;
             em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(crew, uid));
             server.System<WGProgenitorHeartSystem>().Pump((uid, heart));
+            server.System<TagSystem>().AddTag(crew, "InstantDoAfters");
             em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(crew, uid));
 
             var target = heart.Defenders.Single(mob => em.GetComponent<MetaDataComponent>(mob).EntityPrototype?.ID == guard);

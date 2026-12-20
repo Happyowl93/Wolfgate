@@ -26,6 +26,7 @@ using Content.Shared.FixedPoint;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
+using Content.Shared.Tag;
 using Content.Shared.Inventory;
 using Content.Shared.Item.ItemToggle;
 using Content.Shared.Preferences;
@@ -84,6 +85,7 @@ public sealed class ChimeraMutationTest
             Touch();
             for (var i = 0; i < 30; i++)
                 server.System<WGProgenitorHeartSystem>().Pump((uid, heart));
+            server.System<TagSystem>().AddTag(mob, "InstantDoAfters");
             Touch();
             var held = hands.GetActiveItem(mob);
             Assert.That(held, Is.Not.Null);

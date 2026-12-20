@@ -14,6 +14,7 @@ using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Storage.Components;
+using Content.Shared.Tag;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
@@ -259,6 +260,7 @@ public sealed class ProgenitorHeartTest
             var pods = Pustules(em);
             Assert.That(pods, Has.Count.EqualTo(3));
             pod = pods.First();
+            server.System<TagSystem>().AddTag(crew, "InstantDoAfters");
             em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(crew, uid));
             Assert.That(heart.Spent);
             hearts.Pump((uid, heart));
@@ -334,6 +336,7 @@ public sealed class ProgenitorHeartTest
             em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(crew, uid));
             // Cross the threshold between reinforcements so defenders cannot displace the test targets.
             hearts.Pump((uid, heart));
+            server.System<TagSystem>().AddTag(crew, "InstantDoAfters");
             em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(crew, uid));
             server.PlayerMan.SetAttachedEntity(pair.Player, previous);
 
@@ -570,7 +573,7 @@ public sealed class ProgenitorHeartTest
             Assert.That(heart.NextWave, Is.Zero);
             Assert.That(heart.Seconds, Is.Zero);
             Assert.That(heart.Defenders, Is.Empty);
-            Assert.That(heart.OrdersPosted);
+            Assert.That(heart.PendingOrders, Is.Not.Null);
             Assert.That(heart.Spent, Is.False);
             Assert.That(em.GetComponent<AmbientSoundComponent>(uid).Enabled);
             var centre = NumobTestKit.Tile(map, 13, 13);
@@ -579,6 +582,12 @@ public sealed class ProgenitorHeartTest
             em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(crew, uid));
             hearts.Pump((uid, heart));
             Assert.That(heart.NextWave, Is.EqualTo(1));
+            server.System<TagSystem>().AddTag(crew, "InstantDoAfters");
+            em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(crew, uid));
+            Assert.That(heart.Spent, Is.False, "A fractional first tick cannot seal the vein.");
+            for (var tick = 1; tick < 12; tick++)
+                hearts.Pump((uid, heart));
+            Assert.That(heart.Delivered, Is.EqualTo(FixedPoint2.New(10)));
             em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(crew, uid));
             Assert.That(heart.Spent);
             Assert.That(em.GetComponent<AmbientSoundComponent>(uid).Enabled, Is.False);
@@ -615,6 +624,7 @@ public sealed class ProgenitorHeartTest
             Touch();
             hearts.Pump((uid, heart));
             heart.Delivered = amount;
+            server.System<TagSystem>().AddTag(crew, "InstantDoAfters");
             Touch();
             var now = server.ResolveDependency<IGameTiming>().CurTime;
             Assert.That(heart.RecoverAt, Is.EqualTo(now + TimeSpan.FromHours(1)));
@@ -636,12 +646,71 @@ public sealed class ProgenitorHeartTest
             Assert.That(heart.Delivered, Is.EqualTo(FixedPoint2.Zero));
             Assert.That(heart.NextWave, Is.Zero);
             Assert.That(heart.Defenders, Is.Empty);
-            Assert.That(heart.OrdersPosted);
+            Assert.That(heart.PendingOrders, Is.Not.Null);
             Assert.That(sound.Volume, Is.EqualTo(-4));
             Touch();
             hearts.Pump((uid, heart));
             Assert.That(heart.NextWave, Is.EqualTo(1));
             Assert.That(heart.Delivered, Is.GreaterThan(FixedPoint2.Zero));
+            server.PlayerMan.SetAttachedEntity(pair.Player, previous);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>At the Avatar cap, an interrupted draw leaves the full partial harvest available.</summary>
+    [Test]
+    public async Task InterruptedHarvest()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var previous = pair.Player!.AttachedEntity;
+        var at = NumobTestKit.Tile(map, 13, 13);
+        EntityUid uid = default, crew = default;
+        void Touch() => em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(crew, uid));
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 26, 26, gravity: true);
+            uid = em.SpawnAttachedTo("WGProgenitorHeart", at);
+            crew = em.SpawnAttachedTo("MobHuman", at);
+            server.PlayerMan.SetAttachedEntity(pair.Player, crew);
+            Touch();
+            var heart = em.GetComponent<WGProgenitorHeartComponent>(uid);
+            heart.Delivered = 400;
+            heart.Seconds = 260;
+            heart.NextWave = 9;
+            var missing = em.SpawnAttachedTo("WGHeartAvatar", NumobTestKit.Tile(map, 1, 1));
+            heart.Avatar = missing;
+            em.DeleteEntity(missing);
+            server.System<WGProgenitorHeartSystem>().Pump((uid, heart));
+            Assert.That(heart.Delivered, Is.EqualTo(FixedPoint2.New(400)));
+            Assert.That(heart.Avatar, Is.Not.Null.And.Not.EqualTo(missing));
+            Assert.That(heart.Defenders.Single(), Is.EqualTo(heart.Avatar));
+            // Keep the live replacement outside attack range during the timed pickup.
+            server.System<SharedTransformSystem>().SetCoordinates(heart.Avatar!.Value, NumobTestKit.Tile(map, 1, 1));
+            Touch();
+            Assert.That(heart.Spent, Is.False);
+            server.System<SharedTransformSystem>().SetCoordinates(crew, NumobTestKit.Tile(map, 17, 13));
+        });
+        await pair.RunSeconds(2.5f);
+        await server.WaitAssertion(() =>
+        {
+            var heart = em.GetComponent<WGProgenitorHeartComponent>(uid);
+            Assert.That(heart.Growing);
+            Assert.That(heart.Delivered, Is.EqualTo(FixedPoint2.New(400)));
+            server.System<SharedTransformSystem>().SetCoordinates(crew, at);
+            Touch();
+            Assert.That(heart.Spent, Is.False);
+        });
+        await pair.RunSeconds(2.5f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(em.GetComponent<WGProgenitorHeartComponent>(uid).Spent);
+            var held = server.System<SharedHandsSystem>().GetActiveItem(crew);
+            Assert.That(held, Is.Not.Null);
+            Assert.That(server.System<SharedSolutionContainerSystem>().TryGetDrainableSolution(held!.Value, out _, out var liquid));
+            Assert.That(liquid!.Volume, Is.EqualTo(FixedPoint2.New(400)));
             server.PlayerMan.SetAttachedEntity(pair.Player, previous);
         });
         await pair.CleanReturnAsync();
@@ -692,12 +761,27 @@ public sealed class ProgenitorHeartTest
 
             var totals = new[] { 25, 60, 95, 130, 175, 220, 285, 350, 425, 500 };
             var previousCount = 0;
-            var avatars = 0;
+            var avatars = new HashSet<EntityUid>();
             for (var wave = 0; wave < totals.Length; wave++)
             {
                 while (heart.Seconds < (wave + 1) * 30)
                 {
                     var last = heart.Delivered;
+                    if (last == 400)
+                    {
+                        var avatar = heart.Avatar;
+                        Assert.That(avatar, Is.Not.Null);
+                        Assert.That(wave, Is.EqualTo(8));
+                        Assert.That(heart.Defenders.Single(guard =>
+                            em.GetComponent<MetaDataComponent>(guard).EntityPrototype!.ID == "WGHeartAvatar"), Is.EqualTo(avatar));
+                        avatars.Add(avatar!.Value);
+                        var seconds = heart.Seconds;
+                        hearts.Pump((uid, heart));
+                        Assert.That(heart.Delivered, Is.EqualTo(last));
+                        Assert.That(heart.Seconds, Is.EqualTo(seconds));
+                        server.System<MobStateSystem>().ChangeMobState(avatar.Value, MobState.Dead);
+                        Assert.That(heart.Avatar, Is.Null);
+                    }
                     hearts.Pump((uid, heart));
                     Assert.That(heart.Delivered, Is.GreaterThan(last));
                 }
@@ -735,7 +819,7 @@ public sealed class ProgenitorHeartTest
                     if (em.GetComponent<MetaDataComponent>(guard).EntityPrototype!.ID == "WGHeartAvatar")
                     {
                         Assert.That(wave, Is.EqualTo(8));
-                        avatars++;
+                        avatars.Add(guard);
                     }
                 }
 
@@ -755,7 +839,8 @@ public sealed class ProgenitorHeartTest
             }
 
             hearts.Pump((uid, heart));
-            Assert.That(avatars, Is.EqualTo(1));
+            Assert.That(avatars, Has.Count.EqualTo(1));
+            server.System<TagSystem>().AddTag(crew, "InstantDoAfters");
             em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(crew, uid));
             var hands = server.System<SharedHandsSystem>();
             var held = hands.GetActiveItem(crew);

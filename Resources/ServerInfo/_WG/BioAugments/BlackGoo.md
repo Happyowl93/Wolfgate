@@ -34,11 +34,13 @@
 
   Follow the heartbeat in Carcinoma's Gut. Touch the heart with an **empty hand** to grow an ichor bladder. Keep someone within five metres and in sight of the heart. The bladder swells as it fills. Examine the heart to see how much you've drawn.
 
-  Touch the heart again with an empty hand to tear the bladder free. You keep the ichor inside, up to 500u. The rest is lost. Carry the bladder back and use it directly on a powered personal deposit ATM.
+  Once the bladder holds **10u**, touch the heart again with an empty hand. Tearing it free takes two seconds. Moving, taking damage or changing hands interrupts you. You keep the ichor inside, up to 500u. The rest is lost. Carry the bladder back and use it directly on a powered personal deposit ATM.
 
   Taking even a small draw seals the vein for **one hour**. A faint heartbeat returns halfway through. Examine the heart to see how long it needs to recover. If everyone in the chamber dies before harvest, the heart reabsorbs the bladder and refills immediately.
 
   The first minute yields 60u. After that, reinforcements arrive between waves. Shoot swelling pustules from a distance. Leave green patches and red fissures immediately, even in a vehicle. At 350u the Avatar joins the fight. Dodge its eight lines of tendrils and move out of the square of acid.
+
+  The heart stops at **400u** while its Avatar lives. Take your haul and flee, or kill the Avatar and hold the chamber to draw the last **100u**.
 
   <Box>
     <GuideEntityEmbed Entity="WGProgenitorHeart"/>
