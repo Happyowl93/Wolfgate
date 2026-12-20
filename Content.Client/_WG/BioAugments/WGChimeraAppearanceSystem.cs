@@ -65,7 +65,9 @@ public sealed partial class WGChimeraAppearanceSystem : EntitySystem
         TryComp<SpriteComponent>(uid, out var sprite);
         foreach (var trait in Traits)
         {
-            if (tier < trait.Tier)
+            if (tier < trait.Tier ||
+                trait.Key == "wg-chimera-left" && !Comp<WGChimeraAppearanceComponent>(uid).LeftArm ||
+                trait.Key == "wg-chimera-right" && !Comp<WGChimeraAppearanceComponent>(uid).RightArm)
             {
                 _rig.Unfollow(uid, trait.Key);
                 if (sprite != null)

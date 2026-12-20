@@ -1,10 +1,14 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Content.Client._WG.BioAugments;
 using Content.IntegrationTests.Tests._WG.Numob;
 using Content.Server._WG.BioAugments;
 using Content.Shared._WG.BioAugments;
+using Content.Shared._WG.Wolfmed.Compat;
+using Content.Shared.Body.Part;
+using Content.Shared.Body.Systems;
 using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
@@ -82,6 +86,25 @@ public sealed class ChimeraAppearanceTest
         await Restore("Bio:DNA:WGHyperplasticMusculature=3,WGChimeraMantle=1", 1);
         await Restore("Bio:DNA:WGChimeraMantle=2", 1);
         await Restore("Bio:DNA:WGChimeraMantle=3", 2);
+        var bodies = server.System<SharedBodySystem>();
+        EntityUid arm = default;
+        (EntityUid Parent, string Slot) socket = default;
+        await server.WaitAssertion(() =>
+        {
+            arm = bodies.GetBodyChildrenOfType(host, BodyPartType.Arm, symmetry: BodyPartSymmetry.Left).Single().Id;
+            socket = bodies.GetParentPartAndSlotOrNull(arm)!.Value;
+            Assert.That(server.System<WolfmedBodySystem>().TryDetachPart(arm));
+        });
+        await pair.RunSeconds(0.5f);
+        await client.WaitAssertion(() =>
+        {
+            var sprite = client.EntMan.GetComponent<SpriteComponent>(body);
+            Assert.That(sprites.LayerMapTryGet((body, sprite), "wg-chimera-left", out _, false), Is.False);
+            Assert.That(sprites.LayerMapTryGet((body, sprite), "wg-chimera-right", out _, false));
+        });
+        await server.WaitAssertion(() => Assert.That(bodies.AttachPart(socket.Parent, socket.Slot, arm)));
+        await pair.RunSeconds(0.5f);
+        await client.WaitAssertion(() => Check(2));
         await Restore("Bio:DNA:WGChimeraMantle=3,WGChimeraMarrow=2", 2);
         await Restore("Bio:0:10:2:0:WGChimeraMantle=3,WGChimeraMarrow=3", 3);
         var colors = new HashSet<Color>();

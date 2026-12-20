@@ -6,6 +6,7 @@ using Content.Shared._Onyx.Wounds;
 using Content.Shared._WG.BioAugments;
 using Content.Shared._WG.Wolfmed.Body;
 using Content.Shared._White.Overlays;
+using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Systems;
@@ -40,6 +41,8 @@ public sealed partial class WGBioAugmentSystem
         SubscribeLocalEvent<WGBioHostComponent, DamageModifyEvent>(OnDamage);
         SubscribeLocalEvent<WGBioHostComponent, FlashDurationMultiplierEvent>(OnFlash);
         SubscribeLocalEvent<WGBioHostComponent, ModifyPainGainEvent>(OnPain);
+        SubscribeLocalEvent<WGChimeraAppearanceComponent, BodyPartAddedEvent>(OnPartAdded);
+        SubscribeLocalEvent<WGChimeraAppearanceComponent, BodyPartRemovedEvent>(OnPartRemoved);
     }
 
     private static int Level(WGBioHostComponent host, string id) =>
@@ -134,11 +137,41 @@ public sealed partial class WGBioAugmentSystem
 
         byte tier = stages switch { < 3 => 1, < 6 => 2, _ => 3 };
         var appearance = EnsureComp<WGChimeraAppearanceComponent>(uid);
-        if (appearance.Tier == tier)
-            return;
-
+        var changed = appearance.Tier != tier;
         appearance.Tier = tier;
-        Dirty(uid, appearance);
+        if (changed)
+            RefreshArms((uid, appearance));
+    }
+
+    private void OnPartAdded(Entity<WGChimeraAppearanceComponent> ent, ref BodyPartAddedEvent args)
+    {
+        if (args.Part.Comp.PartType == BodyPartType.Arm)
+            RefreshArms(ent);
+    }
+
+    private void OnPartRemoved(Entity<WGChimeraAppearanceComponent> ent, ref BodyPartRemovedEvent args)
+    {
+        if (args.Part.Comp.PartType == BodyPartType.Arm)
+            RefreshArms(ent, args.Part.Owner);
+    }
+
+    /// <summary>Keep chitin on each side until its last arm is gone.</summary>
+    private void RefreshArms(Entity<WGChimeraAppearanceComponent> ent, EntityUid? removed = null)
+    {
+        ent.Comp.LeftArm = false;
+        ent.Comp.RightArm = false;
+        if (ent.Comp.Tier >= 2)
+        {
+            foreach (var (uid, part) in _body.GetBodyChildrenOfType(ent, BodyPartType.Arm))
+            {
+                if (uid == removed)
+                    continue;
+
+                ent.Comp.LeftArm |= part.Symmetry == BodyPartSymmetry.Left;
+                ent.Comp.RightArm |= part.Symmetry == BodyPartSymmetry.Right;
+            }
+        }
+        Dirty(ent, ent.Comp);
     }
 
     public override void Update(float frameTime)
