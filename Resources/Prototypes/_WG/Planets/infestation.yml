@@ -1,18 +1,63 @@
 - type: entity
   id: WGCarcinomaHullTendril
-  name: anchoring flesh tendril
-  description: A thick tendril grips the hull and roots it to Carcinoma. Cut or attack every tendril to free the ship.
   placement:
     mode: SnapgridCenter
   components:
   - type: Transform
     anchored: true
   - type: Sprite
-    sprite: Mobs/Aliens/Asteroid/goliath.rsi
-    state: goliath_tentacle_wiggle
-    color: "#b56576"
-    scale: 2, 2
     drawdepth: OverMobs
+    # Native 32px layers. The roots spill over the edge while the jaws stay on the hull tile.
+    layers:
+    - sprite: _WG/Fauna/Objects/Shiptest/mining.rsi
+      state: sinew
+      offset: 0,-0.75
+      rotation: 180
+      map: [ "rootlets" ]
+    - sprite: Mobs/Aliens/flesh.rsi
+      state: clamp
+      offset: 0,-0.59375
+      color: "#e4c4ca"
+    - sprite: Mobs/Aliens/flesh.rsi
+      state: clamp
+      offset: 0,-0.21875
+    - sprite: _WG/Fauna/Objects/Shiptest/mining.rsi
+      state: sinew
+      offset: -0.03125,0.09375
+    - sprite: _WG/Fauna/Objects/Sojourn/helldiver_tooth.rsi
+      state: icon
+      offset: -0.34375,0.25
+      rotation: 180
+      color: "#ffcfd6"
+    - sprite: _WG/Fauna/Objects/Sojourn/helldiver_tooth.rsi
+      state: icon
+      offset: 0.34375,0.25
+      scale: 1,-1
+      color: "#ffcfd6"
+      map: [ "right-hook" ]
+    - sprite: Mobs/Aliens/flesh.rsi
+      state: clamp
+      offset: -0.21875,0.0625
+      rotation: 180
+    - sprite: Mobs/Aliens/flesh.rsi
+      state: clamp
+      offset: 0.21875,0.0625
+      rotation: 180
+      map: [ "right-grip" ]
+    - sprite: _NF/Mobs/Aliens/flesh.rsi
+      state: maw
+      offset: 0.0625,0.0625
+      map: [ "throat" ]
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.WGCarcinomaTendrilVisuals.Torn:
+        right-hook:
+          True: { visible: false }
+          False: { visible: true }
+        right-grip:
+          True: { visible: false }
+          False: { visible: true }
   # The whole tile picks the tendril over the wall it grows in.
   - type: Clickable
     bounds:
