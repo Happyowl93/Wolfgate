@@ -375,6 +375,15 @@
   id: WGAvatarNucleus
   parent: BaseItem
   components:
+  - type: SolutionContainerManager
+    solutions:
+      nucleus:
+        maxVol: 1
+        reagents:
+        - ReagentId: WGAvatarExtract
+          Quantity: 1
+  - type: Extractable
+    grindableSolutionName: nucleus
   - type: Sprite
     sprite: _WG/Fauna/Mobs/VG/gourmonger_heart.rsi
     state: heart

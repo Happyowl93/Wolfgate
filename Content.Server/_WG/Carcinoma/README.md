@@ -1,10 +1,12 @@
 # Carcinoma
 
-Follow the heartbeat in the Gut to a progenitor chamber. Fit a clean beaker or jug to the heart and keep a living crew member within five metres and in sight. Take the container with an empty hand to stop. The heart remembers its progress across containers and crews. Progenitor ichor is a separate reagent from Ichor, vitae and black goo. This encounter does not add a bank balance or mutation purchases.
+Follow the heartbeat in the Gut to a progenitor chamber. Fit a clean beaker or jug to the heart and keep a living crew member within five metres and in sight. Take the container with an empty hand to stop. The heart remembers its progress across containers and crews. Progenitor ichor is a separate reagent from Ichor, vitae and black goo. Bank pure ichor at a powered personal deposit ATM.
 
 `WGProgenitorHeartSystem` starts a response every 30 seconds of collection. Up to two chambers can be planned per cavern. The first minute yields 60u, the next three bring the total to 350u and the last minute brings it to 500u. The Avatar appears when the crew starts drawing the final 150u. A ghost can take it over. The heart waits if ten defenders are alive or the next wave has no room.
 
-The nearest living Avatar within 12 metres on the same grid gets a health bar with marks at 65% and 30%. `WGAvatarFightSystem` plays the existing combat track Vitae Mass (RudolVe, `WGCombatTrackVitamass`, see [CombatMusic credits](../../../Resources/Audio/_WG/CombatMusic/attributions.yml)) at the player's combat volume. Muting combat music leaves the bar visible. When the Avatar dies, use a knife on its body to take one `WGAvatarNucleus`. This is a physical trophy for future Chimera upgrades. No upgrade spends it yet.
+The nearest living Avatar within 12 metres on the same grid gets a health bar with marks at 65% and 30%. `WGAvatarFightSystem` plays the existing combat track Vitae Mass (RudolVe, `WGCombatTrackVitamass`, see [CombatMusic credits](../../../Resources/Audio/_WG/CombatMusic/attributions.yml)) at the player's combat volume. Muting combat music leaves the bar visible. When the Avatar dies, use a knife on its body to take one `WGAvatarNucleus`. Grind it into an empty vial or beaker for 1u of Avatar extract. Deposit that separately from ichor.
+
+Open Augments → Bioaugments in the character editor. Gastric mantle protects against acid and heat. Reserve marrow reduces stamina damage and serum lost through bleeding. Each takes 50/75/125u of ichor. Adaptive carapace costs 100/150/250u plus one unit of extract on installation. It learns the dominant physical damage type of each hit for six seconds. Changing weapons can defeat the adaptation. See [BioAugments](../BioAugments/README.md) for deployment, upkeep and loss rules.
 
 The heartbeat quickens at 50u, races at 350u and stops at 500u. At 125u, 250u and 375u the floor raises up to one, two and three pustules respectively. Each swells for three seconds before bursting. Step away or shoot it from a distance. Swapping jugs leaves an armed pustule ticking. These use LivingWorld's surface pimple with a smaller, shorter spore cloud.
 
@@ -38,16 +40,19 @@ For an admin test, spawn `WGProgenitorHeart` on a clear floor with at least six 
 ### Integration tests
 
 - [`Content.IntegrationTests/Tests/_WG/Carcinoma/AvatarFightTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Carcinoma/AvatarFightTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Carcinoma/ChimeraMutationTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Carcinoma/ChimeraMutationTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Carcinoma/ProgenitorHeartTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Carcinoma/ProgenitorHeartTest.cs)
 
 ### Prototypes
 
 - [`Resources/Prototypes/_WG/Carcinoma/defenders.yml`](../../../Resources/Prototypes/_WG/Carcinoma/defenders.yml)
 - [`Resources/Prototypes/_WG/Carcinoma/heart.yml`](../../../Resources/Prototypes/_WG/Carcinoma/heart.yml)
+- [`Resources/Prototypes/_WG/Carcinoma/mutations.yml`](../../../Resources/Prototypes/_WG/Carcinoma/mutations.yml)
 
 ### Localization
 
 - [`Resources/Locale/en-US/_WG/Carcinoma/heart.ftl`](../../../Resources/Locale/en-US/_WG/Carcinoma/heart.ftl)
+- [`Resources/Locale/en-US/_WG/Carcinoma/mutations.ftl`](../../../Resources/Locale/en-US/_WG/Carcinoma/mutations.ftl)
 
 ## Non-modular edits
 

@@ -88,7 +88,8 @@ public sealed partial class WGBioAugmentSystem
         if (args.Volume <= 0 || host.Sleeping || state.Fuel == 0 || _mobs.IsDead(ent))
             return;
 
-        var scaled = args.Volume.Value * WGBioReserve.Hundredth * BleedLossPercent + host.BleedRemainder;
+        var loss = BleedLossPercent - 3 * Level(host, Marrow);
+        var scaled = args.Volume.Value * WGBioReserve.Hundredth * loss + host.BleedRemainder;
         var before = state.Fuel;
         state.Fuel = Math.Max(0, before - scaled / 100);
         host.BleedRemainder = state.Fuel == 0 ? 0 : scaled % 100;

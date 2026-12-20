@@ -18,6 +18,25 @@ public sealed partial class HumanoidCharacterProfile
         set => _bankedGoo = Math.Clamp(value, 0, WGBioOrder.BankCapacity);
     }
 
+    private int _bankedIchor;
+    private int _bankedExtract;
+
+    /// <summary>Whole units of progenitor ichor held by this slot.</summary>
+    [DataField]
+    public int BankedIchor
+    {
+        get => _bankedIchor;
+        set => _bankedIchor = Math.Clamp(value, 0, WGBioOrder.BankCapacity);
+    }
+
+    /// <summary>Whole units of Avatar nucleus extract held by this slot.</summary>
+    [DataField]
+    public int BankedExtract
+    {
+        get => _bankedExtract;
+        set => _bankedExtract = Math.Clamp(value, 0, WGBioOrder.BankCapacity);
+    }
+
     /// <summary>Requested stage changes on the next save. Zero removes a mutation.</summary>
     [DataField] public Dictionary<string, int> BioOrder { get; set; } = new();
 
@@ -26,18 +45,29 @@ public sealed partial class HumanoidCharacterProfile
         new(this) { BioOrder = new(order) };
 
     /// <summary>Replace the settled state and discard the pending order.</summary>
-    public HumanoidCharacterProfile WithBioAugments(string state, int? bank = null) =>
-        new(this) { BioAugments = state, BankedGoo = bank ?? BankedGoo, BioOrder = new() };
+    public HumanoidCharacterProfile WithBioAugments(string state, int? bank = null,
+        int? ichor = null, int? extract = null) =>
+        new(this)
+        {
+            BioAugments = state,
+            BankedGoo = bank ?? BankedGoo,
+            BankedIchor = ichor ?? BankedIchor,
+            BankedExtract = extract ?? BankedExtract,
+            BioOrder = new(),
+        };
 
     private void CopyBio(HumanoidCharacterProfile other)
     {
         BioAugments = other.BioAugments;
         BankedGoo = other.BankedGoo;
+        BankedIchor = other.BankedIchor;
+        BankedExtract = other.BankedExtract;
         BioOrder = new(other.BioOrder);
     }
 
     private bool BioEqual(HumanoidCharacterProfile other) =>
         BioAugments == other.BioAugments && BankedGoo == other.BankedGoo
+        && BankedIchor == other.BankedIchor && BankedExtract == other.BankedExtract
         && BioOrder.Count == other.BioOrder.Count
         && BioOrder.All(p => other.BioOrder.TryGetValue(p.Key, out var value) && value == p.Value);
 }

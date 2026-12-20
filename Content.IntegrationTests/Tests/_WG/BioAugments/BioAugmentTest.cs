@@ -353,7 +353,7 @@ public sealed class BioAugmentTest
             Assert.That(bio.CaptureDna(mob), Is.EqualTo(state.PackDna()));
             Assert.That(entities.GetComponent<WGBioStatusComponent>(mob).State, Is.EqualTo(state.Pack()));
             bio.Metabolize(mob, host);
-            Assert.That(host.Reserve.Fuel, Is.EqualTo(WGBioReserve.Capacity - 70 * WGBioReserve.TickUnits));
+            Assert.That(host.Reserve.Fuel, Is.EqualTo(WGBioReserve.Capacity - 90 * WGBioReserve.TickUnits));
 
             state.Stages["WGHyperplasticMusculature"] = 3;
             state.Stages[eyes] = 2;
@@ -648,6 +648,8 @@ public sealed class BioAugmentTest
             Assert.That(task, Is.Not.Null);
             await PoolManager.WaitUntil(server, () => task!.IsCompleted, 300);
             Assert.That(task!.IsCompletedSuccessfully, Is.True);
+            // Process each preference refresh before submitting another creator save.
+            await pair.RunTicksSync(3);
         }
 
         await Persist(() => prefs.SetProfile(user, slot, initial.WithBioAugments("", 150)));
@@ -732,7 +734,7 @@ public sealed class BioAugmentTest
             solutions.RemoveReagent(container.Value, "Water", 1);
             var account = hardware.FindBioAccount(mob)!;
             var stale = account with { Profile = account.Profile.WithName("Outdated") };
-            rejected = bio.DepositGoo(container.Value, 2, mob, atm, stale);
+            rejected = bio.DepositChemical(container.Value, WGBankedChemical.BlackGoo, 2, mob, atm, stale);
             Assert.That(rejected.IsCompletedSuccessfully, Is.True);
             Assert.That(Stored().BankedGoo, Is.Zero);
             Assert.That(liquid.Volume, Is.EqualTo(FixedPoint2.New(2.5f)), "A rejected write must return the entire deposit.");

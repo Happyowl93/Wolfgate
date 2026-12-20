@@ -27,9 +27,21 @@
 
   To stretch a supply, mix royal jelly into a beaker that already holds goo. Each unit of jelly turns into one unit of goo. A 10u jar added to 15u of goo gives you 25u.
 
+  ## Chimera mutations
+
+  Follow the heartbeat in Carcinoma's Gut. Attach an empty jug to the progenitor heart and stay within five metres and in sight. Take the jug with an empty hand. Every thirty seconds of pumping brings more defenders.
+
+  <Box>
+    <GuideEntityEmbed Entity="WGProgenitorHeart"/>
+    <GuideReagentEmbed Reagent="WGProgenitorIchor"/>
+    <GuideEntityEmbed Entity="WGAvatarNucleus"/>
+  </Box>
+
+  Gastric mantle and reserve marrow cost 250u of progenitor ichor each to reach stage III. Adaptive carapace takes 500u in total and 1u of Avatar extract when you first acquire it. Cut the nucleus from a fallen Avatar with a knife. Grind it into a separate empty vial to get the extract.
+
   ## Banking and withdrawing
 
-  Use a vial, syringe or beaker of pure black goo on a powered personal deposit ATM. Each character can store 1,000u. The ATM takes whole units and leaves any excess in your container.
+  Use a container of pure black goo, progenitor ichor or Avatar extract on a powered personal deposit ATM. Each character can store 1,000u of each. The ATM takes whole units and leaves any excess in your container.
 
-  To get goo back, open a personal ATM. Enter whole units under [bold]Black goo[/bold] and press [bold]Withdraw[/bold]. A large beaker appears at your feet for up to 120u. Larger withdrawals arrive in a metal barrel.
+  To get a chemical back, open a personal ATM. Enter whole units under its name and press [bold]Withdraw[/bold]. A large beaker appears at your feet for up to 120u. Larger withdrawals arrive in a metal barrel.
 </Document>

@@ -44,10 +44,12 @@ before switching paths. Cybernetic traits, autosurgeons and grafts carrying cybe
 during suppression. Losing or transplanting tissue never removes or transfers a mutation. As with cyberware,
 survive in your own body or enter cryo to keep your mutations. Death, cloning and respawning forfeit them.
 
+The [Carcinoma](../Carcinoma/README.md) mutations spend progenitor ichor and, for adaptive carapace, Avatar extract. Every chemical has its own 1000u limit. Grind a nucleus into a separate container for 1u of extract. The character editor prices each stage in its own currency. The server verifies all three balances and settles them together on save.
+
 Each xenonid mutation costs 25,000 thalers and 30u of black goo, then 75u and 150u to evolve.
 The chemical reserves list shows the saved balance and projected spending. Removal gives no refund.
 Banked goo survives loss of mutations. Upkeep consumes 5, 15 or 40u of serum per hour per mutation.
-Fourteen fully evolved mutations exhaust a full reserve in just over 16 minutes before casting or bleeding. Benefits fade on empty. Pain and hunger increase after two minutes,
+Fourteen fully evolved xenonid mutations exhaust a full reserve in just over 16 minutes before casting or bleeding. Benefits fade on empty. Pain and hunger increase after two minutes,
 bleeding and tissue loss begin at five minutes, organ damage at ten and cardiac arrest at fifteen.
 Feeding ends rejection but leaves injuries for medics.
 

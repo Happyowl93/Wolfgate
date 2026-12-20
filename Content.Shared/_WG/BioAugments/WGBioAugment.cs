@@ -20,6 +20,10 @@ public sealed partial class WGBioAugmentPrototype : IPrototype
     [DataField(required: true)] public SpriteSpecifier Icon = default!;
     /// <summary>Action per stage. The last entry also covers all further stages.</summary>
     [DataField] public EntProtoId[] Actions = Array.Empty<EntProtoId>();
+    /// <summary>Chimera stages cost progenitor ichor in place of black goo.</summary>
+    [DataField] public bool Chimera;
+    /// <summary>Additional units of Avatar extract on first acquisition only.</summary>
+    [DataField] public int ExtractCost;
     [DataField] public int Fee = 25000;
     [DataField] public int[] Costs = { 30, 75, 150 };
     [DataField] public int[] Upkeep = { 5, 15, 40 };

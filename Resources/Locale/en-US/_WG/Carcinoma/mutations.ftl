@@ -1,0 +1,14 @@
+wg-bio-xenonid-group = Xenonid mutations
+wg-chimera-group = Chimera mutations
+wg-chimera-ichor = Progenitor ichor
+wg-chimera-extract = Avatar extract
+wg-chimera-extract-desc = A single dose ground from the nucleus of the Avatar of Carcinoma.
+wg-chimera-install = Acquire for { $fee } thalers + { $ichor }u ichor ({ $rate } serum/h)
+wg-chimera-install-elite = Acquire for { $fee } thalers + { $ichor }u ichor + { $extract }u Avatar extract ({ $rate } serum/h)
+wg-chimera-upgrade = Evolve for { $ichor }u ichor ({ $rate } serum/h)
+wg-chimera-mantle = Gastric mantle
+wg-chimera-mantle-desc = A slick membrane absorbs digestive fluids. Reduces caustic damage by 30/60/90% and heat damage by 10/20/30%.
+wg-chimera-marrow = Reserve marrow
+wg-chimera-marrow-desc = Dense marrow holds on to stem cells. Reduces stamina damage by 10/20/30%. Bleeding costs 7/4/1u of serum per 100u of blood lost.
+wg-chimera-carapace = Adaptive carapace
+wg-chimera-carapace-desc = Your hide remembers the strongest physical damage type in the last hit for six seconds. Repeated hits deal 15/30/45% less damage of that type. A different hit changes the protection.

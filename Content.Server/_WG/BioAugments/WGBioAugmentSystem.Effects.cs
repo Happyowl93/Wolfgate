@@ -8,6 +8,7 @@ using Content.Shared._WG.Wolfmed.Body;
 using Content.Shared._White.Overlays;
 using Content.Shared.Body.Systems;
 using Content.Shared.Damage;
+using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Nutrition.Components;
@@ -27,6 +28,9 @@ public sealed partial class WGBioAugmentSystem
     [Dependency] private WoundDamageRoutingSystem _routing = default!;
     [Dependency] private WoundBleedingSystem _bleeding = default!;
 
+    private const string Mantle = "WGChimeraMantle";
+    private const string Marrow = "WGChimeraMarrow";
+    private const string Carapace = "WGChimeraCarapace";
     private const string Eyes = "WGNictitatingMembrane";
     private const string Heart = "WGSecondaryHeart";
     private const string Muscle = "WGHyperplasticMusculature";
@@ -37,6 +41,7 @@ public sealed partial class WGBioAugmentSystem
     private void InitializeEffects()
     {
         SubscribeLocalEvent<WGBioHostComponent, DamageModifyEvent>(OnDamage);
+        SubscribeLocalEvent<WGBioHostComponent, BeforeStaminaDamageEvent>(OnStaminaDamage);
         SubscribeLocalEvent<WGBioHostComponent, FlashDurationMultiplierEvent>(OnFlash);
         SubscribeLocalEvent<WGBioHostComponent, ModifyPainGainEvent>(OnPain);
     }
@@ -56,26 +61,72 @@ public sealed partial class WGBioAugmentSystem
         args.Multiplier *= 1f - Level(ent.Comp, Eyes) * 0.2f;
     }
 
+    private void OnStaminaDamage(Entity<WGBioHostComponent> ent, ref BeforeStaminaDamageEvent args)
+    {
+        if (!args.Cancelled && args.Value > 0)
+            args.Value *= 1f - Level(ent.Comp, Marrow) * 0.1f;
+    }
+
+    /// <summary>Remember only the strongest physical component of a blow, after resolving the previous adaptation.</summary>
     private void OnDamage(Entity<WGBioHostComponent> ent, ref DamageModifyEvent args)
     {
+        var mantle = Level(ent.Comp, Mantle);
+        if (mantle > 0)
+        {
+            Reduce(args.Damage, "Caustic", 30 * mantle);
+            Reduce(args.Damage, "Heat", 10 * mantle);
+        }
+
         var level = Level(ent.Comp, Shell);
-        if (level == 0)
+        var adaptive = Level(ent.Comp, Carapace);
+        if (level == 0 && adaptive == 0)
             return;
+
+        string? dominant = null;
+        var strongest = FixedPoint2.Zero;
 
         foreach (var type in Physical)
         {
             if (!args.Damage.DamageDict.TryGetValue(type, out var amount) || amount <= 0)
                 continue;
+            if (adaptive > 0 && amount > strongest)
+            {
+                dominant = type;
+                strongest = amount;
+            }
+            if (adaptive > 0 && type == ent.Comp.AdaptedType && _time.CurTime < ent.Comp.AdaptedUntil)
+                amount = amount * (100 - adaptive * 15) / 100;
+            if (level == 0)
+            {
+                args.Damage.DamageDict[type] = amount;
+                continue;
+            }
+
             var damage = amount.Float() * (1f - level * 0.05f);
             var absorbed = level == 3 ? Math.Min(ent.Comp.Shell, damage) : 0f;
             ent.Comp.Shell -= absorbed;
             args.Damage.DamageDict[type] = FixedPoint2.New(damage - absorbed);
         }
+
+        if (dominant != null)
+        {
+            ent.Comp.AdaptedType = dominant;
+            ent.Comp.AdaptedUntil = _time.CurTime + TimeSpan.FromSeconds(6);
+        }
+    }
+
+    private static void Reduce(DamageSpecifier damage, string type, int percent)
+    {
+        if (damage.DamageDict.TryGetValue(type, out var amount) && amount > 0)
+            damage.DamageDict[type] = amount * (100 - percent) / 100;
     }
 
     /// <summary>Remove only overlay components supplied by this mutation.</summary>
     private void Refresh(EntityUid uid, WGBioHostComponent host)
     {
+        if (Level(host, Carapace) == 0)
+            host.AdaptedType = null;
+
         var eyes = Level(host, Eyes);
         if (eyes >= 2 && !HasComp<NightVisionComponent>(uid))
         {

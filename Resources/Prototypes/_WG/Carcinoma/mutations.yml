@@ -1,0 +1,35 @@
+- type: reagent
+  id: WGAvatarExtract
+  name: wg-chimera-extract
+  desc: wg-chimera-extract-desc
+  group: Biological
+  physicalDesc: reagent-physical-desc-gloopy
+  flavor: metallic
+  color: "#ec7359"
+  metabolisms: {}
+
+- type: wgBioAugment
+  id: WGChimeraMantle
+  name: wg-chimera-mantle
+  description: wg-chimera-mantle-desc
+  icon: { sprite: _WG/Fauna/Mobs/Sojourn/psi.rsi, state: floaterx }
+  chimera: true
+  costs: [50, 75, 125]
+
+- type: wgBioAugment
+  id: WGChimeraMarrow
+  name: wg-chimera-marrow
+  description: wg-chimera-marrow-desc
+  icon: { sprite: _WG/Fauna/Mobs/TauCeti/meatland.rsi, state: sovmeat }
+  chimera: true
+  costs: [50, 75, 125]
+
+- type: wgBioAugment
+  id: WGChimeraCarapace
+  name: wg-chimera-carapace
+  description: wg-chimera-carapace-desc
+  icon: { sprite: _WG/Fauna/Mobs/VG/gourmonger_heart.rsi, state: heart }
+  chimera: true
+  costs: [100, 150, 250]
+  extractCost: 1
+  upkeep: [10, 25, 50]
