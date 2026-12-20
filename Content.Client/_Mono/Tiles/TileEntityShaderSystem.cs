@@ -213,8 +213,9 @@ public sealed partial class TileEntityShaderSystem : EntitySystem
 
         // WOLFGATE(Liquids) START: empty basins and dry floors leave the sprite alone
         // return _turf.GetContentTileDefinition(tileRef.Value).EntityShader;
-        var def = _turf.GetContentTileDefinition(tileRef.Value);
-        if (def.WGLiquidDepth <= 0 && _wgWater.HasColumn(tileRef.Value.GridUid, tileRef.Value.GridIndices))
+        var tile = tileRef.Value;
+        var def = _turf.GetContentTileDefinition(tile);
+        if (def.WGLiquidDepth <= 0 && _wgWater.At(tile.GridUid, tile.GridIndices, tile.Tile) is { Depth: > 0, Frozen: false })
             return "MonoSubmerged";
         if (def.WGBasinDepth > 0)
             return null;

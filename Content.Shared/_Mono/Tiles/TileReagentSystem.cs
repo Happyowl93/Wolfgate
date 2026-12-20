@@ -16,6 +16,7 @@ public sealed partial class TileReagentSystem : EntitySystem
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedSolutionContainerSystem _solution = default!;
     [Dependency] private TurfSystem _turf = default!;
+    [Dependency] private Content.Shared._WG.Liquids.WGLiquidSystem _wgWater = default!; // WOLFGATE(Liquids)
 
     public override void Initialize()
     {
@@ -43,17 +44,23 @@ public sealed partial class TileReagentSystem : EntitySystem
         if (!_turf.TryGetTileRef(coordinates, out var tileRef))
             return false;
 
-        // WOLFGATE(Liquids) START: finite pools transfer their actual contents
-        if (_turf.GetContentTileDefinition(tileRef.Value).WGBasinDepth > 0)
+        // WOLFGATE(Liquids) START: draw from exposed seabeds and transfer finite pools' actual contents
+        var tile = tileRef.Value;
+        var def = _turf.GetContentTileDefinition(tile);
+        if (def.WGBasinDepth > 0)
         {
-            var transfer = new Content.Shared._WG.Liquids.WGBasinTransferEvent(ent, user, tileRef.Value);
+            var transfer = new Content.Shared._WG.Liquids.WGBasinTransferEvent(ent, user, tile);
             RaiseLocalEvent(ref transfer);
             return transfer.Handled;
         }
-        // WOLFGATE END
 
-        if (_turf.GetContentTileDefinition(tileRef.Value).Reagent is not { } reagent)
+        // if (_turf.GetContentTileDefinition(tileRef.Value).Reagent is not { } reagent)
+        var source = def.Reagent;
+        if (source is null && def.WGBedDepth > 0 && _wgWater.OpenSea(tile.GridUid, tile.GridIndices))
+            source = "Water";
+        if (source is not { } reagent)
             return false;
+        // WOLFGATE END
 
         if (!_solution.TryGetRefillableSolution((ent.Owner, ent.Comp, null), out var soln, out var solution))
             return false;

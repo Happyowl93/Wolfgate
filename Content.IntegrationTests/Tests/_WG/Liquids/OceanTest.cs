@@ -1164,6 +1164,15 @@ public sealed class OceanTest
         var at = new Vector2i(64, 64);
         EntityUid bed = default, wall = default, diver = default, pump = default;
         NetEntity observer = default;
+        void CheckWaterline(bool wet)
+        {
+            var client = pair.Client;
+            var uid = client.EntMan.GetEntity(observer);
+            client.System<Content.Client._Mono.Tiles.TileEntityShaderSystem>().FrameUpdate(0f);
+            var sprites = client.System<Robust.Client.GameObjects.SpriteSystem>();
+            Assert.That(sprites.HasPostShader(uid, "TileEntityShader"), Is.EqualTo(wet));
+        }
+
         void Advance(int steps)
         {
             for (var i = 0; i < steps; i++)
@@ -1218,7 +1227,13 @@ public sealed class OceanTest
                 power.Powered = false;
                 pumps.Step();
                 Assert.That(state.Water[at].Float(), Is.EqualTo(1000f));
-                power.Powered = true;
+            });
+            await pair.RunTicksSync(pair.SecondsToTicks(1));
+            await pair.Client.WaitAssertion(() => CheckWaterline(true));
+            await server.WaitAssertion(() =>
+            {
+                var state = em.GetComponent<WGFloodComponent>(bed);
+                em.GetComponent<ApcPowerReceiverComponent>(pump).Powered = true;
                 pumps.Step();
                 Assert.That(state.Water[at].Float(), Is.EqualTo(500f));
                 for (var i = 0; i < 5; i++)
@@ -1237,6 +1252,7 @@ public sealed class OceanTest
                 var view = pair.Client.System<Content.Client._WG.Liquids.WGLiquidImmersionSystem>().Sample(uid);
                 Assert.That(view.Submerged, Is.Zero);
                 Assert.That(view.Feet, Is.Zero);
+                CheckWaterline(false);
             });
             await server.WaitAssertion(() =>
             {

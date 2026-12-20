@@ -7,6 +7,7 @@ a screwdriver and a welder to restore radio on both layers and earn the usual re
 Two smaller islands lie northwest and southeast. The northwest island has a refuge.
 The wooden pontoon has a lift bag, flotation vest, flippers, fishing gear and breathing supplies. Bring internals to reach the flooded wreck
 eight tiles east of the pontoon. In deep water use the arrow on the action bar or right-click yourself to dive or surface.
+Click exposed seabed with a refillable container to collect freshwater while diving. A drained base floor stays dry.
 
 Eight tiles west of the pontoon, the research station has a breach in its southwest wall.
 Seal it with the folded inflatable door. Enter through the red southeast airlock.
@@ -592,7 +593,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
   - update the chunk's water in one tile change
   - let natural lakes and their winter ice unload
 - [`Content.Server/Weapons/Ranged/Systems/GunSystem.Solution.cs`](../../Weapons/Ranged/Systems/GunSystem.Solution.cs): carry a sealed dose on the projectile without a child solution entity
-- [`Content.Shared/_Mono/Tiles/TileReagentSystem.cs`](../../../Content.Shared/_Mono/Tiles/TileReagentSystem.cs): finite pools transfer their actual contents
+- [`Content.Shared/_Mono/Tiles/TileReagentSystem.cs`](../../../Content.Shared/_Mono/Tiles/TileReagentSystem.cs): draw from exposed seabeds and transfer finite pools' actual contents
 - [`Content.Shared/Chemistry/ReactiveSystem.cs`](../../../Content.Shared/Chemistry/ReactiveSystem.cs): expose the outside of the target once before individual reagent effects
 - [`Content.Shared/Movement/Systems/SharedMoverController.cs`](../../../Content.Shared/Movement/Systems/SharedMoverController.cs)
   - climb out of recessed floors

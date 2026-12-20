@@ -544,6 +544,53 @@ public sealed class BasinTest
     }
 
     [Test]
+    public async Task RefillOnlyFromExposedSeabed()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var chem = server.System<SharedSolutionContainerSystem>();
+        await server.WaitAssertion(() =>
+        {
+            var cell = Vector2i.Zero;
+            var pos = maps.GridTileToLocal(grid, grid.Comp, cell);
+            maps.SetTile(grid, cell, new Tile(tiles["WGChannelBed"].TileId));
+            var actor = em.SpawnAttachedTo("MobHuman", pos);
+            var bucket = em.SpawnAttachedTo("Bucket", pos);
+            Assert.That(server.System<Content.Shared.Hands.EntitySystems.SharedHandsSystem>().TryPickupAnyHand(actor, bucket));
+            Assert.That(chem.TryGetSolution(bucket, "bucket", out _, out var mix));
+            var refill = em.GetComponent<RefillableSolutionComponent>(bucket);
+            refill.MaxRefill = 10;
+
+            void Scoop(bool reachable = true) => em.EventBus.RaiseLocalEvent(bucket,
+                new Content.Shared.Interaction.AfterInteractEvent(actor, bucket, null, pos, reachable));
+
+            Scoop();
+            Assert.That(mix!.Volume.Float(), Is.Zero, "A decorative seabed tile on land has no water.");
+            em.EnsureComponent<WGSwimBelowComponent>(grid);
+            Scoop(false);
+            Assert.That(mix.Volume.Float(), Is.Zero);
+            Scoop();
+            Assert.That(mix.GetTotalPrototypeQuantity("Water").Float(), Is.EqualTo(10f));
+            var water = server.System<WGLiquidSystem>();
+            water.SetColumn(grid, cell, new WGLiquidColumn(0f, 0f, Color.Blue, false, Compartment: true));
+            Scoop();
+            Assert.That(mix.Volume.Float(), Is.EqualTo(10f), "A dry compartment blocks the sea below it.");
+            water.SetColumn(grid, cell, default);
+            maps.SetTile(grid, cell, new Tile(tiles["WGTrenchBed"].TileId));
+            Scoop();
+            Assert.That(mix.Volume.Float(), Is.EqualTo(20f));
+            maps.SetTile(grid, cell, new Tile(tiles["WGIslandBase"].TileId));
+            Scoop();
+            Assert.That(mix.Volume.Float(), Is.EqualTo(20f));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task BucketAndRain()
     {
         await using var pair = await PoolManager.GetServerClient();
