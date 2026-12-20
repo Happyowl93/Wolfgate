@@ -64,18 +64,18 @@
     - yield: 60
       guards: [ WGHeartHemophage, WGHeartLeukocyte, WGHeartLeukocyte ]
     - yield: 95
-      guards: [ WGHeartSpitter, WGHeartHemophage, WGHeartLeukocyte, WGHeartLeukocyte ]
+      guards: [ WGHeartConductor, WGHeartHemophage, WGHeartSpitter, WGHeartLeukocyte ]
     - yield: 130
       guards: [ WGHeartStalker, WGHeartSpitter, WGHeartHemophage, WGHeartLeukocyte ]
     - yield: 175
       guards: [ WGHeartOsteoclast, WGHeartLeukocyte, WGHeartLeukocyte, WGHeartSpitter ]
     - yield: 220
-      guards: [ WGHeartStalker, WGHeartSpitter, WGHeartSpitter, WGHeartHemophage, WGHeartLeukocyte ]
+      guards: [ WGHeartBroodmother, WGHeartStalker, WGHeartSpitter, WGHeartHemophage ]
     - yield: 285
-      guards: [ WGHeartOsteoclast, WGHeartStalker, WGHeartSpitter, WGHeartLeukocyte, WGHeartLeukocyte ]
+      guards: [ WGHeartConductor, WGHeartStalker, WGHeartOsteoclast, WGHeartHemophage, WGHeartLeukocyte ]
     - yield: 350
       guards: [ WGHeartOsteoclast, WGHeartOsteoclast, WGHeartSpitter, WGHeartHemophage, WGHeartStalker ]
     - yield: 425
       guards: [ WGHeartAvatar, WGHeartSpitter, WGHeartHemophage ]
     - yield: 500
-      guards: [ WGHeartStalker, WGHeartSpitter, WGHeartHemophage, WGHeartLeukocyte ]
+      guards: [ WGHeartBroodmother, WGHeartStalker, WGHeartSpitter, WGHeartHemophage ]

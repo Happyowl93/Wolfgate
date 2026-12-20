@@ -5,10 +5,14 @@ using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
 using Content.Shared.Interaction;
+using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Movement.Systems;
 using Content.Shared.Popups;
+using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
@@ -19,6 +23,7 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
 {
     [Dependency] private FaunaHelperSystem _fauna = default!;
     [Dependency] private MobGroupSystem _groups = default!;
+    [Dependency] private MovementSpeedModifierSystem _movement = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
@@ -40,6 +45,8 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         SubscribeLocalEvent<WGProgenitorHeartComponent, ExaminedEvent>(OnExamine);
         SubscribeLocalEvent<WGProgenitorHeartComponent, ItemSlotInsertAttemptEvent>(OnInsert);
         SubscribeLocalEvent<WGHeartDefenderComponent, MobGroupKeyEvent>(OnGroup);
+        SubscribeLocalEvent<WGHeartDefenderComponent, RefreshMovementSpeedModifiersEvent>(OnSpeed);
+        SubscribeLocalEvent<WGHeartDefenderComponent, MobStateChangedEvent>(OnDeath);
     }
 
     private void OnGroup(Entity<WGHeartDefenderComponent> ent, ref MobGroupKeyEvent args)
@@ -76,7 +83,72 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         _nextCheck = _timing.CurTime + TimeSpan.FromSeconds(1);
         var query = EntityQueryEnumerator<WGProgenitorHeartComponent>();
         while (query.MoveNext(out var uid, out var heart))
+        {
+            foreach (var (tile, count) in heart.Broods)
+                Hatch((uid, heart), tile, count);
+
+            heart.Broods.Clear();
             Pump((uid, heart));
+        }
+
+        var defenders = EntityQueryEnumerator<WGHeartDefenderComponent>();
+        while (defenders.MoveNext(out var guard, out var defender))
+        {
+            var quickened = InSignal((guard, defender));
+            if (defender.Quickened == quickened)
+                continue;
+
+            defender.Quickened = quickened;
+            _movement.RefreshMovementSpeedModifiers(guard);
+        }
+    }
+
+    private void OnSpeed(Entity<WGHeartDefenderComponent> ent, ref RefreshMovementSpeedModifiersEvent args)
+    {
+        if (ent.Comp.Quickened)
+            args.ModifySpeed(1.2f);
+    }
+
+    /// <summary>Only the pack responds. Multiple conductors cannot stack or speed up the Avatar.</summary>
+    private bool InSignal(Entity<WGHeartDefenderComponent> ent)
+    {
+        if (ent.Comp.Conductor || !HasComp<MobHiveComponent>(ent) || !_mobs.IsAlive(ent) ||
+            !TryComp<WGProgenitorHeartComponent>(ent.Comp.Heart, out var heart))
+            return false;
+
+        foreach (var ally in heart.Defenders)
+        {
+            if (TryComp<WGHeartDefenderComponent>(ally, out var source) && source.Conductor &&
+                !TerminatingOrDeleted(ally) && _mobs.IsAlive(ally) && _interaction.InRangeUnobstructed(ally, ent.Owner, 6f))
+                return true;
+        }
+
+        return false;
+    }
+
+    private void OnDeath(Entity<WGHeartDefenderComponent> ent, ref MobStateChangedEvent args)
+    {
+        if (args.NewMobState != MobState.Dead || ent.Comp.BroodSize <= 0 ||
+            ent.Comp.Heart is not { } uid || !TryComp<WGProgenitorHeartComponent>(uid, out var heart) ||
+            Transform(uid).GridUid is not { } grid || Transform(ent).GridUid != grid ||
+            !TryComp<MapGridComponent>(grid, out var map))
+            return;
+
+        heart.Broods.Add((_map.TileIndicesFor(grid, map, Transform(ent).Coordinates), ent.Comp.BroodSize));
+        ent.Comp.BroodSize = 0;
+    }
+
+    /// <summary>Hatch once on open floor around the broodmother. Discard overflow.</summary>
+    private void Hatch(Entity<WGProgenitorHeartComponent> ent, Vector2i centre, int count)
+    {
+        if (Transform(ent).GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map))
+            return;
+
+        _fauna.GetFreeTiles(grid, map, centre, 1, FaunaTileShape.SquareNoCentre, _tiles);
+        _random.Shuffle(_tiles);
+        count = Math.Min(count, Math.Min(_tiles.Count, FreeSlots(ent.Comp)));
+        for (var i = 0; i < count; i++)
+            SpawnGuard(ent, "WGHeartSwarmer", _map.GridTileToLocal(grid, map, _tiles[i]));
     }
 
     /// <summary>Only a living player in sight of the pump can keep it running.</summary>
@@ -135,9 +207,7 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map))
             return false;
 
-        var heart = ent.Comp;
-        heart.Defenders.RemoveWhere(uid => TerminatingOrDeleted(uid) || !_mobs.IsAlive(uid));
-        var count = Math.Min(wave.Guards.Count, heart.MaxAlive - heart.Defenders.Count);
+        var count = Math.Min(wave.Guards.Count, FreeSlots(ent.Comp));
         if (count <= 0)
             return false;
 
@@ -149,13 +219,22 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
 
         _random.Shuffle(_tiles);
         for (var i = 0; i < count; i++)
-        {
-            var guard = SpawnAttachedTo(wave.Guards[i], _map.GridTileToLocal(grid, map, _tiles[i]));
-            Comp<WGHeartDefenderComponent>(guard).Heart = ent.Owner;
-            _groups.Refresh(guard);
-            heart.Defenders.Add(guard);
-        }
+            SpawnGuard(ent, wave.Guards[i], _map.GridTileToLocal(grid, map, _tiles[i]));
 
         return true;
+    }
+
+    private int FreeSlots(WGProgenitorHeartComponent heart)
+    {
+        heart.Defenders.RemoveWhere(uid => TerminatingOrDeleted(uid) || !_mobs.IsAlive(uid));
+        return heart.MaxAlive - heart.Defenders.Count;
+    }
+
+    private void SpawnGuard(Entity<WGProgenitorHeartComponent> ent, EntProtoId proto, EntityCoordinates coordinates)
+    {
+        var guard = SpawnAttachedTo(proto, coordinates);
+        Comp<WGHeartDefenderComponent>(guard).Heart = ent.Owner;
+        _groups.Refresh(guard);
+        ent.Comp.Defenders.Add(guard);
     }
 }

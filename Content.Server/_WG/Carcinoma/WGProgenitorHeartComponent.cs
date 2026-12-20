@@ -18,6 +18,9 @@ public sealed partial class WGProgenitorHeartComponent : Component
     /// <summary>Survivors count against later waves even after a container swap.</summary>
     public readonly HashSet<EntityUid> Defenders = new();
 
+    /// <summary>Hatch after the death event, even when the collector is detached.</summary>
+    public readonly List<(Vector2i Tile, int Count)> Broods = new();
+
     /// <summary>Number of waves started.</summary>
     public int NextWave;
 
@@ -45,6 +48,17 @@ public sealed partial class WGHeartWave
 [RegisterComponent]
 public sealed partial class WGHeartDefenderComponent : Component
 {
+    /// <summary>Quicken nearby pack members from this heart.</summary>
+    [DataField]
+    public bool Conductor;
+
+    /// <summary>Number of swarmers released once on death, subject to the live defender cap.</summary>
+    [DataField]
+    public int BroodSize;
+
+    /// <summary>Whether a conductor is currently in sight.</summary>
+    public bool Quickened;
+
     /// <summary>Heart that raised this defender.</summary>
     public EntityUid? Heart;
 }

@@ -3,7 +3,7 @@
   id: WGHeartPack
   desc: Flanks and rushes the crew in groups.
   priority: 151
-  parents: [ WGHeartLeukocyte, WGHeartHemophage, WGHeartStalker ]
+  parents: [ WGHeartLeukocyte, WGHeartHemophage, WGHeartStalker, WGHeartConductor, WGHeartBroodmother, WGHeartSwarmer ]
   always: true
   traits: [ Animal, Hive, Hivemind, HiveStrike, SeesInDark, WGHeartInstinct ]
 
@@ -137,6 +137,64 @@
       minRange: 3
       maxRange: 5
       hold: 1
+
+- type: entity
+  id: WGHeartConductor
+  parent: WGHeartDefenderBase
+  components:
+  - type: WGHeartDefender
+    conductor: true
+  - type: Sprite
+    sprite: _WG/Fauna/Mobs/Sojourn/psi.rsi
+    state: chameleon
+  - type: PointLight
+    color: "#ac70ff"
+    radius: 3
+    energy: 1.5
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      85: Dead
+  - type: MeleeWeapon
+    damage:
+      types:
+        Slash: 6
+
+- type: entity
+  id: WGHeartBroodmother
+  parent: WGHeartDefenderBase
+  components:
+  - type: WGHeartDefender
+    broodSize: 3
+  - type: Sprite
+    sprite: _WG/Fauna/Mobs/Sojourn/psi.rsi
+    state: vargo
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 2
+    baseSprintSpeed: 2.5
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      240: Dead
+
+- type: entity
+  id: WGHeartSwarmer
+  parent: WGHeartDefenderBase
+  components:
+  - type: Sprite
+    sprite: _WG/Remade/Mobs/swarmer.rsi
+    state: swarmer1
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 4
+    baseSprintSpeed: 5
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      30: Dead
+  - type: MeleeWeapon
+    damage:
+      types:
+        Slash: 5
 
 - type: entity
   id: WGHeartSpitter

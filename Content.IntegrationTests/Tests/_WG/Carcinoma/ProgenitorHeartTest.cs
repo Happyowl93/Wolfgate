@@ -9,6 +9,9 @@ using Content.Server._WG.Numob;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.FixedPoint;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.Movement.Components;
 using Robust.Shared.GameObjects;
 using static Content.IntegrationTests.Tests._WG.Caverns.CavernFixture;
 
@@ -77,6 +80,124 @@ public sealed class ProgenitorHeartTest
             Assert.That(heart.Defenders.Any(guard =>
                 em.GetComponent<MobSensesComponent>(guard).Known.Any(target => target.Uid == crew)));
             server.PlayerMan.SetAttachedEntity(pair.Player, previous);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Two conductors give one bonus, blocked by walls, distance and chamber boundaries.</summary>
+    [Test]
+    public async Task PackSignal()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        EntityUid runner = default, distant = default, neighbour = default, specialist = default;
+        var conductors = new List<EntityUid>();
+        var walls = new List<EntityUid>();
+
+        EntityUid Guard(EntityUid heart, string proto, int x, int y)
+        {
+            var guard = NumobTestKit.Mob(em, proto, NumobTestKit.Tile(map, x, y));
+            em.GetComponent<WGHeartDefenderComponent>(guard).Heart = heart;
+            em.GetComponent<WGProgenitorHeartComponent>(heart).Defenders.Add(guard);
+            return guard;
+        }
+
+        float Speed(EntityUid guard) => em.GetComponent<MovementSpeedModifierComponent>(guard).SprintSpeedModifier;
+
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 16, 16, gravity: true);
+            var heart = em.SpawnAttachedTo("WGProgenitorHeart", NumobTestKit.Tile(map, 5, 5));
+            var other = em.SpawnAttachedTo("WGProgenitorHeart", NumobTestKit.Tile(map, 8, 5));
+            conductors.Add(Guard(heart, "WGHeartConductor", 4, 7));
+            conductors.Add(Guard(heart, "WGHeartConductor", 4, 9));
+            runner = Guard(heart, "WGHeartLeukocyte", 8, 8);
+            distant = Guard(heart, "WGHeartLeukocyte", 12, 8);
+            neighbour = Guard(other, "WGHeartLeukocyte", 5, 7);
+            specialist = Guard(heart, "WGHeartSpitter", 5, 9);
+        });
+        await pair.RunSeconds(1.2f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Speed(runner), Is.EqualTo(1.2f).Within(0.001f));
+            Assert.That(Speed(distant), Is.EqualTo(1f));
+            Assert.That(Speed(neighbour), Is.EqualTo(1f));
+            Assert.That(Speed(specialist), Is.EqualTo(1f));
+            foreach (var source in conductors)
+                Assert.That(Speed(source), Is.EqualTo(1f));
+
+            for (var y = 6; y <= 10; y++)
+                walls.Add(em.SpawnAttachedTo("WallSolid", NumobTestKit.Tile(map, 6, y)));
+        });
+        await pair.RunSeconds(1.2f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Speed(runner), Is.EqualTo(1f));
+            foreach (var wall in walls)
+                em.DeleteEntity(wall);
+        });
+        await pair.RunSeconds(1.2f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Speed(runner), Is.EqualTo(1.2f).Within(0.001f));
+            foreach (var source in conductors)
+                server.System<MobStateSystem>().ChangeMobState(source, MobState.Dead);
+        });
+        await pair.RunSeconds(1.2f);
+        await server.WaitAssertion(() => Assert.That(Speed(runner), Is.EqualTo(1f)));
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A brood stays with the pack and cannot refill a slot after the burst.</summary>
+    [TestCase(10, 3)]
+    [TestCase(2, 1)]
+    public async Task BroodRespectsCap(int cap, int expected)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var groups = server.System<MobGroupSystem>();
+        EntityUid uid = default, ally = default;
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 16, 16, gravity: true);
+            uid = em.SpawnAttachedTo("WGProgenitorHeart", NumobTestKit.Tile(map, 8, 8));
+            var heart = em.GetComponent<WGProgenitorHeartComponent>(uid);
+            heart.MaxAlive = cap;
+            var mother = NumobTestKit.Mob(em, "WGHeartBroodmother", NumobTestKit.Tile(map, 6, 8));
+            ally = NumobTestKit.Mob(em, "WGHeartLeukocyte", NumobTestKit.Tile(map, 10, 8));
+            foreach (var guard in new[] { mother, ally })
+            {
+                em.GetComponent<WGHeartDefenderComponent>(guard).Heart = uid;
+                heart.Defenders.Add(guard);
+                groups.Refresh(guard);
+            }
+
+            server.System<MobStateSystem>().ChangeMobState(mother, MobState.Dead);
+        });
+        await pair.RunSeconds(1.2f);
+        await server.WaitAssertion(() =>
+        {
+            var heart = em.GetComponent<WGProgenitorHeartComponent>(uid);
+            Assert.That(heart.Defenders.Count, Is.EqualTo(expected + 1));
+            foreach (var child in heart.Defenders.Where(guard => guard != ally))
+            {
+                Assert.That(em.GetComponent<MetaDataComponent>(child).EntityPrototype!.ID, Is.EqualTo("WGHeartSwarmer"));
+                Assert.That(em.GetComponent<WGHeartDefenderComponent>(child).Heart, Is.EqualTo(uid));
+                Assert.That(groups.SameGroup(ally, child));
+            }
+
+            heart.MaxAlive = 10;
+        });
+        await pair.RunSeconds(1.2f);
+        await server.WaitAssertion(() =>
+        {
+            var heart = em.GetComponent<WGProgenitorHeartComponent>(uid);
+            Assert.That(heart.Defenders.Count, Is.EqualTo(expected + 1));
+            Assert.That(heart.NextWave, Is.Zero);
         });
         await pair.CleanReturnAsync();
     }

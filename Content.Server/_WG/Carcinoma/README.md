@@ -4,6 +4,8 @@ Follow the heartbeat in the Gut to a progenitor chamber. Fit a clean beaker or j
 
 `WGProgenitorHeartSystem` starts a response every 30 seconds of collection. Up to two chambers can be planned per cavern. The first minute yields 60u, the next three bring the total to 350u and the last minute brings it to 500u. The Avatar appears when the crew starts drawing the final 150u. A ghost can take it over. The heart waits if ten defenders are alive or the next wave has no room.
 
+A violet synaptic conductor speeds up other pack members from its own heart by 20% within six metres and line of sight. Kill it or take the pack around a corner to break the link. The bonus never stacks and excludes specialists. A broodmother releases up to three swarmers when killed, even if the tap is empty. They share the ten-defender cap. The swarmer uses Ketrai's DS13-2.0 animation in `_WG/Remade/Mobs/swarmer.rsi` (CC BY-SA 3.0).
+
 `heart.yml` sets the cumulative yields and wave order. `defenders.yml` defines the Numob families, using the existing Fauna attacks and artwork from TauCeti and Sojourn. The heart reuses the animated /vg/station heart. See the [Fauna credits](../Fauna/README.md) and each RSI's metadata for the original sources and CC BY-SA 3.0 credits. No assets are copied.
 
 For an admin test, spawn `WGProgenitorHeart` on a clear floor with at least six tiles free on every side. Bring three empty jugs for a full extraction.
