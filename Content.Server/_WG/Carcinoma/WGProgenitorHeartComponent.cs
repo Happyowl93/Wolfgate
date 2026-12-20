@@ -21,6 +21,9 @@ public sealed partial class WGProgenitorHeartComponent : Component
     /// <summary>Hatch after the death event, even when the collector is detached.</summary>
     public readonly List<(Vector2i Tile, int Count)> Broods = new();
 
+    /// <summary>Accelerated heartbeat attached to the heart after the first tenth is drawn.</summary>
+    public EntityUid? Heartbeat;
+
     /// <summary>Number of waves started.</summary>
     public int NextWave;
 

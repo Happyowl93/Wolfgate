@@ -79,3 +79,13 @@
       guards: [ WGHeartAvatar, WGHeartSpitter, WGHeartHemophage ]
     - yield: 500
       guards: [ WGHeartBroodmother, WGHeartStalker, WGHeartSpitter, WGHeartHemophage ]
+
+- type: entity
+  id: WGHeartPustule
+  parent: WGCarcinomaPimple
+  components:
+  - type: WGReactiveFlora
+    armDelay: 3
+    armPopup: null
+    cloudDuration: 2
+    cloudSpread: 1

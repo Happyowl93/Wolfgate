@@ -6,12 +6,16 @@ using Content.IntegrationTests.Tests._WG.Numob;
 using Content.Server._WG.Carcinoma;
 using Content.Server._WG.CavernEncounters;
 using Content.Server._WG.Numob;
+using Content.Shared._WG.LivingWorld;
+using Content.Shared.Audio;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Containers.ItemSlots;
+using Content.Shared.Damage;
 using Content.Shared.FixedPoint;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
+using Robust.Shared.Audio.Components;
 using Robust.Shared.GameObjects;
 using static Content.IntegrationTests.Tests._WG.Caverns.CavernFixture;
 
@@ -202,6 +206,76 @@ public sealed class ProgenitorHeartTest
         await pair.CleanReturnAsync();
     }
 
+    private static List<EntityUid> Pustules(IEntityManager em)
+    {
+        var result = new List<EntityUid>();
+        var plants = em.EntityQueryEnumerator<WGReactiveFloraComponent, MetaDataComponent>();
+        while (plants.MoveNext(out var uid, out _, out var meta))
+        {
+            if (meta.EntityPrototype?.ID == "WGHeartPustule")
+                result.Add(uid);
+        }
+
+        return result;
+    }
+
+    /// <summary>Removing the jug cannot cancel a swelling pustule or restart its countdown.</summary>
+    [Test]
+    public async Task PustuleBurstsAfterDisconnect()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var slots = server.System<ItemSlotsSystem>();
+        var hearts = server.System<WGProgenitorHeartSystem>();
+        EntityUid pod = default, bystander = default;
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 16, 16, gravity: true);
+            var centre = NumobTestKit.Tile(map, 8, 8);
+            var uid = em.SpawnAttachedTo("WGProgenitorHeart", centre);
+            var heart = em.GetComponent<WGProgenitorHeartComponent>(uid);
+            var crew = em.SpawnAttachedTo("MobHuman", centre);
+            var previous = pair.Player!.AttachedEntity;
+            server.PlayerMan.SetAttachedEntity(pair.Player, crew);
+
+            // Resume just before the first quarter of the supply is drawn.
+            heart.Seconds = 114;
+            heart.NextWave = 4;
+            heart.Delivered = 123;
+            var jug = em.SpawnAttachedTo("Jug", centre);
+            Assert.That(slots.TryInsert(uid, "collector", jug, null));
+            hearts.Pump((uid, heart));
+            Assert.That(Pustules(em), Is.Empty);
+            hearts.Pump((uid, heart));
+            pod = Pustules(em).Single();
+            Assert.That(slots.TryEject(uid, "collector", null, out _));
+            Assert.That(slots.TryInsert(uid, "collector", jug, null));
+            hearts.Pump((uid, heart));
+            Assert.That(Pustules(em).Single(), Is.EqualTo(pod));
+            Assert.That(slots.TryEject(uid, "collector", null, out _));
+            bystander = em.SpawnAttachedTo("MobHuman", em.GetComponent<TransformComponent>(pod).Coordinates);
+            server.PlayerMan.SetAttachedEntity(pair.Player, previous);
+        });
+
+        FixedPoint2 Slash() => em.GetComponent<DamageableComponent>(bystander).Damage.DamageDict.GetValueOrDefault("Slash");
+
+        await pair.RunSeconds(2);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(em.GetComponent<WGReactiveFloraComponent>(pod).State, Is.EqualTo(WGReactiveFloraState.Armed));
+            Assert.That(Slash(), Is.EqualTo(FixedPoint2.Zero));
+        });
+        await pair.RunSeconds(1.5f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(em.EntityExists(pod), Is.False);
+            Assert.That(Slash(), Is.GreaterThan(FixedPoint2.Zero));
+        });
+        await pair.CleanReturnAsync();
+    }
+
     /// <summary>Switching vessels and leaving the chamber cannot skip waves or duplicate ichor.</summary>
     [Test]
     public async Task PumpWithCrew()
@@ -274,6 +348,21 @@ public sealed class ProgenitorHeartTest
 
                 Assert.That(heart.Delivered, Is.EqualTo(FixedPoint2.New(totals[wave])));
                 Assert.That(heart.NextWave, Is.EqualTo(wave + 1));
+                var total = totals[wave];
+                var expectedPods = total switch { < 125 => 0, < 250 => 1, < 375 => 3, _ => 6 };
+                // Pump runs without advancing simulation time, so every burst is still pending.
+                Assert.That(Pustules(em).Count, Is.EqualTo(expectedPods));
+                Assert.That(em.GetComponent<AmbientSoundComponent>(uid).Enabled, Is.EqualTo(total < 50));
+                if (total is >= 50 and < 500)
+                {
+                    Assert.That(heart.Heartbeat, Is.Not.Null);
+                    var beat = em.GetComponent<AudioComponent>(heart.Heartbeat!.Value);
+                    Assert.That(beat.Params.Loop);
+                    Assert.That(beat.Params.Pitch, Is.EqualTo(total < 350 ? 1.25f : 1.6f).Within(0.001f));
+                }
+                else
+                    Assert.That(heart.Heartbeat, Is.Null);
+
                 Assert.That(heart.Defenders.Count, Is.InRange(1, heart.MaxAlive));
                 foreach (var guard in heart.Defenders)
                 {

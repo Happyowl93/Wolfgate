@@ -1,5 +1,8 @@
 using Content.Server._WG.Fauna;
+using Content.Server._WG.LivingWorld;
 using Content.Server._WG.Numob;
+using Content.Shared._WG.LivingWorld;
+using Content.Shared.Audio;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Examine;
@@ -9,6 +12,7 @@ using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Popups;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
@@ -21,6 +25,9 @@ namespace Content.Server._WG.Carcinoma;
 /// <summary>Feeds an attached container while the crew holds the chamber against the heart's defenders.</summary>
 public sealed partial class WGProgenitorHeartSystem : EntitySystem
 {
+    [Dependency] private SharedAmbientSoundSystem _ambient = default!;
+    [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private WGReactiveFloraSystem _flora = default!;
     [Dependency] private FaunaHelperSystem _fauna = default!;
     [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private MovementSpeedModifierSystem _movement = default!;
@@ -42,11 +49,17 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        SubscribeLocalEvent<WGProgenitorHeartComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<WGProgenitorHeartComponent, ExaminedEvent>(OnExamine);
         SubscribeLocalEvent<WGProgenitorHeartComponent, ItemSlotInsertAttemptEvent>(OnInsert);
         SubscribeLocalEvent<WGHeartDefenderComponent, MobGroupKeyEvent>(OnGroup);
         SubscribeLocalEvent<WGHeartDefenderComponent, RefreshMovementSpeedModifiersEvent>(OnSpeed);
         SubscribeLocalEvent<WGHeartDefenderComponent, MobStateChangedEvent>(OnDeath);
+    }
+
+    private void OnShutdown(Entity<WGProgenitorHeartComponent> ent, ref ComponentShutdown args)
+    {
+        _audio.Stop(ent.Comp.Heartbeat);
     }
 
     private void OnGroup(Entity<WGHeartDefenderComponent> ent, ref MobGroupKeyEvent args)
@@ -192,12 +205,77 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         if (!_solutions.TryAddReagent(solution.Value, Ichor, amount))
             return;
 
+        var previous = heart.Delivered;
         heart.Delivered += amount;
+        React(ent, previous);
         if (heart.Delivered >= target)
             heart.Seconds++;
 
         if (liquid.AvailableVolume <= 0 || heart.Delivered >= heart.Waves[^1].Yield)
             _popup.PopupEntity(Loc.GetString("wg-heart-collect"), ent.Owner, PopupType.Medium);
+    }
+
+    /// <summary>Only newly collected ichor crosses a threshold, even on a partial fill.</summary>
+    private void React(Entity<WGProgenitorHeartComponent> ent, FixedPoint2 previous)
+    {
+        var total = ent.Comp.Waves[^1].Yield;
+        bool Crossed(int percent)
+        {
+            var threshold = FixedPoint2.New(total * percent) / 100;
+            return previous < threshold && ent.Comp.Delivered >= threshold;
+        }
+
+        if (Crossed(10))
+            Accelerate(ent, 1.25f, "wg-heart-quickens");
+        if (Crossed(70))
+            Accelerate(ent, 1.6f, "wg-heart-races");
+        if (Crossed(100))
+            ent.Comp.Heartbeat = _audio.Stop(ent.Comp.Heartbeat);
+
+        for (var count = 1; count <= 3; count++)
+        {
+            if (Crossed(25 * count))
+                RaisePustules(ent, count);
+        }
+    }
+
+    /// <summary>Replace the idle ambience with one positional loop at the new tempo.</summary>
+    private void Accelerate(Entity<WGProgenitorHeartComponent> ent, float pitch, LocId message)
+    {
+        _popup.PopupEntity(Loc.GetString(message), ent.Owner, PopupType.MediumCaution);
+        if (!TryComp<AmbientSoundComponent>(ent, out var idle))
+            return;
+
+        _ambient.SetAmbience(ent, false, idle);
+        _audio.Stop(ent.Comp.Heartbeat);
+        var sound = idle.Sound;
+        var parameters = sound.Params.WithLoop(true).WithVolume(idle.Volume)
+            .WithMaxDistance(idle.Range).WithPitchScale(pitch);
+        ent.Comp.Heartbeat = _audio.PlayPvs(sound, ent.Owner, parameters)?.Entity;
+    }
+
+    /// <summary>Space the bursts around the tap and skip blocked tiles.</summary>
+    private void RaisePustules(EntityUid uid, int count)
+    {
+        var xform = Transform(uid);
+        if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map))
+            return;
+
+        var centre = _map.TileIndicesFor(grid, map, xform.Coordinates);
+        _fauna.GetFreeTiles(grid, map, centre, 2, FaunaTileShape.Ring, _tiles,
+            tile => _interaction.InRangeUnobstructed(uid, _map.GridTileToLocal(grid, map, tile), 3f));
+        if (_tiles.Count == 0)
+            return;
+
+        _popup.PopupEntity(Loc.GetString("wg-heart-pustules"), uid, PopupType.MediumCaution);
+        _random.Shuffle(_tiles);
+        for (var i = 0; i < count && _tiles.Count > 0; i++)
+        {
+            var tile = _tiles[^1];
+            var pod = SpawnAttachedTo("WGHeartPustule", _map.GridTileToLocal(grid, map, tile));
+            _flora.Arm((pod, Comp<WGReactiveFloraComponent>(pod)));
+            _tiles.RemoveAll(other => (other - tile).LengthSquared < 8);
+        }
     }
 
     /// <summary>Bring defenders in around the rim. A sealed chamber cannot skip a response.</summary>
