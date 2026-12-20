@@ -89,7 +89,7 @@ public sealed partial class WGAugmentEditor
             new SpriteSpecifier.Rsi(new ResPath("_WG/BioAugments/implants.rsi"), "goo"), profile.BankedGoo, quote.GooCost);
         if (_biological || profile.BankedIchor > 0 || quote.IchorCost > 0)
             yield return new ChemicalRow(WGBankedChemical.Ichor.Name,
-                new SpriteSpecifier.Rsi(new ResPath("_WG/BioAugments/implants.rsi"), "transfusion"), profile.BankedIchor, quote.IchorCost);
+                new SpriteSpecifier.Rsi(new ResPath("_WG/BioAugments/implants.rsi"), "ichor"), profile.BankedIchor, quote.IchorCost);
     }
 
     /// <summary>Preview the next spawn and itemize all banked doses spent on this save.</summary>
