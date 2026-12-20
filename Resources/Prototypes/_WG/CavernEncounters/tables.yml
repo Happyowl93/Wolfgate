@@ -86,6 +86,9 @@
   surface: WGSurfaceCarcinoma
   encounters:
     WGProgenitorChamber: 4
+    WGButcherDen: 0.75
+    WGChoirDen: 0.75
+    WGBurrowerDen: 0.75
     WGCavernEncounterAbandonedCamp: 3
     WGCavernEncounterCrawlers: 2.5
     WGCavernEncounterEcho: 1.5
@@ -97,3 +100,6 @@
     WGCavernEncounterEcho: 1
     WGCavernEncounterLamplighter: 1
     WGProgenitorChamber: 2
+    WGButcherDen: 1
+    WGChoirDen: 1
+    WGBurrowerDen: 1
