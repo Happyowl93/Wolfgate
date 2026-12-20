@@ -17,6 +17,7 @@ public sealed partial class WaterOverlay
     private static readonly ProtoId<ShaderPrototype> DiverShader = "MonoSubmerged";
     private List<Entity<MapGridComponent>> _wgHulls = new();
     private Texture? _wgHull;
+    private Texture? _wgRoofing;
     private readonly HashSet<EntityUid> _wgBelow = new();
     private readonly List<(Entity<SpriteComponent> Sprite, TransformComponent Xf, float Depth)> _wgVisible = new();
     private readonly Dictionary<int, SpriteComponent.PostShaderEntry[]> _wgDiverShaders = new();
@@ -26,7 +27,8 @@ public sealed partial class WaterOverlay
     {
         if (!_entManager.HasComponent<MapComponent>(Grid.Owner) ||
             !_entManager.System<CESharedZLevelsSystem>().TryMapDown(Grid.Owner, out var bed) ||
-            !_entManager.HasComponent<WGSwimBelowComponent>(bed.Owner))
+            !_entManager.HasComponent<WGSwimBelowComponent>(bed.Owner) ||
+            !_entManager.TryGetComponent<MapGridComponent>(bed.Owner, out var bottom))
             return;
 
         WgDrawHulls(handle, bounds, bed.Owner);
@@ -40,8 +42,9 @@ public sealed partial class WaterOverlay
                 !bounds.Contains(xf.LocalPosition) || sprites.HasPostShader(sprite, "Stealth"))
                 continue;
 
-            var depth = _wgWater.SeabedViewDepth(Grid, xf.LocalPosition.Floored());
-            if (depth > 0f)
+            var cell = xf.LocalPosition.Floored();
+            var depth = _wgWater.SeabedViewDepth(Grid, cell);
+            if (depth > 0f && !_wgWater.SubmergedRoof(bottom, cell))
                 _wgVisible.Add(((uid, sprite), xf, depth));
         }
         if (_wgVisible.Count == 0)
@@ -124,26 +127,27 @@ public sealed partial class WaterOverlay
         base.DisposeBehavior();
     }
 
-    /// <summary>Project only a submerged grid's solid footprint. Its occupants stay hidden from surface observers.</summary>
+    /// <summary>Draw seabed buildings and separate hulls through open water, clipped to the viewport.</summary>
     private void WgDrawHulls(DrawingHandleWorld handle, Box2 bounds, EntityUid bed)
     {
         _wgHulls.Clear();
         var map = _entManager.GetComponent<TransformComponent>(bed).MapID;
-        _mapSystem.FindGridsIntersecting(map, bounds, ref _wgHulls, approx: true, includeMap: false);
+        _mapSystem.FindGridsIntersecting(map, bounds, ref _wgHulls, approx: true, includeMap: true);
         if (_wgHulls.Count == 0)
             return;
 
-        _wgHull ??= _wgResources.GetResource<TextureResource>("/Textures/Tiles/hull.png").Texture;
         foreach (var grid in _wgHulls)
         {
+            var roof = grid.Owner == bed
+                ? _wgRoofing ??= _wgResources.GetResource<TextureResource>("/Textures/Tiles/plating.png").Texture
+                : _wgHull ??= _wgResources.GetResource<TextureResource>("/Textures/Tiles/hull.png").Texture;
             var matrix = _xformSystem.GetWorldMatrix(grid.Owner);
             var size = grid.Comp.TileSize;
             handle.SetTransform(matrix);
             var tiles = _mapSystem.GetTilesIntersecting(grid, grid.Comp, bounds, ignoreEmpty: true);
             while (tiles.MoveNext(out var tile))
             {
-                var def = _wgTiles.GetContentTileDefinition(tile);
-                if (def.MapAtmosphere || def.Transparent || def.WGLiquidDepth > 0f)
+                if (!_wgWater.SubmergedRoof(tile.Tile))
                     continue;
 
                 var at = tile.GridIndices;
@@ -155,7 +159,7 @@ public sealed partial class WaterOverlay
 
                 var clarity = Math.Clamp(1f - 0.075f * depth, 0.38f, 0.92f);
                 var shade = new Color(0.52f + 0.38f * clarity, 0.9f, 1f, clarity);
-                handle.DrawTextureRect(_wgHull, box, shade);
+                handle.DrawTextureRect(roof, box, shade);
 
                 // Keep a narrow shaded rim at the hull edge and around breaches.
                 var rim = new Color(0.04f, 0.15f, 0.22f, clarity);
@@ -170,7 +174,7 @@ public sealed partial class WaterOverlay
                     handle.DrawRect(new Box2(box.Left, box.Top - edge, box.Right, box.Top), rim);
             }
 
-            bool Open(Vector2i at) => !_mapSystem.TryGetTile(grid.Comp, at, out var tile) || tile.IsEmpty;
+            bool Open(Vector2i at) => !_wgWater.SubmergedRoof(grid.Comp, at);
         }
         handle.SetTransform(Matrix3x2.Identity);
     }

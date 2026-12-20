@@ -49,7 +49,8 @@ public sealed partial class WGSeabedViewSystem : EntitySystem
         while (viewers.MoveNext(out var uid, out _, out var xf))
         {
             if (xf.MapUid is not { } surface || !TryComp<WGOceanLayerComponent>(surface, out var ocean) ||
-                ocean.Submerged || !TryComp<MapGridComponent>(surface, out var grid) || TerminatingOrDeleted(ocean.Other))
+                ocean.Submerged || !TryComp<MapGridComponent>(surface, out var grid) ||
+                !TryComp<MapGridComponent>(ocean.Other, out var bed) || TerminatingOrDeleted(ocean.Other))
                 continue;
 
             var centre = _transform.GetWorldPosition(xf);
@@ -60,8 +61,10 @@ public sealed partial class WGSeabedViewSystem : EntitySystem
             foreach (var body in _near)
             {
                 if (!HasComp<PhysicsComponent>(body) || !TryComp(body, out TransformComponent? target) ||
-                    target.ParentUid != ocean.Other || !box.Contains(target.LocalPosition) ||
-                    _water.SeabedViewDepth((surface, grid), target.LocalPosition.Floored()) <= 0f)
+                    target.ParentUid != ocean.Other || !box.Contains(target.LocalPosition))
+                    continue;
+                var cell = target.LocalPosition.Floored();
+                if (_water.SeabedViewDepth((surface, grid), cell) <= 0f || _water.SubmergedRoof(bed, cell))
                     continue;
                 var rank = HasComp<MobStateComponent>(body) ? 0 :
                     TryComp<PointLightComponent>(body, out var light) && light.Enabled ? 1 : 2;
@@ -89,11 +92,14 @@ public sealed partial class WGSeabedViewSystem : EntitySystem
     private void OnExpand(Entity<ActorComponent> ent, ref ExpandPvsEvent args)
     {
         if (!_views.TryGetValue(ent.Owner, out var list) ||
-            !TryComp<WGOceanLayerComponent>(Transform(ent).MapUid, out var ocean) || ocean.Submerged)
+            !TryComp<WGOceanLayerComponent>(Transform(ent).MapUid, out var ocean) || ocean.Submerged ||
+            !TryComp<MapGridComponent>(ocean.Other, out var bed))
             return;
         foreach (var uid in list)
         {
-            if (TerminatingOrDeleted(uid) || Transform(uid).ParentUid != ocean.Other)
+            // A diver can enter a room between visibility samples.
+            if (TerminatingOrDeleted(uid) || !TryComp(uid, out TransformComponent? target) ||
+                target.ParentUid != ocean.Other || _water.SubmergedRoof(bed, target.LocalPosition.Floored()))
                 continue;
 
             var visible = args.Entities ??= new List<EntityUid>(list.Count);

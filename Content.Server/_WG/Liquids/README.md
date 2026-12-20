@@ -347,12 +347,13 @@ normal movement and breathing while still on the lower map.
   `WGSeabedViewSystem` samples a 32-tile square around each surface observer four times a second.
   It adds up to 64 existing bodies to normal visibility checks. Divers also send worn
   clothing and held items so the client can draw the equipped sprite through the water.
-  Pockets, bag contents and the interiors of submerged grids stay hidden.
+  Pockets, bag contents and the interiors of submerged grids and seabed buildings stay hidden.
   When crowded, mobs and light sources take priority,
   with the closest bodies selected first in each group. Stealth hides both the projected
   sprite and its glow.
-  `WaterOverlay.Seabed` projects submerged grids through open water using their solid
-  tiles as a roof silhouette. It needs no roof entities or extra interior visibility.
+  `WaterOverlay.Seabed` projects solid floors through open water as roofing on the seabed
+  and hull plating on separate grids. Glass, lattice and breaches leave gaps. The same
+  footprint hides occupants and lights from surface observers without adding roof entities.
 - `WGBeachSand` uses the existing sand variants on both the landing island and the outer
   islands. The water batch draws damp sand and wash on the land side of the coastline.
 - `WGOceanSystem.Sinking` checks loose bodies after movement and landing. Below a metre,

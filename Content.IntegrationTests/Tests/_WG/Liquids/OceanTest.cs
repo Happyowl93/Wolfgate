@@ -388,7 +388,8 @@ public sealed class OceanTest
         var cell = new Vector2i(64, 64);
         EntityUid ground = default, bed = default, swimmer = default, flare = default;
         NetEntity surfaceNet = default, flareNet = default, hiddenNet = default, interiorNet = default;
-        NetEntity diverNet = default, pocketNet = default, toolNet = default;
+        NetEntity diverNet = default, pocketNet = default, toolNet = default, cabinNet = default;
+        var cabin = cell + new Vector2i(-2, 0);
         // The integration pool normally replicates every entity, masking cross-level visibility bugs.
         await server.WaitPost(() => server.CfgMan.SetCVar(Robust.Shared.CVars.NetPVS, true));
         await pair.RunTicksSync(2);
@@ -445,6 +446,11 @@ public sealed class OceanTest
                 maps.SetTile(station, Vector2i.Zero, new Tile(tiles["FloorSteel"].TileId));
                 maps.SetTile(station, Vector2i.Up, new Tile(tiles["FloorSteel"].TileId));
                 interiorNet = em.GetNetEntity(em.SpawnAttachedTo("Crowbar", maps.GridTileToLocal(station.Owner, station.Comp, Vector2i.Zero)));
+                maps.SetTile(ground, grid, cabin, new Tile(tiles["WGSea"].TileId));
+                maps.SetTile(bed, lower, cabin, new Tile(tiles["FloorSteel"].TileId));
+                maps.SetTile(ground, grid, cabin + Vector2i.Up, new Tile(tiles["WGSea"].TileId));
+                maps.SetTile(bed, lower, cabin + Vector2i.Up, new Tile(tiles["FloorGlass"].TileId));
+                cabinNet = em.GetNetEntity(em.SpawnAttachedTo("FlareActivated", maps.GridTileToLocal(bed, lower, cabin)));
                 hiddenNet = em.GetNetEntity(em.SpawnAttachedTo("Crowbar", maps.GridTileToLocal(bed, lower, cell + Vector2i.Up)));
                 server.PlayerMan.SetAttachedEntity(pair.Player!, swimmer);
             });
@@ -484,6 +490,11 @@ public sealed class OceanTest
                         .GetResource<Robust.Client.ResourceManagement.TextureResource>("/Textures/Tiles/hull.png").Texture;
                     Assert.That(world.Invocations.Count(i => i.Method.Name == nameof(DrawingHandleWorld.DrawTextureRectRegion) &&
                         ReferenceEquals(i.Arguments[0], hull)), Is.EqualTo(1), "Only the half of the grid below water should show.");
+                    var roofing = client.ResolveDependency<Robust.Client.ResourceManagement.IResourceCache>()
+                        .GetResource<Robust.Client.ResourceManagement.TextureResource>("/Textures/Tiles/plating.png").Texture;
+                    Assert.That(world.Invocations.Count(i => i.Method.Name == nameof(DrawingHandleWorld.DrawTextureRectRegion) &&
+                        ReferenceEquals(i.Arguments[0], roofing)), Is.EqualTo(1), "Only solid seabed construction needs a roof.");
+                    Assert.That(entities.TryGetEntity(cabinNet, out _), Is.False, "The surface must not reveal a light inside the base.");
                     Assert.That(world.Invocations.Any(i => i.Method.Name == nameof(DrawingHandleWorld.DrawTextureRect)), Is.True);
                     Assert.That(world.Invocations.Any(i => i.Method.Name == nameof(DrawingHandleWorld.DrawCircle)), Is.True);
                     Assert.That(world.Object.Modulate, Is.EqualTo(Color.White));
@@ -512,6 +523,11 @@ public sealed class OceanTest
                 Assert.That(water.SeabedViewDepth(map, cell), Is.EqualTo(3f));
                 Assert.That(water.SeabedViewDepth(map, cell + Vector2i.Up), Is.Zero);
             });
+            await server.WaitPost(() => maps.SetTile(bed, em.GetComponent<MapGridComponent>(bed), cabin,
+                new Tile(server.ResolveDependency<ITileDefinitionManager>()["WGChannelBed"].TileId)));
+            await pair.RunTicksSync(pair.SecondsToTicks(1));
+            await client.WaitAssertion(() => Assert.That(client.EntMan.TryGetEntity(cabinNet, out _), Is.True,
+                "Removing the floor should expose the flare to the surface again."));
             await server.WaitAssertion(() =>
             {
                 var transform = server.System<SharedTransformSystem>();

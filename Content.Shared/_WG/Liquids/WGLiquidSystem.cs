@@ -181,6 +181,15 @@ public sealed partial class WGLiquidSystem : EntitySystem
         return def.WGSeabedTile != null ? def.WGLiquidDepth : 0f;
     }
 
+    /// <summary>Solid constructed floors cover their contents when viewed through the sea.</summary>
+    public bool SubmergedRoof(Tile tile) =>
+        !tile.IsEmpty && _turf.GetContentTileDefinition(tile) is
+            { MapAtmosphere: false, Transparent: false, WGLiquidDepth: <= 0f, WGBedDepth: <= 0f, ID: not "WGIslandBase" };
+
+    /// <summary>Check the same footprint for surface visibility and roof edges.</summary>
+    public bool SubmergedRoof(MapGridComponent grid, Vector2i cell) =>
+        _map.TryGetTile(grid, cell, out var tile) && SubmergedRoof(tile);
+
     /// <summary>Exposed straps reparent passengers without enclosing them.</summary>
     public bool Exposed(EntityUid uid, TransformComponent xform, EntityUid grid) =>
         xform.ParentUid == grid ||
