@@ -228,7 +228,7 @@ public sealed class OceanTest
         await server.WaitRunTicks(pair.SecondsToTicks(2.5f));
         await server.WaitAssertion(() =>
         {
-            Assert.That(Spent(human), Is.Positive);
+            Assert.That(Spent(human), Is.InRange(3.3f, 5.1f), "Two or three ticks at 100 stamina per minute.");
             Assert.That(Spent(feroxi), Is.EqualTo(Spent(human) * 0.5f).Within(0.01f));
             Assert.That(Speed(feroxi), Is.EqualTo(Speed(human) * 1.15f).Within(0.001f));
             var fins = em.SpawnAttachedTo("ClothingShoesFlippers", em.GetComponent<TransformComponent>(feroxi).Coordinates);
@@ -1084,6 +1084,67 @@ public sealed class OceanTest
             }
             Assert.That(columns, Is.Empty);
         });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task BrokenIslandGroundDoesNotDropPlayersIntoBedrock()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var em = server.EntMan;
+        var maps = server.System<SharedMapSystem>();
+        var biomes = server.System<BiomeSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var layers = new List<EntityUid>();
+        EntityUid walker = default, bed = default;
+        var at = new Vector2i(3, 3);
+        var remote = new Vector2i(192, 192);
+        Tile Floor(EntityUid layer, Vector2i index) => maps.GetTileRef(layer, em.GetComponent<MapGridComponent>(layer), index).Tile;
+        await PlanetFixture.EnableFeature(pair);
+        try
+        {
+            await server.WaitAssertion(() =>
+            {
+                var proto = server.ResolveDependency<IPrototypeManager>().Index(Neris);
+                var built = server.System<WGPlanetNetworkSystem>().BuildNetwork(proto, Vector2.Zero, "Neris", null);
+                var network = em.GetComponent<WGPlanetNetworkComponent>(built!.Value);
+                layers.AddRange(network.Layers);
+                var top = layers[0];
+                bed = network.LowerLayers[0];
+                var grid = em.GetComponent<MapGridComponent>(top);
+                var lower = em.GetComponent<MapGridComponent>(bed);
+                var biome = em.GetComponent<BiomeComponent>(top);
+                biomes.WgLoadStairsLanding((top, biome, grid), at);
+                biomes.WgLoadStairsLanding((bed, em.GetComponent<BiomeComponent>(bed), lower), at);
+                Assert.That(Floor(bed, at).TypeId, Is.EqualTo(tiles["WGIslandBase"].TileId));
+                walker = em.SpawnAttachedTo("MobHuman", maps.GridTileToLocal(top, grid, at));
+                var breaks = server.System<WGPlanetTileBreakSystem>();
+                var space = (ContentTileDefinition) tiles[ContentTileDefinition.SpaceID];
+                Assert.That(breaks.BlastTile(maps.GetTileRef(top, grid, at), space), Is.Not.Null);
+                maps.SetTile(top, grid, at, Tile.Empty);
+                maps.SetTile(bed, lower, at, Tile.Empty);
+                maps.SetTile(top, grid, at + Vector2i.Right, Tile.Empty);
+                maps.SetTile(top, grid, at + Vector2i.Right, new Tile(tiles["FloorSteel"].TileId));
+                biomes.WgLoadChunk((top, biome, grid), remote);
+                Assert.That(biomes.WgUnloadChunk((top, biome, grid), remote), Is.True);
+            });
+            await server.WaitRunTicks(pair.SecondsToTicks(1));
+            await server.WaitAssertion(() =>
+            {
+                var top = layers[0];
+                Assert.That(Floor(top, at).IsEmpty, Is.False);
+                Assert.That(Floor(bed, at).TypeId, Is.EqualTo(tiles["WGIslandBase"].TileId));
+                Assert.That(em.GetComponent<TransformComponent>(walker).MapUid, Is.EqualTo(top));
+                Assert.That(Floor(top, at + Vector2i.Right).TypeId, Is.EqualTo(tiles["FloorSteel"].TileId));
+                Assert.That(Floor(top, remote).IsEmpty, Is.True);
+            });
+        }
+        finally
+        {
+            if (layers.Count > 0)
+                await PlanetFixture.Teardown(pair, layers);
+        }
         await pair.CleanReturnAsync();
     }
 

@@ -20,6 +20,7 @@ The same spot disappears from both views until it regrows five minutes later.
 
 Examine yourself for depth, temperature, current direction and visible oil or acid.
 A swim stroke takes 0.45 seconds plus 0.15 seconds per metre, up to 1.65 seconds.
+A rested human can tread water for about a minute or hold their breath for about 20 seconds.
 Feroxi breathe underwater through their gills, swim 15% faster and spend half the stamina treading water.
 Their `WGSwimAffinity` stacks with fins and armour. Swimming speed is capped at normal land speed.
 Fins multiply surface and underwater speed by 1.55, divide stroke time by 1.55 and reduce effort by 35%.
@@ -91,8 +92,8 @@ Spray a bottle or extinguisher toward a target, swing an open bucket with a wide
 or throw a spillable container. A direct click keeps the usual small contact dose. On a
 grid, the first solid face stops each ray and catches a quarter of its remaining dose.
 Closed airlocks, including glass ones, stop sprays. Opening the door lets a spray through.
-Tile fires share the spray's contact dose with other targets in its path. A large fire
-can take several passes to extinguish.
+Water from an extinguisher cools each fire it reaches, even on a cluttered floor. The
+deposited liquid still splits between targets. Large fires may need a second pass.
 A tile needs at least 5 units of fluorosulfuric acid or chlorine trifluoride in one
 dose to strip the floor. Smaller splashes can still injure a bystander.
 Liquid left after contact can clean tiles, enter a pool, mix
@@ -224,6 +225,7 @@ The pairs come from `wgSeabedTile` in [terrain.yml](../../../Resources/Prototype
 Paint ocean or island tiles over existing terrain to change the natural bottom. Ordinary surface
 floors preserve the original depth. A pier over a channel leaves room to swim underneath it,
 while a covered sandbank blocks passage. Custom underwater floors and separate grids stay independent.
+Breaking through an island or the seabed restores the underlying ground. Enter the lower level by diving in deep water.
 Live edits last for the current map. Edit the biome YAML to reproduce changes on each spawn.
 
 ## Ships and underwater bases
@@ -384,7 +386,7 @@ normal movement and breathing while still on the lower map.
   swimmer and have no collision or interaction. Diving adds bubbles, drifting silt, disturbed
   sediment and a peripheral haze that deepens in trenches. Walking ashore leaves a few seconds
   of drips and up to eight fading prints visible only to the local player.
-- Treading deep open water costs three stamina per second. Underwater, conscious swimmers
+- Treading deep water costs 100 stamina per minute. Underwater, conscious swimmers
   automatically hold their breath at five stamina per second until exhausted. Both costs
   scale with swimming affinity and gear. Reach a dry deck or wade to rest.
 - `RespiratorSystem.Swimming` pauses the breath cycle while holding air. Internals and
@@ -602,6 +604,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Resources/Prototypes/Entities/Clothing/Shoes/misc.yml`](../../../Resources/Prototypes/Entities/Clothing/Shoes/misc.yml): configure swimming and buoyancy
 - [`Resources/Prototypes/Entities/Objects/Consumable/Drinks/drinks_bottles.yml`](../../../Resources/Prototypes/Entities/Objects/Consumable/Drinks/drinks_bottles.yml): configure swimming and buoyancy
 - [`Resources/Prototypes/Entities/Objects/Materials/materials.yml`](../../../Resources/Prototypes/Entities/Objects/Materials/materials.yml): configure swimming and buoyancy
+- [`Resources/Prototypes/Reagents/Consumable/Drink/drinks.yml`](../../../Resources/Prototypes/Reagents/Consumable/Drink/drinks.yml): preserve water's gas fire cooling alongside blood cleanup
 - [`Resources/Prototypes/Recipes/Lathes/Packs/engineering.yml`](../../../Resources/Prototypes/Recipes/Lathes/Packs/engineering.yml): print bilge pump boards at a circuit imprinter
 - [`Resources/Prototypes/Recipes/Lathes/Packs/tiles.yml`](../../../Resources/Prototypes/Recipes/Lathes/Packs/tiles.yml): fabricate recessed pool floors
 - [`Resources/ServerInfo/Guidebook/Mobs/_DV/Feroxi.xml`](../../../Resources/ServerInfo/Guidebook/Mobs/_DV/Feroxi.xml): describe the Feroxi swimming bonus

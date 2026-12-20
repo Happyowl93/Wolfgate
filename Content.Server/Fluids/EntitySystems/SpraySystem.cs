@@ -133,7 +133,8 @@ public sealed partial class SpraySystem : EntitySystem
         var pattern = entity.Comp.SprayedPrototype.Id;
         if (pattern is "Vapor" or "BigVapor" or "ExtinguisherSpray" &&
             _wgSplash.TryFan(user, soln.Value, entity.Comp.TransferAmount, diffPos, diffLength,
-                pattern == "Vapor" ? 0f : pattern == "BigVapor" ? 28f : entity.Comp.VaporSpread * 0.66f, true))
+                pattern == "Vapor" ? 0f : pattern == "BigVapor" ? 28f : entity.Comp.VaporSpread * 0.66f, true,
+                extinguisher: pattern == "ExtinguisherSpray"))
         {
             if (_gravity.IsWeightless(user) && TryComp<PhysicsComponent>(user, out var recoilBody))
                 _physics.ApplyLinearImpulse(user, -diffNorm * (entity.Comp.PushbackAmount * amount), body: recoilBody);

@@ -8,6 +8,8 @@ using Content.Shared.Interaction.Events;
 using Content.Shared._ES.TileFires;
 using Content.Shared.Nutrition.Components;
 using Content.Shared._WG.Liquids;
+using Content.Shared.Atmos;
+using Content.Shared.Atmos.Components;
 using Content.Shared.Chemistry;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
@@ -182,7 +184,7 @@ public sealed partial class WGSplashSystem : EntitySystem
 
     /// <summary>Consume one configured dose, including the last fractional spray, after safety and cooldown checks.</summary>
     public bool TryFan(EntityUid user, Entity<SolutionComponent> source, FixedPoint2 amount,
-        Vector2 direction, float range, float spread, bool mist, FixedPoint2? contactLimit = null)
+        Vector2 direction, float range, float spread, bool mist, FixedPoint2? contactLimit = null, bool extinguisher = false)
     {
         var xform = Transform(user);
         if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map) ||
@@ -205,7 +207,10 @@ public sealed partial class WGSplashSystem : EntitySystem
         if (burst.Traversed.Count == 0 && burst.Impacts.Count == 0)
             burst.Traversed.Add(start.Floored());
         var liquid = _solutions.SplitSolution(source, amount);
-        Distribute((grid, map), burst, start, user, user, liquid, mist, !mist, out _);
+        var cooling = extinguisher ? liquid.GetTotalPrototypeQuantity("Water").Float() : 0f;
+        if (cooling > 0f && !burst.Traversed.Contains(start.Floored()))
+            FindTileFires((grid, map), burst, start.Floored());
+        Distribute((grid, map), burst, start, user, user, liquid, mist, !mist, out _, cooling);
         Return(burst);
         return true;
     }
@@ -374,6 +379,16 @@ public sealed partial class WGSplashSystem : EntitySystem
         return null;
     }
 
+    /// <summary>Tile fires have only a sensor fixture. Keep unrelated triggers out of the dose split.</summary>
+    private void FindTileFires(Entity<MapGridComponent> grid, Burst burst, Vector2i cell)
+    {
+        foreach (var anchored in _map.GetAnchoredEntities(grid.Owner, grid.Comp, cell))
+        {
+            if (HasComp<ESTileFireComponent>(anchored))
+                burst.Nearby.Add(anchored);
+        }
+    }
+
     private void FindTargets(Entity<MapGridComponent> grid, Burst burst, EntityUid source)
     {
         // Inset the tile to avoid touching a wall on the far side of a shared edge.
@@ -381,12 +396,7 @@ public sealed partial class WGSplashSystem : EntitySystem
         {
             _lookup.GetLocalEntitiesIntersecting(grid, cell, burst.Nearby, -0.02f,
                 LookupFlags.Uncontained & ~LookupFlags.Sensors, grid.Comp);
-            // Tile fires have only a sensor fixture. Keep unrelated trigger volumes out of the dose split.
-            foreach (var anchored in _map.GetAnchoredEntities(grid.Owner, grid.Comp, cell))
-            {
-                if (HasComp<ESTileFireComponent>(anchored))
-                    burst.Nearby.Add(anchored);
-            }
+            FindTileFires(grid, burst, cell);
         }
         foreach (var uid in burst.Nearby)
         {
@@ -399,7 +409,7 @@ public sealed partial class WGSplashSystem : EntitySystem
 
     /// <summary>Reserve equal contact shares before any reactions. Integer residuals always reach the floor.</summary>
     private bool Distribute(Entity<MapGridComponent> grid, Burst burst, Vector2 start, EntityUid source,
-        EntityUid? user, Solution liquid, bool mist, bool sound, out EntityUid puddle)
+        EntityUid? user, Solution liquid, bool mist, bool sound, out EntityUid puddle, float cooling = 0f)
     {
         puddle = EntityUid.Invalid;
         if (liquid.Volume <= 0)
@@ -424,9 +434,15 @@ public sealed partial class WGSplashSystem : EntitySystem
                 share = FixedPoint2.Min(share, FixedPoint2.FromCents(limit.Value / burst.Targets.Count));
             foreach (var target in burst.Targets)
             {
-                if (share <= 0 || TerminatingOrDeleted(target))
-                    continue;
-                Contact(user, target, liquid.SplitSolution(share), burst.Projected ? source : null);
+                if (share > 0 && !TerminatingOrDeleted(target))
+                    Contact(user, target, liquid.SplitSolution(share), burst.Projected ? source : null);
+                // Pressurized mist cools each flame it crosses. Only the deposited liquid splits between targets.
+                if (cooling > 0f && !TerminatingOrDeleted(target) &&
+                    TryComp<FlammableComponent>(target, out var fire) && fire.OnFire && fire.CanExtinguish)
+                {
+                    var extinguish = new ExtinguishEvent { FireStacksAdjustment = -cooling };
+                    RaiseLocalEvent(target, ref extinguish);
+                }
             }
         }
 

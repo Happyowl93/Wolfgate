@@ -17,7 +17,7 @@ public sealed partial class WGSwimActionEvent : InstantActionEvent;
 public static class WGSwimming
 {
     public const float MinimumDepth = 1f;
-    public const float EffortPerSecond = 3f;
+    public const float EffortPerSecond = 100f / 60f;
 
     /// <summary>Waders stand on the bottom. Swimmers float lower as they tire.</summary>
     public static float Waterline(float depth, float height, float reserve, bool submerged = false)

@@ -14,10 +14,12 @@ using Moq;
 using Robust.Client.Graphics;
 using Content.IntegrationTests.Pair;
 using Content.Server.Atmos.Components;
+using Content.Server.Atmos.EntitySystems;
 using Content.Server.Fluids.Components;
 using Content.Server.Fluids.EntitySystems;
 using Content.Server._WG.BloodTrail;
 using Content.Server._WG.Liquids;
+using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Body.Systems;
 using Content.Shared.Chemistry.Components;
@@ -423,6 +425,52 @@ public sealed class SplashTest
     }
 
     [Test]
+    public async Task ExtinguisherCoolsBurningGasOnSteel()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var scene = await pair.CreateTestMap(true, "FloorSteel");
+        var grid = scene.Grid;
+        var maps = server.System<SharedMapSystem>();
+        var atmos = server.System<AtmosphereSystem>();
+        var target = Vector2i.Zero;
+        EntityCoordinates Pos(Vector2i at) => maps.GridTileToLocal(grid, grid.Comp, at);
+        await server.WaitPost(() =>
+        {
+            for (var y = -2; y <= 2; y++)
+            for (var x = -2; x <= 2; x++)
+            {
+                var cell = new Vector2i(x, y);
+                maps.SetTile(grid, cell, scene.Tile.Tile);
+                if (Math.Abs(x) == 2 || Math.Abs(y) == 2)
+                    em.SpawnAttachedTo("WallSolid", Pos(cell));
+            }
+            em.EnsureComponent<GridAtmosphereComponent>(grid);
+        });
+        await server.WaitRunTicks(60);
+        await server.WaitAssertion(() =>
+        {
+            var gas = atmos.GetTileMixture(grid.Owner, null, target, true)!;
+            gas.AdjustMoles(Gas.Oxygen, 20f);
+            gas.AdjustMoles(Gas.Plasma, 10f);
+            gas.Temperature = 1000f;
+            atmos.HotspotExpose(grid.Owner, target, 1200f, 50f);
+            Assert.That(atmos.IsHotspotActive(grid, target), Is.True);
+
+            var user = em.SpawnAttachedTo("MobHuman", Pos(Vector2i.Left));
+            var item = em.SpawnAttachedTo("FireExtinguisher", Pos(Vector2i.Left));
+            Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(user, item));
+            server.System<ItemToggleSystem>().TryActivate(item, user);
+            server.System<SpraySystem>().Spray((item, em.GetComponent<SprayComponent>(item)), user,
+                server.System<SharedTransformSystem>().ToMapCoordinates(Pos(target)));
+            Assert.That(atmos.IsHotspotActive(grid, target), Is.False);
+            Assert.That(gas.Temperature, Is.LessThan(Atmospherics.PlasmaMinimumBurnTemperature));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task SprayAndImpact()
     {
         await using var pair = await PoolManager.GetServerClient();
@@ -516,11 +564,22 @@ public sealed class SplashTest
             Fire(8, "FireExtinguisher");
             Assert.That(basins.Contents(grid, new Vector2i(1, 5))?.Volume.Float(), Is.EqualTo(21f));
 
-            var flame = em.SpawnAttachedTo("ESTileFire", Pos(2, -2));
-            var burning = em.GetComponent<Content.Shared.Atmos.Components.FlammableComponent>(flame);
-            Assert.That(burning.OnFire, Is.True);
+            var flames = new List<FlammableComponent>();
+            for (var x = 0; x <= 3; x++)
+            {
+                var flame = em.SpawnAttachedTo("ESTileFire", Pos(x, -2));
+                var burning = em.GetComponent<FlammableComponent>(flame);
+                Assert.That(burning.OnFire, Is.True);
+                flames.Add(burning);
+            }
+            var victim = em.SpawnAttachedTo("MobHuman", Pos(2, -2));
+            var fire = em.GetComponent<FlammableComponent>(victim);
+            server.System<FlammableSystem>().SetFireStacks(victim, 8, fire, ignite: true);
+            Assert.That(fire.OnFire, Is.True);
+            em.SpawnAttachedTo("Crowbar", Pos(1, -2));
             Fire(-2, "FireExtinguisher");
-            Assert.That(burning.OnFire, Is.False, "A spray across ordinary steel must reach the tile fire sensor.");
+            Assert.That(flames.All(f => !f.OnFire), Is.True, "One burst must reach every flame along the spray.");
+            Assert.That(fire.OnFire, Is.False, "Clutter should not absorb the jet's cooling effect.");
 
             var bucket = em.SpawnAttachedTo("Bucket", Pos(0, 11));
             var left = em.SpawnAttachedTo("MobHuman", Pos(-1, 11));
