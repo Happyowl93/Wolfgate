@@ -44,7 +44,6 @@ public sealed class HeartExpeditionTest
         var hearts = server.System<WGProgenitorHeartSystem>();
         var solutions = server.System<SharedSolutionContainerSystem>();
         var prices = server.System<PricingSystem>();
-        WGContract[] Orders() => board.All.Where(job => job.Prototype.Id is Lab or Hunt).ToArray();
         EntityUid parcel = default, proof = default;
 
         await server.WaitAssertion(() =>
@@ -60,6 +59,12 @@ public sealed class HeartExpeditionTest
             var crew = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 11, 10));
             var minds = server.System<SharedMindSystem>();
             minds.TransferTo(minds.CreateMind(pair.Player!.UserId, "Collector").Owner, crew);
+            // The pooled server can already have offers from another expedition.
+            var existing = board.All.Select(job => job.Id).ToHashSet();
+            WGContract[] Orders() => board.All
+                .Where(job => job.Prototype.Id is Lab or Hunt && !existing.Contains(job.Id))
+                .ToArray();
+
             hearts.Pump((uid, heart));
             Assert.That(Orders(), Is.Empty);
             Assert.That(slots.TryInsert(uid, "collector", em.SpawnAttachedTo("Jug", center), null));
@@ -104,6 +109,7 @@ public sealed class HeartExpeditionTest
             Assert.That(prices.GetPrice(proof), Is.GreaterThanOrEqualTo(science ? 6000 : 30000));
             Assert.That(board.FillParcel(parcel, proof, crew));
             Assert.That(order.Status, Is.EqualTo(WGContractStatus.Completed));
+            Assert.That(board.Withdraw(Orders().Single().Id));
             Assert.That(em.GetComponent<TransformComponent>(nucleus).ParentUid, Is.Not.EqualTo(parcel));
         });
         await pair.RunTicksSync(5);
