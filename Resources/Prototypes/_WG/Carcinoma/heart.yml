@@ -58,6 +58,7 @@
           components:
           - RefillableSolution
   - type: WGProgenitorHeart
+    orders: [ WGContractHeartSpecimens, WGContractAvatarCrest ]
     waves:
     - yield: 25
       guards: [ WGHeartLeukocyte, WGHeartLeukocyte, WGHeartLeukocyte ]

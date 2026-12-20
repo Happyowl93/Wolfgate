@@ -1,3 +1,4 @@
+using Content.Server._WG.Contracts;
 using Content.Server._WG.Fauna;
 using Content.Server._WG.LivingWorld;
 using Content.Server._WG.Numob;
@@ -28,6 +29,7 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
 {
     [Dependency] private SharedAmbientSoundSystem _ambient = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private WGContractSystem _contracts = default!;
     [Dependency] private WGReactiveFloraSystem _flora = default!;
     [Dependency] private FaunaHelperSystem _fauna = default!;
     [Dependency] private MobGroupSystem _groups = default!;
@@ -142,10 +144,19 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
 
     private void OnDeath(Entity<WGHeartDefenderComponent> ent, ref MobStateChangedEvent args)
     {
-        if (args.NewMobState != MobState.Dead || ent.Comp.BroodSize <= 0 ||
+        if (args.NewMobState != MobState.Dead ||
             ent.Comp.Heart is not { } uid || !TryComp<WGProgenitorHeartComponent>(uid, out var heart) ||
             Transform(uid).GridUid is not { } grid || Transform(ent).GridUid != grid ||
             !TryComp<MapGridComponent>(grid, out var map))
+            return;
+
+        if (ent.Comp.Specimen is { } specimen)
+        {
+            ent.Comp.Specimen = null;
+            SpawnAttachedTo(specimen, Transform(ent).Coordinates);
+        }
+
+        if (ent.Comp.BroodSize <= 0)
             return;
 
         heart.Broods.Add((_map.TileIndicesFor(grid, map, Transform(ent).Coordinates), ent.Comp.BroodSize));
@@ -219,6 +230,19 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
     /// <summary>Only newly collected ichor crosses a threshold, even on a partial fill.</summary>
     private void React(Entity<WGProgenitorHeartComponent> ent, FixedPoint2 previous)
     {
+        // Post only after the first actual transfer, including a partial fill.
+        if (previous == 0 && ent.Comp.Delivered > 0)
+        {
+            var posted = 0;
+            foreach (var order in ent.Comp.Orders)
+            {
+                if (_contracts.PostOffer(order) != null)
+                    posted++;
+            }
+            if (posted > 0)
+                _popup.PopupEntity(Loc.GetString("wg-heart-orders", ("count", posted)), ent.Owner, PopupType.Medium);
+        }
+
         var total = ent.Comp.Waves[^1].Yield;
         bool Crossed(int percent)
         {

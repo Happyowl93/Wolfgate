@@ -4,7 +4,14 @@ Follow the heartbeat in the Gut to a progenitor chamber. Fit a clean beaker or j
 
 `WGProgenitorHeartSystem` starts a response every 30 seconds of collection. Up to two chambers can be planned per cavern. The first minute yields 60u, the next three bring the total to 350u and the last minute brings it to 500u. The Avatar appears when the crew starts drawing the final 150u. A ghost can take it over. The heart waits if ten defenders are alive or the next wave has no room.
 
-The nearest living Avatar within 12 metres on the same grid gets a health bar with marks at 65% and 30%. `WGAvatarFightSystem` plays the existing combat track Vitae Mass (RudolVe, `WGCombatTrackVitamass`, see [CombatMusic credits](../../../Resources/Audio/_WG/CombatMusic/attributions.yml)) at the player's combat volume. Muting combat music leaves the bar visible. When the Avatar dies, use a knife on its body to take one `WGAvatarNucleus`. Grind it into an empty vial or beaker for 1u of Avatar extract. Deposit that separately from ichor.
+The nearest living Avatar within 12 metres on the same grid gets a health bar with marks at 65% and 30%. `WGAvatarFightSystem` plays the existing combat track Vitae Mass (RudolVe, `WGCombatTrackVitamass`, see [CombatMusic credits](../../../Resources/Audio/_WG/CombatMusic/attributions.yml)) at the player's combat volume. Muting combat music leaves the bar visible. When the Avatar dies, use a knife on its body to take one `WGAvatarNucleus` and one `WGAvatarCrest`. Grind it into an empty vial or beaker for 1u of Avatar extract. Deposit that separately from ichor.
+
+The first successful draw posts public proof-of-hunt orders through `WGContractSystem.PostOffer` once per heart, if the board and respective stations exist. Look for them in Contracts on the PDA. The board does not generate sites on quarantined Carcinoma. The orders use [Contracts](../Contracts/README.md) manifest parcels and accept matching specimens from any heart. Normal standing, crew shares and offer expiry apply.
+
+- The Anomalous Lab offers 100,000 thalers before crew adjustments at tier III for one intact conductor ganglion and one broodmother sac. These defenders shed their specimens on death. A grinder instead yields 10u of puncturase from the ganglion or 10u of omnizine from the sac. The specimens have base values of 6,000 and 9,000 thalers.
+- The Bench offers a tier IV bounty of 180,000 thalers before crew adjustments for a crew of at least two to deliver the Avatar's crest to Central. The crew keeps the nucleus. The crest has a base value of 30,000 thalers.
+
+The existing CC BY-SA 3.0 art comes from [Polaris](../../../Resources/Textures/_WG/Fauna/Objects/Polaris/surgery.rsi/meta.json), [Virgo](../../../Resources/Textures/_WG/Fauna/Objects/Virgo/egg.rsi/meta.json) and [Sojourn](../../../Resources/Textures/_WG/Fauna/Objects/Sojourn/tahca_antler.rsi/meta.json).
 
 Open Augments → Bioaugments in the character editor. Gastric mantle protects against acid and heat. Reserve marrow reduces stamina damage and serum lost through bleeding. Tendon rupture marks a floor tile in red for 1.5 seconds, then strikes everyone in reach except the caster. All three cost 50/75/125u of ichor. Adaptive carapace and Avatar molt each cost 100/150/250u plus one unit of extract on installation. The carapace learns the dominant physical damage type of each hit for six seconds. Changing weapons can defeat the adaptation.
 
@@ -44,16 +51,19 @@ For an admin test, spawn `WGProgenitorHeart` on a clear floor with at least six 
 - [`Content.IntegrationTests/Tests/_WG/Carcinoma/AvatarFightTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Carcinoma/AvatarFightTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Carcinoma/AvatarMoltTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Carcinoma/AvatarMoltTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Carcinoma/ChimeraMutationTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Carcinoma/ChimeraMutationTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Carcinoma/HeartExpeditionTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Carcinoma/HeartExpeditionTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Carcinoma/ProgenitorHeartTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Carcinoma/ProgenitorHeartTest.cs)
 
 ### Prototypes
 
 - [`Resources/Prototypes/_WG/Carcinoma/defenders.yml`](../../../Resources/Prototypes/_WG/Carcinoma/defenders.yml)
+- [`Resources/Prototypes/_WG/Carcinoma/expedition.yml`](../../../Resources/Prototypes/_WG/Carcinoma/expedition.yml)
 - [`Resources/Prototypes/_WG/Carcinoma/heart.yml`](../../../Resources/Prototypes/_WG/Carcinoma/heart.yml)
 - [`Resources/Prototypes/_WG/Carcinoma/mutations.yml`](../../../Resources/Prototypes/_WG/Carcinoma/mutations.yml)
 
 ### Localization
 
+- [`Resources/Locale/en-US/_WG/Carcinoma/expedition.ftl`](../../../Resources/Locale/en-US/_WG/Carcinoma/expedition.ftl)
 - [`Resources/Locale/en-US/_WG/Carcinoma/heart.ftl`](../../../Resources/Locale/en-US/_WG/Carcinoma/heart.ftl)
 - [`Resources/Locale/en-US/_WG/Carcinoma/mutations.ftl`](../../../Resources/Locale/en-US/_WG/Carcinoma/mutations.ftl)
 

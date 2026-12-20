@@ -144,6 +144,7 @@
   components:
   - type: WGHeartDefender
     conductor: true
+    specimen: WGConductorGanglion
   - type: Sprite
     sprite: _WG/Fauna/Mobs/Sojourn/psi.rsi
     state: chameleon
@@ -166,6 +167,7 @@
   components:
   - type: WGHeartDefender
     broodSize: 3
+    specimen: WGBroodmotherSac
   - type: Sprite
     sprite: _WG/Fauna/Mobs/Sojourn/psi.rsi
     state: vargo
@@ -309,6 +311,8 @@
     butcherDelay: 6
     spawned:
     - id: WGAvatarNucleus
+      amount: 1
+    - id: WGAvatarCrest
       amount: 1
   - type: Sprite
     sprite: _WG/Fauna/Mobs/Sojourn/psi_large.rsi

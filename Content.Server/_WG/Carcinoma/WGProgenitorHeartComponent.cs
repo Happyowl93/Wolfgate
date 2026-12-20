@@ -1,3 +1,4 @@
+using Content.Shared._WG.Contracts;
 using Content.Shared.FixedPoint;
 using Robust.Shared.Prototypes;
 
@@ -10,6 +11,10 @@ public sealed partial class WGProgenitorHeartComponent : Component
     /// <summary>One response per half minute of attended pumping.</summary>
     [DataField(required: true)]
     public List<WGHeartWave> Waves = new();
+
+    /// <summary>Public orders posted once, when this heart first yields ichor.</summary>
+    [DataField]
+    public List<ProtoId<WGContractPrototype>> Orders = new();
 
     /// <summary>Maximum simultaneous defenders from this heart.</summary>
     [DataField]
@@ -58,6 +63,10 @@ public sealed partial class WGHeartDefenderComponent : Component
     /// <summary>Number of swarmers released once on death, subject to the live defender cap.</summary>
     [DataField]
     public int BroodSize;
+
+    /// <summary>Intact specimen shed once by a specialist raised by the heart.</summary>
+    [DataField]
+    public EntProtoId? Specimen;
 
     /// <summary>Whether a conductor is currently in sight.</summary>
     public bool Quickened;

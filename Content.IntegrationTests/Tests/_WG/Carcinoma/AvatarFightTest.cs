@@ -106,7 +106,7 @@ public sealed class AvatarFightTest
         await pair.CleanReturnAsync();
     }
 
-    /// <summary>Two knives finishing together remove one corpse and yield exactly one nucleus.</summary>
+    /// <summary>Two knives finishing together remove one corpse and yield exactly one nucleus and one crest.</summary>
     [Test]
     public async Task HarvestOnce()
     {
@@ -115,7 +115,7 @@ public sealed class AvatarFightTest
         var em = server.EntMan;
         var map = await pair.CreateTestMap();
         EntityUid boss = default;
-        int Nuclei() => em.EntityQuery<MetaDataComponent>().Count(meta => meta.EntityPrototype?.ID == "WGAvatarNucleus");
+        int Count(string id) => em.EntityQuery<MetaDataComponent>().Count(meta => meta.EntityPrototype?.ID == id);
 
         await server.WaitAssertion(() =>
         {
@@ -128,7 +128,8 @@ public sealed class AvatarFightTest
         await pair.RunSeconds(0.5f);
         await server.WaitAssertion(() =>
         {
-            Assert.That(Nuclei(), Is.Zero);
+            Assert.That(Count("WGAvatarNucleus"), Is.Zero);
+            Assert.That(Count("WGAvatarCrest"), Is.Zero);
             Assert.That(em.GetComponent<ButcherableComponent>(boss).Type, Is.EqualTo(ButcheringType.Knife));
             var actions = server.System<SharedDoAfterSystem>();
             for (var i = 0; i < 2; i++)
@@ -144,7 +145,8 @@ public sealed class AvatarFightTest
         await server.WaitAssertion(() =>
         {
             Assert.That(em.EntityExists(boss), Is.False);
-            Assert.That(Nuclei(), Is.EqualTo(1));
+            Assert.That(Count("WGAvatarNucleus"), Is.EqualTo(1));
+            Assert.That(Count("WGAvatarCrest"), Is.EqualTo(1));
         });
         await pair.CleanReturnAsync();
     }
