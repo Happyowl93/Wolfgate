@@ -143,14 +143,14 @@ public sealed partial class WGContractSystem
         var net = wire.Amount - wire.Fee;
         if (!Account(args.User, receiver, out var slot, out var balance, out var persistent)
             || persistent != wire.Persistent || balance > int.MaxValue - net
-            || _bank.ViperPaymentPending(wire.Owner.User))
+            || _bank.ViperPaymentPending(wire.Owner.User) || _coins.SavingsHold(wire.Owner.User) != wire.Hold.Savings)
         {
             Tell(receiver, Loc.GetString("wg-wire-bank"));
             return;
         }
 
         int? expected = null;
-        if (!wire.FromSavings && _prefs.TryGetCachedPreferences(wire.Owner.User, out var prefs)
+        if (wire.Hold.Checking > 0 && _prefs.TryGetCachedPreferences(wire.Owner.User, out var prefs)
             && prefs.Characters.GetValueOrDefault(wire.Slot) is HumanoidCharacterProfile profile)
         {
             expected = profile.BankBalance;
@@ -160,25 +160,34 @@ public sealed partial class WGContractSystem
                 return;
             }
         }
-        else if (!wire.FromSavings && !persistent)
+        else if (wire.Hold.Checking > 0 && !persistent)
         {
             Tell(receiver, Loc.GetString("wg-wire-bank"));
             return;
         }
 
         wire.Saving = true;
-        var debit = new WGVgPayment(wire.Owner.User, wire.Slot, -wire.Amount, expected) { Fee = wire.Fee, FromSavings = wire.FromSavings };
         var credit = new WGVgPayment(receiver.User, slot, net, balance);
-        _ = SettleWire(wire, receiver, debit, credit);
+        _ = SettleWire(wire, receiver, expected, credit);
     }
 
     /// <summary>Keep the hold and reject repeat presentations until both balance changes commit together.</summary>
-    private async Task SettleWire(Wire wire, WGContractHolder receiver, WGVgPayment debit, WGVgPayment credit)
+    private async Task SettleWire(Wire wire, WGContractHolder receiver, int? expected, WGVgPayment credit)
     {
-        var paid = await _bank.PayVipers(new[] { debit, credit }, wire.Persistent);
+        var payments = new List<WGVgPayment>(3);
+        var (checking, savings) = wire.Hold;
+        // A fee must fit on its debit. Book the single fee on the larger leg, even for a one-credit split.
+        if (checking > 0)
+            payments.Add(new WGVgPayment(wire.Owner.User, wire.Slot, -checking, expected)
+                { Fee = checking >= savings ? wire.Fee : 0 });
+        if (savings > 0)
+            payments.Add(new WGVgPayment(wire.Owner.User, wire.Slot, -savings, null)
+                { FromSavings = true, Fee = savings > checking ? wire.Fee : 0 });
+        payments.Add(credit);
+        var paid = await _bank.PayVipers(payments.ToArray(), wire.Persistent);
         if (!_wires.TryGetValue(wire.Token, out var active) || active != wire)
         {
-            if (wire.FromSavings && !paid)
+            if (wire.Hold.Savings > 0 && !paid)
                 _coins.ReleaseSavings(wire.Owner.User, paid: false);
             return;
         }
@@ -201,9 +210,9 @@ public sealed partial class WGContractSystem
         if (!_wires.Remove(wire.Token))
             return;
 
-        if (!wire.FromSavings)
-            _bank.ChangeViperHold(wire.Owner.User, wire.Slot, -wire.Amount);
-        else if (!paid)
+        if (wire.Hold.Checking > 0)
+            _bank.ChangeViperHold(wire.Owner.User, wire.Slot, -wire.Hold.Checking);
+        if (wire.Hold.Savings > 0 && !paid)
             _coins.ReleaseSavings(wire.Owner.User, paid: false);
         if (!TerminatingOrDeleted(wire.Token))
             QueueDel(wire.Token);

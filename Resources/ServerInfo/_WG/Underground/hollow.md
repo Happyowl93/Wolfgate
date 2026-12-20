@@ -66,7 +66,7 @@
 
   Both methods require the account owner to be alive and connected. The first successful read protects their account against repeat attempts this shift.
 
-  Blackwire checks your character's available bank balance first. If that yields less than one credit, it tries the savings shared by all your characters. Only one account is charged. The first 100,000 credits are protected. The bank holds 20% of the rest, up to 2,000,000 credits per shift. A million-credit balance puts 180,000 at risk.
+  Blackwire adds your character's available checking balance to your shared savings. The first 100,000 credits are protected across both accounts. The bank holds 20% of the rest, up to 2,000,000 credits per shift. It takes checking above 100,000 first, then savings. With 150,000 in checking and 10 million in savings, the hold is 50,000 from checking and 1,950,000 from savings.
 
   If the read succeeds, Customs issues a warrant for your arrest. The Bench posts a recovery contract. Judges and the responding crew get a rough position every 15 to 45 seconds, even if the token is inside a container. Bigger thefts signal more often. Bring the token to Central in hand for the recovery fee.
 

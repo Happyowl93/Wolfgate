@@ -16,7 +16,7 @@ Rook sells a skimmer for 5 TC at Trusted standing. A Vagrant activates it with a
 
 Both methods recheck the account before consuming the reader, raising Customs heat and creating a transferable token. The bank alerts the owner directly. A powered ATM's context menu starts a five-minute reversal.
 
-WGContractSystem.Blackwire first checks the character bank after existing holds. If that yields no whole credit, it checks account-wide savings instead. It reserves 20% above 100,000 from one source, up to 2,000,000 at a balance of 10.1 million. MonoCoinsManager excludes reserved savings from spending and V.NET commits the savings debit and recipient credit together. One successful read per victim account per shift is allowed even if the hold is later released.
+WGContractSystem.Blackwire reserves 20% of available checking and account-wide savings combined above a single protected 100,000, capped at 2,000,000. It draws from checking above 100,000 before using savings. Both holds are fixed at extraction. V.NET commits both debits and the recipient credit together with one fee. One successful read per victim account per shift is allowed even if the hold is later released.
 
 WGContractSystem.BlackwireSettlement posts a Bench response with 15% base pay. Judges and the responder get a position rounded to 100 metres every 45 seconds, every 30 at 250,000 and every 15 at the 2,000,000 cap. The original crews cannot claim it. Hand delivery to Central, token loss, expiry at 15 minutes or reversal releases the hold. After two minutes another Vagrant can spend 15 seconds presenting the token to Rook or the assigned chute. The shared V.NET transfer commits both balances and the 15% fee together. Server logs identify the original reader and final recipient.
 

@@ -122,7 +122,7 @@ public sealed partial class WGContractSystem : EntitySystem
         _lastDropGrid = null;
         foreach (var wire in _wires.Values)
         {
-            if (wire.FromSavings && !wire.Saving)
+            if (wire.Hold.Savings > 0 && !wire.Saving)
                 _coins.ReleaseSavings(wire.Owner.User, paid: false);
         }
         _wires.Clear();

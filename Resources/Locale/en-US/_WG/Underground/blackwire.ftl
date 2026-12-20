@@ -3,7 +3,7 @@ ent-WGBlackwireSkimmer = Blackwire skimmer
 ent-WGBlackwireToken = Blackwire token
     .desc = Anyone carrying this token can be traced. Examine it in your active hand for an alternate drop, take it to Rook or turn it in on a Bench recovery contract.
 wg-wire-buy = Buy a Blackwire skimmer for 5 TC (Trusted).
-wg-wire-buy-reply = Hold the crystals out. One read, one token. A fifth above 100,000, up to two million. Checking first, savings if checking has nothing to skim. Customs will know your name.
+wg-wire-buy-reply = Hold the crystals out. One read, one token. A fifth of checking and savings combined above 100,000, up to two million. Checking pays first. Customs will know your name.
 wg-wire-standing = Rook only sells skimmers to Trusted customers with at least 750 standing.
 wg-wire-cost = Hold at least 5 telecrystals in your active hand.
 wg-wire-redeem = Cash out a Blackwire token (15% fee).
@@ -15,10 +15,7 @@ wg-wire-processing = Scan captured. The Bench has your approximate location. You
 wg-wire-distress = Blackwire distress signal near ({$x}, {$y}). A restrained person's biometrics were just scanned. Intercept the skimmer before it produces a token.
 wg-wire-fraud = bank fraud
 wg-wire-warrant = Extracted a stolen banking token at {$place}.
-wg-wire-alert = Fraud alert! Your bank has placed a hold on {$amount} credits in { $savings ->
-    [true] savings
-   *[false] checking
-    }. No further Blackwire holds are possible this shift. Right-click a powered ATM and request a reversal. It takes five minutes, and the token can be cashed after two.
+wg-wire-alert = Fraud alert! Your bank froze {$amount} credits ({$checking} from checking and {$savings} from savings). No further Blackwire holds are possible this shift. Right-click a powered ATM and request a reversal. It takes five minutes, and the token can be cashed after two.
 wg-wire-taken = Reserved {$amount} credits. Rook pays {$net} after his fee. The token unlocks in two minutes and expires in fifteen. Judges and the responding crew can trace it. Examine it in your active hand for alternate drop instructions.
 wg-wire-reverse = Request bank fraud reversal
 wg-wire-reversing = Reversal requested. The hold will clear in five minutes if the token is still unpaid.

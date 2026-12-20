@@ -61,9 +61,24 @@ public sealed class BlackwireTest
         Assert.That(WGContractSystem.Skimmable(balance), Is.EqualTo(exposed));
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task CashOutAndRecovery(bool useSavings)
+    [TestCase(50_000, 50_004, 0, 0)]
+    [TestCase(50_000, 50_005, 0, 1)]
+    [TestCase(100_000, 1_000_000, 0, 200_000)]
+    [TestCase(100_005, 10_000_000, 5, 1_999_995)]
+    [TestCase(150_000, 10_000_000, 50_000, 1_950_000)]
+    [TestCase(900_000, 100_000, 180_000, 0)]
+    [TestCase(150_000, long.MaxValue, 50_000, 1_950_000)]
+    public void ProtectOnceAcrossBothBalances(int checking, long savings, int bankPart, int savingsPart)
+    {
+        Assert.That(WGContractSystem.SplitHold(checking, savings),
+            Is.EqualTo(new WGContractSystem.WireHold(bankPart, savingsPart)));
+    }
+
+    [TestCase(1_000_000, 0, 180_000, 0)]
+    [TestCase(1, 1_000_000, 0, 180_000)]
+    [TestCase(150_000, 10_000_000, 50_000, 1_950_000)]
+    [TestCase(100_005, 10_000_000, 5, 1_999_995)]
+    public async Task CashOutAndRecovery(int checking, int savings, int bankPart, int savingsPart)
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true });
         var server = pair.Server;
@@ -85,9 +100,9 @@ public sealed class BlackwireTest
         WGContract job = default!;
         int StartingBalance(int i) => i switch
         {
-            1 when useSavings => 1,
+            1 => checking,
             2 => 10_100_000,
-            4 => 100_000,
+            4 => 150_000,
             _ => 1_000_000,
         };
         long Savings(int i) => coins.GetMonoCoinsBalance(sessions[i].UserId) ?? 0;
@@ -130,9 +145,15 @@ public sealed class BlackwireTest
         void VerifyToken(int i)
         {
             Assert.That(em.Deleted(tool), Is.True, "The read should consume the skimmer.");
-            var savings = i == 4 || i == 1 && useSavings;
-            Assert.That(Held(i), Is.EqualTo(i == 2 ? 2_000_000 : savings ? 0 : 180_000));
-            Assert.That(Savings(i), Is.EqualTo(savings ? 820_000 : 1_000_000), "Reserve exactly one source.");
+            var (held, reserved) = i switch
+            {
+                1 => (bankPart, savingsPart),
+                2 => (2_000_000, 0),
+                4 => (50_000, 160_000),
+                _ => throw new System.ArgumentOutOfRangeException(nameof(i)),
+            };
+            Assert.That(Held(i), Is.EqualTo(held));
+            Assert.That(Savings(i), Is.EqualTo((i == 1 ? savings : 1_000_000) - reserved));
             token = hands.EnumerateHeld(thief).Single(id => em.HasComponent<WGBlackwireTokenComponent>(id));
             if (hands.IsHolding(thief, pda))
                 hands.TryDrop(thief, pda);
@@ -141,7 +162,7 @@ public sealed class BlackwireTest
             Assert.That(em.System<WGNarcoticHeatSystem>().Warrant(thief), Is.Not.Null);
             job = contracts.All.Single(c => c.Prototype == "WGContractBlackwire");
             // The recovery pays 15% of the actual hold, including at the cap.
-            Assert.That(job.Reward, Is.EqualTo(i == 2 ? 300_000 : 27_000));
+            Assert.That(job.Reward, Is.EqualTo((held + reserved) * 15 / 100));
             Assert.That(contracts.Title(job), Does.Contain($"#{job.Id}"));
             Assert.That(em.GetComponent<MetaDataComponent>(token).EntityName, Does.Contain($"#{job.Id}"));
             Assert.That(contracts.Locked(contracts.HolderOf(thief), job, thief), Is.Not.Null);
@@ -189,7 +210,7 @@ public sealed class BlackwireTest
             foreach (var i in new[] { 1, 2, 4 })
             {
                 Task saved = Task.CompletedTask;
-                await server.WaitPost(() => saved = coins.SetMonoCoinsBalanceAsync(sessions[i].UserId, 1_000_000));
+                await server.WaitPost(() => saved = coins.SetMonoCoinsBalanceAsync(sessions[i].UserId, i == 1 ? savings : 1_000_000));
                 await saved;
             }
 
@@ -254,7 +275,7 @@ public sealed class BlackwireTest
             await server.WaitAssertion(() =>
             {
                 Assert.That(Balance(1), Is.EqualTo(StartingBalance(1)), "Rook must wait for the two-minute delay.");
-                if (useSavings)
+                if (savingsPart > 0)
                     Assert.That(coins.ReserveSavings(sessions[1].UserId, 1), Is.False);
                 Assert.That(Balance(0), Is.EqualTo(1000000));
                 Assert.That(contracts.TryAccept(bodies[3], job.Id, board), Is.Null);
@@ -263,7 +284,7 @@ public sealed class BlackwireTest
             await pair.RunTicksSync(rate * 104);
             await server.WaitAssertion(() =>
             {
-                if (!useSavings)
+                if (savingsPart == 0)
                 {
                     Redeem();
                     return;
@@ -277,9 +298,10 @@ public sealed class BlackwireTest
             await pair.RunTicksSync(rate * 17);
             await server.WaitAssertion(() =>
             {
-                Assert.That(Balance(0), Is.EqualTo(1_153_000));
-                Assert.That(Balance(1), Is.EqualTo(useSavings ? 1 : 820_000));
-                Assert.That(Savings(1), Is.EqualTo(useSavings ? 820_000 : 1_000_000));
+                Assert.That(Balance(0), Is.EqualTo(1_000_000 + bankPart + savingsPart - job.Reward));
+                Assert.That(Balance(1), Is.EqualTo(checking - bankPart));
+                Assert.That(Savings(1), Is.EqualTo(savings - savingsPart));
+                Assert.That(coins.SavingsHold(sessions[1].UserId), Is.Zero);
                 transform.SetCoordinates(thief, new EntityCoordinates(grail, 2.5f, 2.5f));
                 Assert.That(Held(1), Is.Zero);
                 Assert.That(em.Deleted(token), Is.True);
@@ -381,12 +403,16 @@ public sealed class BlackwireTest
                 contracts.RequestReversal(atm, bodies[4]);
             });
             await pair.RunTicksSync(rate * 298);
-            await server.WaitAssertion(() => Assert.That(Savings(4), Is.EqualTo(820_000)));
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(Held(4), Is.EqualTo(50_000));
+                Assert.That(Savings(4), Is.EqualTo(840_000));
+            });
             await pair.RunTicksSync(rate * 5);
             await server.WaitAssertion(() =>
             {
                 Assert.That(Held(4), Is.Zero);
-                Assert.That(Balance(4), Is.EqualTo(100_000));
+                Assert.That(Balance(4), Is.EqualTo(150_000));
                 Assert.That(Savings(4), Is.EqualTo(1_000_000));
                 Assert.That(em.Deleted(token), Is.True);
                 Assert.That(contracts.Get(job.Id), Is.Null);
