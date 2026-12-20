@@ -1,0 +1,50 @@
+using Content.Shared.FixedPoint;
+using Robust.Shared.Prototypes;
+
+namespace Content.Server._WG.Carcinoma;
+
+/// <summary>A finite supply of progenitor ichor defended by the Gut's immune system.</summary>
+[RegisterComponent]
+public sealed partial class WGProgenitorHeartComponent : Component
+{
+    /// <summary>One response per half minute of attended pumping.</summary>
+    [DataField(required: true)]
+    public List<WGHeartWave> Waves = new();
+
+    /// <summary>Maximum simultaneous defenders from this heart.</summary>
+    [DataField]
+    public int MaxAlive = 10;
+
+    /// <summary>Survivors count against later waves even after a container swap.</summary>
+    public readonly HashSet<EntityUid> Defenders = new();
+
+    /// <summary>Number of waves started.</summary>
+    public int NextWave;
+
+    /// <summary>Whole seconds pumped across all containers.</summary>
+    public int Seconds;
+
+    /// <summary>Actual volume collected, including partially filled containers.</summary>
+    public FixedPoint2 Delivered;
+}
+
+/// <summary>Defenders and cumulative yield at the end of one interval.</summary>
+[DataDefinition]
+public sealed partial class WGHeartWave
+{
+    /// <summary>Units available by the end of this wave.</summary>
+    [DataField(required: true)]
+    public int Yield;
+
+    /// <summary>Spawn order, highest priority first.</summary>
+    [DataField(required: true)]
+    public List<EntProtoId> Guards = new();
+}
+
+/// <summary>Separates each heart's Numob coordination from the surrounding wildlife.</summary>
+[RegisterComponent]
+public sealed partial class WGHeartDefenderComponent : Component
+{
+    /// <summary>Heart that raised this defender.</summary>
+    public EntityUid? Heart;
+}

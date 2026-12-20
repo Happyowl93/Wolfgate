@@ -1,0 +1,81 @@
+- type: wgCavernEncounter
+  id: WGProgenitorChamber
+  radius: 9
+  entries:
+  - ids: [ WGProgenitorHeart ]
+  - ids: [ WGCavernNerveCluster ]
+    min: 4
+    max: 6
+    minDistance: 7
+    distance: 8
+
+- type: reagent
+  id: WGProgenitorIchor
+  name: reagent-name-wg-progenitor-ichor
+  desc: reagent-desc-wg-progenitor-ichor
+  group: Biological
+  physicalDesc: reagent-physical-desc-gloopy
+  flavor: metallic
+  color: "#f6b933"
+  metabolisms: {}
+
+- type: entity
+  id: WGProgenitorHeart
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+    noRot: true
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Sprite
+    sprite: _WG/Fauna/Mobs/VG/gourmonger_heart.rsi
+    state: heart
+    scale: 2,2
+    drawdepth: Objects
+  - type: PointLight
+    color: "#ff6037"
+    radius: 5
+    energy: 1.5
+  - type: AmbientSound
+    enabled: true
+    range: 18
+    volume: -4
+    sound:
+      path: /Audio/_WG/Wolfmed/heartbeat_loop.ogg
+  - type: ContainerContainer
+    containers:
+      collector: !type:ContainerSlot
+  - type: ItemSlots
+    slots:
+      collector:
+        name: wg-heart-collector
+        ejectOnInteract: true
+        swap: false
+        insertSuccessPopup: wg-heart-attached
+        whitelist:
+          components:
+          - RefillableSolution
+  - type: WGProgenitorHeart
+    waves:
+    - yield: 25
+      guards: [ WGHeartLeukocyte, WGHeartLeukocyte, WGHeartLeukocyte ]
+    - yield: 60
+      guards: [ WGHeartHemophage, WGHeartLeukocyte, WGHeartLeukocyte ]
+    - yield: 95
+      guards: [ WGHeartSpitter, WGHeartHemophage, WGHeartLeukocyte, WGHeartLeukocyte ]
+    - yield: 130
+      guards: [ WGHeartStalker, WGHeartSpitter, WGHeartHemophage, WGHeartLeukocyte ]
+    - yield: 175
+      guards: [ WGHeartOsteoclast, WGHeartLeukocyte, WGHeartLeukocyte, WGHeartSpitter ]
+    - yield: 220
+      guards: [ WGHeartStalker, WGHeartSpitter, WGHeartSpitter, WGHeartHemophage, WGHeartLeukocyte ]
+    - yield: 285
+      guards: [ WGHeartOsteoclast, WGHeartStalker, WGHeartSpitter, WGHeartLeukocyte, WGHeartLeukocyte ]
+    - yield: 350
+      guards: [ WGHeartOsteoclast, WGHeartOsteoclast, WGHeartSpitter, WGHeartHemophage, WGHeartStalker ]
+    - yield: 425
+      guards: [ WGHeartAvatar, WGHeartSpitter, WGHeartHemophage ]
+    - yield: 500
+      guards: [ WGHeartStalker, WGHeartSpitter, WGHeartHemophage, WGHeartLeukocyte ]
