@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Server._WG.Contracts;
 using Content.Server._WG.Fauna;
 using Content.Server._WG.LivingWorld;
@@ -252,10 +253,18 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
 
         if (Crossed(10))
             Accelerate(ent, 1.25f, "wg-heart-quickens");
-        if (Crossed(40))
-            WarnFloor(ent, "WGHeartAcidWarning", "wg-heart-acid");
-        if (Crossed(60))
-            WarnFloor(ent, "WGHeartTendrilWarning", "wg-heart-tendrils");
+        for (var percent = 20; percent <= 90; percent += 10)
+        {
+            if (!Crossed(percent))
+                continue;
+
+            var perBand = percent >= 70 ? 3 : 2;
+            if (percent % 20 == 0)
+                WarnFloor(ent, "WGHeartAcidWarning", "wg-heart-acid", perBand);
+            else
+                WarnFloor(ent, "WGHeartTendrilWarning", "wg-heart-tendrils", perBand);
+        }
+
         if (Crossed(70))
             Accelerate(ent, 1.6f, "wg-heart-races");
         if (Crossed(100))
@@ -264,7 +273,7 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         for (var count = 1; count <= 3; count++)
         {
             if (Crossed(25 * count))
-                RaisePustules(ent, count);
+                RaisePustules(ent, count + 2);
         }
     }
 
@@ -283,17 +292,33 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         ent.Comp.Heartbeat = _audio.PlayPvs(sound, ent.Owner, parameters)?.Entity;
     }
 
-    /// <summary>Mark up to two separated tiles, preferring crew positions. Never cover the tap.</summary>
-    private void WarnFloor(EntityUid uid, EntProtoId marker, LocId message)
+    /// <summary>Track crew across the room, including players holding the approaches to the tap.</summary>
+    private HashSet<Vector2i> CrewTiles(EntityUid grid, MapGridComponent map)
+    {
+        var crew = new HashSet<Vector2i>();
+        var actors = EntityQueryEnumerator<ActorComponent, TransformComponent>();
+        while (actors.MoveNext(out var actor, out _, out var xform))
+        {
+            if (xform.GridUid == grid && !HasComp<WGHeartDefenderComponent>(actor) && _mobs.IsAlive(actor))
+                crew.Add(_map.TileIndicesFor(grid, map, xform.Coordinates));
+        }
+
+        return crew;
+    }
+
+    /// <summary>Spread each response across the inner floor, middle and rim, aiming at crew first.</summary>
+    private void WarnFloor(EntityUid uid, EntProtoId marker, LocId message, int perBand)
     {
         var xform = Transform(uid);
         if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map))
             return;
 
         var centre = _map.TileIndicesFor(grid, map, xform.Coordinates);
-        _fauna.GetFreeTiles(grid, map, centre, 5, FaunaTileShape.SquareNoCentre, _tiles, tile =>
+        var crew = CrewTiles(grid, map);
+        _fauna.GetFreeTiles(grid, map, centre, 10, FaunaTileShape.SquareNoCentre, _tiles, tile =>
         {
-            if (!_interaction.InRangeUnobstructed(uid, _map.GridTileToLocal(grid, map, tile), 5f))
+            if ((tile - centre).LengthSquared > 100 ||
+                !_interaction.InRangeUnobstructed(uid, _map.GridTileToLocal(grid, map, tile), 10f))
                 return false;
 
             foreach (var anchored in _map.GetAnchoredEntities(grid, map, tile))
@@ -305,26 +330,32 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
             return true;
         });
 
-        if (_tiles.Count < 2)
+        if (_tiles.Count == 0)
             return;
 
         _random.Shuffle(_tiles);
-        var crew = new HashSet<Vector2i>();
-        var actors = EntityQueryEnumerator<ActorComponent>();
-        while (actors.MoveNext(out var actor, out _))
-        {
-            if (!HasComp<WGHeartDefenderComponent>(actor) && _mobs.IsAlive(actor) &&
-                Transform(actor).GridUid == grid && _interaction.InRangeUnobstructed(actor, uid, 5f))
-                crew.Add(_map.TileIndicesFor(grid, map, Transform(actor).Coordinates));
-        }
-
         _popup.PopupEntity(Loc.GetString(message), uid, PopupType.MediumCaution);
-        for (var i = 0; i < 2 && _tiles.Count > 0; i++)
+        for (var band = 0; band < 3; band++)
         {
-            var index = _tiles.FindIndex(crew.Contains);
-            var tile = _tiles[index < 0 ? 0 : index];
-            SpawnAttachedTo(marker, _map.GridTileToLocal(grid, map, tile));
-            _tiles.RemoveAll(other => (other - tile).LengthSquared < 9);
+            bool InBand(Vector2i tile) => (tile - centre).LengthSquared switch
+            {
+                <= 16 => band == 0,
+                <= 49 => band == 1,
+                _ => band == 2,
+            };
+
+            for (var i = 0; i < perBand; i++)
+            {
+                var index = _tiles.FindIndex(tile => InBand(tile) && crew.Contains(tile));
+                if (index < 0)
+                    index = _tiles.FindIndex(InBand);
+                if (index < 0)
+                    break;
+
+                var tile = _tiles[index];
+                SpawnAttachedTo(marker, _map.GridTileToLocal(grid, map, tile));
+                _tiles.RemoveAll(other => (other - tile).LengthSquared < 9);
+            }
         }
     }
 
@@ -336,8 +367,9 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
             return;
 
         var centre = _map.TileIndicesFor(grid, map, xform.Coordinates);
-        _fauna.GetFreeTiles(grid, map, centre, 2, FaunaTileShape.Ring, _tiles,
-            tile => _interaction.InRangeUnobstructed(uid, _map.GridTileToLocal(grid, map, tile), 3f));
+        _fauna.GetFreeTiles(grid, map, centre, 9, FaunaTileShape.SquareNoCentre, _tiles,
+            tile => (tile - centre).LengthSquared is >= 9 and <= 81 &&
+                _interaction.InRangeUnobstructed(uid, _map.GridTileToLocal(grid, map, tile), 9f));
         if (_tiles.Count == 0)
             return;
 
@@ -359,13 +391,16 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map))
             return false;
 
-        var count = Math.Min(wave.Guards.Count, FreeSlots(ent.Comp));
-        if (count <= 0)
+        var count = wave.Guards.Count;
+        if (count > FreeSlots(ent.Comp))
             return false;
 
         var centre = _map.TileIndicesFor(grid, map, xform.Coordinates);
-        _fauna.GetFreeTiles(grid, map, centre, 6, FaunaTileShape.Ring, _tiles,
-            tile => _interaction.InRangeUnobstructed(ent.Owner, _map.GridTileToLocal(grid, map, tile), 9f));
+        var crew = CrewTiles(grid, map);
+        _fauna.GetFreeTiles(grid, map, centre, 11, FaunaTileShape.SquareNoCentre, _tiles,
+            tile => (tile - centre).LengthSquared is >= 100 and <= 121 &&
+                !crew.Any(player => (player - tile).LengthSquared < 25) &&
+                _interaction.InRangeUnobstructed(ent.Owner, _map.GridTileToLocal(grid, map, tile), 11f));
         if (_tiles.Count < count)
             return false;
 

@@ -2,7 +2,9 @@
 
 Follow the heartbeat in the Gut to a progenitor chamber. Fit a clean beaker or jug to the heart and keep a living crew member within five metres and in sight. Take the container with an empty hand to stop. The heart remembers its progress across containers and crews. Progenitor ichor is a separate reagent from Ichor, vitae and black goo. Bank pure ichor at a powered personal deposit ATM.
 
-`WGProgenitorHeartSystem` starts a response every 30 seconds of collection. Up to two chambers can be planned per cavern. The first minute yields 60u, the next three bring the total to 350u and the last minute brings it to 500u. The Avatar appears when the crew starts drawing the final 150u. A ghost can take it over. The heart waits if ten defenders are alive or the next wave has no room.
+`WGProgenitorHeartSystem` starts a wave every 30 seconds of collection. Up to two chambers can be planned per cavern. The first minute yields 60u, the next three bring the total to 350u and the last minute brings it to 500u. Each wave brings five to nine defenders, 10–11 tiles from the heart and at least five tiles from living crew. The pump waits until the whole wave fits under the 16-defender cap and has open floor in sight of the heart.
+
+If the last attendant dies or leaves, the pump pauses. The jug stays attached, surviving defenders remain and armed hazards finish. A returning crew can resume from the same amount. At 500u the heart permanently stops pumping and calling waves. Survivors still fight. The Avatar appears at the start of wave nine and can be taken over by a ghost. Watch for its seven-shot fan and the red four-tile slam warning.
 
 The nearest living Avatar within 12 metres on the same grid gets a health bar with marks at 65% and 30%. `WGAvatarFightSystem` plays the existing combat track Vitae Mass (RudolVe, `WGCombatTrackVitamass`, see [CombatMusic credits](../../../Resources/Audio/_WG/CombatMusic/attributions.yml)) at the player's combat volume. Muting combat music leaves the bar visible. When the Avatar dies, use a knife on its body to take one `WGAvatarNucleus` and one `WGAvatarCrest`. Grind it into an empty vial or beaker for 1u of Avatar extract. Deposit that separately from ichor.
 
@@ -35,15 +37,15 @@ At one, three and six total Chimera stages the host develops dark veins, chitino
 
 Avatar molt grants claws and a sprint bonus for 12 seconds. The host retains its wounds, items and identity. The visible form reuses the Avatar's Sojourn Station `dreaming_king` sprite ([source and CC BY-SA 3.0 credit](../../../Resources/Textures/_WG/Fauna/Mobs/Sojourn/psi_large.rsi/meta.json)). See [BioAugments](../BioAugments/README.md) for deployment, upkeep and loss rules.
 
-The heartbeat quickens at 50u, races at 350u and stops at 500u. At 125u, 250u and 375u the floor raises up to one, two and three pustules respectively. Each swells for three seconds before bursting. Step away or shoot it from a distance. Swapping jugs leaves an armed pustule ticking. These use LivingWorld's surface pimple with a smaller, shorter spore cloud.
+The heartbeat quickens at 50u, races at 350u and stops at 500u. At 125u, 250u and 375u the floor raises up to three, four and five pustules respectively, three to nine tiles from the heart. Each swells for three seconds before bursting. Step away or shoot it from a distance. Swapping jugs leaves an armed pustule ticking. These use LivingWorld's surface pimple with a smaller, shorter spore cloud.
 
-At 200u, green patches warn of eight seconds of digestive acid. At 300u, red patches warn of tendrils that retract after six seconds. Both give three seconds to move. Each response marks at most two separated tiles, preferring crew positions and leaving the tap clear. Catwalks protect against acid. A tendril grabs once for up to two seconds. Use the struggle alert or deal 12 damage to free its catch sooner. The effects reuse the Gut's acid, Carcinoma's tendon vine and the Paradise goliath animation (CC BY-SA 3.0, see `Mobs/Aliens/Asteroid/goliath.rsi`).
+From 100u through 450u, the floor alternates acid and tendrils every 50u. Each response marks up to two tiles in each of three bands out to ten metres, rising to three per band at 350u. Crew positions take priority and the tap stays clear. Green patches warn of eight seconds of digestive acid. Red patches warn of tendrils that retract after six seconds. Both give three seconds to move. Catwalks protect against acid. A tendril grabs once for up to two seconds. Use the struggle alert or deal 12 damage to free its catch sooner. The effects reuse the Gut's acid, Carcinoma's tendon vine and the Paradise goliath animation (CC BY-SA 3.0, see `Mobs/Aliens/Asteroid/goliath.rsi`).
 
-A violet synaptic conductor speeds up other pack members from its own heart by 20% within six metres and line of sight. Kill it or take the pack around a corner to break the link. The bonus never stacks and excludes specialists. A broodmother releases up to three swarmers when killed, even if the tap is empty. They share the ten-defender cap. The swarmer uses Ketrai's DS13-2.0 animation in `_WG/Remade/Mobs/swarmer.rsi` (CC BY-SA 3.0).
+A violet synaptic conductor speeds up other pack members from its own heart by 20% within six metres and line of sight. Kill it or take the pack around a corner to break the link. The bonus never stacks and excludes specialists. A broodmother releases up to three swarmers when killed, even if the tap is empty. They share the 16-defender cap. The swarmer uses Ketrai's DS13-2.0 animation in `_WG/Remade/Mobs/swarmer.rsi` (CC BY-SA 3.0).
 
-`heart.yml` sets the cumulative yields and wave order. `defenders.yml` defines the Numob families, using the existing Fauna attacks and artwork from TauCeti and Sojourn. The heart reuses the animated /vg/station heart. See the [Fauna credits](../Fauna/README.md) and each RSI's metadata for the original sources and CC BY-SA 3.0 credits. No assets are copied.
+`heart.yml` sets the cumulative yields and wave order. `defenders.yml` defines the Numob families, using the existing Fauna attacks and artwork from TauCeti and Sojourn. The heart uses `_WG/Carcinoma/progenitor.rsi`. The nucleus uses the /vg/station heart. See the [Fauna credits](../Fauna/README.md) and each RSI's metadata for the original sources and CC BY-SA 3.0 credits.
 
-For an admin test, spawn `WGProgenitorHeart` on a clear floor with at least six tiles free on every side. Bring three empty jugs for a full extraction.
+For an admin test, use `cavernencounters Carcinoma` and `cavernencounters goto <number>` for a `WGProgenitorChamber`, or spawn `WGProgenitorHeart` on a clear floor with twelve tiles free on every side. Bring three empty jugs for a full extraction.
 
 <!-- WOLFGATE-GENERATED START -->
 <!-- Generated by python Tools/_WG/Ci/modules.py --write. Don't edit by hand. -->
@@ -90,6 +92,10 @@ For an admin test, spawn `WGProgenitorHeart` on a clear floor with at least six 
 - [`Resources/Locale/en-US/_WG/Carcinoma/expedition.ftl`](../../../Resources/Locale/en-US/_WG/Carcinoma/expedition.ftl)
 - [`Resources/Locale/en-US/_WG/Carcinoma/heart.ftl`](../../../Resources/Locale/en-US/_WG/Carcinoma/heart.ftl)
 - [`Resources/Locale/en-US/_WG/Carcinoma/mutations.ftl`](../../../Resources/Locale/en-US/_WG/Carcinoma/mutations.ftl)
+
+### Textures
+
+- [`Resources/Textures/_WG/Carcinoma/progenitor.rsi/`](../../../Resources/Textures/_WG/Carcinoma/progenitor.rsi/)
 
 ## Non-modular edits
 

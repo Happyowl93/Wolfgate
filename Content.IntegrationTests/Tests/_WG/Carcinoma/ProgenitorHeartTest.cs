@@ -72,10 +72,10 @@ public sealed class ProgenitorHeartTest
         var previous = pair.Player!.AttachedEntity;
         await server.WaitAssertion(() =>
         {
-            NumobTestKit.Floor(pair, map, 16, 16, gravity: true);
-            var centre = NumobTestKit.Tile(map, 8, 8);
+            NumobTestKit.Floor(pair, map, 26, 26, gravity: true);
+            var centre = NumobTestKit.Tile(map, 13, 13);
             uid = em.SpawnAttachedTo("WGProgenitorHeart", centre);
-            crew = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 9, 8));
+            crew = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 14, 13));
             server.PlayerMan.SetAttachedEntity(pair.Player, crew);
             var jug = em.SpawnAttachedTo("Jug", centre);
             Assert.That(server.System<ItemSlotsSystem>().TryInsert(uid, "collector", jug, null));
@@ -84,7 +84,7 @@ public sealed class ProgenitorHeartTest
         await server.WaitAssertion(() =>
         {
             var heart = em.GetComponent<WGProgenitorHeartComponent>(uid);
-            Assert.That(heart.Defenders.Count, Is.EqualTo(3));
+            Assert.That(heart.Defenders.Count, Is.EqualTo(5));
             Assert.That(heart.Defenders.Any(guard =>
                 em.GetComponent<MobSensesComponent>(guard).Known.Any(target => target.Uid == crew)));
             server.PlayerMan.SetAttachedEntity(pair.Player, previous);
@@ -253,11 +253,13 @@ public sealed class ProgenitorHeartTest
             hearts.Pump((uid, heart));
             Assert.That(Pustules(em), Is.Empty);
             hearts.Pump((uid, heart));
-            pod = Pustules(em).Single();
+            var pods = Pustules(em);
+            Assert.That(pods, Has.Count.EqualTo(3));
+            pod = pods.First();
             Assert.That(slots.TryEject(uid, "collector", null, out _));
             Assert.That(slots.TryInsert(uid, "collector", jug, null));
             hearts.Pump((uid, heart));
-            Assert.That(Pustules(em).Single(), Is.EqualTo(pod));
+            Assert.That(Pustules(em), Is.EquivalentTo(pods));
             Assert.That(slots.TryEject(uid, "collector", null, out _));
             bystander = em.SpawnAttachedTo("MobHuman", em.GetComponent<TransformComponent>(pod).Coordinates);
             server.PlayerMan.SetAttachedEntity(pair.Player, previous);
@@ -281,9 +283,11 @@ public sealed class ProgenitorHeartTest
     }
 
     /// <summary>Warnings mark fixed positions. The hazards expire even if the crew unhooks the jug.</summary>
-    [TestCase("WGHeartAcid", 166, 6, 199)]
-    [TestCase("WGHeartTendril", 216, 8, 298)]
-    public async Task FloorResponse(string hazard, int seconds, int wave, int delivered)
+    [TestCase("WGHeartTendril", 133, 5, 149, 2)]
+    [TestCase("WGHeartAcid", 166, 6, 199, 2)]
+    [TestCase("WGHeartAcid", 216, 8, 298, 2)]
+    [TestCase("WGHeartTendril", 279, 10, 447, 3)]
+    public async Task FloorResponse(string hazard, int seconds, int wave, int delivered, int perBand)
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
         var server = pair.Server;
@@ -313,9 +317,9 @@ public sealed class ProgenitorHeartTest
 
         await server.WaitAssertion(() =>
         {
-            NumobTestKit.Floor(pair, map, 16, 16, gravity: true);
-            var centre = NumobTestKit.Tile(map, 8, 8);
-            var spot = NumobTestKit.Tile(map, 11, 8);
+            NumobTestKit.Floor(pair, map, 26, 26, gravity: true);
+            var centre = NumobTestKit.Tile(map, 13, 13);
+            var spot = NumobTestKit.Tile(map, 16, 13);
             var uid = em.SpawnAttachedTo("WGProgenitorHeart", centre);
             var heart = em.GetComponent<WGProgenitorHeartComponent>(uid);
             crew = em.SpawnAttachedTo("MobHuman", spot);
@@ -333,10 +337,13 @@ public sealed class ProgenitorHeartTest
             server.PlayerMan.SetAttachedEntity(pair.Player, previous);
 
             var marks = Find(warning).Select(mark => em.GetComponent<TransformComponent>(mark).Coordinates).ToArray();
-            Assert.That(marks, Has.Length.EqualTo(2));
+            Assert.That(marks, Has.Length.EqualTo(3 * perBand));
             Assert.That(marks, Does.Contain(spot));
             Assert.That(marks, Does.Not.Contain(centre));
-            var second = marks.Single(mark => mark != spot);
+            var distances = marks.Select(mark => (mark.Position - centre.Position).Length()).ToArray();
+            Assert.That(distances.Count(distance => distance <= 4), Is.EqualTo(perBand));
+            Assert.That(distances.Count(distance => distance > 7), Is.EqualTo(perBand));
+            var second = marks.First(mark => (mark.Position - centre.Position).Length() > 7);
             Assert.That((second.Position - spot.Position).LengthSquared(), Is.GreaterThanOrEqualTo(9f));
             if (acid)
                 em.SpawnAttachedTo("Catwalk", second);
@@ -345,7 +352,7 @@ public sealed class ProgenitorHeartTest
         await pair.RunSeconds(2.5f);
         await server.WaitAssertion(() =>
         {
-            Assert.That(Find(warning), Has.Count.EqualTo(2));
+            Assert.That(Find(warning), Has.Count.EqualTo(3 * perBand));
             Assert.That(Find(hazard), Is.Empty);
             Assert.That(Burn(crew), Is.Zero);
             Assert.That(em.HasComponent<WGFloraGrabbedComponent>(crew), Is.False);
@@ -354,7 +361,7 @@ public sealed class ProgenitorHeartTest
         await server.WaitAssertion(() =>
         {
             Assert.That(Find(warning), Is.Empty);
-            Assert.That(Find(hazard), Has.Count.EqualTo(2));
+            Assert.That(Find(hazard), Has.Count.EqualTo(3 * perBand));
             if (acid)
             {
                 Assert.That(em.HasComponent<DamagedByContactComponent>(crew));
@@ -388,6 +395,49 @@ public sealed class ProgenitorHeartTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>A dead attendant leaves the jug, the defenders and the exact pump progress for the next crew.</summary>
+    [Test]
+    public async Task CrewWipePausesExtraction()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var slots = server.System<ItemSlotsSystem>();
+        var hearts = server.System<WGProgenitorHeartSystem>();
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 26, 26, gravity: true);
+            var centre = NumobTestKit.Tile(map, 13, 13);
+            var uid = em.SpawnAttachedTo("WGProgenitorHeart", centre);
+            var heart = em.GetComponent<WGProgenitorHeartComponent>(uid);
+            var jug = em.SpawnAttachedTo("Jug", centre);
+            var crew = em.SpawnAttachedTo("MobHuman", centre);
+            var previous = pair.Player!.AttachedEntity;
+            server.PlayerMan.SetAttachedEntity(pair.Player, crew);
+            Assert.That(slots.TryInsert(uid, "collector", jug, null));
+            hearts.Pump((uid, heart));
+            var guards = heart.Defenders.ToArray();
+            var volume = heart.Delivered;
+            Assert.That(volume, Is.GreaterThan(FixedPoint2.Zero));
+
+            server.System<MobStateSystem>().ChangeMobState(crew, MobState.Dead);
+            for (var i = 0; i < 35; i++)
+                hearts.Pump((uid, heart));
+
+            Assert.That(heart.Delivered, Is.EqualTo(volume));
+            Assert.That(heart.Seconds, Is.EqualTo(1));
+            Assert.That(slots.GetItemOrNull(uid, "collector"), Is.EqualTo(jug));
+            server.PlayerMan.SetAttachedEntity(pair.Player, em.SpawnAttachedTo("MobHuman", centre));
+            hearts.Pump((uid, heart));
+            Assert.That(heart.Delivered, Is.GreaterThan(volume));
+            Assert.That(heart.NextWave, Is.EqualTo(1));
+            Assert.That(heart.Defenders, Is.EquivalentTo(guards));
+            server.PlayerMan.SetAttachedEntity(pair.Player, previous);
+        });
+        await pair.CleanReturnAsync();
+    }
+
     /// <summary>Switching vessels and leaving the chamber cannot skip waves or duplicate ichor.</summary>
     [Test]
     public async Task PumpWithCrew()
@@ -402,8 +452,8 @@ public sealed class ProgenitorHeartTest
         var groups = server.System<MobGroupSystem>();
         await server.WaitAssertion(() =>
         {
-            NumobTestKit.Floor(pair, map, 16, 16, gravity: true);
-            var centre = NumobTestKit.Tile(map, 8, 8);
+            NumobTestKit.Floor(pair, map, 26, 26, gravity: true);
+            var centre = NumobTestKit.Tile(map, 13, 13);
             var uid = em.SpawnAttachedTo("WGProgenitorHeart", centre);
             var heart = em.GetComponent<WGProgenitorHeartComponent>(uid);
             var jug = em.SpawnAttachedTo("Jug", centre);
@@ -415,7 +465,7 @@ public sealed class ProgenitorHeartTest
             hearts.Pump((uid, heart));
             Assert.That(heart.NextWave, Is.Zero);
 
-            var crew = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 9, 8));
+            var crew = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 14, 13));
             var previous = pair.Player!.AttachedEntity;
             server.PlayerMan.SetAttachedEntity(pair.Player, crew);
             // A sealed room cannot farm the heart without facing defenders.
@@ -425,7 +475,7 @@ public sealed class ProgenitorHeartTest
                 for (var y = -2; y <= 2; y++)
                 {
                     if (Math.Abs(x) == 2 || Math.Abs(y) == 2)
-                        walls.Add(em.SpawnAttachedTo("WallSolid", NumobTestKit.Tile(map, 8 + x, 8 + y)));
+                        walls.Add(em.SpawnAttachedTo("WallSolid", NumobTestKit.Tile(map, 13 + x, 13 + y)));
                 }
             }
 
@@ -461,7 +511,7 @@ public sealed class ProgenitorHeartTest
                 Assert.That(heart.Delivered, Is.EqualTo(FixedPoint2.New(totals[wave])));
                 Assert.That(heart.NextWave, Is.EqualTo(wave + 1));
                 var total = totals[wave];
-                var expectedPods = total switch { < 125 => 0, < 250 => 1, < 375 => 3, _ => 6 };
+                var expectedPods = total switch { < 125 => 0, < 250 => 3, < 375 => 7, _ => 12 };
                 // Pump runs without advancing simulation time, so every burst is still pending.
                 Assert.That(Pustules(em).Count, Is.EqualTo(expectedPods));
                 Assert.That(em.GetComponent<AmbientSoundComponent>(uid).Enabled, Is.EqualTo(total < 50));
@@ -475,9 +525,12 @@ public sealed class ProgenitorHeartTest
                 else
                     Assert.That(heart.Heartbeat, Is.Null);
 
-                Assert.That(heart.Defenders.Count, Is.InRange(1, heart.MaxAlive));
+                Assert.That(heart.Defenders.Count, Is.EqualTo(heart.Waves[wave].Guards.Count));
+                Assert.That(heart.Defenders.Count, Is.InRange(5, heart.MaxAlive));
                 foreach (var guard in heart.Defenders)
                 {
+                    var position = em.GetComponent<TransformComponent>(guard).Coordinates.Position;
+                    Assert.That((position - centre.Position).Length(), Is.InRange(10f, 11f));
                     Assert.That(em.GetComponent<NumobComponent>(guard).ActiveRoot?.Id, Is.EqualTo("WGNumobCompound"));
                     Assert.That(em.GetComponent<WGHeartDefenderComponent>(guard).Heart, Is.EqualTo(uid));
                     if (em.GetComponent<MetaDataComponent>(guard).EntityPrototype!.ID == "WGHeartAvatar")
@@ -491,9 +544,9 @@ public sealed class ProgenitorHeartTest
                 {
                     Assert.That(groups.SameGroup(heart.Defenders.First(), heart.Defenders.Last()));
                     var cap = heart.MaxAlive;
-                    heart.MaxAlive = heart.Defenders.Count;
+                    heart.MaxAlive = heart.Defenders.Count + 1;
                     hearts.Pump((uid, heart));
-                    Assert.That(heart.NextWave, Is.EqualTo(1), "A full chamber must wait for a free defender slot.");
+                    Assert.That(heart.NextWave, Is.EqualTo(1), "Wait for the whole wave to fit.");
                     Assert.That(heart.Delivered, Is.EqualTo(FixedPoint2.New(25)));
                     heart.MaxAlive = cap;
                 }

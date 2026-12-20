@@ -48,15 +48,15 @@ public sealed class HeartExpeditionTest
 
         await server.WaitAssertion(() =>
         {
-            NumobTestKit.Floor(pair, map, 20, 20, gravity: true);
+            NumobTestKit.Floor(pair, map, 26, 26, gravity: true);
             var central = ContractFlowTest.Station(server, map, new Vector2(1500, 0), "Frontier");
             var lab = ContractFlowTest.Station(server, map, new Vector2(0, 3000), "AnomalousLab");
             var terminal = em.SpawnAttachedTo("WGContractBoard",
                 new EntityCoordinates(ContractFlowTest.Largest(server, central), 4.5f, 4.5f));
-            var center = NumobTestKit.Tile(map, 10, 10);
+            var center = NumobTestKit.Tile(map, 13, 13);
             var uid = em.SpawnAttachedTo("WGProgenitorHeart", center);
             var heart = em.GetComponent<WGProgenitorHeartComponent>(uid);
-            var crew = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 11, 10));
+            var crew = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 14, 13));
             var minds = server.System<SharedMindSystem>();
             minds.TransferTo(minds.CreateMind(pair.Player!.UserId, "Collector").Owner, crew);
             // The pooled server can already have offers from another expedition.
@@ -136,9 +136,9 @@ public sealed class HeartExpeditionTest
         EntityUid drop = default, vial = default;
         await server.WaitAssertion(() =>
         {
-            NumobTestKit.Floor(pair, map, 20, 20, gravity: true);
-            var point = NumobTestKit.Tile(map, 10, 10);
-            var crew = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 11, 10));
+            NumobTestKit.Floor(pair, map, 26, 26, gravity: true);
+            var point = NumobTestKit.Tile(map, 13, 13);
+            var crew = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 14, 13));
             server.PlayerMan.SetAttachedEntity(pair.Player, crew);
             var uid = em.SpawnAttachedTo("WGProgenitorHeart", point);
             var heart = em.GetComponent<WGProgenitorHeartComponent>(uid);

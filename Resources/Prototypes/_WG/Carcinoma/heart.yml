@@ -1,13 +1,13 @@
 - type: wgCavernEncounter
   id: WGProgenitorChamber
-  radius: 9
+  radius: 12
   entries:
   - ids: [ WGProgenitorHeart ]
   - ids: [ WGCavernNerveCluster ]
     min: 4
     max: 6
-    minDistance: 7
-    distance: 8
+    minDistance: 9
+    distance: 11
 
 - type: reagent
   id: WGProgenitorIchor
@@ -30,9 +30,8 @@
   - type: Clickable
   - type: InteractionOutline
   - type: Sprite
-    sprite: _WG/Fauna/Mobs/VG/gourmonger_heart.rsi
+    sprite: _WG/Carcinoma/progenitor.rsi
     state: heart
-    scale: 2,2
     drawdepth: Objects
   - type: PointLight
     color: "#ff6037"
@@ -61,25 +60,25 @@
     orders: [ WGContractHeartSpecimens, WGContractAvatarCrest ]
     waves:
     - yield: 25
-      guards: [ WGHeartLeukocyte, WGHeartLeukocyte, WGHeartLeukocyte ]
+      guards: [ WGHeartLeukocyte, WGHeartLeukocyte, WGHeartLeukocyte, WGHeartLeukocyte, WGHeartHemophage ]
     - yield: 60
-      guards: [ WGHeartHemophage, WGHeartLeukocyte, WGHeartLeukocyte ]
+      guards: [ WGHeartHemophage, WGHeartHemophage, WGHeartLeukocyte, WGHeartLeukocyte, WGHeartLeukocyte, WGHeartSpitter ]
     - yield: 95
-      guards: [ WGHeartConductor, WGHeartHemophage, WGHeartSpitter, WGHeartLeukocyte ]
+      guards: [ WGHeartConductor, WGHeartHemophage, WGHeartSpitter, WGHeartHemophage, WGHeartLeukocyte, WGHeartLeukocyte ]
     - yield: 130
-      guards: [ WGHeartStalker, WGHeartSpitter, WGHeartHemophage, WGHeartLeukocyte ]
+      guards: [ WGHeartStalker, WGHeartSpitter, WGHeartStalker, WGHeartHemophage, WGHeartLeukocyte, WGHeartLeukocyte, WGHeartSpitter ]
     - yield: 175
-      guards: [ WGHeartOsteoclast, WGHeartLeukocyte, WGHeartLeukocyte, WGHeartSpitter ]
+      guards: [ WGHeartOsteoclast, WGHeartLeukocyte, WGHeartLeukocyte, WGHeartSpitter, WGHeartHemophage, WGHeartStalker, WGHeartSpitter ]
     - yield: 220
-      guards: [ WGHeartBroodmother, WGHeartStalker, WGHeartSpitter, WGHeartHemophage ]
+      guards: [ WGHeartBroodmother, WGHeartStalker, WGHeartSpitter, WGHeartSpitter, WGHeartHemophage, WGHeartHemophage, WGHeartLeukocyte ]
     - yield: 285
-      guards: [ WGHeartConductor, WGHeartStalker, WGHeartOsteoclast, WGHeartHemophage, WGHeartLeukocyte ]
+      guards: [ WGHeartConductor, WGHeartStalker, WGHeartOsteoclast, WGHeartHemophage, WGHeartLeukocyte, WGHeartSpitter, WGHeartHemophage, WGHeartStalker ]
     - yield: 350
-      guards: [ WGHeartOsteoclast, WGHeartOsteoclast, WGHeartSpitter, WGHeartHemophage, WGHeartStalker ]
+      guards: [ WGHeartOsteoclast, WGHeartOsteoclast, WGHeartSpitter, WGHeartHemophage, WGHeartStalker, WGHeartSpitter, WGHeartLeukocyte, WGHeartHemophage, WGHeartConductor ]
     - yield: 425
-      guards: [ WGHeartAvatar, WGHeartSpitter, WGHeartHemophage ]
+      guards: [ WGHeartAvatar, WGHeartSpitter, WGHeartStalker, WGHeartHemophage, WGHeartSpitter, WGHeartLeukocyte, WGHeartConductor, WGHeartHemophage ]
     - yield: 500
-      guards: [ WGHeartBroodmother, WGHeartStalker, WGHeartSpitter, WGHeartHemophage ]
+      guards: [ WGHeartBroodmother, WGHeartStalker, WGHeartSpitter, WGHeartHemophage, WGHeartOsteoclast, WGHeartStalker, WGHeartSpitter, WGHeartHemophage, WGHeartLeukocyte ]
 
 - type: entity
   id: WGHeartPustule

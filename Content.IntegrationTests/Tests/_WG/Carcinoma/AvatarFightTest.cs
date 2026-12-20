@@ -53,7 +53,7 @@ public sealed class AvatarFightTest
         await server.WaitPost(() =>
         {
             var blunt = server.ProtoMan.Index<DamageTypePrototype>("Blunt");
-            server.System<DamageableSystem>().TryChangeDamage(boss, new DamageSpecifier(blunt, 1000), true);
+            server.System<DamageableSystem>().TryChangeDamage(boss, new DamageSpecifier(blunt, 1400), true);
         });
         await pair.RunSeconds(0.5f);
         await client.WaitAssertion(() =>
@@ -92,7 +92,7 @@ public sealed class AvatarFightTest
         await server.WaitAssertion(() =>
         {
             var blunt = server.ProtoMan.Index<DamageTypePrototype>("Blunt");
-            server.System<DamageableSystem>().TryChangeDamage(boss, new DamageSpecifier(blunt, 1500), true);
+            server.System<DamageableSystem>().TryChangeDamage(boss, new DamageSpecifier(blunt, 2100), true);
             Assert.That(server.System<MobStateSystem>().IsDead(boss));
         });
         await pair.RunSeconds(0.5f);
@@ -122,7 +122,7 @@ public sealed class AvatarFightTest
             NumobTestKit.Floor(pair, map, 8, 8, gravity: true);
             boss = NumobTestKit.Mob(em, "WGHeartAvatar", NumobTestKit.Tile(map, 4, 4));
             var blunt = server.ProtoMan.Index<DamageTypePrototype>("Blunt");
-            server.System<DamageableSystem>().TryChangeDamage(boss, new DamageSpecifier(blunt, 2500), true);
+            server.System<DamageableSystem>().TryChangeDamage(boss, new DamageSpecifier(blunt, 3500), true);
             Assert.That(server.System<MobStateSystem>().IsDead(boss));
         });
         await pair.RunSeconds(0.5f);

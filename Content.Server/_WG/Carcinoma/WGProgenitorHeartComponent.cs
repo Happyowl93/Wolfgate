@@ -18,7 +18,7 @@ public sealed partial class WGProgenitorHeartComponent : Component
 
     /// <summary>Maximum simultaneous defenders from this heart.</summary>
     [DataField]
-    public int MaxAlive = 10;
+    public int MaxAlive = 16;
 
     /// <summary>Survivors count against later waves even after a container swap.</summary>
     public readonly HashSet<EntityUid> Defenders = new();

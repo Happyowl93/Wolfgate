@@ -16,12 +16,12 @@
     maxCommitted: 8
     withdrawShare: 1
   - type: MobSenses
-    visionRange: 12
+    visionRange: 16
     visionAngle: 0
     hurtWeight: 0.3
     isolatedWeight: 0.3
   - type: MobLeash
-    range: 18
+    range: 24
     hard: true
 
 - type: mobFamily
@@ -37,10 +37,10 @@
   layer: Tuning
   components:
   - type: MobLeash
-    range: 18
+    range: 24
     hard: true
   - type: MobSenses
-    visionRange: 12
+    visionRange: 16
     visionAngle: 0
   - type: MobMorale
     fleeBelow: -10
@@ -76,7 +76,8 @@
     animation: WeaponArcBite
     damage:
       types:
-        Slash: 14
+        Slash: 22
+        Caustic: 5
 
 - type: entity
   id: WGHeartLeukocyte
@@ -104,7 +105,7 @@
     chance: 0.25
     damage:
       types:
-        Piercing: 5
+        Piercing: 9
     heal:
       groups:
         Brute: -8
@@ -130,7 +131,7 @@
     knockdown: 1
     damage:
       types:
-        Slash: 18
+        Slash: 32
   - type: FaunaAbilities
     abilities:
     - action: WGActionHeartCharge
@@ -159,7 +160,7 @@
   - type: MeleeWeapon
     damage:
       types:
-        Slash: 6
+        Slash: 12
 
 - type: entity
   id: WGHeartBroodmother
@@ -196,7 +197,7 @@
   - type: MeleeWeapon
     damage:
       types:
-        Slash: 5
+        Slash: 9
 
 - type: entity
   id: WGHeartSpitter
@@ -213,13 +214,13 @@
   - type: FaunaProjectileBurst
     projectile: WGHeartBile
     spreadCount: 3
-    spreadStep: 10
+    spreadStep: 8
     windup: 1
     windupPopup: wg-heart-spit
   - type: FaunaAbilities
     abilities:
     - action: WGActionHeartSpit
-      maxRange: 8
+      maxRange: 11
       hold: 1
   - type: MobPattern
     phases:
@@ -235,7 +236,7 @@
   - type: Projectile
     damage:
       types:
-        Caustic: 12
+        Caustic: 26
 
 - type: entity
   id: WGHeartOsteoclast
@@ -256,7 +257,7 @@
   - type: MeleeWeapon
     damage:
       types:
-        Blunt: 24
+        Blunt: 38
   - type: FaunaCharge
     range: 7
     windup: 1.5
@@ -264,7 +265,7 @@
     knockdown: 1.5
     damage:
       types:
-        Blunt: 32
+        Blunt: 48
   - type: FaunaSlam
     arc: 360
     range: 2
@@ -276,7 +277,7 @@
         Blunt: 70
     damage:
       types:
-        Blunt: 18
+        Blunt: 32
   - type: FaunaAbilities
     abilities:
     - action: WGActionHeartCharge
@@ -321,7 +322,31 @@
   - type: MobThresholds
     thresholds:
       0: Alive
-      2500: Dead
+      3500: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 3
+    baseSprintSpeed: 3.5
+  - type: MeleeWeapon
+    damage:
+      types:
+        Blunt: 42
+        Caustic: 12
+  - type: FaunaCharge
+    range: 10
+    windup: 1
+    damage:
+      types:
+        Blunt: 60
+        Caustic: 12
+  - type: FaunaSlam
+    range: 4
+    delay: 1
+    telegraph: WGAvatarSlamWarning
+    throw: 6
+    damage:
+      types:
+        Blunt: 45
+        Caustic: 15
   - type: GhostRole
     name: ent-WGHeartAvatar
     description: wg-heart-avatar-role
@@ -332,7 +357,7 @@
   - type: GhostTakeoverAvailable
   - type: FaunaProjectileBurst
     projectile: WGHeartBile
-    spreadCount: 5
+    spreadCount: 7
     spreadStep: 8
     windup: 1
     windupPopup: wg-heart-spit
@@ -340,13 +365,13 @@
     abilities:
     - action: WGActionHeartCharge
       minRange: 3
-      maxRange: 7
-      hold: 1.5
+      maxRange: 10
+      hold: 1
     - action: WGActionHeartSlam
-      maxRange: 2
-      hold: 0.5
+      maxRange: 4
+      hold: 1
     - action: WGActionHeartSpit
-      maxRange: 8
+      maxRange: 11
       hold: 1
   - type: MobPattern
     phases:
@@ -355,9 +380,10 @@
       - actions:
           WGActionHeartCharge: 1
           WGActionHeartSlam: 1
-        recovery: 2
+          WGActionHeartSpit: 1
+        recovery: 1.5
     - healthAtMost: 0.65
-      speed: 1.35
+      speed: 1.2
       moveDuringRecovery: true
       steps:
       - actions:
@@ -366,7 +392,7 @@
           WGActionHeartSlam: 1
         recovery: 1
     - healthAtMost: 0.3
-      speed: 1.6
+      speed: 1.4
       moveDuringRecovery: true
       steps:
       - actions:
@@ -374,6 +400,14 @@
           WGActionHeartCharge: 2
           WGActionHeartSlam: 2
         recovery: 0.5
+
+- type: entity
+  parent: RMCEffectXenoTelegraphRed
+  id: WGAvatarSlamWarning
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: TimedDespawn
+    lifetime: 1
 
 - type: entity
   id: WGAvatarNucleus
@@ -405,7 +439,7 @@
   components:
   - type: EntityTargetAction
     useDelay: 8
-    range: 7
+    range: 10
     canTargetSelf: false
     checkCanAccess: false
     itemIconStyle: NoItem
@@ -417,8 +451,8 @@
   categories: [ HideSpawnMenu ]
   components:
   - type: EntityTargetAction
-    useDelay: 8
-    range: 2
+    useDelay: 6
+    range: 4
     canTargetSelf: false
     checkCanAccess: false
     itemIconStyle: NoItem
@@ -430,8 +464,8 @@
   categories: [ HideSpawnMenu ]
   components:
   - type: EntityTargetAction
-    useDelay: 8
-    range: 8
+    useDelay: 5
+    range: 11
     canTargetSelf: false
     checkCanAccess: false
     itemIconStyle: NoItem
