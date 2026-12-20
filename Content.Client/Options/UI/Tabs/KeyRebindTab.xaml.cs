@@ -293,9 +293,12 @@ namespace Content.Client.Options.UI.Tabs
             AddButton(ContentKeyFunctions.OpenCharacterMenu);
             AddButton(ContentKeyFunctions.OpenCraftingMenu);
             AddButton(ContentKeyFunctions.OpenGuidebook);
+            AddButton(Content.Shared._WG.Guidebook.WGGuidebookKeys.WGGuideHelp); // WOLFGATE(Guidebook): opens the guide for the hovered or held thing
             AddButton(ContentKeyFunctions.OpenInventoryMenu);
             AddButton(ContentKeyFunctions.OpenLanguageMenu); // Einstein Engines - Language
             AddButton(ContentKeyFunctions.OpenAHelp);
+            AddButton(Content.Shared._WG.MentorHelp.WGMentorHelpKeys.WGOpenMentorHelp); // WOLFGATE(MentorHelp): Mentor Help key
+            AddButton(Content.Shared._WG.MentorObserve.WGMentorObserveKeys.WGMentorReturn); // WOLFGATE(MentorObserve): return to body key
             AddButton(ContentKeyFunctions.OpenConsentWindow); // WOLFGATE(Options): consent system
             AddButton(ContentKeyFunctions.OpenAnatomyPanel); // WOLFGATE(Genitals): anatomy panel
             AddButton(ContentKeyFunctions.OpenSectorMap); // WOLFGATE(SectorControl): sector map

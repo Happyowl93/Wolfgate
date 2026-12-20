@@ -529,7 +529,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 
 ### Guidebook
 
-- [`Resources/ServerInfo/_WG/Liquids/Liquids.xml`](../../../Resources/ServerInfo/_WG/Liquids/Liquids.xml)
+- [`Resources/ServerInfo/_WG/Liquids/Liquids.md`](../../../Resources/ServerInfo/_WG/Liquids/Liquids.md)
 
 ### Docs
 
@@ -609,7 +609,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Resources/Prototypes/Reagents/Consumable/Drink/drinks.yml`](../../../Resources/Prototypes/Reagents/Consumable/Drink/drinks.yml): preserve water's gas fire cooling alongside blood cleanup
 - [`Resources/Prototypes/Recipes/Lathes/Packs/engineering.yml`](../../../Resources/Prototypes/Recipes/Lathes/Packs/engineering.yml): print bilge pump boards at a circuit imprinter
 - [`Resources/Prototypes/Recipes/Lathes/Packs/tiles.yml`](../../../Resources/Prototypes/Recipes/Lathes/Packs/tiles.yml): fabricate recessed pool floors
-- [`Resources/ServerInfo/Guidebook/Mobs/_DV/Feroxi.xml`](../../../Resources/ServerInfo/Guidebook/Mobs/_DV/Feroxi.xml): describe the Feroxi swimming bonus
+- [`Resources/ServerInfo/Guidebook/Mobs/_DV/Feroxi.md`](../../../Resources/ServerInfo/Guidebook/Mobs/_DV/Feroxi.md): describe the Feroxi swimming bonus
 - [`Resources/Textures/_Mono/Shaders/submerged.swsl`](../../../Resources/Textures/_Mono/Shaders/submerged.swsl)
   - bob and sink loose objects without moving hitboxes
   - vertical travel relative to the surface
