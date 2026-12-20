@@ -197,3 +197,6 @@ public sealed partial class WGBioShroudEvent : WorldTargetActionEvent;
 
 /// <summary>Activate blood boil.</summary>
 public sealed partial class WGBioBoilEvent : WorldTargetActionEvent;
+
+/// <summary>Mark a floor tile for a delayed Chimera strike.</summary>
+public sealed partial class WGBioRuptureEvent : WorldTargetActionEvent;

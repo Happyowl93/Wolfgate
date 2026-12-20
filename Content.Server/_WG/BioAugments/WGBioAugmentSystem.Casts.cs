@@ -12,11 +12,14 @@ using Content.Shared.Buckle.Components;
 using Content.Shared.Damage;
 using Content.Shared.FixedPoint;
 using Content.Shared.Interaction;
+using Content.Shared.Maps;
 using Content.Shared.Mobs.Components;
+using Content.Shared.Physics;
 using Content.Shared.Throwing;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Spawners;
 
 namespace Content.Server._WG.BioAugments;
@@ -33,10 +36,20 @@ public sealed partial class WGBioSecretionComponent : Component
     public TimeSpan NextPulse;
 }
 
+/// <summary>Stores the caster and damage on a marked tile until its warning expires.</summary>
+[RegisterComponent]
+public sealed partial class WGBioRuptureComponent : Component
+{
+    public EntityUid Source;
+    public int Damage;
+}
+
 public sealed partial class WGBioAugmentSystem
 {
     [Dependency] private BloodstreamSystem _blood = default!;
     [Dependency] private GunSystem _gun = default!;
+    [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private TurfSystem _turf = default!;
     [Dependency] private ThrowingSystem _throwing = default!;
     [Dependency] private SharedStunSystem _stun = default!;
     [Dependency] private WGBioSwarmSystem _swarm = default!;
@@ -47,7 +60,8 @@ public sealed partial class WGBioAugmentSystem
     private const string Tendril = "WGAbductingTendril";
 
     /// <summary>Charge only after the action system validates access and the mutation accepts the target.</summary>
-    private bool Spend(Entity<WGBioHostComponent> ent, BaseActionEvent args, float doses, string power, Func<bool>? apply = null)
+    private bool Spend(Entity<WGBioHostComponent> ent, BaseActionEvent args, float doses, string power,
+        Func<bool>? apply = null, string? sound = null)
     {
         var state = ent.Comp.Reserve;
         var cost = (int) (doses * WGBioReserve.Units);
@@ -66,7 +80,7 @@ public sealed partial class WGBioAugmentSystem
         WarnDepletion(ent, before, state.Fuel);
         Refresh(ent, ent.Comp);
         ShowCast(ent, power);
-        _audio.PlayPvs(new SoundPathSpecifier($"/Audio/_WG/BioAugments/{power.ToLowerInvariant()}.ogg"), ent);
+        _audio.PlayPvs(new SoundPathSpecifier($"/Audio/_WG/BioAugments/{(sound ?? power).ToLowerInvariant()}.ogg"), ent);
         return true;
     }
 
@@ -195,6 +209,63 @@ public sealed partial class WGBioAugmentSystem
         acid.NextPulse = _time.CurTime;
     }
 
+    /// <summary>Check the floor both before charging serum and when the warning expires.</summary>
+    private bool TryRuptureFloor(EntityUid grid, EntityCoordinates target, out EntityCoordinates center)
+    {
+        center = default;
+        if (!TryComp<MapGridComponent>(grid, out var map) ||
+            !_map.TryGetTileRef(grid, map, target, out var tile) ||
+            _turf.IsSpace(tile) || _turf.IsTileBlocked(tile, CollisionGroup.Impassable))
+            return false;
+
+        center = _map.GridTileToLocal(grid, map, tile.GridIndices);
+        return true;
+    }
+
+    /// <summary>Snap to a visible floor tile so the warning stays with a moving grid.</summary>
+    private void OnRupture(Entity<WGBioHostComponent> ent, ref WGBioRuptureEvent args)
+    {
+        var stage = ActiveStage(ent, "WGChimeraRupture");
+        if (args.Handled || stage == 0)
+            return;
+
+        if (_transform.GetGrid(args.Target) is not { } grid || Transform(ent).GridUid != grid ||
+            !TryRuptureFloor(grid, args.Target, out var center))
+        {
+            _popup.PopupEntity(Loc.GetString("wg-chimera-rupture-floor"), ent, ent);
+            return;
+        }
+
+        if (!_interaction.InRangeUnobstructed(ent.Owner, center, 6f) ||
+            !Spend(ent, args, 4, "Rupture", sound: "Tendril"))
+            return;
+
+        var marker = SpawnAttachedTo("WGChimeraRuptureWarning", center);
+        var strike = AddComp<WGBioRuptureComponent>(marker);
+        strike.Source = ent;
+        strike.Damage = 10 + 10 * stage;
+    }
+
+    /// <summary>Resolve cover and victims only when the warning ends. The caster alone is immune.</summary>
+    private void OnRuptureImpact(Entity<WGBioRuptureComponent> ent, ref TimedDespawnEvent args)
+    {
+        var transform = Transform(ent);
+        if (!transform.Anchored || transform.GridUid is not { } grid ||
+            !TryRuptureFloor(grid, transform.Coordinates, out _))
+            return;
+
+        SpawnAttachedTo("WGChimeraRuptureStrike", transform.Coordinates);
+        _audio.PlayPvs(new SoundCollectionSpecifier("WGFleshPustuleBurst"), transform.Coordinates);
+        var damage = new DamageSpecifier();
+        damage.DamageDict["Piercing"] = FixedPoint2.New(ent.Comp.Damage);
+        EntityUid? source = Exists(ent.Comp.Source) ? ent.Comp.Source : null;
+        foreach (var target in Exposed(_transform.GetMapCoordinates(ent), 1.5f))
+        {
+            if (target != source && Transform(target).GridUid == grid)
+                _damage.TryChangeDamage(target, damage, origin: source);
+        }
+    }
+
     private void OnBoil(Entity<WGBioHostComponent> ent, ref WGBioBoilEvent args)
     {
         var stage = ActiveStage(ent, "WGBloodBoil");
@@ -229,7 +300,7 @@ public sealed partial class WGBioAugmentSystem
         QueueDel(ent.Comp.Splatter);
     }
 
-    /// <summary>Exclude dead creatures and bodies behind walls from both splash effects.</summary>
+    /// <summary>Exclude dead creatures and bodies behind walls from area effects.</summary>
     private IEnumerable<EntityUid> Exposed(MapCoordinates center, float range)
     {
         foreach (var target in _lookup.GetEntitiesInRange<MobStateComponent>(center, range))

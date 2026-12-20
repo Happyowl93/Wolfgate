@@ -5,6 +5,7 @@ using Content.Shared.Actions;
 using Content.Shared.Localizations;
 using Content.Shared.Mobs.Components;
 using Robust.Shared.Map;
+using Robust.Shared.Spawners;
 using Content.Shared._WG.BioAugments;
 
 namespace Content.Server._WG.BioAugments;
@@ -30,6 +31,8 @@ public sealed partial class WGBioAugmentSystem
         SubscribeLocalEvent<WGBioHostComponent, WGBioAcidEvent>(OnAcid);
         SubscribeLocalEvent<WGBioHostComponent, WGBioShroudEvent>(OnShroud);
         SubscribeLocalEvent<WGBioHostComponent, WGBioBoilEvent>(OnBoil);
+        SubscribeLocalEvent<WGBioHostComponent, WGBioRuptureEvent>(OnRupture);
+        SubscribeLocalEvent<WGBioRuptureComponent, TimedDespawnEvent>(OnRuptureImpact);
         SubscribeLocalEvent<WGBioHostComponent, ComponentShutdown>(OnHostShutdown);
         SubscribeLocalEvent<WGBioSecretionComponent, ComponentShutdown>(OnSecretionShutdown);
     }

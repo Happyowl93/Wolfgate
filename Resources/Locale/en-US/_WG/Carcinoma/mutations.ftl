@@ -12,3 +12,13 @@ wg-chimera-marrow = Reserve marrow
 wg-chimera-marrow-desc = Dense marrow holds on to stem cells. Reduces stamina damage by 10/20/30%. Bleeding costs 7/4/1u of serum per 100u of blood lost.
 wg-chimera-carapace = Adaptive carapace
 wg-chimera-carapace-desc = Your hide remembers the strongest physical damage type in the last hit for six seconds. Repeated hits deal 15/30/45% less damage of that type. A different hit changes the protection.
+
+wg-chimera-rupture = Tendon rupture
+wg-chimera-rupture-desc = Mark a floor tile up to 6 tiles away. After 1.5s, tendons deal 20/30/40 piercing damage to everyone but you within 1.5 tiles, including allies. Costs 4u of serum. Recharges in 25s.
+wg-chimera-rupture-floor = Pick an open floor tile on the same grid.
+ent-WGActionChimeraRupture = { wg-chimera-rupture }
+    .desc = { wg-chimera-rupture-desc }
+ent-WGBioCastRupture = { wg-chimera-rupture }
+ent-WGChimeraRuptureWarning = bulging tendons
+    .desc = The floor is about to split open!
+ent-WGChimeraRuptureStrike = ruptured tendons

@@ -353,7 +353,7 @@ public sealed class BioAugmentTest
             Assert.That(bio.CaptureDna(mob), Is.EqualTo(state.PackDna()));
             Assert.That(entities.GetComponent<WGBioStatusComponent>(mob).State, Is.EqualTo(state.Pack()));
             bio.Metabolize(mob, host);
-            Assert.That(host.Reserve.Fuel, Is.EqualTo(WGBioReserve.Capacity - 90 * WGBioReserve.TickUnits));
+            Assert.That(host.Reserve.Fuel, Is.EqualTo(WGBioReserve.Capacity - 95 * WGBioReserve.TickUnits));
 
             state.Stages["WGHyperplasticMusculature"] = 3;
             state.Stages[eyes] = 2;

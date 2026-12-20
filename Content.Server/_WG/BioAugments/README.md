@@ -73,7 +73,7 @@ list each mutation and its stage under Organs, including suppressed mutations.
 
 ## Targeted powers
 
-These six actions also spend serum per cast. Select a hotbar action and click a visible point or a
+These actions also spend serum per cast. Select a hotbar action and click a visible point or a
 creature within range. A rejected target or insufficient serum leaves the reserve and cooldown intact.
 Stage values below run from I to III.
 
@@ -85,6 +85,7 @@ Stage values below run from I to III.
 | Corrosive secretion | Place acid within 6 tiles. Everyone in its 1.5-tile radius moves at half speed and takes 8/12/16 caustic damage per second for 4s. | 2u | 18s |
 | Amber shroud | Cast within 7 tiles. A 3-tile radius protects all occupants from shots for 6/9/12s. | 4u | 40s |
 | Blood boil | Cast within 6 tiles. Other blood-bearing creatures in a 2-tile radius take 3/4/5 heat per second for 6s. | 4u | 35s |
+| Tendon rupture | Mark an open floor tile within 6 tiles on the same grid. After 1.5s, everyone within 1.5 tiles except the caster takes 20/30/40 piercing damage. Walls block the strike. | 4u | 25s |
 
 If both barbs connect every volley, Spine glands deal 100/112.5/125 raw damage per second before
 armor. The first and last stages match the Mk58 and AKM with their default ammunition, excluding

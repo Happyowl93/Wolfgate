@@ -33,3 +33,59 @@
   costs: [100, 150, 250]
   extractCost: 1
   upkeep: [10, 25, 50]
+
+- type: wgBioAugment
+  id: WGChimeraRupture
+  name: wg-chimera-rupture
+  description: wg-chimera-rupture-desc
+  icon: { sprite: Mobs/Aliens/Asteroid/goliath.rsi, state: goliath_tentacle_wiggle }
+  chimera: true
+  costs: [50, 75, 125]
+  actions: [ WGActionChimeraRupture ]
+
+- type: entity
+  id: WGActionChimeraRupture
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: WorldTargetAction
+    useDelay: 25
+    range: 6
+    itemIconStyle: NoItem
+    icon: { sprite: Mobs/Aliens/Asteroid/goliath.rsi, state: goliath_tentacle_wiggle }
+    event: !type:WGBioRuptureEvent
+
+- type: entity
+  id: WGChimeraRuptureWarning
+  parent: BaseEffectGoliathTentacleSpawn
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    state: goliath_tentacle_spawn
+    drawdepth: HighFloorObjects
+  - type: PointLight
+    color: "#ff456b"
+    radius: 2
+    energy: 1.5
+  - type: TimedDespawn
+    lifetime: 1.5
+
+- type: entity
+  id: WGChimeraRuptureStrike
+  parent: BaseEffectGoliathTentacleSpawn
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    state: goliath_tentacle_wiggle
+    drawdepth: HighFloorObjects
+  - type: TimedDespawn
+    lifetime: 0.4
+  - type: SpawnOnDespawn
+    prototype: EffectGoliathTentacleRetract
+
+- type: entity
+  id: WGBioCastRupture
+  parent: WGBioCast
+  components:
+  - type: Sprite
+    sprite: Mobs/Aliens/Asteroid/goliath.rsi
+    state: goliath_tentacle_wiggle

@@ -1,14 +1,17 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Content.Client.Lobby;
+using Content.IntegrationTests.Tests._WG.Numob;
 using Content.Server._WG.Augments;
 using Content.Server._WG.BioAugments;
 using Content.Server.Database;
 using Content.Server.Power.Components;
 using Content.Server.Preferences.Managers;
 using Content.Shared._WG.BioAugments;
+using Content.Shared.Actions;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
@@ -22,7 +25,9 @@ using Content.Shared.Preferences;
 using Robust.Client.State;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
 using Robust.Shared.Network;
+using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._WG.Carcinoma;
 
@@ -156,6 +161,141 @@ public sealed class ChimeraMutationTest
         Assert.That(WGBankedChemical.SameBalances(saved, loaded));
         Assert.That(loaded.BioAugments, Is.EqualTo(saved.BioAugments));
         Assert.That(loaded.Augments, Is.Empty);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Only a valid floor strike spends serum and starts the action cooldown.</summary>
+    [Test]
+    public async Task RuptureCast()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var actions = server.System<SharedActionsSystem>();
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 14, 8, gravity: true);
+            var caster = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 3, 3));
+            em.SpawnAttachedTo("WallSolid", NumobTestKit.Tile(map, 3, 5));
+            server.System<WGBioAugmentSystem>().Restore(caster, "Bio:1200:0:0:0:WGChimeraRupture=1");
+            var host = em.GetComponent<WGBioHostComponent>(caster);
+            var id = host.Actions["WGChimeraRupture"];
+            var action = em.GetComponent<WorldTargetActionComponent>(id);
+            var cast = (WGBioRuptureEvent) action.Event!;
+            var now = server.ResolveDependency<IGameTiming>().CurTime;
+            bool Cast(EntityCoordinates point)
+            {
+                cast.Target = point;
+                actions.PerformAction(caster, null, id, action, cast, now, false);
+                return cast.Handled;
+            }
+
+            var target = NumobTestKit.Tile(map, 9, 3);
+            Assert.That(actions.ValidateWorldTarget(caster, target, (id, action)));
+            Assert.That(Cast(NumobTestKit.Tile(map, 3, 5)), Is.False);
+            Assert.That(Cast(NumobTestKit.Tile(map, 3, 6)), Is.False);
+            Assert.That(Cast(NumobTestKit.Tile(map, 10, 3)), Is.False);
+            Assert.That(Cast(NumobTestKit.Tile(map, -1, 3)), Is.False);
+            Assert.That(host.Reserve.Fuel, Is.EqualTo(10 * WGBioReserve.Units));
+            host.Reserve.DormantTicks = 1;
+            Assert.That(Cast(target), Is.False);
+            host.Reserve.DormantTicks = 0;
+            host.Reserve.Fuel = 3 * WGBioReserve.Units;
+            Assert.That(Cast(target), Is.False);
+            Assert.That(host.Reserve.Fuel, Is.EqualTo(3 * WGBioReserve.Units));
+            Assert.That(action.Cooldown, Is.Null);
+            Assert.That(em.EntityQuery<WGBioRuptureComponent>().Any(), Is.False);
+
+            host.Reserve.Fuel = 4 * WGBioReserve.Units;
+            Assert.That(Cast(target));
+            Assert.That(host.Reserve.Fuel, Is.Zero);
+            Assert.That(action.Cooldown?.End, Is.EqualTo(now + TimeSpan.FromSeconds(25)));
+            Assert.That(em.EntityQuery<WGBioRuptureComponent>().Single().Damage, Is.EqualTo(20));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Blocking the marked tile during the warning prevents the strike.</summary>
+    [Test]
+    public async Task RuptureBlockedDuringWarning()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var center = NumobTestKit.Tile(map, 5, 5);
+        EntityUid bystander = default;
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 10, 10, gravity: true);
+            var caster = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 2, 5));
+            bystander = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 6, 5));
+            server.System<WGBioAugmentSystem>().Restore(caster, "Bio:480:0:0:0:WGChimeraRupture=3");
+            var cast = new WGBioRuptureEvent { Performer = caster, Target = center };
+            em.EventBus.RaiseLocalEvent(caster, cast);
+            Assert.That(cast.Handled);
+        });
+        await pair.RunSeconds(0.5f);
+        await server.WaitPost(() => em.SpawnAttachedTo("WallSolid", center));
+        await pair.RunSeconds(1.2f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(em.GetComponent<DamageableComponent>(bystander).Damage.DamageDict
+                .GetValueOrDefault("Piercing").Int(), Is.Zero);
+            Assert.That(em.EntityQuery<WGBioRuptureComponent>().Any(), Is.False);
+            Assert.That(em.EntityQuery<MetaDataComponent>().Any(meta =>
+                meta.EntityPrototype?.ID == "WGChimeraRuptureStrike"), Is.False);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A marked tile hits once, after a dodge window, even if the caster walks into the blast.</summary>
+    [TestCase(1, 20)]
+    [TestCase(2, 30)]
+    [TestCase(3, 40)]
+    public async Task RuptureImpact(int stage, int damage)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var center = NumobTestKit.Tile(map, 6, 6);
+        EntityUid caster = default, dodger = default, victim = default;
+        int Piercing(EntityUid mob) => em.GetComponent<DamageableComponent>(mob)
+            .Damage.DamageDict.GetValueOrDefault("Piercing").Int();
+
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 12, 12, gravity: true);
+            caster = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 3, 6));
+            dodger = em.SpawnAttachedTo("MobHuman", center);
+            victim = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 9, 6));
+            server.System<WGBioAugmentSystem>().Restore(caster, $"Bio:480:0:0:0:WGChimeraRupture={stage}");
+            var cast = new WGBioRuptureEvent { Performer = caster, Target = center };
+            em.EventBus.RaiseLocalEvent(caster, cast);
+            Assert.That(cast.Handled);
+        });
+        await pair.RunSeconds(1f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Piercing(dodger), Is.Zero);
+            Assert.That(em.EntityQuery<WGBioRuptureComponent>().Count(), Is.EqualTo(1));
+            var transform = server.System<SharedTransformSystem>();
+            transform.SetCoordinates(dodger, NumobTestKit.Tile(map, 6, 9));
+            transform.SetCoordinates(caster, NumobTestKit.Tile(map, 5, 6));
+            transform.SetCoordinates(victim, center);
+        });
+        await pair.RunSeconds(0.7f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Piercing(victim), Is.EqualTo(damage));
+            Assert.That(Piercing(caster), Is.Zero);
+            Assert.That(Piercing(dodger), Is.Zero);
+            Assert.That(em.EntityQuery<WGBioRuptureComponent>().Any(), Is.False);
+        });
+        await pair.RunSeconds(1f);
+        await server.WaitAssertion(() => Assert.That(Piercing(victim), Is.EqualTo(damage)));
         await pair.CleanReturnAsync();
     }
 
