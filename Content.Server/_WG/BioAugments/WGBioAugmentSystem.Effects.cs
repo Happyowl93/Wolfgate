@@ -104,6 +104,10 @@ public sealed partial class WGBioAugmentSystem
         status.Rate = host.Reserve.Rate(_proto);
         status.Muscle = Level(host, Muscle);
         RefreshMolt((uid, host));
+        if (host.ArmBlade != null)
+            status.Rate += 3600 / BladeSecondsPerUnit;
+        if (host.Actions.TryGetValue(ArmBlade, out var bladeAction))
+            _actions.SetToggled(bladeAction, host.ArmBlade != null);
         RefreshAppearance(uid, host.Reserve);
         RefreshAbilities(host, status);
         status.Weak = status.Rate > 0 && host.Reserve is { EmptyTicks: >= 10, DormantTicks: 0 };
@@ -153,6 +157,8 @@ public sealed partial class WGBioAugmentSystem
                 continue;
             }
 
+            if (host.ArmBlade is { } blade)
+                SustainBlade(uid, host, blade, now);
             if (host.SurgeUntil != TimeSpan.Zero && host.SurgeUntil <= now ||
                 host.MoltUntil != TimeSpan.Zero && host.MoltUntil <= now)
                 Refresh(uid, host);

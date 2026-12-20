@@ -196,11 +196,17 @@ public sealed partial class WGBioShroudEvent : WorldTargetActionEvent;
 /// <summary>Activate blood boil.</summary>
 public sealed partial class WGBioBoilEvent : WorldTargetActionEvent;
 
-/// <summary>Expel nearby creatures with a muscular shockwave.</summary>
-public sealed partial class WGVisceralRecoilEvent : InstantActionEvent;
+/// <summary>Grow a blade in the active hand.</summary>
+public sealed partial class WGChimeraArmBladeEvent : InstantActionEvent;
 
-/// <summary>Launch the host across an open stretch of floor.</summary>
-public sealed partial class WGMarrowVaultEvent : WorldTargetActionEvent;
+/// <summary>Snatch the weapon in a target's active hand.</summary>
+public sealed partial class WGChimeraSnatchEvent : EntityTargetActionEvent;
+
+/// <summary>Spit a glob that blinds the first creature it hits.</summary>
+public sealed partial class WGChimeraBileEvent : WorldTargetActionEvent;
+
+/// <summary>Disorient creatures within earshot.</summary>
+public sealed partial class WGChimeraShriekEvent : InstantActionEvent;
 
 /// <summary>Raise temporary cover across the targeted floor.</summary>
 public sealed partial class WGRibRampartEvent : WorldTargetActionEvent;

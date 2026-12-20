@@ -86,10 +86,14 @@ and from Meridian Rift ([arms](../../../Resources/Textures/_WG/MeridianMarkings/
 
 ## Predatory Metamorphosis
 
-Each activation costs 10u and needs serum left over. For 12 seconds, claws replace held weapons in melee and add
-12/18/24 slash damage to the body's own attack. The stronger of adrenaline and the molt's 15% sprint bonus applies.
+Each activation costs 10u and needs serum left over. For 12 seconds the host keeps its melee weapon and can
+pounce up to five tiles every four seconds. The stronger of adrenaline and the hunt's 25/35/45% sprint bonus applies.
 Guns cannot fire during the molt. Losing consciousness, suppression, cryosleep, removal or serum depletion ends
-it early. The 90 second cooldown stays on the action. `WGChimeraMoltSystem` handles melee selection and damage.
+it early. The 90 second cooldown stays on the action. `RefreshMolt` grants and removes the temporary Pounce action.
+
+Arm Blade works during the hunt. Growing the blade costs 1u and keeping it out costs 1u every 15 seconds,
+billed once per second in addition to DNA upkeep. The HUD includes the extra 240u/h even in the off hand.
+Toggle the action again or press Drop with the blade selected to retract it.
 
 ## Targeted powers
 
@@ -106,6 +110,8 @@ Stage values below run from I to III.
 | Amber shroud | Cast within 7 tiles. A 3-tile radius protects all occupants from shots for 6/9/12s. | 4u | 40s |
 | Blood boil | Cast within 6 tiles. Other blood-bearing creatures in a 2-tile radius take 3/4/5 heat per second for 6s. | 4u | 35s |
 | Tendon rupture | Mark an open floor tile within 6 tiles on the same grid. After 1.5s, everyone within 1.5 tiles except the caster takes 20/30/40 piercing damage. Walls block the strike. | 4u | 25s |
+| Blinding Bile | Fire a glob up to 6 tiles. Eye protection reduces its 1/1.5/2s of temporary blindness. | 3u | 20s |
+| Disorienting Shriek | Give exposed listeners within 4 tiles tunnel vision and a stutter for 2/3/4s. Earmuffs block it. | 5u | 35s |
 
 If both barbs connect every volley, Spine glands deal 100/112.5/125 raw damage per second before
 armor. The first and last stages match the Mk58 and AKM with their default ammunition, excluding

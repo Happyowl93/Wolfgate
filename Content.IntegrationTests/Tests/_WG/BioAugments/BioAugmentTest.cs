@@ -339,10 +339,12 @@ public sealed class BioAugmentTest
             var mob = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
             const string eyes = "WGNictitatingMembrane";
             var state = new WGBioReserve { Fuel = WGBioReserve.Capacity };
+            var hourly = 0;
             foreach (var implant in proto.EnumeratePrototypes<WGBioAugmentPrototype>())
             {
                 Assert.That(implant.Costs, Has.Length.EqualTo(3));
                 Assert.That(implant.Upkeep, Has.Length.EqualTo(3));
+                hourly += implant.Upkeep[0];
                 state.Stages[implant.ID] = 1;
             }
 
@@ -353,7 +355,7 @@ public sealed class BioAugmentTest
             Assert.That(bio.CaptureDna(mob), Is.EqualTo(state.PackDna()));
             Assert.That(entities.GetComponent<WGBioStatusComponent>(mob).State, Is.EqualTo(state.Pack()));
             bio.Metabolize(mob, host);
-            Assert.That(host.Reserve.Fuel, Is.EqualTo(WGBioReserve.Capacity - 105 * WGBioReserve.TickUnits));
+            Assert.That(host.Reserve.Fuel, Is.EqualTo(WGBioReserve.Capacity - hourly * WGBioReserve.TickUnits));
 
             state.Stages["WGHyperplasticMusculature"] = 3;
             state.Stages[eyes] = 2;

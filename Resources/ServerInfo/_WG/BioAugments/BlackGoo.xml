@@ -48,17 +48,19 @@
     <GuideEntityEmbed Entity="WGAvatarCrest"/>
   </Box>
 
-  Visceral Recoil, Marrow Vault and Tendon Rupture each cost 250u of progenitor ichor to reach stage III.
+  Each of these five mutations costs 250u of progenitor ichor to reach stage III.
 
-  - [bold]Visceral Recoil[/bold] flings nearby creatures away. Check where your crewmates are standing before you use it.
-  - [bold]Marrow Vault[/bold] launches you across open ground. A tendon marks where you jumped from.
+  - [bold]Arm Blade[/bold] grows a serrated blade in your empty active hand for 1u of serum. It drains another 1u every 15 seconds until you retract it or run dry. Use Slash up close, Skewer at longer reach or Sunder against guards. Toggle the action or press Drop to retract it.
+  - [bold]Tendon Snatch[/bold] pulls a gun or melee weapon from your target's active hand into yours. Keep that hand empty. The target has half a second to switch hands or break line of sight. Range increases from four to six tiles as you evolve.
   - [bold]Tendon Rupture[/bold] marks the floor in red. You have 1.5 seconds to step away, even if a crewmate cast it.
+  - [bold]Blinding Bile[/bold] spits a glob up to six tiles. A direct hit blinds for up to two seconds. Dodge it or wear eye protection.
+  - [bold]Disorienting Shriek[/bold] gives listeners within four tiles tunnel vision and a stutter for two to four seconds. Walls and earmuffs shield you. Watch for nearby crewmates.
 
   Rib Rampart and Predatory Metamorphosis each cost 500u of progenitor ichor to reach stage III. A full bladder covers either one.
 
   Rib Rampart raises up to three sections of bone across your line of sight. They block movement and gunfire for 4 to 8 seconds. Shoot through a section to break it early.
 
-  Predatory Metamorphosis gives you claws for 12 seconds. You keep your equipment, but the claws take over in melee and prevent you from firing guns. Start with more than 10u of serum. The transformation spends 10u and collapses if the rest runs out.
+  Predatory Metamorphosis gives you 12 seconds to chase prey. Your sprint speed increases by 25/35/45%. Use Pounce every four seconds to spring up to five tiles across open ground. You can fight with your Arm Blade or another melee weapon. Guns won't fire until the hunt ends. Start with more than 10u of serum. The transformation spends 10u and collapses if the rest runs out.
 
   ## Expedition rewards
 

@@ -31,11 +31,17 @@ The existing CC BY-SA 3.0 art comes from [Polaris](../../../Resources/Textures/_
 
 ## Chimera mutations
 
-Open Augments → Bioaugments in the character editor. Visceral Recoil flings nearby creatures away. Marrow Vault launches the host across open ground, trailing a tendon. Tendon Rupture marks the floor for 1.5 seconds before striking. All three cost 50/75/125u of ichor. Rib Rampart grows three breakable ribs across the line of fire for 4/6/8 seconds, skipping blocked sides. It and Predatory Metamorphosis cost 100/150/250u each. Saved stages use their original IDs.
+Open Augments → Bioaugments in the character editor. Arm Blade, Tendon Snatch, Tendon Rupture, Blinding Bile and Disorienting Shriek each cost 50/75/125u of ichor per stage. Rib Rampart and Predatory Metamorphosis cost 100/150/250u per stage. Saved stages use their original IDs.
+
+Arm Blade costs 1u of serum to grow in an empty active hand and 1u every 15 seconds until retracted with Drop or a second cast. Tendon Snatch hooks a weapon up to 4/5/6 tiles away and checks both hands and the path again after half a second. Tendon Rupture marks the floor for 1.5 seconds before striking. Rib Rampart grows three breakable ribs across the line of fire for 4/6/8 seconds, skipping blocked sides.
+
+Blinding Bile blinds on direct impact. Disorienting Shriek gives nearby listeners tunnel vision and a stutter, including allies. These and Pounce reuse existing CM-SS13 and Aleksh art under `_WG/Xenonids` (see each RSI's CC BY-SA 3.0 credits). The shriek uses [Sojourn Station audio](../../../Resources/Audio/_WG/Fauna/Sojourn/attributions.yml) under CC BY-SA 3.0.
+
+Arm Blade deals 52/54/56 base slash at the energy sword's swing rate. Cycle attack modes (U by default) for Slash, Skewer or Sunder. Skewer extends reach by 60% and converts the edge to piercing damage with 25% armor penetration. Its narrow heavy arc, reduced damage and weaker clashes reward careful spacing.
 
 At one, three and six total Chimera stages the host develops dark veins, chitinous arms and pulsing back limbs. Close examination describes the most pronounced change. Xenonid stages do not count.
 
-Predatory Metamorphosis grants claws and a sprint bonus for 12 seconds. The host retains its wounds, items and identity. The visible form reuses the Avatar's Sojourn Station `dreaming_king` sprite ([source and CC BY-SA 3.0 credit](../../../Resources/Textures/_WG/Fauna/Mobs/Sojourn/psi_large.rsi/meta.json)). See [BioAugments](../BioAugments/README.md) for deployment, upkeep and loss rules.
+Predatory Metamorphosis grants Pounce and a sprint bonus for 12 seconds. The host retains its wounds, items and identity. The visible form reuses the Avatar's Sojourn Station `dreaming_king` sprite ([source and CC BY-SA 3.0 credit](../../../Resources/Textures/_WG/Fauna/Mobs/Sojourn/psi_large.rsi/meta.json)). See [BioAugments](../BioAugments/README.md) for deployment, upkeep and loss rules.
 
 The bladder buds on first contact and swells at 60u, 175u, 350u and 500u. The heart quickens at 50u, races at 350u and falls silent at 500u or on harvest. A detached `WGIchorBladder` beats faintly until drained. From 125u, groups of three to five pustules swell for 1.75 seconds, favouring crew positions. Step clear of their 2.75-metre bursts or shoot them from a distance.
 
@@ -43,7 +49,7 @@ Green crosses warn of eight seconds of acid dealing 30 caustic per second before
 
 A violet synaptic conductor speeds up other pack members from its own heart by 20% within six metres and line of sight. Kill it or take the pack around a corner to break the link. The bonus never stacks and excludes specialists. A broodmother releases up to three swarmers when killed, even after harvest. They share the 32-defender cap. The swarmer uses Ketrai's DS13-2.0 animation in `_WG/Remade/Mobs/swarmer.rsi` (CC BY-SA 3.0).
 
-`heart.yml` sets the cumulative yields and wave order. `defenders.yml` defines the Numob families, using the existing Fauna attacks and artwork from TauCeti and Sojourn. Rib Rampart uses the SS1984 ribs in `ADT/Structures/Decoration/Ancient_bones/ribs.rsi` over the TauCeti meatland lair. Marrow Vault uses the same lair and the BioAugments strand by Happyowl93. The shockwave uses the ShipModules smoke ring and /tg/station smash in `Effects/arcs.rsi` (all CC BY-SA 3.0). The heart uses `_WG/Carcinoma/progenitor.rsi` with the growth stages from `_WG/Carcinoma/bladder.rsi` (original artwork, CC BY-SA 3.0). See the [Fauna credits](../Fauna/README.md) and each RSI's metadata for the original sources and CC BY-SA 3.0 credits.
+`heart.yml` sets the cumulative yields and wave order. `defenders.yml` defines the Numob families, using the existing Fauna attacks and artwork from TauCeti and Sojourn. Rib Rampart uses the SS1984 ribs in `ADT/Structures/Decoration/Ancient_bones/ribs.rsi` over the TauCeti meatland lair. Arm Blade and Tendon Snatch use original sprites in `_WG/Carcinoma/body_weapons.rsi` and the BioAugments strand by Happyowl93 (CC BY-SA 3.0). The heart uses `_WG/Carcinoma/progenitor.rsi` with the growth stages from `_WG/Carcinoma/bladder.rsi` (original artwork, CC BY-SA 3.0). See the [Fauna credits](../Fauna/README.md) and each RSI's metadata for the original sources and CC BY-SA 3.0 credits.
 
 For an admin test, use `cavernencounters Carcinoma` and `cavernencounters goto <number>` for a `WGProgenitorChamber`, or spawn `WGProgenitorHeart` on a clear floor with twelve tiles free on every side. Start with an empty hand and examine the heart to check the yield.
 
@@ -97,10 +103,13 @@ For an admin test, use `cavernencounters Carcinoma` and `cavernencounters goto <
 ### Textures
 
 - [`Resources/Textures/_WG/Carcinoma/bladder.rsi/`](../../../Resources/Textures/_WG/Carcinoma/bladder.rsi/)
+- [`Resources/Textures/_WG/Carcinoma/body_weapons.rsi/`](../../../Resources/Textures/_WG/Carcinoma/body_weapons.rsi/)
 - [`Resources/Textures/_WG/Carcinoma/progenitor.rsi/`](../../../Resources/Textures/_WG/Carcinoma/progenitor.rsi/)
 
 ## Non-modular edits
 
-- [`Resources/migration.yml`](../../../Resources/migration.yml): retire the Avatar nucleus now that the crest is its only trophy
+- [`Resources/migration.yml`](../../../Resources/migration.yml)
+  - retire the Avatar nucleus now that the crest is its only trophy
+  - replace the recoil and vault actions and retire their temporary effects
 
 <!-- WOLFGATE-GENERATED END -->

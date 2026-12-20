@@ -12,17 +12,27 @@ using Content.Server.Database;
 using Content.Server.Power.Components;
 using Content.Server.Preferences.Managers;
 using Content.Shared._WG.BioAugments;
+using Content.Shared._WG.MeleeCombat;
+using Content.Server.Speech.Components;
+using Content.Shared._WG.RMCCore.Stun;
 using Content.Shared.Actions;
 using Content.Shared.Audio;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.FixedPoint;
+using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
+using Content.Shared.Inventory;
+using Content.Shared.Item.ItemToggle;
 using Content.Shared.Preferences;
-using Content.Shared.Throwing;
+using Content.Shared.StatusEffectNew;
+using Content.Shared.Weapons.Melee;
+using Content.Shared.Wieldable;
+using Content.Shared.Wieldable.Components;
 using Robust.Client.State;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -331,30 +341,31 @@ public sealed class ChimeraMutationTest
         await pair.CleanReturnAsync();
     }
 
-    /// <summary>Old DNA grants three actions without passive mitigation. Recoil respects cover and suppression.</summary>
-    [Test]
-    public async Task Recoil()
+    /// <summary>Old DNA grants active mutations. Drop, dormancy and a second cast retract the blade.</summary>
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(3)]
+    public async Task ArmBlade(int stage)
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
         var em = server.EntMan;
+        var hands = server.System<SharedHandsSystem>();
         var map = await pair.CreateTestMap();
+        EntityUid mob = default;
         await server.WaitAssertion(() =>
         {
             NumobTestKit.Floor(pair, map, 12, 12, gravity: true);
-            var mob = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 5, 5));
-            var near = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 6, 5));
-            var hidden = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 5, 7));
-            em.SpawnAttachedTo("WallSolid", NumobTestKit.Tile(map, 5, 6));
+            mob = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 5, 5));
             var state = new WGBioReserve { Fuel = WGBioReserve.Capacity };
-            state.Stages[Mantle] = state.Stages[Marrow] = state.Stages[Carapace] = 3;
+            state.Stages[Mantle] = state.Stages[Marrow] = state.Stages[Carapace] = stage;
             server.System<WGBioAugmentSystem>().Restore(mob, state.Pack());
             var host = em.GetComponent<WGBioHostComponent>(mob);
             Assert.That(host.Actions, Has.Count.EqualTo(3));
             var stamina = new BeforeStaminaDamageEvent(20);
             em.EventBus.RaiseLocalEvent(mob, ref stamina);
             Assert.That(stamina.Value, Is.EqualTo(20));
-            foreach (var type in new[] { "Caustic", "Heat", "Piercing", "Piercing" })
+            foreach (var type in new[] { "Caustic", "Heat", "Piercing", "Slash" })
             {
                 var damage = new DamageSpecifier(server.ProtoMan.Index<DamageTypePrototype>(type), 20);
                 var ev = new DamageModifyEvent(damage);
@@ -362,68 +373,277 @@ public sealed class ChimeraMutationTest
                 Assert.That(ev.Damage.DamageDict[type], Is.EqualTo(FixedPoint2.New(20)));
             }
 
-            var cast = new WGVisceralRecoilEvent { Performer = mob };
+            var cast = new WGChimeraArmBladeEvent { Performer = mob };
             host.Reserve.DormantTicks = 1;
             em.EventBus.RaiseLocalEvent(mob, cast);
             Assert.That(cast.Handled, Is.False);
             host.Reserve.DormantTicks = 0;
+            var jug = em.SpawnAttachedTo("Jug", NumobTestKit.Tile(map, 5, 5));
+            Assert.That(hands.TryPickup(mob, jug));
+            em.EventBus.RaiseLocalEvent(mob, cast);
+            Assert.That(cast.Handled, Is.False);
+            em.DeleteEntity(jug);
             em.EventBus.RaiseLocalEvent(mob, cast);
             Assert.That(cast.Handled);
-            Assert.That(host.Reserve.Fuel, Is.EqualTo(WGBioReserve.Capacity - 4 * WGBioReserve.Units));
-            Assert.That(em.HasComponent<ThrownItemComponent>(near));
-            Assert.That(em.HasComponent<ThrownItemComponent>(mob), Is.False);
-            Assert.That(em.HasComponent<ThrownItemComponent>(hidden), Is.False);
-            Assert.That(em.EntityQuery<MetaDataComponent>().Any(m => m.EntityPrototype?.ID == "WGChimeraShockwave"));
+            Assert.That(host.Reserve.Fuel, Is.EqualTo(WGBioReserve.Capacity - WGBioReserve.Units));
+            Assert.That(em.GetComponent<WGBioStatusComponent>(mob).Rate, Is.EqualTo(state.Rate(server.ProtoMan) + 240));
+            var blade = hands.GetActiveItem(mob)!.Value;
+            Assert.That(host.ArmBlade, Is.EqualTo(blade));
+            Assert.That(hands.CanDrop(mob, blade), Is.False);
+            var edge = em.GetComponent<MeleeWeaponComponent>(blade);
+            var sword = em.SpawnAttachedTo("EnergySword", NumobTestKit.Tile(map, 6, 5));
+            Assert.That(server.System<ItemToggleSystem>().TryActivate(sword));
+            var plasma = em.GetComponent<MeleeWeaponComponent>(sword);
+            Assert.That(edge.AttackRate, Is.EqualTo(plasma.AttackRate));
+            Assert.That(edge.Damage.DamageDict["Slash"],
+                Is.EqualTo(plasma.Damage.DamageDict["Slash"] + FixedPoint2.New(stage * 2)));
+
+            var combat = server.System<WGMeleeCombatSystem>();
+            var melee = server.System<SharedMeleeWeaponSystem>();
+            var slash = melee.GetDamage(blade, mob, edge);
+            var lit = melee.GetDamage(sword, mob, plasma);
+            var bodyDamage = lit.GetTotal() - lit.DamageDict.GetValueOrDefault("Structural");
+            Assert.That(slash.GetTotal(), Is.GreaterThan(bodyDamage).And.LessThan(bodyDamage * 1.15f));
+            var reach = combat.SwingRange(mob, blade, edge.Range);
+            Assert.That(combat.CurrentMode(mob, blade).ID, Is.EqualTo("WGMeleeModeSlash"));
+            combat.CycleMode(mob);
+            var skewer = combat.CurrentMode(mob, blade);
+            Assert.That(skewer.ID, Is.EqualTo("WGChimeraSkewer"));
+            Assert.That(skewer.ArmorPenetration, Is.EqualTo(0.25f));
+            Assert.That(combat.SwingRange(mob, blade, edge.Range), Is.EqualTo(reach * 1.6f).Within(0.001f));
+            Assert.That(combat.SwingAngle(mob, blade, edge.Angle).Degrees, Is.EqualTo(30).Within(0.001));
+            var thrust = melee.GetDamage(blade, mob, edge);
+            Assert.That(thrust.DamageDict["Piercing"], Is.EqualTo(thrust.GetTotal()));
+            Assert.That(thrust.GetTotal(), Is.GreaterThan(FixedPoint2.Zero).And.LessThan(slash.GetTotal()));
+            combat.CycleMode(mob);
+            Assert.That(combat.CurrentMode(mob, blade).ID, Is.EqualTo("WGMeleeModeSunder"));
+            if (stage == 1)
+                Assert.That(server.System<WGAugmentDropRetractSystem>().TryRetract(mob, blade));
+            if (stage == 2)
+                server.System<WGBioAugmentSystem>().SetSleeping(mob, true);
         });
+        await pair.RunSeconds(stage == 3 ? 15.5f : 1);
+        await server.WaitAssertion(() =>
+        {
+            var host = em.GetComponent<WGBioHostComponent>(mob);
+            if (stage == 3)
+            {
+                Assert.That(hands.GetActiveItem(mob), Is.Not.Null);
+                Assert.That(host.Reserve.Fuel, Is.EqualTo(WGBioReserve.Capacity - 2 * WGBioReserve.Units));
+                var retract = new WGChimeraArmBladeEvent { Performer = mob };
+                em.EventBus.RaiseLocalEvent(mob, retract);
+                Assert.That(retract.Handled);
+            }
+
+            Assert.That(host.ArmBlade, Is.Null);
+            Assert.That(em.GetComponent<WGBioStatusComponent>(mob).Rate, Is.EqualTo(host.Reserve.Rate(server.ProtoMan)));
+        });
+        await pair.RunSeconds(1);
+        await server.WaitAssertion(() => Assert.That(hands.GetActiveItem(mob), Is.Null));
         await pair.CleanReturnAsync();
     }
 
-    /// <summary>Vaulting spends serum only on launch and leaves a short-lived strand behind.</summary>
-    [TestCase(1)]
-    [TestCase(2)]
-    [TestCase(3)]
-    public async Task Vault(int stage)
+    /// <summary>Changing hands does not evade upkeep. Running dry frees the occupied hand.</summary>
+    [Test]
+    public async Task BladeStarvation()
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
         var em = server.EntMan;
         var map = await pair.CreateTestMap();
-        EntityUid caster = default;
-        bool Anchor() => em.EntityQuery<MetaDataComponent>().Any(m => m.EntityPrototype?.ID == "WGChimeraAnchor");
+        var hands = server.System<SharedHandsSystem>();
+        EntityUid mob = default, blade = default;
+        await server.WaitAssertion(() =>
+        {
+            mob = em.SpawnAttachedTo("MobHuman", map.GridCoords);
+            server.System<WGBioAugmentSystem>().Restore(mob, "Bio:132:0:0:0:WGChimeraMantle=1");
+            em.EventBus.RaiseLocalEvent(mob, new WGChimeraArmBladeEvent { Performer = mob });
+            blade = hands.GetActiveItem(mob)!.Value;
+            var other = em.GetComponent<HandsComponent>(mob).Hands.Keys.Single(s => s != hands.GetActiveHand(mob)!.Name);
+            Assert.That(hands.TrySetActiveHand(mob, other));
+        });
+        await pair.RunSeconds(1.25f);
+        await server.WaitAssertion(() => Assert.That(hands.IsHolding(mob, blade)));
+        await pair.RunSeconds(1);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(em.EntityExists(blade), Is.False);
+            Assert.That(em.GetComponent<WGBioHostComponent>(mob).Reserve.Fuel, Is.Zero);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>The tendon transfers the marked weapon only if both hands and the path still allow it.</summary>
+    [TestCase(1, "KitchenKnife", "hit")]
+    [TestCase(2, "WeaponPistolMk58", "hit")]
+    [TestCase(3, "WeaponPistolMk58", "hit")]
+    [TestCase(1, "WeaponLaserCarbine", "hit")]
+    [TestCase(1, "KitchenKnife", "distant")]
+    [TestCase(1, "KitchenKnife", "swap")]
+    [TestCase(1, "KitchenKnife", "cover")]
+    [TestCase(1, "KitchenKnife", "occupied")]
+    [TestCase(1, "WGChimeraArmBlade", "protected")]
+    public async Task Snatch(int stage, string prototype, string outcome)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var hands = server.System<SharedHandsSystem>();
+        var map = await pair.CreateTestMap();
+        EntityUid caster = default, target = default, weapon = default;
         await server.WaitAssertion(() =>
         {
             NumobTestKit.Floor(pair, map, 15, 10, gravity: true);
             caster = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 3, 3));
-            em.SpawnAttachedTo("WallSolid", NumobTestKit.Tile(map, 3, 4));
+            var at = NumobTestKit.Tile(map, 6 + stage + (outcome == "distant" ? 1 : 0), 3);
+            target = em.SpawnAttachedTo("MobHuman", at);
+            weapon = em.SpawnAttachedTo(prototype, at);
+            Assert.That(hands.TryPickup(target, weapon));
+            if (prototype == "WeaponLaserCarbine")
+                Assert.That(server.System<SharedWieldableSystem>().TryWield(weapon, em.GetComponent<WieldableComponent>(weapon), target));
+
             server.System<WGBioAugmentSystem>().Restore(caster, $"Bio:1200:0:0:0:WGChimeraMarrow={stage}");
             var host = em.GetComponent<WGBioHostComponent>(caster);
             var id = host.Actions[Marrow];
-            var action = em.GetComponent<WorldTargetActionComponent>(id);
-            var cast = (WGMarrowVaultEvent) action.Event!;
-            bool Cast(int x, int y)
-            {
-                cast.Target = NumobTestKit.Tile(map, x, y);
-                server.System<SharedActionsSystem>().PerformAction(caster, null, id, action, cast,
-                    server.ResolveDependency<IGameTiming>().CurTime, false);
-                return cast.Handled;
-            }
+            var action = em.GetComponent<EntityTargetActionComponent>(id);
+            var cast = (WGChimeraSnatchEvent) action.Event!;
+            cast.Target = target;
+            server.System<SharedActionsSystem>().PerformAction(caster, null, id, action, cast,
+                server.ResolveDependency<IGameTiming>().CurTime, false);
+            var launched = outcome is not ("protected" or "distant");
+            Assert.That(cast.Handled, Is.EqualTo(launched));
+            Assert.That(action.Cooldown != null, Is.EqualTo(launched));
+            Assert.That(host.Reserve.Fuel, Is.EqualTo((launched ? 7 : 10) * WGBioReserve.Units));
+            Assert.That(hands.GetActiveItem(target), Is.EqualTo(weapon));
+            Assert.That(em.EntityQuery<WGChimeraSnatchComponent>().Any(), Is.EqualTo(launched));
 
-            Assert.That(Cast(3, 5), Is.False);
-            Assert.That(Cast(7 + stage, 3), Is.False);
-            Assert.That(host.Reserve.Fuel, Is.EqualTo(10 * WGBioReserve.Units));
-            Assert.That(Cast(6 + stage, 3));
-            Assert.That(host.Reserve.Fuel, Is.EqualTo(7 * WGBioReserve.Units));
-            Assert.That(action.Cooldown, Is.Not.Null);
-            Assert.That(Anchor());
-            Assert.That(em.HasComponent<ThrownItemComponent>(caster));
+            switch (outcome)
+            {
+                case "swap":
+                    var other = em.GetComponent<HandsComponent>(target).Hands.Keys.Single(s => s != hands.GetActiveHand(target)!.Name);
+                    Assert.That(hands.TrySetActiveHand(target, other));
+                    Assert.That(hands.TryPickup(target, em.SpawnAttachedTo("KitchenKnife", at)));
+                    break;
+                case "cover":
+                    em.SpawnAttachedTo("WallSolid", NumobTestKit.Tile(map, 5, 3));
+                    break;
+                case "occupied":
+                    Assert.That(hands.TryPickup(caster, em.SpawnAttachedTo("Jug", NumobTestKit.Tile(map, 3, 3))));
+                    break;
+            }
         });
         await pair.RunSeconds(1);
         await server.WaitAssertion(() =>
         {
-            Assert.That(Anchor(), Is.False);
-            Assert.That(em.GetComponent<TransformComponent>(caster).Coordinates.Position.X,
-                Is.GreaterThan(NumobTestKit.Tile(map, 5, 3).Position.X));
+            Assert.That(em.EntityQuery<WGChimeraSnatchComponent>().Any(), Is.False);
+            if (outcome == "hit")
+            {
+                Assert.That(hands.GetActiveItem(caster), Is.EqualTo(weapon));
+                Assert.That(em.GetComponent<HandsComponent>(target).Hands.Values.All(h => h.HeldEntity == null));
+                if (prototype == "WeaponLaserCarbine")
+                    Assert.That(em.GetComponent<WieldableComponent>(weapon).Wielded, Is.False);
+                return;
+            }
+
+            Assert.That(hands.IsHolding(target, weapon));
+            if (outcome != "occupied")
+                Assert.That(hands.GetActiveItem(caster), Is.Null);
+            if (outcome == "swap")
+                Assert.That(hands.GetActiveItem(target), Is.Not.Null);
         });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Fire a real glob into a body, goggles or cover, then let its blindness clear.</summary>
+    [TestCase("hit")]
+    [TestCase("goggles")]
+    [TestCase("cover")]
+    public async Task Bile(string outcome)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        EntityUid target = default;
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 14, 12, gravity: true);
+            var user = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 3, 5));
+            target = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 6, 5));
+            if (outcome == "goggles")
+                em.EnsureComponent<EyeProtectionComponent>(target);
+            if (outcome == "cover")
+                em.SpawnAttachedTo("WallSolid", NumobTestKit.Tile(map, 5, 5));
+            server.System<WGBioAugmentSystem>().Restore(user, "Bio:1200:0:0:0:WGChimeraBile=3");
+            var cast = new WGChimeraBileEvent { Performer = user, Target = NumobTestKit.Tile(map, 10, 5) };
+            em.EventBus.RaiseLocalEvent(user, cast);
+            Assert.That(cast.Handled, Is.False);
+            cast.Target = NumobTestKit.Tile(map, 9, 5);
+            em.EventBus.RaiseLocalEvent(user, cast);
+            Assert.That(cast.Handled);
+            Assert.That(em.GetComponent<WGBioHostComponent>(user).Reserve.Fuel, Is.EqualTo(7 * WGBioReserve.Units));
+        });
+        await pair.RunSeconds(0.65f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(em.GetComponent<BlindableComponent>(target).IsBlind, Is.EqualTo(outcome == "hit"));
+            Assert.That(em.EntityQuery<WGChimeraBileComponent>().Any(), Is.False);
+        });
+        await pair.RunSeconds(2);
+        await server.WaitAssertion(() =>
+        {
+            var eyes = em.GetComponent<BlindableComponent>(target);
+            Assert.That(eyes.IsBlind, Is.False);
+            Assert.That(eyes.EyeDamage, Is.Zero);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Only exposed listeners stutter and lose peripheral vision, and both effects expire.</summary>
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(3)]
+    public async Task Shriek(int stage)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        EntityUid listener = default;
+        void Check(EntityUid mob, bool active)
+        {
+            Assert.That(em.HasComponent<StutteringAccentComponent>(mob), Is.EqualTo(active));
+            Assert.That(server.System<StatusEffectsSystem>().HasStatusEffect(mob, RMCDazedSystem.StatusEffectDazed),
+                Is.EqualTo(active));
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 14, 14, gravity: true);
+            EntityUid Body(int x, int y) => em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, x, y));
+            var user = Body(5, 5);
+            listener = Body(7, 5);
+            var protectedMob = Body(4, 5);
+            var muffs = em.SpawnAttachedTo("WGMeridianClothingEarsEarmuffs", NumobTestKit.Tile(map, 4, 5));
+            Assert.That(server.System<InventorySystem>().TryEquip(protectedMob, muffs, "ears", silent: true, force: true));
+            var distant = Body(5, 10);
+            var hidden = Body(5, 2);
+            em.SpawnAttachedTo("WallSolid", NumobTestKit.Tile(map, 5, 4));
+            server.System<WGBioAugmentSystem>().Restore(user, $"Bio:1200:0:0:0:WGChimeraShriek={stage}");
+            var cast = new WGChimeraShriekEvent { Performer = user };
+            em.EventBus.RaiseLocalEvent(user, cast);
+            Assert.That(cast.Handled);
+            Assert.That(em.GetComponent<WGBioHostComponent>(user).Reserve.Fuel, Is.EqualTo(5 * WGBioReserve.Units));
+            Check(user, false);
+            Check(protectedMob, false);
+            Check(distant, false);
+            Check(hidden, false);
+            Check(listener, true);
+        });
+        await pair.RunSeconds(stage + 0.6f);
+        await server.WaitAssertion(() => Check(listener, true));
+        await pair.RunSeconds(0.8f);
+        await server.WaitAssertion(() => Check(listener, false));
         await pair.CleanReturnAsync();
     }
 

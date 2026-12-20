@@ -12,6 +12,7 @@ using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
 using Content.Shared.Preferences;
+using Content.Shared.Throwing;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Client.GameObjects;
@@ -53,11 +54,11 @@ public sealed class AvatarMoltTest
         await pair.CleanReturnAsync();
     }
 
-    /// <summary>The action replaces a held knife without changing it and restores it on expiry.</summary>
-    [TestCase(1, 12)]
-    [TestCase(2, 18)]
-    [TestCase(3, 24)]
-    public async Task Claws(int stage, int slash)
+    /// <summary>Hunting keeps melee equipment, blocks guns and uses the stronger sprint boost.</summary>
+    [TestCase(1, 1.25f)]
+    [TestCase(2, 1.35f)]
+    [TestCase(3, 1.45f)]
+    public async Task Hunt(int stage, float speedFactor)
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
@@ -101,27 +102,78 @@ public sealed class AvatarMoltTest
             Assert.That(host.MoltUntil, Is.EqualTo(now + TimeSpan.FromSeconds(12)));
             Assert.That(action.Cooldown?.End, Is.EqualTo(now + TimeSpan.FromSeconds(90)));
             Assert.That(melee.TryGetWeapon(mob, out var weapon, out _));
-            Assert.That(weapon, Is.EqualTo(mob));
-            Assert.That(Slash(), Is.EqualTo(before + slash));
+            Assert.That(weapon, Is.EqualTo(knife));
+            Assert.That(Slash(), Is.EqualTo(before));
             Assert.That(melee.GetDamage(knife, mob).GetTotal(), Is.EqualTo(original));
             Assert.That(GunBlocked());
-            Assert.That(speed.CurrentSprintSpeed, Is.EqualTo(baseline * 1.15f).Within(0.001f));
+            Assert.That(speed.CurrentSprintSpeed, Is.EqualTo(baseline * speedFactor).Within(0.001f));
+            Assert.That(host.Pounce, Is.Not.Null);
             var duplicate = new WGChimeraMoltEvent { Performer = mob };
             em.EventBus.RaiseLocalEvent(mob, duplicate);
             Assert.That(duplicate.Handled, Is.False);
             Assert.That(host.Reserve.Fuel, Is.EqualTo(10 * WGBioReserve.Units));
 
             em.EventBus.RaiseLocalEvent(mob, new WGBioSurgeEvent { Performer = mob });
-            Assert.That(speed.CurrentSprintSpeed, Is.EqualTo(baseline * 1.3f).Within(0.001f));
+            Assert.That(speed.CurrentSprintSpeed, Is.EqualTo(baseline * Math.Max(1.3f, speedFactor)).Within(0.001f));
             host.MoltUntil = host.SurgeUntil = TimeSpan.FromTicks(1);
             bio.Update(0f);
             Assert.That(em.HasComponent<WGChimeraMoltComponent>(mob), Is.False);
+            Assert.That(host.Pounce, Is.Null);
             Assert.That(melee.TryGetWeapon(mob, out weapon, out _));
             Assert.That(weapon, Is.EqualTo(knife));
             Assert.That(Slash(), Is.EqualTo(before));
             Assert.That(GunBlocked(), Is.False);
             Assert.That(speed.CurrentSprintSpeed, Is.EqualTo(baseline).Within(0.001f));
             Assert.That(action.Cooldown?.End, Is.EqualTo(now + TimeSpan.FromSeconds(90)));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Only a live hunt can pounce, and a wall blocks the path.</summary>
+    [Test]
+    public async Task Pounce()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        EntityUid hunter = default, blade = default;
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 14, 12, gravity: true);
+            hunter = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 3, 4));
+            em.SpawnAttachedTo("WallSolid", NumobTestKit.Tile(map, 3, 5));
+            server.System<WGBioAugmentSystem>().Restore(hunter, "Bio:3600:0:0:0:WGChimeraMolt=2,WGChimeraMantle=1");
+            var host = em.GetComponent<WGBioHostComponent>(hunter);
+            em.EventBus.RaiseLocalEvent(hunter, new WGChimeraArmBladeEvent { Performer = hunter });
+            blade = host.ArmBlade!.Value;
+            var jump = new WGChimeraPounceEvent { Performer = hunter, Target = NumobTestKit.Tile(map, 8, 4) };
+            em.EventBus.RaiseLocalEvent(hunter, jump);
+            Assert.That(jump.Handled, Is.False);
+            em.EventBus.RaiseLocalEvent(hunter, new WGChimeraMoltEvent { Performer = hunter });
+            var id = host.Pounce!.Value;
+            var action = em.GetComponent<WorldTargetActionComponent>(id);
+            var cast = (WGChimeraPounceEvent) action.Event!;
+            bool Jump(int x, int y)
+            {
+                cast.Target = NumobTestKit.Tile(map, x, y);
+                server.System<SharedActionsSystem>().PerformAction(hunter, null, id, action, cast,
+                    server.ResolveDependency<IGameTiming>().CurTime, false);
+                return cast.Handled;
+            }
+
+            Assert.That(Jump(3, 7), Is.False);
+            Assert.That(Jump(9, 4), Is.False);
+            Assert.That(Jump(8, 4));
+            Assert.That(action.Cooldown, Is.Not.Null);
+            Assert.That(em.HasComponent<ThrownItemComponent>(hunter));
+        });
+        await pair.RunSeconds(1);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(em.GetComponent<TransformComponent>(hunter).Coordinates.Position.X,
+                Is.GreaterThan(NumobTestKit.Tile(map, 5, 4).Position.X));
+            Assert.That(server.System<SharedHandsSystem>().GetActiveItem(hunter), Is.EqualTo(blade));
         });
         await pair.CleanReturnAsync();
     }
@@ -146,6 +198,7 @@ public sealed class AvatarMoltTest
                 Assert.That(em.HasComponent<WGChimeraMoltComponent>(mob));
                 stop(mob);
                 Assert.That(host.MoltUntil, Is.EqualTo(TimeSpan.Zero));
+                Assert.That(host.Pounce, Is.Null);
                 Assert.That(em.HasComponent<WGChimeraMoltComponent>(mob), Is.False);
             }
 

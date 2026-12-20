@@ -34,6 +34,11 @@ public sealed partial class WGBioHostComponent : Component
     public readonly Dictionary<string, EntityUid> Actions = new();
     /// <summary>Deadline of the live form, never part of saved DNA.</summary>
     public TimeSpan MoltUntil;
+    /// <summary>Temporary action available only during the hunt.</summary>
+    public EntityUid? Pounce;
+    /// <summary>Living blade attached to a hand until retracted or starved.</summary>
+    public EntityUid? ArmBlade;
+    public TimeSpan NextBladeTick;
     public TimeSpan SurgeUntil;
     public EntityUid? SurgeVisual;
     public TimeSpan SenseUntil;
@@ -231,6 +236,8 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
         var host = EnsureComp<WGBioHostComponent>(uid);
         host.Reserve = state;
         host.BleedRemainder = 0;
+        QueueDel(host.ArmBlade);
+        host.ArmBlade = null;
         host.MoltUntil = TimeSpan.Zero;
         host.SurgeUntil = TimeSpan.Zero;
         GrantAbilities(uid, host);
@@ -249,7 +256,7 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
             return;
 
         host.Sleeping = sleeping;
-        if (sleeping && host.MoltUntil != TimeSpan.Zero)
+        if (sleeping && (host.MoltUntil != TimeSpan.Zero || host.ArmBlade != null))
             Refresh(uid, host);
     }
 }

@@ -1,5 +1,10 @@
 using System.Numerics;
 using Content.Shared._WG.RMCCore.Tether;
+using Content.Shared._WG.RMCCore.Deafness;
+using Content.Shared._WG.RMCCore.Stun;
+using Content.Shared.Eye.Blinding.Components;
+using Content.Shared.Eye.Blinding.Systems;
+using Content.Shared.StatusEffect;
 using Content.Shared.Projectiles;
 using Content.Shared.Stunnable;
 using Content.Server.Body.Components;
@@ -11,11 +16,17 @@ using Content.Shared.Actions;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Damage;
 using Content.Shared.FixedPoint;
+using Content.Shared.Hands.Components;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
+using Content.Shared.Interaction.Components;
+using Content.Shared.Inventory.VirtualItem;
 using Content.Shared.Maps;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Physics;
 using Content.Shared.Throwing;
+using Content.Shared.Weapons.Melee;
+using Content.Shared.Weapons.Ranged.Components;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
@@ -45,8 +56,28 @@ public sealed partial class WGBioRuptureComponent : Component
     public int Damage;
 }
 
+/// <summary>Blindness duration fixed when the glob leaves its source.</summary>
+[RegisterComponent]
+public sealed partial class WGChimeraBileComponent : Component
+{
+    public TimeSpan Duration;
+}
+
+/// <summary>Weapon and participants marked by the barbed tendon until it retracts.</summary>
+[RegisterComponent]
+public sealed partial class WGChimeraSnatchComponent : Component
+{
+    public EntityUid Source;
+    public EntityUid Target;
+    public EntityUid Weapon;
+}
+
 public sealed partial class WGBioAugmentSystem
 {
+    [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private StatusEffectsSystem _status = default!;
+    [Dependency] private SharedDeafnessSystem _deafness = default!;
+    [Dependency] private RMCDazedSystem _daze = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private BloodstreamSystem _blood = default!;
     [Dependency] private GunSystem _gun = default!;
@@ -63,7 +94,7 @@ public sealed partial class WGBioAugmentSystem
 
     /// <summary>Charge only after the action system validates access and the mutation accepts the target.</summary>
     private bool Spend(Entity<WGBioHostComponent> ent, BaseActionEvent args, float doses, string power,
-        Func<bool>? apply = null, string? sound = null)
+        Func<bool>? apply = null, string? sound = null, bool showCast = true)
     {
         var state = ent.Comp.Reserve;
         var cost = (int) (doses * WGBioReserve.Units);
@@ -81,7 +112,8 @@ public sealed partial class WGBioAugmentSystem
         state.Fuel -= cost;
         WarnDepletion(ent, before, state.Fuel);
         Refresh(ent, ent.Comp);
-        ShowCast(ent, power);
+        if (showCast)
+            ShowCast(ent, power);
         _audio.PlayPvs(new SoundPathSpecifier($"/Audio/_WG/BioAugments/{(sound ?? power).ToLowerInvariant()}.ogg"), ent);
         return true;
     }
@@ -211,60 +243,248 @@ public sealed partial class WGBioAugmentSystem
         acid.NextPulse = _time.CurTime;
     }
 
-    private bool CanLaunch(EntityUid mob) =>
-        !Transform(mob).Anchored && !_containers.IsEntityInContainer(mob) &&
-        !HasComp<ThrownItemComponent>(mob) && CompOrNull<BuckleComponent>(mob) is not { Buckled: true };
-
-    /// <summary>Push exposed bodies away from the caster, including friendly crew.</summary>
-    private void OnRecoil(Entity<WGBioHostComponent> ent, ref WGVisceralRecoilEvent args)
+    /// <summary>A grounded spring follows the ordinary throw path and collides with obstacles.</summary>
+    private void OnPounce(Entity<WGBioHostComponent> ent, ref WGChimeraPounceEvent args)
     {
-        var stage = ActiveStage(ent, "WGChimeraMantle");
-        if (args.Handled || stage == 0 || _containers.IsEntityInContainer(ent.Owner) ||
-            !Spend(ent, args, 4, "Recoil", sound: "Boil"))
+        var transform = Transform(ent);
+        if (args.Handled || ent.Comp.MoltUntil <= _time.CurTime || ActiveStage(ent, Molt) == 0 ||
+            !HasComp<WGChimeraMoltComponent>(ent) || transform.Anchored || HasComp<ThrownItemComponent>(ent) ||
+            _containers.IsEntityInContainer(ent.Owner) || CompOrNull<BuckleComponent>(ent) is { Buckled: true } ||
+            transform.GridUid is not { } grid || _transform.GetGrid(args.Target) != grid ||
+            !TryChimeraFloor(grid, args.Target, out var center, CollisionGroup.MobMask) ||
+            !_interaction.InRangeUnobstructed(ent.Owner, center, 5f))
+            return;
+
+        var offset = _transform.ToMapCoordinates(center).Position - _transform.GetWorldPosition(ent);
+        if (offset.LengthSquared() is < 0.25f or > 25f)
+            return;
+
+        _throwing.TryThrow(ent.Owner, offset, 13f, pushbackRatio: 0f, compensateFriction: true,
+            recoil: false, animated: false, doSpin: false);
+        if (!HasComp<ThrownItemComponent>(ent))
+            return;
+
+        args.Handled = true;
+        var rush = SpawnAttachedTo("WGBioRush", new EntityCoordinates(ent.Owner, Vector2.Zero));
+        Comp<TimedDespawnComponent>(rush).Lifetime = 0.45f;
+    }
+
+    /// <summary>Fire a dodgeable glob with no direct injury or permanent eye damage.</summary>
+    private void OnBile(Entity<WGBioHostComponent> ent, ref WGChimeraBileEvent args)
+    {
+        var stage = ActiveStage(ent, "WGChimeraBile");
+        if (args.Handled || stage == 0 || _swarm.Covered(ent) || _containers.IsEntityInContainer(ent.Owner))
             return;
 
         var origin = _transform.GetMapCoordinates(ent);
-        SpawnAttachedTo("WGChimeraShockwave", Transform(ent).Coordinates);
-        foreach (var target in Exposed(origin, 2.5f))
+        var target = _transform.ToMapCoordinates(args.Target);
+        var offset = target.Position - origin.Position;
+        if (origin.MapId != target.MapId || offset.LengthSquared() is < 0.01f or > 36f ||
+            !Spend(ent, args, 3, "Acid", showCast: false))
+            return;
+
+        var glob = Spawn("WGChimeraBileGlob", origin);
+        Comp<WGChimeraBileComponent>(glob).Duration = TimeSpan.FromSeconds(0.5 + 0.5 * stage);
+        _gun.ShootProjectile(glob, offset, default, ent, ent, 12f);
+    }
+
+    private void OnBileHit(Entity<WGChimeraBileComponent> ent, ref ProjectileHitEvent args)
+    {
+        var target = args.Target;
+        if (args.Handled || target == args.Shooter || !TryComp<BlindableComponent>(target, out var eyes) ||
+            eyes.IsBlind || _mobs.IsDead(target))
+            return;
+
+        var protection = new GetEyeProtectionEvent();
+        RaiseLocalEvent(target, protection);
+        var duration = ent.Comp.Duration - protection.Protection;
+        if (duration <= TimeSpan.Zero || !_status.TryAddStatusEffect<TemporaryBlindnessComponent>(
+                target, TemporaryBlindnessSystem.BlindingStatusEffect, duration, true))
+            return;
+
+        var splash = SpawnAttachedTo("WGChimeraBileSplash", new EntityCoordinates(target, Vector2.Zero));
+        Comp<TimedDespawnComponent>(splash).Lifetime = (float) duration.TotalSeconds;
+        _popup.PopupEntity(Loc.GetString("wg-chimera-bile-hit"), target, target);
+    }
+
+    /// <summary>Disorient exposed listeners without paralysis or knockdown.</summary>
+    private void OnShriek(Entity<WGBioHostComponent> ent, ref WGChimeraShriekEvent args)
+    {
+        var stage = ActiveStage(ent, "WGChimeraShriek");
+        if (args.Handled || stage == 0 || _containers.IsEntityInContainer(ent.Owner) ||
+            !Spend(ent, args, 5, "Shriek", sound: "Boil"))
+            return;
+
+        var duration = TimeSpan.FromSeconds(1 + stage);
+        foreach (var target in Exposed(_transform.GetMapCoordinates(ent), 4f))
         {
-            if (target == ent.Owner || !CanLaunch(target))
+            if (target == ent.Owner || _containers.IsEntityInContainer(target) ||
+                _deafness.HasEarProtection(target) || HasComp<DeafComponent>(target))
                 continue;
 
-            var delta = _transform.GetWorldPosition(target) - origin.Position;
-            var direction = delta.LengthSquared() < 0.001f ? Vector2.UnitX : Vector2.Normalize(delta);
-            _throwing.TryThrow(target, direction * (stage + 1), 11f, ent.Owner, pushbackRatio: 0f,
-                compensateFriction: true, recoil: false, animated: false, playSound: false, doSpin: false);
+            _daze.TryDaze(target, duration, stutter: true);
         }
     }
 
-    /// <summary>The tendon stays at takeoff and stretches behind the moving host until it snaps.</summary>
-    private void OnVault(Entity<WGBioHostComponent> ent, ref WGMarrowVaultEvent args)
+    private const string ArmBlade = "WGChimeraMantle";
+    private const int BladeSecondsPerUnit = 15;
+    private const string Snatch = "WGChimeraMarrow";
+
+    /// <summary>Retract the host's own blade from either hand and restore the idle rate.</summary>
+    internal bool RetractBlade(EntityUid body, EntityUid item)
     {
-        var stage = ActiveStage(ent, "WGChimeraMarrow");
-        if (args.Handled || stage == 0 || !CanLaunch(ent.Owner))
-            return;
+        if (!TryComp<WGBioHostComponent>(body, out var host) || host.ArmBlade != item)
+            return false;
 
-        var start = Transform(ent).Coordinates;
-        if (Transform(ent).GridUid is not { } grid || _transform.GetGrid(args.Target) != grid ||
-            !TryChimeraFloor(grid, args.Target, out var end, CollisionGroup.MobMask) ||
-            !_interaction.InRangeUnobstructed(ent.Owner, end, stage + 3))
-            return;
+        host.ArmBlade = null;
+        QueueDel(item);
+        Refresh(body, host);
+        return true;
+    }
 
-        var delta = _transform.ToMapCoordinates(end).Position - _transform.GetWorldPosition(ent);
-        if (delta.LengthSquared() < 1f || !Spend(ent, args, 3, "Vault", Launch, "Tendril"))
-            return;
-
-        var anchor = SpawnAttachedTo("WGChimeraAnchor", start);
-        var strand = Comp<RMCTetherComponent>(anchor);
-        strand.TetherOrigin = ent.Owner;
-        Dirty(anchor, strand);
-
-        bool Launch()
+    /// <summary>Charge only for deployed time, independently of the 30-second DNA upkeep.</summary>
+    private void SustainBlade(EntityUid uid, WGBioHostComponent host, EntityUid blade, TimeSpan now)
+    {
+        if (!Exists(blade) || !_hands.IsHolding(uid, blade) || ActiveStage((uid, host), ArmBlade) == 0)
         {
-            _throwing.TryThrow(ent.Owner, delta, 13f, pushbackRatio: 0f, compensateFriction: true,
-                recoil: false, animated: true, playSound: false, doSpin: false);
-            return HasComp<ThrownItemComponent>(ent);
+            RetractBlade(uid, blade);
+            return;
         }
+
+        if (now < host.NextBladeTick)
+            return;
+
+        var seconds = 1 + (int) (now - host.NextBladeTick).TotalSeconds;
+        host.NextBladeTick += TimeSpan.FromSeconds(seconds);
+        var before = host.Reserve.Fuel;
+        host.Reserve.Fuel = Math.Max(0, before - seconds * (WGBioReserve.Units / BladeSecondsPerUnit));
+        WarnDepletion(uid, before, host.Reserve.Fuel);
+        if (host.Reserve.Fuel == 0)
+        {
+            RetractBlade(uid, blade);
+            return;
+        }
+
+        var status = Comp<WGBioStatusComponent>(uid);
+        status.State = host.Reserve.Pack();
+        Dirty(uid, status);
+    }
+
+    /// <summary>Toggle the blade without requiring its hand to be selected for retraction.</summary>
+    private void OnArmBlade(Entity<WGBioHostComponent> ent, ref WGChimeraArmBladeEvent args)
+    {
+        var stage = ActiveStage(ent, ArmBlade);
+        if (args.Handled || stage == 0 || _containers.IsEntityInContainer(ent.Owner))
+            return;
+
+        if (ent.Comp.ArmBlade is { } deployed)
+        {
+            args.Handled = RetractBlade(ent.Owner, deployed);
+            return;
+        }
+
+        if (!FreeHand(ent.Owner))
+            return;
+
+        if (ent.Comp.Reserve.Fuel <= WGBioReserve.Units)
+        {
+            _popup.PopupEntity(Loc.GetString("wg-chimera-blade-low"), ent, ent);
+            return;
+        }
+
+        Spend(ent, args, 1, "Spines", Grow, showCast: false);
+
+        bool Grow()
+        {
+            var blade = SpawnAttachedTo("WGChimeraArmBlade", Transform(ent).Coordinates);
+            var melee = Comp<MeleeWeaponComponent>(blade);
+            melee.Damage.DamageDict["Slash"] += FixedPoint2.New((stage - 1) * 2);
+            Dirty(blade, melee);
+            if (!_hands.TryPickup(ent.Owner, blade, animate: false))
+            {
+                Del(blade);
+                return false;
+            }
+
+            ent.Comp.ArmBlade = blade;
+            ent.Comp.NextBladeTick = _time.CurTime + TimeSpan.FromSeconds(1);
+            return true;
+        }
+    }
+
+    private bool FreeHand(EntityUid user)
+    {
+        if (HasComp<HandsComponent>(user) && _hands.GetActiveHand(user) is { HeldEntity: null })
+            return true;
+
+        _popup.PopupEntity(Loc.GetString("wg-chimera-empty-hand"), user, user);
+        return false;
+    }
+
+    /// <summary>Track the exact weapon during the windup so swapping hands can break the grip.</summary>
+    private void OnSnatch(Entity<WGBioHostComponent> ent, ref WGChimeraSnatchEvent args)
+    {
+        var stage = ActiveStage(ent, Snatch);
+        var target = args.Target;
+        if (args.Handled || stage == 0 || target == ent.Owner || !FreeHand(ent.Owner) ||
+            !CanReachWeapon(ent.Owner, target, stage))
+            return;
+
+        if (_hands.GetActiveItem(target) is not { } weapon || !CanSnatch(target, weapon))
+        {
+            _popup.PopupEntity(Loc.GetString("wg-chimera-no-weapon"), ent, ent);
+            return;
+        }
+
+        if (ent.Comp.Reserve.Fuel <= 3 * WGBioReserve.Units)
+        {
+            _popup.PopupEntity(Loc.GetString("wg-chimera-snatch-low"), ent, ent);
+            return;
+        }
+
+        if (!Spend(ent, args, 3, "Tendril", showCast: false))
+            return;
+
+        var hook = SpawnAttachedTo("WGChimeraTendonHook", new EntityCoordinates(target, Vector2.Zero));
+        var strand = Comp<RMCTetherComponent>(hook);
+        strand.TetherOrigin = ent.Owner;
+        Dirty(hook, strand);
+        var grip = AddComp<WGChimeraSnatchComponent>(hook);
+        grip.Source = ent.Owner;
+        grip.Target = target;
+        grip.Weapon = weapon;
+        _popup.PopupEntity(Loc.GetString("wg-chimera-snagged"), target, target);
+    }
+
+    private bool CanReachWeapon(EntityUid user, EntityUid target, int stage) =>
+        HasComp<HandsComponent>(target) && _mobs.IsAlive(target) &&
+        !_containers.IsEntityInContainer(user) && !_containers.IsEntityInContainer(target) &&
+        _interaction.InRangeUnobstructed(user, target, stage + 3);
+
+    private bool CanSnatch(EntityUid target, EntityUid weapon) =>
+        !HasComp<VirtualItemComponent>(weapon) && !HasComp<UnremoveableComponent>(weapon) &&
+        (HasComp<GunComponent>(weapon) || HasComp<MeleeWeaponComponent>(weapon)) &&
+        _hands.CanDrop(target, weapon);
+
+    /// <summary>Move the original weapon between hands in one pickup. A failed transfer leaves it with its owner.</summary>
+    private void OnSnatchImpact(Entity<WGChimeraSnatchComponent> ent, ref TimedDespawnEvent args)
+    {
+        var grip = ent.Comp;
+        var user = grip.Source;
+        if (!TryComp<WGBioHostComponent>(user, out var host) || TerminatingOrDeleted(user))
+            return;
+
+        var stage = ActiveStage((user, host), Snatch);
+        if (stage == 0 || !CanReachWeapon(user, grip.Target, stage) ||
+            _hands.GetActiveItem(grip.Target) != grip.Weapon || !CanSnatch(grip.Target, grip.Weapon) ||
+            !HasComp<HandsComponent>(user) || _hands.GetActiveHand(user) is not { HeldEntity: null } ||
+            !_hands.TryPickup(user, grip.Weapon))
+        {
+            _popup.PopupEntity(Loc.GetString("wg-chimera-snatch-missed"), user, user);
+            return;
+        }
+
+        _popup.PopupEntity(Loc.GetString("wg-chimera-snatch-hit", ("weapon", grip.Weapon)), user, user);
     }
 
     /// <summary>Grow a short line perpendicular to the cast. Never wall in an occupied or hidden tile.</summary>
