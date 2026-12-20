@@ -4,6 +4,8 @@ Follow the heartbeat in the Gut to a progenitor chamber. Fit a clean beaker or j
 
 `WGProgenitorHeartSystem` starts a response every 30 seconds of collection. Up to two chambers can be planned per cavern. The first minute yields 60u, the next three bring the total to 350u and the last minute brings it to 500u. The Avatar appears when the crew starts drawing the final 150u. A ghost can take it over. The heart waits if ten defenders are alive or the next wave has no room.
 
+The nearest living Avatar within 12 metres on the same grid gets a health bar with marks at 65% and 30%. `WGAvatarFightSystem` plays the existing combat track Vitae Mass (RudolVe, `WGCombatTrackVitamass`, see [CombatMusic credits](../../../Resources/Audio/_WG/CombatMusic/attributions.yml)) at the player's combat volume. Muting combat music leaves the bar visible. When the Avatar dies, use a knife on its body to take one `WGAvatarNucleus`. This is a physical trophy for future Chimera upgrades. No upgrade spends it yet.
+
 The heartbeat quickens at 50u, races at 350u and stops at 500u. At 125u, 250u and 375u the floor raises up to one, two and three pustules respectively. Each swells for three seconds before bursting. Step away or shoot it from a distance. Swapping jugs leaves an armed pustule ticking. These use LivingWorld's surface pimple with a smaller, shorter spore cloud.
 
 At 200u, green patches warn of eight seconds of digestive acid. At 300u, red patches warn of tendrils that retract after six seconds. Both give three seconds to move. Each response marks at most two separated tiles, preferring crew positions and leaving the tap clear. Catwalks protect against acid. A tendril grabs once for up to two seconds. Use the struggle alert or deal 12 damage to free its catch sooner. The effects reuse the Gut's acid, Carcinoma's tendon vine and the Paradise goliath animation (CC BY-SA 3.0, see `Mobs/Aliens/Asteroid/goliath.rsi`).
@@ -24,8 +26,18 @@ For an admin test, spawn `WGProgenitorHeart` on a clear floor with at least six 
 - [`Content.Server/_WG/Carcinoma/WGProgenitorHeartComponent.cs`](WGProgenitorHeartComponent.cs)
 - [`Content.Server/_WG/Carcinoma/WGProgenitorHeartSystem.cs`](WGProgenitorHeartSystem.cs)
 
+### Shared
+
+- [`Content.Shared/_WG/Carcinoma/WGHeartAvatarComponent.cs`](../../../Content.Shared/_WG/Carcinoma/WGHeartAvatarComponent.cs)
+
+### Client
+
+- [`Content.Client/_WG/Carcinoma/WGAvatarFightSystem.cs`](../../../Content.Client/_WG/Carcinoma/WGAvatarFightSystem.cs)
+- [`Content.Client/_WG/Carcinoma/WGAvatarHealthOverlay.cs`](../../../Content.Client/_WG/Carcinoma/WGAvatarHealthOverlay.cs)
+
 ### Integration tests
 
+- [`Content.IntegrationTests/Tests/_WG/Carcinoma/AvatarFightTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Carcinoma/AvatarFightTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Carcinoma/ProgenitorHeartTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Carcinoma/ProgenitorHeartTest.cs)
 
 ### Prototypes

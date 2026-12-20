@@ -297,6 +297,19 @@
   id: WGHeartAvatar
   parent: WGHeartOsteoclast
   components:
+  - type: WGHeartAvatar
+    track: WGCombatTrackVitamass
+  # The ordinary 400 blunt gib would skip both attack phases and destroy the nucleus.
+  - type: Destructible
+    thresholds: []
+  - type: FaunaDeathSpawn
+    vanishChance: 0
+    popup: wg-heart-avatar-falls
+  - type: Butcherable
+    butcherDelay: 6
+    spawned:
+    - id: WGAvatarNucleus
+      amount: 1
   - type: Sprite
     sprite: _WG/Fauna/Mobs/Sojourn/psi_large.rsi
     state: dreaming_king
@@ -357,6 +370,21 @@
           WGActionHeartCharge: 2
           WGActionHeartSlam: 2
         recovery: 0.5
+
+- type: entity
+  id: WGAvatarNucleus
+  parent: BaseItem
+  components:
+  - type: Sprite
+    sprite: _WG/Fauna/Mobs/VG/gourmonger_heart.rsi
+    state: heart
+    color: "#ffc35e"
+  - type: Item
+    size: Small
+  - type: PointLight
+    color: "#ff963d"
+    radius: 1.5
+    energy: 0.8
 
 - type: entity
   id: WGActionHeartCharge
