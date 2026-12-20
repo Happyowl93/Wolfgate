@@ -1,6 +1,7 @@
 using Content.Server._WG.Fauna;
 using Content.Server._WG.LivingWorld;
 using Content.Server._WG.Numob;
+using Content.Shared._WG.Caverns;
 using Content.Shared._WG.LivingWorld;
 using Content.Shared.Audio;
 using Content.Shared.Chemistry.EntitySystems;
@@ -227,6 +228,10 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
 
         if (Crossed(10))
             Accelerate(ent, 1.25f, "wg-heart-quickens");
+        if (Crossed(40))
+            WarnFloor(ent, "WGHeartAcidWarning", "wg-heart-acid");
+        if (Crossed(60))
+            WarnFloor(ent, "WGHeartTendrilWarning", "wg-heart-tendrils");
         if (Crossed(70))
             Accelerate(ent, 1.6f, "wg-heart-races");
         if (Crossed(100))
@@ -252,6 +257,51 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         var parameters = sound.Params.WithLoop(true).WithVolume(idle.Volume)
             .WithMaxDistance(idle.Range).WithPitchScale(pitch);
         ent.Comp.Heartbeat = _audio.PlayPvs(sound, ent.Owner, parameters)?.Entity;
+    }
+
+    /// <summary>Mark up to two separated tiles, preferring crew positions. Never cover the tap.</summary>
+    private void WarnFloor(EntityUid uid, EntProtoId marker, LocId message)
+    {
+        var xform = Transform(uid);
+        if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map))
+            return;
+
+        var centre = _map.TileIndicesFor(grid, map, xform.Coordinates);
+        _fauna.GetFreeTiles(grid, map, centre, 5, FaunaTileShape.SquareNoCentre, _tiles, tile =>
+        {
+            if (!_interaction.InRangeUnobstructed(uid, _map.GridTileToLocal(grid, map, tile), 5f))
+                return false;
+
+            foreach (var anchored in _map.GetAnchoredEntities(grid, map, tile))
+            {
+                if (HasComp<WGDigestiveAcidComponent>(anchored) || HasComp<WGReactiveFloraComponent>(anchored))
+                    return false;
+            }
+
+            return true;
+        });
+
+        if (_tiles.Count < 2)
+            return;
+
+        _random.Shuffle(_tiles);
+        var crew = new HashSet<Vector2i>();
+        var actors = EntityQueryEnumerator<ActorComponent>();
+        while (actors.MoveNext(out var actor, out _))
+        {
+            if (!HasComp<WGHeartDefenderComponent>(actor) && _mobs.IsAlive(actor) &&
+                Transform(actor).GridUid == grid && _interaction.InRangeUnobstructed(actor, uid, 5f))
+                crew.Add(_map.TileIndicesFor(grid, map, Transform(actor).Coordinates));
+        }
+
+        _popup.PopupEntity(Loc.GetString(message), uid, PopupType.MediumCaution);
+        for (var i = 0; i < 2 && _tiles.Count > 0; i++)
+        {
+            var index = _tiles.FindIndex(crew.Contains);
+            var tile = _tiles[index < 0 ? 0 : index];
+            SpawnAttachedTo(marker, _map.GridTileToLocal(grid, map, tile));
+            _tiles.RemoveAll(other => (other - tile).LengthSquared < 9);
+        }
     }
 
     /// <summary>Space the bursts around the tap and skip blocked tiles.</summary>

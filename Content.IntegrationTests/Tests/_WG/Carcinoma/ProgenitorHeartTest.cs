@@ -5,18 +5,22 @@ using System.Linq;
 using Content.IntegrationTests.Tests._WG.Numob;
 using Content.Server._WG.Carcinoma;
 using Content.Server._WG.CavernEncounters;
+using Content.Server._WG.LivingWorld;
 using Content.Server._WG.Numob;
 using Content.Shared._WG.LivingWorld;
 using Content.Shared.Audio;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Damage;
+using Content.Shared.Damage.Components;
+using Content.Shared.Damage.Prototypes;
 using Content.Shared.FixedPoint;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
 using Robust.Shared.Audio.Components;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Spawners;
 using static Content.IntegrationTests.Tests._WG.Caverns.CavernFixture;
 
 namespace Content.IntegrationTests.Tests._WG.Carcinoma;
@@ -272,6 +276,114 @@ public sealed class ProgenitorHeartTest
         {
             Assert.That(em.EntityExists(pod), Is.False);
             Assert.That(Slash(), Is.GreaterThan(FixedPoint2.Zero));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Warnings mark fixed positions. The hazards expire even if the crew unhooks the jug.</summary>
+    [TestCase("WGHeartAcid", 166, 6, 199)]
+    [TestCase("WGHeartTendril", 216, 8, 298)]
+    public async Task FloorResponse(string hazard, int seconds, int wave, int delivered)
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var slots = server.System<ItemSlotsSystem>();
+        var hearts = server.System<WGProgenitorHeartSystem>();
+        var acid = hazard == "WGHeartAcid";
+        var warning = hazard + "Warning";
+        EntityUid crew = default, other = default;
+
+        List<EntityUid> Find(string prototype)
+        {
+            var result = new List<EntityUid>();
+            var query = em.EntityQueryEnumerator<TimedDespawnComponent, MetaDataComponent>();
+            while (query.MoveNext(out var uid, out _, out var meta))
+            {
+                if (meta.EntityPrototype?.ID == prototype)
+                    result.Add(uid);
+            }
+
+            return result;
+        }
+
+        int Burn(EntityUid mob) => em.GetComponent<DamageableComponent>(mob)
+            .Damage.DamageDict.GetValueOrDefault("Caustic").Int();
+
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 16, 16, gravity: true);
+            var centre = NumobTestKit.Tile(map, 8, 8);
+            var spot = NumobTestKit.Tile(map, 11, 8);
+            var uid = em.SpawnAttachedTo("WGProgenitorHeart", centre);
+            var heart = em.GetComponent<WGProgenitorHeartComponent>(uid);
+            crew = em.SpawnAttachedTo("MobHuman", spot);
+            var previous = pair.Player!.AttachedEntity;
+            server.PlayerMan.SetAttachedEntity(pair.Player, crew);
+
+            heart.Seconds = seconds;
+            heart.NextWave = wave;
+            heart.Delivered = delivered;
+            var jug = em.SpawnAttachedTo("Jug", centre);
+            Assert.That(slots.TryInsert(uid, "collector", jug, null));
+            hearts.Pump((uid, heart));
+            hearts.Pump((uid, heart));
+            Assert.That(slots.TryEject(uid, "collector", null, out _));
+            server.PlayerMan.SetAttachedEntity(pair.Player, previous);
+
+            var marks = Find(warning).Select(mark => em.GetComponent<TransformComponent>(mark).Coordinates).ToArray();
+            Assert.That(marks, Has.Length.EqualTo(2));
+            Assert.That(marks, Does.Contain(spot));
+            Assert.That(marks, Does.Not.Contain(centre));
+            var second = marks.Single(mark => mark != spot);
+            Assert.That((second.Position - spot.Position).LengthSquared(), Is.GreaterThanOrEqualTo(9f));
+            if (acid)
+                em.SpawnAttachedTo("Catwalk", second);
+            other = em.SpawnAttachedTo("MobHuman", second);
+        });
+        await pair.RunSeconds(2.5f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Find(warning), Has.Count.EqualTo(2));
+            Assert.That(Find(hazard), Is.Empty);
+            Assert.That(Burn(crew), Is.Zero);
+            Assert.That(em.HasComponent<WGFloraGrabbedComponent>(crew), Is.False);
+        });
+        await pair.RunSeconds(1.5f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Find(warning), Is.Empty);
+            Assert.That(Find(hazard), Has.Count.EqualTo(2));
+            if (acid)
+            {
+                Assert.That(em.HasComponent<DamagedByContactComponent>(crew));
+                Assert.That(em.HasComponent<DamagedByContactComponent>(other), Is.False);
+                return;
+            }
+
+            var grab = em.GetComponent<WGFloraGrabbedComponent>(crew);
+            Assert.That(em.HasComponent<WGFloraGrabbedComponent>(other));
+            var slash = server.ProtoMan.Index<DamageTypePrototype>("Slash");
+            server.System<DamageableSystem>().TryChangeDamage(grab.Plant, new DamageSpecifier(slash, 12), true);
+            Assert.That(em.HasComponent<WGFloraGrabbedComponent>(crew), Is.False);
+        });
+        await pair.RunSeconds(2);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(em.HasComponent<WGFloraGrabbedComponent>(other), Is.False);
+            if (acid)
+            {
+                Assert.That(Burn(crew), Is.Positive);
+                Assert.That(Burn(other), Is.Zero);
+            }
+        });
+        await pair.RunSeconds(acid ? 5.5f : 3.5f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Find(hazard), Is.Empty);
+            Assert.That(em.HasComponent<DamagedByContactComponent>(crew), Is.False);
+            Assert.That(em.HasComponent<WGFloraGrabbedComponent>(crew), Is.False);
         });
         await pair.CleanReturnAsync();
     }

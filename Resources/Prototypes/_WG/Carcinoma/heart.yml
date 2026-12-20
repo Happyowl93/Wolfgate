@@ -89,3 +89,70 @@
     armPopup: null
     cloudDuration: 2
     cloudSpread: 1
+
+- type: entity
+  id: WGHeartAcidWarning
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Transform
+    anchored: true
+  - type: Sprite
+    sprite: _WG/Caverns/digestive_acid.rsi
+    drawdepth: HighFloorObjects
+    scale: 0.7,0.7
+    layers:
+    - state: full
+      shader: unshaded
+  - type: PointLight
+    color: "#b9ed34"
+    radius: 2
+    energy: 1.5
+  - type: TimedDespawn
+    lifetime: 3
+  - type: SpawnOnDespawn
+    prototype: WGHeartAcid
+
+- type: entity
+  id: WGHeartAcid
+  parent: WGCavernDigestiveAcid
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    drawdepth: Puddles
+  - type: TimedDespawn
+    lifetime: 8
+
+- type: entity
+  id: WGHeartTendrilWarning
+  parent: EffectGoliathTentacleSpawn
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    drawdepth: HighFloorObjects
+  - type: PointLight
+    color: "#ff456b"
+    radius: 2
+    energy: 1.5
+  - type: TimedDespawn
+    lifetime: 3
+  - type: SpawnOnDespawn
+    prototype: WGHeartTendril
+
+- type: entity
+  id: WGHeartTendril
+  parent: WGCarcinomaTendonVine
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: Mobs/Aliens/Asteroid/goliath.rsi
+    drawdepth: HighFloorObjects
+    layers:
+    - state: goliath_tentacle_wiggle
+      map: ["vine"]
+  - type: WGReactiveFlora
+    range: 1
+    checkInterval: 0.25
+  - type: TimedDespawn
+    lifetime: 6
+  - type: SpawnOnDespawn
+    prototype: EffectGoliathTentacleRetract
