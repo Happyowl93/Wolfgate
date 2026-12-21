@@ -1,4 +1,9 @@
 #nullable enable
+using Content.IntegrationTests.Pair;
+using Content.IntegrationTests.Tests._WG.Numob;
+using Content.Shared._WG.Vehicles.Hardpoint;
+using Content.Shared._WG.Xenonids.Acid;
+using Content.Shared.Containers.ItemSlots;
 using Content.Server._WG.Xenonids.Hive;
 using Content.Server._WG.Xenonids.Spoils;
 using Content.Server._WG.Xenonids.Wild;
@@ -73,6 +78,41 @@ public sealed class XenoAerumnaEncounterTest
             Assert.That(authority.SetBanished(queen, defender, false));
             Assert.That(hive.FromSameHive(queen, defender));
             Assert.That(ent.HasComponent<WGBanishedXenoComponent>(defender), Is.False);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Wild Boilers spray close tanks and bombard distant ones using the regular caste actions.</summary>
+    [TestCase(3, "ActionXenoSprayAcidBoiler")]
+    [TestCase(8, "ActionXenoBombard")]
+    public async Task WildBoilerTargetsArmour(int distance, string action)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var em = pair.Server.EntMan;
+        var map = await pair.CreateTestMap();
+        EntityUid tank = default;
+        await pair.Server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 20, 20, gravity: true);
+            tank = em.SpawnAttachedTo("VehicleTank", NumobTestKit.Tile(map, 14, 8));
+            em.EnsureComponent<WGOccupiedVehicleComponent>(tank);
+            var guard = em.SpawnAttachedTo("WGXenoBoilerWild", NumobTestKit.Tile(map, 14 - distance, 8));
+            var xeno = em.GetComponent<XenoComponent>(guard);
+            Assert.That(WGXenoTacticsSystem.ChooseAbility(xeno.Role.Id, distance), Is.EqualTo(action));
+            Assert.That(em.System<WGXenoTacticsSystem>().TryUseTactic((guard, xeno), tank));
+        });
+        await pair.RunSeconds(distance == 3 ? 2 : 7);
+        await pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(em.HasComponent<WGMachineAcidComponent>(tank));
+            if (distance == 3)
+            {
+                var wheel = em.System<ItemSlotsSystem>().GetItemOrNull(tank, "wheel-1")!.Value;
+                var tread = em.GetComponent<HardpointIntegrityComponent>(wheel);
+                Assert.That(tread.MaxIntegrity - tread.Integrity, Is.GreaterThanOrEqualTo(60));
+            }
+            else
+                Assert.That(em.HasComponent<WGBombardExposureComponent>(tank));
         });
         await pair.CleanReturnAsync();
     }
