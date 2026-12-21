@@ -1,4 +1,6 @@
 using Content.Server.NPC.HTN;
+using Content.Server._WG.Vehicles.Npc;
+using Content.Shared.Mech.Components;
 using Content.Shared._WG.Xenonids;
 using Content.Shared._WG.Xenonids.Construction.Nest;
 using Content.Shared._WG.Xenonids.Crest;
@@ -58,14 +60,19 @@ public sealed partial class WGXenoTacticsSystem : EntitySystem
     {
         var uid = guard.Owner;
         var now = _timing.CurTime;
+        if (TryComp<MechPilotComponent>(target, out var pilot))
+            target = pilot.Mech;
+        var chassis = HasComp<MechComponent>(target) || HasComp<WGOccupiedVehicleComponent>(target);
         if (!HasComp<WGXenoWildComponent>(uid) || HasComp<ActorComponent>(uid) ||
             !_mobs.IsAlive(uid) || _ready.GetValueOrDefault(uid) > now ||
             !Exists(target) || HasComp<XenoNestedComponent>(target) || HasComp<XenoComponent>(target) ||
-            !_mobs.IsAlive(target) || !_interaction.InRangeUnobstructed(uid, target, 6f))
+            !chassis && !_mobs.IsAlive(target) || !_interaction.InRangeUnobstructed(uid, target, 6f))
             return false;
 
         var distance = (_transform.GetWorldPosition(uid) - _transform.GetWorldPosition(target)).Length();
         var id = ChooseAbility(guard.Comp.Role.Id, distance);
+        if (chassis && id is not ("ActionXenoSpit" or "ActionXenoSpitPraetorian" or "WGActionAcidBarrage"))
+            return false;
         var abilities = guard.Comp.Actions;
         if (id == null || !abilities.TryGetValue(id, out var actionId) ||
             !_actions.TryGetActionData(actionId, out var action) || !_actions.ValidAction(action) ||

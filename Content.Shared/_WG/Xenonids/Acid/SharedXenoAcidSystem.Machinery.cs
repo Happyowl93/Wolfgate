@@ -1,7 +1,9 @@
 using Content.Shared._WG.RMCCore.Map;
 using Content.Shared._WG.Vehicles.Base;
+using Content.Shared._WG.Vehicles.Core;
 using Content.Shared._WG.Xenonids.Hive;
 using Content.Shared._WG.Xenonids.Projectile;
+using Content.Shared._WG.Xenonids.Projectile.Spit;
 using Content.Shared.Tag;
 using Content.Shared.Vehicle.Components;
 using Robust.Shared.Maths;
@@ -20,7 +22,11 @@ namespace Content.Shared._WG.Xenonids.Acid;
 
 /// <summary>Corrosive projectiles leave a removable film on solid targets.</summary>
 [RegisterComponent]
-public sealed partial class WGMachineAcidOnHitComponent : Component;
+public sealed partial class WGMachineAcidOnHitComponent : Component
+{
+    /// <summary>Ordinary spit corrodes chassis but only stains walls.</summary>
+    [DataField] public bool MachinesOnly;
+}
 
 /// <summary>Acid splatters and gas coat vehicles on contact. Gas also reaches adjacent wall faces.</summary>
 [RegisterComponent]
@@ -54,6 +60,7 @@ public sealed partial class WGCleanMachineAcidEvent : SimpleDoAfterEvent
 public abstract partial class SharedXenoAcidSystem
 {
     [Dependency] private RMCVehicleSystem _vehicles = default!;
+    [Dependency] private VehicleWheelSystem _wheels = default!;
 
     [Dependency] private TagSystem _tags = default!;
     [Dependency] private SharedXenoHiveSystem _hive = default!;
@@ -62,7 +69,9 @@ public abstract partial class SharedXenoAcidSystem
     private static readonly Direction[] Sides = { Direction.North, Direction.East, Direction.South, Direction.West };
     private static readonly ProtoId<TagPrototype> WallTag = "Wall";
     private int _acidGeneration;
-    private const float MachineDamage = 4.5f;
+    private const int MechDamage = 24;
+    private const float FrameDamage = 32f;
+    private const float WheelDamage = 10f;
     private const int WallPulseInterval = 4;
     private const float WallDamage = 36f;
     private static readonly TimeSpan MachineInterval = TimeSpan.FromSeconds(1);
@@ -78,7 +87,8 @@ public abstract partial class SharedXenoAcidSystem
 
     private void OnMachineHit(Entity<WGMachineAcidOnHitComponent> ent, ref ProjectileHitEvent args)
     {
-        if (!args.Handled)
+        // Payloads validate their own minimum and maximum travel distances before coating.
+        if (!args.Handled && !HasComp<WGAcidPayloadComponent>(ent) && (!ent.Comp.MachinesOnly || !IsAcidWall(args.Target)))
             CoatSurface(args.Target, ent.Owner);
     }
 
@@ -184,7 +194,7 @@ public abstract partial class SharedXenoAcidSystem
         RemComp<WGMachineAcidComponent>(ent);
     }
 
-    /// <summary>Use normal armour and pilot rules for mechs, frame integrity for vehicles and structural pulses for walls.</summary>
+    /// <summary>Corrode the chassis itself. Small heat ticks would be entirely absorbed by industrial armour.</summary>
     private void UpdateMachineAcid(TimeSpan now)
     {
         var query = EntityQueryEnumerator<WGMachineAcidComponent>();
@@ -201,9 +211,15 @@ public abstract partial class SharedXenoAcidSystem
                     _damageable.TryChangeDamage(uid, new DamageSpecifier { DamageDict = { ["Structural"] = WallDamage } });
             }
             else if (HasComp<HardpointSlotsComponent>(uid))
-                _hardpoints.DamageHardpoint(uid, uid, MachineDamage);
+            {
+                _hardpoints.DamageHardpoint(uid, uid, FrameDamage);
+                _wheels.DamageWheelsCorrosive(uid, WheelDamage, 0.5f);
+            }
+            else if (HasComp<MechComponent>(uid))
+                _damageable.TryChangeDamage(uid, new DamageSpecifier { DamageDict = { ["Structural"] = MechDamage } },
+                    ignoreResistances: true);
             else
-                _damageable.TryChangeDamage(uid, new DamageSpecifier { DamageDict = { ["Heat"] = MachineDamage } });
+                _damageable.TryChangeDamage(uid, new DamageSpecifier { DamageDict = { ["Heat"] = 12 } });
 
             if (--acid.TicksLeft == 0)
                 RemCompDeferred<WGMachineAcidComponent>(uid);

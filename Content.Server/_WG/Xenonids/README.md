@@ -53,11 +53,14 @@ Entry points: `XenoSystem`, `SharedXenoHiveSystem`, `XenoEvolutionSystem`, `Shar
 Charged spit, acid shotgun pellets, acid ball fragments, Praetorian spit, acid bombardment,
 sprays, traps, acid mines, acid slashes and area attacks can corrode exposed mechs, vehicle
 frames and destructible walls. Walls take two 36-point structural hits four seconds apart,
-subject to armour. Acid gas reaches the bordering wall faces. Ordinary spit
-keeps its direct damage. Neurotoxin and slowing spit do not corrode armour.
+subject to armour. Acid gas reaches the bordering wall faces. Ordinary spit coats machinery and
+only stains walls. Neurotoxin and slowing spit do not corrode armour.
 `SharedXenoAcidSystem.CoatSurface` applies one eight-second coating. Repeated hits do not
 prolong it. A crew member outside can use Wipe off corrosive acid for two uninterrupted
-seconds. Deliberate contact acid can still melt a wall and never dissolves a chassis outright.
+seconds. A full coating deals 192 structural damage to a mech regardless of armour or 256 damage
+to a vehicle frame and 80 to each wheel or track (40 to reinforced treads). Contact acid also
+keeps its initial hit on vehicle frames. Wild spitters, praetorians and despoilers can use their
+ranged acid against crewed vehicles. Deliberate contact acid can still melt a wall.
 
 A hive works on planet terrain like on a station: weeds, resin, nodes, eggs, tunnels and burrows go on any solid ground tile,
 stay when their chunk unloads, and stay on their layer (a tunnel or burrow never reaches the cavern below). Water, lava, liquid

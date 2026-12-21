@@ -11,6 +11,7 @@ using Content.Shared._WG.Xenonids.Spray;
 using Content.Shared.Weapons.Melee.Events;
 using Content.Shared._WG.Xenonids.Acid;
 using Content.Shared.Damage;
+using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Mech.Components;
 using Content.Shared.Projectiles;
 using Content.Shared.Verbs;
@@ -25,7 +26,10 @@ namespace Content.IntegrationTests.Tests._WG.Xenonids;
 [TestFixture]
 public sealed class XenoMachineAcidTest
 {
+    /// <summary>Ordinary and charged spit share one coating, even on industrial and heavy armour.</summary>
     [TestCase("MechGygax")]
+    [TestCase("MechClarke")]
+    [TestCase("MechDurand")]
     [TestCase("VehicleTank")]
     public async Task ChargedSpitExpires(string prototype)
     {
@@ -53,7 +57,7 @@ public sealed class XenoMachineAcidTest
             target = entities.SpawnAttachedTo(prototype, map.GridCoords);
             start = Integrity();
             Hit("XenoSpitProjectile");
-            Assert.That(entities.HasComponent<WGMachineAcidComponent>(target), Is.False);
+            Assert.That(entities.HasComponent<WGMachineAcidComponent>(target));
             Assert.That(entities.GetComponent<WGCoatingComponent>(target).Visible.Impacts!.A.Z, Is.EqualTo(0.25f));
             Hit("XenoChargedSpitProjectile");
             Assert.That(entities.HasComponent<WGMachineAcidComponent>(target));
@@ -71,7 +75,36 @@ public sealed class XenoMachineAcidTest
         {
             Assert.That(entities.HasComponent<WGMachineAcidComponent>(target), Is.False);
             Assert.That(entities.HasComponent<WGCoatingComponent>(target), Is.False);
-            Assert.That(start - Integrity(), Is.EqualTo(prototype == "MechGygax" ? 25.2f : 36f).Within(0.1f));
+            Assert.That(start - Integrity(), Is.EqualTo(prototype == "VehicleTank" ? 256f : 192f).Within(0.1f));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Tread resistance reduces running gear wear without protecting the frame.</summary>
+    [TestCase("VehicleTankTreads", 80f)]
+    [TestCase("VehicleTankReinforcedTreads", 40f)]
+    public async Task TreadCorrosion(string prototype, float loss)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        EntityUid tank = default, tread = default;
+        await server.WaitAssertion(() =>
+        {
+            tank = em.SpawnAttachedTo("VehicleTank", map.GridCoords);
+            var slots = server.System<ItemSlotsSystem>();
+            em.DeleteEntity(slots.GetItemOrNull(tank, "wheel-1")!.Value);
+            tread = em.SpawnAttachedTo(prototype, map.GridCoords);
+            Assert.That(slots.TryInsert(tank, "wheel-1", tread, null));
+            server.System<SharedXenoAcidSystem>().CoatSurface(tank);
+        });
+        await pair.RunSeconds(9);
+        await server.WaitAssertion(() =>
+        {
+            var part = em.GetComponent<HardpointIntegrityComponent>(tread);
+            Assert.That(part.MaxIntegrity - part.Integrity, Is.EqualTo(loss));
+            Assert.That(em.GetComponent<HardpointIntegrityComponent>(tank).Integrity, Is.EqualTo(744f));
         });
         await pair.CleanReturnAsync();
     }

@@ -2,6 +2,7 @@
 using Content.Server._WG.Xenonids.Hive;
 using Content.Server._WG.Xenonids.Spoils;
 using Content.Server._WG.Xenonids.Wild;
+using Content.Server._WG.Vehicles.Npc;
 using Content.Shared._WG.Xenonids;
 using Content.Shared._WG.Xenonids.Evolution;
 using Content.Shared._WG.Xenonids.Hive;
@@ -102,6 +103,13 @@ public sealed class XenoAerumnaEncounterTest
 
             var ready = ent.SpawnAtPosition("WGXenoWarriorWild", map.GridCoords.Offset(System.Numerics.Vector2.UnitY));
             Assert.That(tactics.TryUseTactic((ready, ent.GetComponent<XenoComponent>(ready)), victim), Is.True);
+
+            var tank = ent.SpawnAtPosition("VehicleTank", map.GridCoords.Offset(System.Numerics.Vector2.UnitY * 6));
+            var guard = ent.SpawnAtPosition("WGXenoSpitterWild", map.GridCoords.Offset(new System.Numerics.Vector2(4, 6)));
+            var caster = ent.GetComponent<XenoComponent>(guard);
+            Assert.That(tactics.TryUseTactic((guard, caster), tank), Is.False);
+            ent.EnsureComponent<WGOccupiedVehicleComponent>(tank);
+            Assert.That(tactics.TryUseTactic((guard, caster), tank), Is.True);
         });
         await pair.CleanReturnAsync();
     }
