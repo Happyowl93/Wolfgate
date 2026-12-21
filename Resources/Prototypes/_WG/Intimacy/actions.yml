@@ -1,0 +1,15 @@
+- type: wgIntimacyAction
+  id: WGEmbrace
+  name: wg-intimacy-embrace
+
+- type: wgIntimacyAction
+  id: WGKiss
+  name: wg-intimacy-kiss
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGIntimateContact
+  name: wg-intimacy-contact
+  gain: 5
+  intimate: true
+  solo: true

@@ -305,6 +305,7 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         base.EnteredTree();
         _consent.OnServerDataLoaded += RefreshConsent;
         _cfg.OnValueChanged(WolfgateCVars.AnatomyEnabled, OnAnatomyEnabledChanged);
+        _cfg.OnValueChanged(WolfgateCVars.NsfwEnabled, OnAnatomyEnabledChanged);
         Refresh();
     }
 
@@ -313,6 +314,7 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         base.ExitedTree();
         _consent.OnServerDataLoaded -= RefreshConsent;
         _cfg.UnsubValueChanged(WolfgateCVars.AnatomyEnabled, OnAnatomyEnabledChanged);
+        _cfg.UnsubValueChanged(WolfgateCVars.NsfwEnabled, OnAnatomyEnabledChanged);
         ResetPreview();
         CloseNsfwHeadshotWindow();
     }
@@ -328,6 +330,12 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
 
     private void OnAnatomyEnabledChanged(bool enabled)
     {
+        if (!enabled)
+        {
+            ResetPreview();
+            CloseNsfwHeadshotWindow();
+        }
+
         Refresh();
     }
 
@@ -788,7 +796,7 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         optedOut = true;
         consentButton = false;
 
-        if (!_cfg.GetCVar(WolfgateCVars.AnatomyEnabled))
+        if (!WolfgateCVars.AllowsAnatomy(_cfg))
             return Loc.GetString("wg-genitals-gate-disabled");
 
         if (!_consent.HasLoaded)

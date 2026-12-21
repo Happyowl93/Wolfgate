@@ -253,6 +253,7 @@ property), which the Headshot module fetches and shows above the text. `MarkingS
   - anatomy visuals follow marking rebuilds (GenitalsVisualizerSystem)
   - marking refresh for anatomy undergarments
   - lets GenitalPreviewSystem fill the doll's anatomy from the profile
+  - respect the server switch for adult overlays
   - entity id for the anatomy undergarment check
   - target layer resolved per sprite
   - a removed undergarment is not drawn for viewers who pass the anatomy gate

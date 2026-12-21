@@ -1,0 +1,13 @@
+- type: consentToggle
+  id: WGIntimacy
+  name: Private interactions
+  description: Allow private invitations from nearby adults and arousal changes during accepted interactions.
+  sortKey: 0-adult-3
+  requires: GenitalMarkings
+
+- type: consentToggle
+  id: WGReproduction
+  name: Pregnancy requests
+  description: Allow pregnancy requests during private interactions. Each pregnancy requires separate confirmation.
+  sortKey: 0-adult-4
+  requires: WGIntimacy

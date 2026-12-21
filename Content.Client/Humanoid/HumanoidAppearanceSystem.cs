@@ -262,6 +262,9 @@ public sealed partial class HumanoidAppearanceSystem : SharedHumanoidAppearanceS
         {
             foreach (var marking in markingList)
             {
+                if (_genitalsVisuals.HideMarking(marking.MarkingId)) // WOLFGATE(Genitals): respect the server switch for adult overlays
+                    continue; // WOLFGATE(Genitals)
+
                 if (_markingManager.TryGetMarking(marking, out var markingPrototype))
                     ApplyMarking(uid, markingPrototype, marking.MarkingColors, marking.Visible, humanoid, sprite); // WOLFGATE(Genitals)
             }

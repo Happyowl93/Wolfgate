@@ -46,6 +46,28 @@ public sealed class WolfgateCVars
     public static readonly CVarDef<bool> CockpitMfdMaximised =
         CVarDef.Create("wg.cockpit_mfd_maximised", false, CVar.CLIENTONLY | CVar.ARCHIVE);
 
+    /// <summary>Server-wide switch for all adult features, including existing anatomy.</summary>
+    public static readonly CVarDef<bool> NsfwEnabled =
+        CVarDef.Create("wg.nsfw_enabled", true, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Private interaction sessions for consenting adults.</summary>
+    public static readonly CVarDef<bool> IntimacyEnabled =
+        CVarDef.Create("wg.intimacy_enabled", false, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Allow climax and ejaculation within an active interaction.</summary>
+    public static readonly CVarDef<bool> ClimaxEnabled =
+        CVarDef.Create("wg.climax_enabled", false, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Allow mutually confirmed, round-local pregnancies.</summary>
+    public static readonly CVarDef<bool> ReproductionEnabled =
+        CVarDef.Create("wg.reproduction_enabled", false, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Both server switches must allow anatomy.</summary>
+    public static bool AllowsAnatomy(IConfigurationManager cfg)
+    {
+        return cfg.GetCVar(NsfwEnabled) && cfg.GetCVar(AnatomyEnabled);
+    }
+
     /// <summary>
     /// Kill switch for the anatomy system. When false every anatomy gate fails and every anatomy UI is hidden.
     /// </summary>

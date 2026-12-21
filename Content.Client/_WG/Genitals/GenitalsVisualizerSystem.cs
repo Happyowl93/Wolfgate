@@ -141,6 +141,7 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
 
         _consentManager.OnServerDataLoaded += RefreshAll;
         Subs.CVar(_cfg, WolfgateCVars.AnatomyEnabled, _ => _refreshPending = true);
+        Subs.CVar(_cfg, WolfgateCVars.NsfwEnabled, _ => _refreshPending = true);
         Subs.CVar(_cfg, MarkingGlowCVars.Enabled, _ => _refreshPending = true);
     }
 
@@ -190,9 +191,27 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
         UpdateVisuals(ent.Owner, ent.Comp1, ent.Comp2);
     }
 
+    private bool HideableMarking(string id) => _genitals.Settings.AdultOnlyMarkings.Contains(id);
+
+    /// <summary>Hide adult-only overlays when the server switches off anatomy.</summary>
+    public bool HideMarking(string id) => !_genitals.AnatomyEnabled && HideableMarking(id);
+
     /// <summary>Redraws every body with anatomy, e.g. after the viewer's consent or the kill switch changed.</summary>
     public void RefreshAll()
     {
+        var bodies = EntityQueryEnumerator<HumanoidAppearanceComponent, SpriteComponent>();
+        while (bodies.MoveNext(out var body, out var humanoid, out _))
+        {
+            foreach (var list in humanoid.MarkingSet.Markings.Values)
+            {
+                if (!list.Exists(marking => HideableMarking(marking.MarkingId)))
+                    continue;
+
+                _humanoid.RefreshMarkings(body);
+                break;
+            }
+        }
+
         var query = EntityQueryEnumerator<GenitalsComponent, SpriteComponent>();
         while (query.MoveNext(out var uid, out var genitals, out var sprite))
         {
