@@ -99,7 +99,23 @@ public sealed class WGHowitzerTest
             Assert.That(fired, Is.EqualTo(1));
         });
 
-        await pair.RunSeconds(0.75f);
+        await pair.RunTicksSync(3);
+        await client.WaitAssertion(() =>
+        {
+            var flashes = client.EntMan.EntityQueryEnumerator<SpriteComponent, MetaDataComponent>();
+            var count = 0;
+            while (flashes.MoveNext(out _, out var sprite, out var meta))
+            {
+                if (meta.EntityPrototype?.ID != "WGHowitzerMuzzleFlash")
+                    continue;
+
+                Assert.That(sprite.Offset.X, Is.GreaterThan(0.75f), "The flash should extend past the barrel.");
+                count++;
+            }
+
+            Assert.That(count, Is.EqualTo(1), "The blocked second shot must not produce another flash.");
+        });
+        await pair.RunSeconds(0.65f);
         await client.WaitAssertion(() => CheckSprite("firing"));
         await server.WaitAssertion(() =>
         {

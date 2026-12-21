@@ -2,12 +2,23 @@
   id: WGHowitzerShell
 
 - type: entity
+  id: WGHowitzerMuzzleFlash
+  parent: MuzzleFlashEffect
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    drawdepth: Effects
+    # The barrel ends 24 px from the pivot. The scaled flash starts 16.5 px behind its center.
+    offset: 1.25, 0
+    scale: 1.5, 1.5
+
+- type: entity
   id: WGHowitzerShell
   parent: BaseBulletTriggerSpent
   categories: [ HideSpawnMenu ]
   components:
   - type: Ammo
-    muzzleFlash: null
+    muzzleFlash: WGHowitzerMuzzleFlash
   - type: Tag
     tags: [ WGHowitzerShell ]
   - type: ShipWeaponProjectile
@@ -67,7 +78,9 @@
     recoil: 20
     shootThermalSignature: 16000000
     soundGunshot:
-      path: /Audio/_Mono/Weapons/Guns/Gunshots/120mm_mortar.ogg
+      collection: WGRcsmCannonWW2
+      params:
+        pitch: 0.9
   - type: SpaceArtillery
     powerUsePassive: 1200
     powerUseActive: 0
