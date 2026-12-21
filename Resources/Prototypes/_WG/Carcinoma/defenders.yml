@@ -12,11 +12,14 @@
   layer: Tuning
   components:
   - type: MobHive
+    bodiesPerHostile: 3
     maxShare: 1
-    maxCommitted: 16
+    maxCommitted: 24
+    withdrawHurt: 0.8
     withdrawShare: 1
   - type: MobSenses
-    visionRange: 16
+    visionRange: 18
+    alertRange: 14
     visionAngle: 0
     hurtWeight: 0.3
     isolatedWeight: 0.3
@@ -40,7 +43,7 @@
     range: 24
     hard: true
   - type: MobSenses
-    visionRange: 16
+    visionRange: 18
     visionAngle: 0
   - type: MobMorale
     fleeBelow: -10
@@ -229,10 +232,11 @@
       corpses: true
   - type: MobPattern
     phases:
-    - steps:
+    - moveDuringRecovery: true
+      steps:
       - actions:
           WGActionHeartSpit: 1
-        recovery: 2
+        recovery: 1.6
 
 - type: entity
   id: WGHeartBile
@@ -306,7 +310,7 @@
       - actions:
           WGActionHeartCharge: 1
           WGActionHeartSlam: 1
-        recovery: 3
+        recovery: 2.5
 
 - type: entity
   id: WGHeartAvatar
@@ -409,7 +413,7 @@
           WGActionHeartSpit: 1
           WGActionHeartCharge: 1
           WGActionHeartSlam: 1
-        recovery: 1
+        recovery: 0.85
     - healthAtMost: 0.65
       speed: 1.2
       moveDuringRecovery: true
@@ -420,7 +424,7 @@
           WGActionHeartSpit: 1
           WGActionHeartCharge: 1
           WGActionHeartSlam: 1
-        recovery: 0.65
+        recovery: 0.55
     - healthAtMost: 0.3
       speed: 1.4
       moveDuringRecovery: true
@@ -431,7 +435,7 @@
           WGActionHeartSpit: 1
           WGActionHeartCharge: 1
           WGActionHeartSlam: 1
-        recovery: 0.35
+        recovery: 0.3
 
 - type: entity
   id: WGActionHeartRift
@@ -493,7 +497,7 @@
   categories: [ HideSpawnMenu ]
   components:
   - type: EntityTargetAction
-    useDelay: 8
+    useDelay: 7
     range: 10
     canTargetSelf: false
     checkCanAccess: false
@@ -519,7 +523,7 @@
   categories: [ HideSpawnMenu ]
   components:
   - type: EntityTargetAction
-    useDelay: 3.5
+    useDelay: 3
     range: 11
     canTargetSelf: false
     checkCanAccess: false

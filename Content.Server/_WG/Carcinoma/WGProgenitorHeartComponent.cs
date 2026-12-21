@@ -16,9 +16,15 @@ public sealed partial class WGProgenitorHeartComponent : Component
     [DataField]
     public List<ProtoId<WGContractPrototype>> Orders = new();
 
-    /// <summary>Maximum simultaneous defenders from this heart.</summary>
+    /// <summary>Solo limit on simultaneous defenders from this heart.</summary>
     [DataField]
     public int MaxAlive = 32;
+
+    /// <summary>Living players on the planet, capped at eight. Only nearby players can hold the tap.</summary>
+    public int PlanetPlayers;
+
+    /// <summary>Each player beyond the first adds two spawn slots and two attackers per group.</summary>
+    public int ExtraDefenders => 2 * Math.Max(0, PlanetPlayers - 1);
 
     /// <summary>Time of the next full draw after harvesting any amount.</summary>
     public TimeSpan? RecoverAt;
@@ -39,6 +45,9 @@ public sealed partial class WGProgenitorHeartComponent : Component
 
     /// <summary>Only this draw's Avatar can hold back the final 100u.</summary>
     public EntityUid? Avatar;
+
+    /// <summary>Unscaled death threshold of the current Avatar.</summary>
+    public FixedPoint2 AvatarBaseHealth;
 
     /// <summary>Track bodies between ticks even if their players have ghosted.</summary>
     public readonly HashSet<EntityUid> Attendants = new();

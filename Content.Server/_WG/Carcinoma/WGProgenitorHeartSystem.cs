@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Server._WG.Contracts;
+using Content.Server._WG.Dormancy;
 using Content.Server._WG.Fauna;
 using Content.Server._WG.LivingWorld;
 using Content.Server._WG.Numob;
@@ -9,6 +10,7 @@ using Content.Shared._WG.LivingWorld;
 using Content.Shared._WG.Vehicles.Core;
 using Content.Shared.Audio;
 using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Damage;
 using Content.Shared.DoAfter;
 using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
@@ -24,6 +26,7 @@ using Content.Shared.Popups;
 using Content.Shared.Storage.Components;
 using Content.Shared.Vehicle.Components;
 using Robust.Shared.Audio.Systems;
+using Robust.Shared.Enums;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
@@ -39,6 +42,9 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
     [Dependency] private SharedAmbientSoundSystem _ambient = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private WGContractSystem _contracts = default!;
+    [Dependency] private DamageableSystem _damage = default!;
+    [Dependency] private WGDormancySystem _dormancy = default!;
+    [Dependency] private MobThresholdSystem _thresholds = default!;
     [Dependency] private WGReactiveFloraSystem _flora = default!;
     [Dependency] private SharedDoAfterSystem _doAfter = default!;
     [Dependency] private FaunaHelperSystem _fauna = default!;
@@ -57,11 +63,12 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
     [Dependency] private SharedPointLightSystem _lights = default!;
 
     private readonly List<EntityUid> _crew = new();
-    private readonly HashSet<EntityUid> _armor = new();
+    private bool _armorNearby;
     private static readonly EntProtoId[] Reinforcements =
         { "WGHeartStalker", "WGHeartSpitter", "WGHeartHemophage", "WGHeartOsteoclast", "WGHeartLeukocyte" };
 
     private const int Interval = 30;
+    private const int MaxPlayers = 8;
     private const int MinimumDraw = 10;
     private const int AvatarReserve = 100;
     private const string Ichor = "WGProgenitorIchor";
@@ -319,15 +326,18 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
             SpawnGuard(ent, "WGHeartSwarmer", _map.GridTileToLocal(grid, map, _tiles[i]));
     }
 
-    /// <summary>Count players in the chamber, using the hull position for enclosed passengers.</summary>
-    private bool Attended(Entity<WGProgenitorHeartComponent> ent)
+    /// <summary>Scale to the whole planet, but only use local bodies for hazards, pumping and wipes.</summary>
+    private bool ScanPlayers(Entity<WGProgenitorHeartComponent> ent)
     {
         var heart = ent.Comp;
         var origin = _transform.GetMapCoordinates(ent.Owner);
+        var map = Transform(ent).MapUid;
+        var planet = map is { } layer ? _dormancy.PlanetOf(layer) : null;
         var attended = false;
         var lost = false;
         _crew.Clear();
-        _armor.Clear();
+        _armorNearby = false;
+        heart.PlanetPlayers = 0;
 
         bool Nearby(EntityUid body)
         {
@@ -345,22 +355,31 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         heart.Attendants.RemoveWhere(actor => TerminatingOrDeleted(actor) || _mobs.IsDead(actor) ||
             !Nearby(Body(actor)));
         var actors = EntityQueryEnumerator<ActorComponent, MobStateComponent>();
-        while (actors.MoveNext(out var actor, out _, out var state))
+        while (actors.MoveNext(out var actor, out var session, out var state))
         {
-            if (HasComp<WGHeartDefenderComponent>(actor) || _mobs.IsDead(actor, state))
+            if (session.PlayerSession.Status != SessionStatus.InGame ||
+                HasComp<WGHeartDefenderComponent>(actor) || _mobs.IsDead(actor, state))
                 continue;
 
             var body = Body(actor);
-            if (!Nearby(body))
+            if (Transform(body).MapUid is not { } playerMap ||
+                playerMap != map && (planet == null || _dormancy.PlanetOf(playerMap) != planet))
+                continue;
+
+            var alive = _mobs.IsAlive(actor, state);
+            if (alive && heart.PlanetPlayers < MaxPlayers)
+                heart.PlanetPlayers++;
+
+            if (!heart.Growing || !Nearby(body))
                 continue;
 
             heart.Attendants.Add(actor);
-            if (!_mobs.IsAlive(actor, state))
+            if (!alive)
                 continue;
 
             _crew.Add(body);
             if (actor != body)
-                _armor.Add(body);
+                _armorNearby = true;
             if (_interaction.InRangeUnobstructed(body, ent.Owner, 5f))
                 attended = true;
         }
@@ -372,6 +391,27 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         }
 
         return attended;
+    }
+
+    /// <summary>Keep the health bar and phase progress steady when people arrive or leave.</summary>
+    private void ScaleAvatar(WGProgenitorHeartComponent heart)
+    {
+        if (heart.Avatar is not { } avatar || TerminatingOrDeleted(avatar) || !_mobs.IsAlive(avatar) ||
+            !_thresholds.TryGetDeadThreshold(avatar, out var current) || current.Value <= 0 ||
+            !TryComp<DamageableComponent>(avatar, out var damage))
+            return;
+
+        var target = heart.AvatarBaseHealth * (1f + 0.5f * Math.Max(0, heart.PlanetPlayers - 1));
+        if (target <= 0 || target == current.Value)
+            return;
+
+        // Raise the ceiling before increasing damage, lower it only after reducing damage.
+        if (target > current.Value)
+            _thresholds.SetMobStateThreshold(avatar, target, MobState.Dead);
+        if (damage.TotalDamage > 0)
+            _damage.SetDamage(avatar, damage, damage.Damage * (target.Float() / current.Value.Float()));
+        if (target < current.Value)
+            _thresholds.SetMobStateThreshold(avatar, target, MobState.Dead);
     }
 
     private EntityUid Body(EntityUid actor)
@@ -424,8 +464,13 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         if (heart.PendingOrders is { Count: > 0 } && _timing.CurTime >= heart.RetryOrdersAt)
             PostOrders(ent);
 
+        if (!heart.Growing && heart.Avatar == null)
+            return;
+
+        var attended = ScanPlayers(ent);
+        ScaleAvatar(heart);
         var total = heart.Waves[^1].Yield;
-        if (!heart.Growing || !Attended(ent) || heart.Delivered >= total)
+        if (!attended || heart.Delivered >= total)
             return;
 
         if (heart.Avatar is { } avatar && heart.Delivered >= total - AvatarReserve)
@@ -577,7 +622,7 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
             for (var i = 0; i < perBand; i++)
             {
                 var index = _tiles.FindIndex(tile => InBand(tile) && crew.Contains(tile));
-                if (index < 0 && _armor.Count > 0)
+                if (index < 0 && _armorNearby)
                     index = _tiles.FindIndex(tile => InBand(tile) && crew.Any(c => (c - tile).LengthSquared <= 6));
                 if (index < 0)
                     index = _tiles.FindIndex(InBand);
@@ -648,7 +693,7 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
             return false;
 
         if (!replacement && ent.Comp.Seconds >= 60)
-            extras += Math.Min(8, (_crew.Count - 1) * 2 + _armor.Count * 3);
+            extras += ent.Comp.ExtraDefenders;
 
         var centre = _map.TileIndicesFor(grid, map, xform.Coordinates);
         var crew = CrewTiles(grid, map);
@@ -673,7 +718,7 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
     private int FreeSlots(WGProgenitorHeartComponent heart)
     {
         heart.Defenders.RemoveWhere(uid => TerminatingOrDeleted(uid) || !_mobs.IsAlive(uid));
-        return heart.MaxAlive - heart.Defenders.Count;
+        return Math.Max(0, heart.MaxAlive + heart.ExtraDefenders - heart.Defenders.Count);
     }
 
     private void SpawnGuard(Entity<WGProgenitorHeartComponent> ent, EntProtoId proto, EntityCoordinates coordinates)
@@ -683,6 +728,13 @@ public sealed partial class WGProgenitorHeartSystem : EntitySystem
         _groups.Refresh(guard);
         ent.Comp.Defenders.Add(guard);
         if (HasComp<WGHeartAvatarComponent>(guard))
+        {
             ent.Comp.Avatar = guard;
+            if (_thresholds.TryGetDeadThreshold(guard, out var health))
+            {
+                ent.Comp.AvatarBaseHealth = health.Value;
+                ScaleAvatar(ent.Comp);
+            }
+        }
     }
 }

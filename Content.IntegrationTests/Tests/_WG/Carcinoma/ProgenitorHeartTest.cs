@@ -26,6 +26,7 @@ using Content.Shared.Movement.Components;
 using Robust.Shared.Audio.Components;
 using Robust.Shared.Enums;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
 using Robust.Shared.Spawners;
 using Robust.Shared.Timing;
 using static Content.IntegrationTests.Tests._WG.Caverns.CavernFixture;
@@ -470,7 +471,55 @@ public sealed class ProgenitorHeartTest
         await pair.CleanReturnAsync();
     }
 
-    /// <summary>Two extra hands and one piloted mech draw seven more attackers. The pilot can hold the tap alone.</summary>
+    /// <summary>The surface counts for a cavern heart, while orbit and unrelated maps do not.</summary>
+    [Test]
+    public async Task PlanetLayers()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        await EnableCaverns(pair);
+        await DisableClaims(pair);
+        var world = await BuildWorld(pair, "WGSurfaceCarcinoma");
+        var server = pair.Server;
+        var em = server.EntMan;
+        var previous = pair.Player!.AttachedEntity;
+        var away = await pair.CreateTestMap();
+        try
+        {
+            await server.WaitAssertion(() =>
+            {
+                var at = new EntityCoordinates(world.Cavern, 0.5f, 0.5f);
+                var uid = em.SpawnAttachedTo("WGProgenitorHeart", at);
+                var heart = em.GetComponent<WGProgenitorHeartComponent>(uid);
+                var hearts = server.System<WGProgenitorHeartSystem>();
+                var visitor = em.SpawnAttachedTo("MobHuman", at);
+                server.PlayerMan.SetAttachedEntity(pair.Player, visitor);
+                em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(visitor, uid));
+
+                void Visit(EntityUid layer, int expected)
+                {
+                    server.System<SharedTransformSystem>().SetCoordinates(visitor, new EntityCoordinates(layer, 30f, 30f));
+                    hearts.Pump((uid, heart));
+                    Assert.That(heart.PlanetPlayers, Is.EqualTo(expected));
+                    Assert.That(heart.Attendants, Is.Empty);
+                    Assert.That(heart.Seconds, Is.Zero);
+                    Assert.That(heart.Growing);
+                }
+
+                Visit(world.Ground, 1);
+                Visit(world.Cavern, 1);
+                Visit(world.Layers[^1], 0);
+                Visit(away.MapUid, 0);
+            });
+        }
+        finally
+        {
+            await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player, previous));
+            await Teardown(pair, world);
+        }
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A pilot counts once. Remote players raise difficulty up to eight without holding the tap.</summary>
     [Test]
     public async Task ArmoredCrew()
     {
@@ -478,7 +527,7 @@ public sealed class ProgenitorHeartTest
         var server = pair.Server;
         var em = server.EntMan;
         var map = await pair.CreateTestMap();
-        var others = await server.AddDummySessions(2);
+        var others = await server.AddDummySessions(8);
         var ready = false;
         for (var i = 0; i < 300 && !ready; i++)
         {
@@ -514,13 +563,56 @@ public sealed class ProgenitorHeartTest
             heart.NextWave = 2;
             heart.Delivered = 60;
             hearts.Pump((uid, heart));
-            Assert.That(heart.Defenders.Count, Is.EqualTo(heart.Waves[2].Guards.Count + 7));
+            Assert.That(heart.PlanetPlayers, Is.EqualTo(3));
+            Assert.That(heart.Defenders.Count, Is.EqualTo(heart.Waves[2].Guards.Count + 4));
             server.System<MobStateSystem>().ChangeMobState(crew, MobState.Dead);
             server.System<MobStateSystem>().ChangeMobState(lookout, MobState.Dead);
             hearts.Pump((uid, heart));
             Assert.That(heart.Seconds, Is.EqualTo(62));
             Assert.That(heart.Growing);
-            server.PlayerMan.SetAttachedEntity(others[0], null);
+            Assert.That(heart.PlanetPlayers, Is.EqualTo(1));
+            foreach (var guard in heart.Defenders)
+                em.DeleteEntity(guard);
+
+            var far = NumobTestKit.Tile(map, 1, 1);
+            foreach (var remote in others.Where(s => s != others[1]))
+                server.PlayerMan.SetAttachedEntity(remote, em.SpawnAttachedTo("MobHuman", far));
+            server.PlayerMan.SetAttachedEntity(pair.Player, em.SpawnAttachedTo("MobHuman", far));
+            heart.Seconds = 240;
+            heart.NextWave = 8;
+            heart.Delivered = 350;
+            hearts.Pump((uid, heart));
+            Assert.That(heart.PlanetPlayers, Is.EqualTo(8));
+            Assert.That(heart.Attendants, Is.EquivalentTo(new[] { pilot }));
+            Assert.That(heart.Defenders.Count, Is.EqualTo(heart.Waves[8].Guards.Count + 14));
+            var boss = heart.Avatar!.Value;
+            var thresholds = server.System<MobThresholdSystem>();
+            Assert.That(thresholds.TryGetDeadThreshold(boss, out var full));
+            Assert.That(full, Is.EqualTo(FixedPoint2.New(15750)));
+            var blunt = server.ProtoMan.Index<DamageTypePrototype>("Blunt");
+            server.System<DamageableSystem>().TryChangeDamage(boss, new DamageSpecifier(blunt, 7875), true);
+
+            heart.Seconds = 245;
+            hearts.Pump((uid, heart));
+            Assert.That(heart.Defenders.Count, Is.EqualTo(46));
+            foreach (var remote in others.Where(s => s != others[1]))
+                server.PlayerMan.SetAttachedEntity(remote, null);
+            server.PlayerMan.SetAttachedEntity(pair.Player, boss);
+            hearts.Pump((uid, heart));
+            Assert.That(heart.PlanetPlayers, Is.EqualTo(1), "Controlling the Avatar must not strengthen it.");
+            Assert.That(thresholds.TryGetDeadThreshold(boss, out var solo));
+            Assert.That(solo, Is.EqualTo(FixedPoint2.New(3500)));
+            Assert.That(em.GetComponent<DamageableComponent>(boss).TotalDamage, Is.EqualTo(FixedPoint2.New(1750)));
+            Assert.That(heart.Defenders.Count, Is.EqualTo(46), "Leaving does not despawn an existing pack.");
+
+            server.PlayerMan.SetAttachedEntity(pair.Player, em.SpawnAttachedTo("MobHuman", far));
+            hearts.Pump((uid, heart));
+            Assert.That(thresholds.TryGetDeadThreshold(boss, out var duo));
+            Assert.That(duo, Is.EqualTo(FixedPoint2.New(5250)));
+            Assert.That(em.GetComponent<DamageableComponent>(boss).TotalDamage, Is.EqualTo(FixedPoint2.New(2625)));
+            server.System<MobStateSystem>().ChangeMobState(pilot, MobState.Dead);
+            hearts.Pump((uid, heart));
+            Assert.That(heart.Growing, Is.False, "A distant player cannot prevent a local wipe.");
             server.PlayerMan.SetAttachedEntity(others[1], null);
             server.PlayerMan.SetAttachedEntity(pair.Player, previous);
         });

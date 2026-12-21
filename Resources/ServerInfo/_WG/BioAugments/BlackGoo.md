@@ -38,7 +38,9 @@
 
   Taking even a small draw seals the vein for **one hour**. A faint heartbeat returns halfway through. Examine the heart to see how long it needs to recover. If everyone in the chamber dies before harvest, the heart reabsorbs the bladder and refills immediately.
 
-  The first minute yields 60u. After that, reinforcements arrive between waves. Shoot swelling pustules from a distance. Leave green patches and red fissures immediately, even in a vehicle. At 350u the Avatar joins the fight. Dodge its eight lines of tendrils and move out of the square of acid.
+  The first minute yields 60u. After that, reinforcements arrive between waves. Carcinoma senses everyone on the planet, including people on the surface and inside vehicles. Each extra living player strengthens the Avatar and draws more defenders, up to **eight players**. People in orbit don't count.
+
+  Shoot swelling pustules from a distance. Leave green patches and red fissures immediately, even in a vehicle. At 350u the Avatar joins the fight. Dodge its eight lines of tendrils and move out of the square of acid.
 
   The heart stops at **400u** while its Avatar lives. Take your haul and flee, or kill the Avatar and hold the chamber to draw the last **100u**.
 
