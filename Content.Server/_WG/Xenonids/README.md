@@ -4,6 +4,8 @@ RMC-14's xenomorphs (`7fca80389a`), ported onto the RMCCore module. Xenos are pl
 `RMCXeno*` prototypes: they belong to a hive, spend plasma on abilities, heal on weeds, rest, evolve through
 castes, build in resin and talk to their hive with the radio prefix (`;` or `:`), which only hive members and ghosts
 hear. They keep Wolfgate's `Xeno` NPC faction and night vision. The spawn menu lists them under Xenonids.
+No caste can operate ship helms or gunnery consoles. Queens, including Blood Queens, lose `Gibbable` at
+spawn. They die normally and leave intact corpses for butchering or dissection even after heavy damage.
 
 Hive construction, weed growth, planted eggs and deployable traps leave four tiles clear in every direction
 around each open cavern tile on both levels. SharedXenoWeedsSystem.BlocksCavernAccess checks the placement
@@ -393,7 +395,6 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
 - [`Content.Shared/_WG/Xenonids/Collision/StunFriendlyXenoOnStepComponent.cs`](../../../Content.Shared/_WG/Xenonids/Collision/StunFriendlyXenoOnStepComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Collision/StunHostilesOnStepComponent.cs`](../../../Content.Shared/_WG/Xenonids/Collision/StunHostilesOnStepComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Collision/XenoCollisionSystem.cs`](../../../Content.Shared/_WG/Xenonids/Collision/XenoCollisionSystem.cs)
-- [`Content.Shared/_WG/Xenonids/ConsoleUse/XenoConsoleUserComponent.cs`](../../../Content.Shared/_WG/Xenonids/ConsoleUse/XenoConsoleUserComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Construction/AcidPillar/AcidPillarComponent.cs`](../../../Content.Shared/_WG/Xenonids/Construction/AcidPillar/AcidPillarComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Construction/AcidPillar/AcidPillarSystem.cs`](../../../Content.Shared/_WG/Xenonids/Construction/AcidPillar/AcidPillarSystem.cs)
 - [`Content.Shared/_WG/Xenonids/Construction/BlockXenoConstructionComponent.cs`](../../../Content.Shared/_WG/Xenonids/Construction/BlockXenoConstructionComponent.cs)
@@ -1113,7 +1114,6 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
 - [`Content.Shared/_WG/Xenonids/XenoLightComponent.cs`](../../../Content.Shared/_WG/Xenonids/XenoLightComponent.cs)
 - [`Content.Shared/_WG/Xenonids/XenoRegenComponent.cs`](../../../Content.Shared/_WG/Xenonids/XenoRegenComponent.cs)
 - [`Content.Shared/_WG/Xenonids/XenoStateVisualsComponent.cs`](../../../Content.Shared/_WG/Xenonids/XenoStateVisualsComponent.cs)
-- [`Content.Shared/_WG/Xenonids/XenoSystem.ConsoleUse.cs`](../../../Content.Shared/_WG/Xenonids/XenoSystem.ConsoleUse.cs)
 - [`Content.Shared/_WG/Xenonids/XenoSystem.cs`](../../../Content.Shared/_WG/Xenonids/XenoSystem.cs)
 - [`Content.Shared/_WG/Xenonids/XenoSystem.HiveVsHive.cs`](../../../Content.Shared/_WG/Xenonids/XenoSystem.HiveVsHive.cs)
 - [`Content.Shared/_WG/Xenonids/XenoSystem.Visuals.cs`](../../../Content.Shared/_WG/Xenonids/XenoSystem.Visuals.cs)
@@ -1848,6 +1848,7 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
   - a hive's wide swings spare wild xenos
   - xeno wide swing calls it
   - what a hive's wide swing spares goes last, so it takes no target's place
+- [`Content.Server/Body/Systems/BodySystem.cs`](../../Body/Systems/BodySystem.cs): Queens remove Gibbable and must survive direct gib attempts intact.
 - [`Content.Server/Chat/Systems/ChatSystem.cs`](../../Chat/Systems/ChatSystem.cs): a xeno's radio prefix sends the message to its hive instead
 - [`Content.Server/NPC/Systems/NPCSteeringSystem.Context.cs`](../../NPC/Systems/NPCSteeringSystem.Context.cs): one that climbs or smashes its way settles too, or it sways in and out of reach and never starts
 - [`Content.Server/NPC/Systems/NPCSteeringSystem.Obstacles.cs`](../../NPC/Systems/NPCSteeringSystem.Obstacles.cs)

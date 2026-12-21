@@ -3,6 +3,7 @@ using Content.Server.Body.Systems;
 using Content.Shared._WG.Xenonids.Blood;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
+using Content.Shared.Gibbing.Components;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.Prototypes;
@@ -66,7 +67,7 @@ public sealed partial class WGXenoBloodSystem : EntitySystem
     /// <summary>Gibs a dead xeno whose damage has climbed far past its death threshold.</summary>
     private bool TryGibCorpse(Entity<WGXenoBloodComponent> ent, DamageableComponent damageable)
     {
-        if (!_thresholds.TryGetDeadThreshold(ent, out var dead) || dead <= 0)
+        if (!HasComp<GibbableComponent>(ent) || !_thresholds.TryGetDeadThreshold(ent, out var dead) || dead <= 0)
             return false;
 
         if (damageable.TotalDamage < dead.Value * ent.Comp.GibDamageMultiplier)

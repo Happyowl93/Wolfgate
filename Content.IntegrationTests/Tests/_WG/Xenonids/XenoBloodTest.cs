@@ -1,5 +1,6 @@
 #nullable enable
 using System.Numerics;
+using Content.Server.Body.Systems;
 using Content.Shared.Decals;
 using Content.Shared._WG.RMCCore.Gibbing;
 using Content.Shared.Damage;
@@ -17,6 +18,42 @@ namespace Content.IntegrationTests.Tests._WG.Xenonids;
 public sealed class XenoBloodTest
 {
     private static readonly ProtoId<DamageGroupPrototype> BruteProto = "Brute";
+
+    /// <summary>Queens die normally but keep their bodies through overkill, corpse damage and direct gib attempts.</summary>
+    [TestCase("CMXenoQueen")]
+    [TestCase("RMCXenoQueenBlood")]
+    public async Task QueenCannotGib(string prototype)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var brute = server.ResolveDependency<IPrototypeManager>().Index(BruteProto);
+        var damage = entities.System<DamageableSystem>();
+        EntityUid queen = default;
+
+        await server.WaitAssertion(() =>
+        {
+            queen = entities.SpawnAttachedTo(prototype, map.GridCoords);
+            damage.TryChangeDamage(queen, new DamageSpecifier(brute, 2000), true);
+            Assert.That(entities.System<MobStateSystem>().IsDead(queen), Is.True);
+        });
+        await pair.RunTicksSync(3);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entities.EntityExists(queen), Is.True, "Overkill gibbed the queen.");
+            damage.TryChangeDamage(queen, new DamageSpecifier(brute, 2000), true);
+        });
+        await pair.RunTicksSync(3);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entities.EntityExists(queen), Is.True, "Damage gibbed the corpse.");
+            Assert.That(entities.System<BodySystem>().GibBody(queen), Is.Empty);
+            Assert.That(entities.IsQueuedForDeletion(queen), Is.False);
+        });
+
+        await pair.CleanReturnAsync();
+    }
 
     [Test]
     public async Task HitsDeathAndGibsLeaveBlood()

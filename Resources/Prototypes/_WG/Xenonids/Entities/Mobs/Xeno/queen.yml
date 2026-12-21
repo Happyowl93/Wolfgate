@@ -62,12 +62,6 @@
     tags:
     - DoorBumpOpener
     - FootstepSound
-    - CanPilot
-  # The queen can fly a ship from its shuttle console; gunnery consoles stay closed to every xeno.
-  - type: XenoConsoleUser
-    whitelist:
-      components:
-      - ShuttleConsole
   - type: Xeno
     role: CMXenoQueen
     spawnAtLeaderPoint: true
