@@ -43,6 +43,14 @@ public sealed partial class GenitalProfile
     [DataField]
     public BreastsProfile? Breasts { get; private set; }
 
+    /// <summary>Offer temporary attachment when initiating internal contact.</summary>
+    [DataField]
+    public bool CanKnot { get; private set; }
+
+    /// <summary>Accept offers involving temporary attachment as the recipient.</summary>
+    [DataField]
+    public bool CanBeKnotted { get; private set; }
+
     /// <summary>Whether the character can cause or carry a pregnancy.</summary>
     [DataField]
     public bool Fertile { get; private set; }
@@ -89,6 +97,8 @@ public sealed partial class GenitalProfile
             Testicles = Testicles?.Clone(),
             Vagina = Vagina?.Clone(),
             Womb = Womb,
+            CanKnot = CanKnot,
+            CanBeKnotted = CanBeKnotted,
             Fertile = Fertile,
             PregnancyChance = PregnancyChance,
             Routes = Routes,
@@ -109,6 +119,8 @@ public sealed partial class GenitalProfile
         return Version == other.Version
                && RevealMode == other.RevealMode
                && Womb == other.Womb
+               && CanKnot == other.CanKnot
+               && CanBeKnotted == other.CanBeKnotted
                && Fertile == other.Fertile
                && PregnancyChance == other.PregnancyChance
                && Routes == other.Routes
@@ -170,6 +182,15 @@ public sealed partial class GenitalProfile
     {
         var copy = Edit();
         copy.Breasts = breasts;
+        return copy;
+    }
+
+    /// <summary>Set the two roles independently of fertility or shape.</summary>
+    public GenitalProfile WithKnotting(bool canKnot, bool canBeKnotted)
+    {
+        var copy = Edit();
+        copy.CanKnot = canKnot;
+        copy.CanBeKnotted = canBeKnotted;
         return copy;
     }
 
@@ -247,6 +268,8 @@ public sealed partial class GenitalProfile
             Testicles = testicles,
             Vagina = vagina,
             Womb = womb,
+            CanKnot = CanKnot,
+            CanBeKnotted = CanBeKnotted,
             Fertile = Fertile,
             PregnancyChance = Math.Clamp(PregnancyChance, 0, 100),
             Routes = Routes & ConceptionRoute.All,
@@ -269,6 +292,8 @@ public sealed partial class GenitalProfile
             Testicles = Testicles,
             Vagina = Vagina,
             Womb = Womb,
+            CanKnot = CanKnot,
+            CanBeKnotted = CanBeKnotted,
             Fertile = Fertile,
             PregnancyChance = PregnancyChance,
             Routes = Routes,

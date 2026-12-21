@@ -38,6 +38,24 @@ public sealed class PregnancySettingsTest
         Assert.That(malformed.Routes, Is.EqualTo(ConceptionRoute.None));
     }
 
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    [TestCase(true, true)]
+    public void KnotRoles(bool source, bool recipient)
+    {
+        var log = new Mock<ISawmill>().Object;
+        var old = GenitalProfileJson.Deserialize("{\"v\":1}", log, 1)!;
+        Assert.That(old.CanKnot || old.CanBeKnotted, Is.False);
+        var profile = old.WithKnotting(source, recipient).Clone().WithWomb(false);
+        Assert.That(profile.MemberwiseEquals(old), Is.False);
+        var saved = GenitalProfileJson.Deserialize(GenitalProfileJson.Serialize(profile), log, 1)!;
+        Assert.That(saved.CanKnot, Is.EqualTo(source));
+        Assert.That(saved.CanBeKnotted, Is.EqualTo(recipient));
+        var malformed = GenitalProfileJson.Deserialize("{\"v\":1,\"canKnot\":1,\"canBeKnotted\":\"true\"}", log, 1)!;
+        Assert.That(malformed.LoadFailed, Is.True);
+        Assert.That(malformed.CanKnot || malformed.CanBeKnotted, Is.False);
+    }
+
     [TestCase(0, 1, 1.0f, 1.0f, 1.0f, 1.0f)]
     [TestCase(15, 2, 1.1f, 1.05f, 1.0f, 0.95f)]
     [TestCase(30, 3, 1.2f, 1.1f, 0.97f, 0.9f)]

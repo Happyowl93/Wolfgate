@@ -45,6 +45,7 @@ public sealed class PregnancyTest
             server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, true);
             server.CfgMan.SetCVar(WolfgateCVars.ClimaxEnabled, true);
             server.CfgMan.SetCVar(WolfgateCVars.ReproductionEnabled, true);
+            server.CfgMan.SetCVar(WolfgateCVars.KnottingEnabled, true);
         });
         await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle);
         HumanoidProfileEditor profile = default!;
@@ -72,7 +73,10 @@ public sealed class PregnancyTest
             editor.FindControl<Slider>("ChanceSlider").Value = 37;
             WGButtonTestInput.Toggle(editor.FindControl<CheckBox>("AnalRoute"), true);
             WGButtonTestInput.Toggle(editor.FindControl<CheckBox>("OralRoute"), true);
+            WGButtonTestInput.Toggle(editor.FindControl<CheckBox>("CanKnotCheck"), true);
+            WGButtonTestInput.Toggle(editor.FindControl<CheckBox>("CanBeKnottedCheck"), true);
             var anatomy = profile.Profile!.Genitals;
+            Assert.That(anatomy.CanKnot && anatomy.CanBeKnotted, Is.True);
             Assert.That(anatomy.Fertile, Is.True);
             Assert.That(anatomy.PregnancyChance, Is.EqualTo(37));
             Assert.That(anatomy.Routes, Is.EqualTo(ConceptionRoute.Anal | ConceptionRoute.Oral));
@@ -90,6 +94,7 @@ public sealed class PregnancyTest
             server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, false);
             server.CfgMan.SetCVar(WolfgateCVars.ClimaxEnabled, false);
             server.CfgMan.SetCVar(WolfgateCVars.ReproductionEnabled, false);
+            server.CfgMan.SetCVar(WolfgateCVars.KnottingEnabled, false);
         });
         await pair.CleanReturnAsync();
     }

@@ -53,6 +53,16 @@
                 <RichTextLabel Name="GeneralWarning" StyleClasses="CreatorWarning" Visible="False" />
             </BoxContainer>
         </PanelContainer>
+        <PanelContainer Name="KnottingCard" StyleClasses="CreatorCard" HorizontalExpand="True" Visible="False">
+            <BoxContainer Orientation="Vertical" SeparationOverride="6">
+                <Label Text="{Loc 'wg-intimacy-knotting'}" StyleClasses="CreatorHeading" />
+                <BoxContainer SeparationOverride="12">
+                    <CheckBox Name="CanKnotCheck" Text="{Loc 'wg-intimacy-can-knot'}" />
+                    <CheckBox Name="CanBeKnottedCheck" Text="{Loc 'wg-intimacy-can-be-knotted'}" />
+                </BoxContainer>
+                <RichTextLabel Name="KnottingHint" />
+            </BoxContainer>
+        </PanelContainer>
         <PanelContainer Name="PregnancyCard" StyleClasses="CreatorCard" HorizontalExpand="True" Visible="False">
             <BoxContainer Orientation="Vertical" SeparationOverride="6">
                 <BoxContainer SeparationOverride="12">

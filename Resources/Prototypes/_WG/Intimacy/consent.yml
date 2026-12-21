@@ -25,3 +25,10 @@
   description: Receive private notices about nausea and movement.
   sortKey: 0-adult-6
   requires: WGReproduction
+
+- type: consentToggle
+  id: WGIntimacyFluids
+  name: Physical fluids
+  description: Allow private fluid deposits and cleanup during interactions.
+  sortKey: 0-adult-7
+  requires: WGIntimacy

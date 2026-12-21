@@ -6,6 +6,7 @@ using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.GameTicking;
+using Content.Shared.Popups;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.CustomControls;
 using Robust.Shared.Configuration;
@@ -17,6 +18,7 @@ namespace Content.Client._WG.Intimacy;
 public sealed partial class IntimacySystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _cfg = default!;
+    [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private IPrototypeManager _proto = default!;
 
     private IntimacyWindow? _window;
@@ -65,6 +67,9 @@ public sealed partial class IntimacySystem : EntitySystem
             return;
         }
 
+        if (view.Phase == IntimacyPhase.Attached && _window?.Revision != view.Revision)
+            _popup.PopupCursor(Loc.GetString("wg-intimacy-attached", ("seconds", view.KnotSeconds)));
+
         if (_window == null)
         {
             var window = new IntimacyWindow(_proto, request => RaiseNetworkEvent(request));
@@ -95,6 +100,9 @@ internal sealed class IntimacyWindow : DefaultWindow
     private readonly Label _arousal = new();
     private readonly ProgressBar _meter = new() { MaxValue = 100, MinValue = 0, MinHeight = 12 };
     private readonly Label _stage = new();
+    private readonly Label _timer = new() { Modulate = Color.FromHex("#FF93B9") };
+    private readonly Label _fluid = new();
+    private readonly ScrollContainer _scroll = new() { VerticalExpand = true, HScrollEnabled = false };
     private readonly BoxContainer _actions = new() { Orientation = BoxContainer.LayoutOrientation.Vertical, SeparationOverride = 6 };
     private IntimacyView? _view;
 
@@ -106,7 +114,7 @@ internal sealed class IntimacyWindow : DefaultWindow
         _send = send;
         Title = Loc.GetString("wg-intimacy-title");
         MinSize = new Vector2(365, 345);
-        SetSize = new Vector2(410, 410);
+        SetSize = new Vector2(440, 520);
         var page = new BoxContainer
         {
             Orientation = BoxContainer.LayoutOrientation.Vertical,
@@ -123,9 +131,10 @@ internal sealed class IntimacyWindow : DefaultWindow
         page.AddChild(_arousal);
         page.AddChild(_meter);
         page.AddChild(_stage);
-        var scroll = new ScrollContainer { VerticalExpand = true, HScrollEnabled = false };
-        scroll.AddChild(_actions);
-        page.AddChild(scroll);
+        page.AddChild(_fluid);
+        page.AddChild(_timer);
+        _scroll.AddChild(_actions);
+        page.AddChild(_scroll);
         var end = new Button { Text = Loc.GetString("wg-intimacy-end") };
         end.OnPressed += _ => Close();
         page.AddChild(end);
@@ -139,33 +148,78 @@ internal sealed class IntimacyWindow : DefaultWindow
         _meter.Value = view.Arousal;
         _stage.Visible = view.PregnancyStage > 0;
         _stage.Text = Loc.GetString("wg-intimacy-stage", ("stage", view.PregnancyStage));
+        _timer.Visible = view.Phase == IntimacyPhase.Attached;
+        _timer.Text = Loc.GetString("wg-intimacy-attached", ("seconds", view.KnotSeconds));
+        _fluid.Visible = view.InternalUnits + view.ExternalUnits > 0;
+        _fluid.Text = Loc.GetString("wg-intimacy-fluid-status",
+            ("inside", view.InternalUnits), ("outside", view.ExternalUnits));
         if (_view is { } old && old.Revision == view.Revision && old.CanClimax == view.CanClimax
             && old.CanRequestPregnancy == view.CanRequestPregnancy && old.PregnancyStage == view.PregnancyStage
+            && old.CanRequestInternal == view.CanRequestInternal && old.CanRequestExternal == view.CanRequestExternal
+            && old.DepositsFluid == view.DepositsFluid && old.InternalUnits == view.InternalUnits
+            && old.ExternalUnits == view.ExternalUnits
+            && (view.Phase == IntimacyPhase.Attached || old.KnotSeconds == view.KnotSeconds)
             && old.Choices.SequenceEqual(view.Choices))
             return;
 
+        if (_view?.Revision != view.Revision)
+            _scroll.VScrollTarget = 0;
         _view = view;
         _actions.RemoveAllChildren();
         if (view.Notice != null)
             Note(view.Notice);
 
         if (view.Action != null)
+        {
             Note(ActionName(view.Action));
+            if (view.PartnerInitiated)
+                Note("wg-intimacy-direction", ("name", view.Partner));
+        }
+
+        if (view.KnotSeconds > 0 && view.Phase != IntimacyPhase.Attached)
+            Note(view.Phase == IntimacyPhase.Active ? "wg-intimacy-knot-preview" : "wg-intimacy-knot-offer",
+                ("seconds", view.KnotSeconds));
+
+        if (view.DepositsFluid && view.Phase != IntimacyPhase.Attached)
+            Note(view.Phase == IntimacyPhase.Active ? "wg-intimacy-self-deposit" : "wg-intimacy-deposit");
 
         switch (view.Phase)
         {
             case IntimacyPhase.Idle:
-                Note(view.Choices.Length == 0 ? "wg-intimacy-no-actions" : "wg-intimacy-ready");
-                foreach (var id in view.Choices)
-                    Add(ActionName(id), IntimacyCommand.Propose, id);
-
+                if (view.InternalUnits > 0)
+                    Warn("wg-intimacy-drain", "wg-intimacy-drain-warning", IntimacyCommand.ReleaseFluid);
+                if (view.ExternalUnits > 0)
+                {
+                    Warn("wg-intimacy-wipe", "wg-intimacy-wipe-warning", IntimacyCommand.Wipe);
+                    Warn("wg-intimacy-spill", "wg-intimacy-spill-warning", IntimacyCommand.Spill);
+                }
                 if (view.PregnancyStage > 0 && view.Solo)
                     Warn("wg-intimacy-clear", "wg-intimacy-clear-warning", IntimacyCommand.ClearPregnancy);
+
+                Note(view.Choices.Length == 0 ? "wg-intimacy-no-actions" : "wg-intimacy-ready");
+                foreach (var group in view.Choices.GroupBy(id => _proto.Index<IntimacyActionPrototype>(id).Group))
+                {
+                    _actions.AddChild(new Label
+                    {
+                        Text = Loc.GetString($"wg-intimacy-group-{group.Key}"),
+                        StyleClasses = { "LabelHeading" },
+                        Modulate = Color.FromHex("#FF93B9"),
+                    });
+                    foreach (var id in group)
+                        Add(ActionName(id), IntimacyCommand.Propose, id);
+                }
+                break;
+            case IntimacyPhase.Attached:
+                Add("wg-intimacy-release", IntimacyCommand.Stop);
                 break;
             case IntimacyPhase.Active:
                 Note("wg-intimacy-running");
                 if (view.CanClimax)
                     Warn("wg-intimacy-climax", "wg-intimacy-climax-warning", IntimacyCommand.Climax);
+                if (view.CanRequestExternal)
+                    Warn("wg-intimacy-external", "wg-intimacy-request-warning-contact", IntimacyCommand.RequestExternal);
+                if (view.CanRequestInternal)
+                    Warn("wg-intimacy-internal", "wg-intimacy-request-warning-contact", IntimacyCommand.RequestInternal);
                 if (view.CanRequestPregnancy)
                     Warn("wg-intimacy-request", "wg-intimacy-request-warning", IntimacyCommand.RequestPregnancy);
                 Add("wg-intimacy-stop", IntimacyCommand.Stop);
@@ -173,11 +227,14 @@ internal sealed class IntimacyWindow : DefaultWindow
             default:
                 if (!view.CanAccept)
                     Note("wg-intimacy-wait");
+                else if (view.Phase is IntimacyPhase.Internal or IntimacyPhase.External)
+                {
+                    Note(view.Phase == IntimacyPhase.Internal ? "wg-intimacy-internal-offer" : "wg-intimacy-external-offer");
+                    Warn("wg-intimacy-accept", "wg-intimacy-accept-warning-contact", IntimacyCommand.Accept);
+                }
                 else if (view.Phase == IntimacyPhase.Pregnancy)
                 {
-                    var prompt = new RichTextLabel();
-                    prompt.SetMessage(Loc.GetString("wg-intimacy-pregnancy", ("chance", view.Chance)));
-                    _actions.AddChild(prompt);
+                    Note("wg-intimacy-pregnancy", ("chance", view.Chance));
                     if ((view.Routes & ConceptionRoute.Vaginal) != 0)
                         Warn("wg-intimacy-vaginal", "wg-intimacy-confirm", IntimacyCommand.Accept, ConceptionRoute.Vaginal);
                     if ((view.Routes & ConceptionRoute.Anal) != 0)
@@ -199,10 +256,10 @@ internal sealed class IntimacyWindow : DefaultWindow
 
     private string ActionName(string id) => _proto.Index<IntimacyActionPrototype>(id).Name;
 
-    private void Note(string key)
+    private void Note(string key, params (string, object)[] args)
     {
         var label = new RichTextLabel();
-        label.SetMessage(Loc.GetString(key));
+        label.SetMessage(Loc.GetString(key, args));
         _actions.AddChild(label);
     }
 

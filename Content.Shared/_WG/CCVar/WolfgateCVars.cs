@@ -58,6 +58,24 @@ public sealed class WolfgateCVars
     public static readonly CVarDef<bool> ClimaxEnabled =
         CVarDef.Create("wg.climax_enabled", false, CVar.SERVER | CVar.REPLICATED);
 
+    /// <summary>Allow consenting players to handle physical fluid deposits.</summary>
+    public static readonly CVarDef<bool> IntimacyFluids =
+        CVarDef.Create("wg.intimacy_fluids", false, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Allow opt-in temporary attachment during a confirmed internal climax.</summary>
+    public static readonly CVarDef<bool> KnottingEnabled =
+        CVarDef.Create("wg.knotting_enabled", false, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Attachment duration in seconds, limited to 1 through 300.</summary>
+    public static readonly CVarDef<int> KnottingSeconds =
+        CVarDef.Create("wg.knotting_seconds", 30, CVar.SERVERONLY);
+
+    /// <summary>Shared prerequisites for all climax outcomes.</summary>
+    public static bool AllowsClimax(IConfigurationManager cfg)
+    {
+        return AllowsAnatomy(cfg) && cfg.GetCVar(IntimacyEnabled) && cfg.GetCVar(ClimaxEnabled);
+    }
+
     /// <summary>Allow mutually confirmed, round-local pregnancies.</summary>
     public static readonly CVarDef<bool> ReproductionEnabled =
         CVarDef.Create("wg.reproduction_enabled", false, CVar.SERVER | CVar.REPLICATED);
@@ -77,8 +95,7 @@ public sealed class WolfgateCVars
     /// <summary>All server switches required for reproduction.</summary>
     public static bool AllowsReproduction(IConfigurationManager cfg)
     {
-        return AllowsAnatomy(cfg) && cfg.GetCVar(IntimacyEnabled) && cfg.GetCVar(ClimaxEnabled)
-            && cfg.GetCVar(ReproductionEnabled);
+        return AllowsClimax(cfg) && cfg.GetCVar(ReproductionEnabled);
     }
 
     /// <summary>Both server switches must allow anatomy.</summary>

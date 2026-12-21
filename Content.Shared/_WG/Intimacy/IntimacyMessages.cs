@@ -5,6 +5,18 @@ using Robust.Shared.Utility;
 
 namespace Content.Shared._WG.Intimacy;
 
+/// <summary>Panel sections, in display order.</summary>
+public enum IntimacyGroup : byte
+{
+    Affection, Touch, Intimate, Internal,
+}
+
+/// <summary>Access required on one participant, relative to the action initiator.</summary>
+public enum ContactSite : byte
+{
+    None, Mouth, Chest, Groin, Penis, Vagina, Rear,
+}
+
 /// <summary>A selectable action and its server-side requirements.</summary>
 [Prototype("wgIntimacyAction")]
 public sealed partial class IntimacyActionPrototype : IPrototype
@@ -20,7 +32,23 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     [DataField]
     public int Gain;
 
-    /// <summary>Requires accessible anatomy on both participants.</summary>
+    /// <summary>Panel section.</summary>
+    [DataField]
+    public IntimacyGroup Group;
+
+    /// <summary>Access needed on the player offering the action.</summary>
+    [DataField]
+    public ContactSite Source;
+
+    /// <summary>Access needed on the other player.</summary>
+    [DataField]
+    public ContactSite Target;
+
+    /// <summary>Restricts internal outcomes to the accepted route and direction.</summary>
+    [DataField]
+    public ConceptionRoute Route;
+
+    /// <summary>Enables climax for participants with accessible anatomy.</summary>
     [DataField]
     public bool Intimate;
 
@@ -34,6 +62,7 @@ public sealed partial class IntimacyActionPrototype : IPrototype
 public enum IntimacyCommand : byte
 {
     Accept, End, Propose, Stop, Climax, RequestPregnancy, ClearPregnancy,
+    RequestInternal, RequestExternal, Wipe, ReleaseFluid, Spill,
 }
 
 /// <summary>Only the server selects the participants and the pending proposal.</summary>
@@ -51,7 +80,7 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
 [Serializable, NetSerializable]
 public enum IntimacyPhase : byte
 {
-    Closed, Invitation, Idle, Proposal, Active, Pregnancy,
+    Closed, Invitation, Idle, Proposal, Active, Pregnancy, Internal, External, Attached,
 }
 
 /// <summary>Private snapshot sent only to the participant whose controls it describes.</summary>
@@ -63,11 +92,18 @@ public sealed class IntimacyView : EntityEventArgs
     public string Partner = string.Empty;
     public bool Solo;
     public bool CanAccept;
+    public bool PartnerInitiated;
     public string? Action;
     public string[] Choices = Array.Empty<string>();
     public byte Arousal;
     public bool CanClimax;
     public bool CanRequestPregnancy;
+    public bool CanRequestInternal;
+    public bool CanRequestExternal;
+    public bool DepositsFluid;
+    public int KnotSeconds;
+    public int ExternalUnits;
+    public int InternalUnits;
     public ConceptionRoute Routes;
     public int Chance;
     public int PregnancyStage;

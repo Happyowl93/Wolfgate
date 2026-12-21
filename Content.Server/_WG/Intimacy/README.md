@@ -6,8 +6,9 @@ panel ends the session. A solo session also lets the owner clear a pregnancy.
 
 The server-wide `wg.nsfw_enabled` switch defaults to true for existing anatomy servers. Set it to false
 to disable all adult mechanics, including the existing anatomy and adult examine content. The existing
-`wg.anatomy_enabled` must also be on. The three new mechanics default to off. Each needs all the switches above it.
-This example enables all three.
+`wg.anatomy_enabled` must also be on. Private interactions require both switches. Climax requires private interactions.
+Reproduction, physical fluids and knotting each require climax and work independently of each other.
+All five new switches default to off. To enable them all, use the following settings.
 
 ```toml
 [wg]
@@ -16,6 +17,9 @@ anatomy_enabled = true
 intimacy_enabled = true
 climax_enabled = true
 reproduction_enabled = true
+intimacy_fluids = true
+knotting_enabled = true
+knotting_seconds = 30
 pregnancy_stage_minutes = 15
 pregnancy_visuals = true
 pregnancy_effects = true
@@ -28,6 +32,25 @@ The NSFW tab groups anatomy, adult description, headshot and pregnancy settings.
 no routes start selected. Both profiles must be fertile. The recipient needs a womb for every route,
 a vagina for vaginal conception and an unblocked mouth for oral conception. These are game rules.
 Only the recipient chooses the route and sees their percentage. The server rolls once on acceptance.
+
+The catalogue in `actions.yml` groups 17 actions by affection, touch, intimate contact and internal contact.
+Access requirements apply to the initiator and recipient separately. Selecting a specific internal action
+limits pregnancy requests to that direction and route. An internal climax without a pregnancy attempt
+has a separate confirmation. The ordinary climax button never attaches or deposits on a partner.
+
+Enable Can knot on the initiator and Can be knotted on the recipient in the NSFW tab. Both start off.
+An accepted internal climax, including a confirmed pregnancy attempt regardless of the roll, then creates
+a short physics tether. The panel shows the duration before acceptance and counts down while attached.
+The timer defaults to 30 seconds, limited to 1 through 300. Release now, closing the panel, lost consent,
+ineligibility or switching the feature off releases the pair. Shape, fertility and fluid settings are independent.
+
+Physical fluids in Consent enables personal deposits. Deposits on a partner require both players to opt in
+and the recipient to accept the specific outcome. `IntimacyFluidSystem` stores 5 units per ejaculation
+up to 50 units per body. Only the owner sees their quantities. In an idle panel, release internal fluid
+onto the skin, wipe exposed fluid away, or spill it onto the floor. Clean showers wash the skin.
+Floor spills are ordinary water and protein, with no identity or reproductive data. They can be mopped
+or collected like other puddles and remain ordinary chemicals after the switches turn off.
+Disabling the feature or withdrawing consent clears body deposits. Chemistry alone cannot cause pregnancy.
 
 `ReproductionSystem` stores pregnancy on the body for this round. Withdrawing consent, losing the womb
 or disabling reproduction clears it. Stages advance every 15 minutes by default and stop at four.
@@ -55,6 +78,7 @@ The age check uses the character's age. Deploy only on a server with adult-only 
 ### Server
 
 - [`Content.Server/_WG/Intimacy/HealthAnalyzerSystem.Pregnancy.cs`](HealthAnalyzerSystem.Pregnancy.cs)
+- [`Content.Server/_WG/Intimacy/IntimacyFluidSystem.cs`](IntimacyFluidSystem.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.cs`](IntimacySystem.cs)
 - [`Content.Server/_WG/Intimacy/ReproductionSystem.cs`](ReproductionSystem.cs)
 

@@ -309,6 +309,7 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         _cfg.OnValueChanged(WolfgateCVars.IntimacyEnabled, OnReproductionChanged);
         _cfg.OnValueChanged(WolfgateCVars.ClimaxEnabled, OnReproductionChanged);
         _cfg.OnValueChanged(WolfgateCVars.ReproductionEnabled, OnReproductionChanged);
+        _cfg.OnValueChanged(WolfgateCVars.KnottingEnabled, OnReproductionChanged);
 
         Refresh();
     }
@@ -322,6 +323,7 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         _cfg.UnsubValueChanged(WolfgateCVars.IntimacyEnabled, OnReproductionChanged);
         _cfg.UnsubValueChanged(WolfgateCVars.ClimaxEnabled, OnReproductionChanged);
         _cfg.UnsubValueChanged(WolfgateCVars.ReproductionEnabled, OnReproductionChanged);
+        _cfg.UnsubValueChanged(WolfgateCVars.KnottingEnabled, OnReproductionChanged);
 
         ResetPreview();
         CloseNsfwHeadshotWindow();
@@ -351,6 +353,9 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
 
     private void WireControls()
     {
+        KnottingHint.SetMessage(Loc.GetString("wg-intimacy-knotting-hint"));
+        CanKnotCheck.OnToggled += _ => SaveKnotting();
+        CanBeKnottedCheck.OnToggled += _ => SaveKnotting();
         FertilityHint.SetMessage(Loc.GetString("wg-intimacy-fertile-hint"));
         FertileCheck.OnToggled += _ => SaveFertility();
         ChanceSlider.OnValueChanged += _ => SaveFertility();
@@ -866,6 +871,12 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         SetWarnings(GeneralWarning, GeneralIssues);
     }
 
+    private void SaveKnotting()
+    {
+        if (!_syncing && KnottingCard.Visible)
+            Commit(_profile.WithKnotting(CanKnotCheck.Pressed, CanBeKnottedCheck.Pressed));
+    }
+
     private void SaveFertility()
     {
         if (_syncing || !WolfgateCVars.AllowsReproduction(_cfg))
@@ -879,6 +890,9 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
 
     private void RefreshFertility()
     {
+        KnottingCard.Visible = WolfgateCVars.AllowsClimax(_cfg) && _cfg.GetCVar(WolfgateCVars.KnottingEnabled);
+        CanKnotCheck.Pressed = _profile.CanKnot;
+        CanBeKnottedCheck.Pressed = _profile.CanBeKnotted;
         PregnancyCard.Visible = WolfgateCVars.AllowsReproduction(_cfg);
         if (!PregnancyCard.Visible)
             return;

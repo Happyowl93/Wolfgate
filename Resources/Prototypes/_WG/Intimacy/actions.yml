@@ -1,15 +1,132 @@
 - type: wgIntimacyAction
   id: WGEmbrace
   name: wg-intimacy-embrace
+  group: Affection
+
+- type: wgIntimacyAction
+  id: WGHoldHands
+  name: wg-intimacy-hold-hands
+  group: Affection
+
+- type: wgIntimacyAction
+  id: WGCuddle
+  name: wg-intimacy-cuddle
+  group: Affection
+  gain: 1
+
+- type: wgIntimacyAction
+  id: WGNuzzle
+  name: wg-intimacy-nuzzle
+  group: Affection
+  gain: 1
 
 - type: wgIntimacyAction
   id: WGKiss
   name: wg-intimacy-kiss
+  group: Affection
   gain: 2
+  source: Mouth
+  target: Mouth
+
+- type: wgIntimacyAction
+  id: WGDeepKiss
+  name: wg-intimacy-deep-kiss
+  group: Affection
+  gain: 3
+  source: Mouth
+  target: Mouth
+
+- type: wgIntimacyAction
+  id: WGNeckKiss
+  name: wg-intimacy-neck-kiss
+  group: Touch
+  gain: 2
+  source: Mouth
+
+- type: wgIntimacyAction
+  id: WGMassage
+  name: wg-intimacy-massage
+  group: Touch
+  gain: 1
+  solo: true
+
+- type: wgIntimacyAction
+  id: WGCaress
+  name: wg-intimacy-caress
+  group: Touch
+  gain: 2
+  solo: true
+
+- type: wgIntimacyAction
+  id: WGChestTouch
+  name: wg-intimacy-chest-touch
+  group: Touch
+  gain: 3
+  target: Chest
+  solo: true
+
+- type: wgIntimacyAction
+  id: WGChestKiss
+  name: wg-intimacy-chest-kiss
+  group: Touch
+  gain: 4
+  source: Mouth
+  target: Chest
+
+- type: wgIntimacyAction
+  id: WGManualContact
+  name: wg-intimacy-manual
+  group: Intimate
+  gain: 4
+  target: Groin
+  intimate: true
+  solo: true
+
+- type: wgIntimacyAction
+  id: WGOralContact
+  name: wg-intimacy-oral-contact
+  group: Intimate
+  gain: 5
+  source: Mouth
+  target: Groin
+  intimate: true
 
 - type: wgIntimacyAction
   id: WGIntimateContact
   name: wg-intimacy-contact
+  group: Intimate
   gain: 5
+  source: Groin
+  target: Groin
   intimate: true
   solo: true
+
+- type: wgIntimacyAction
+  id: WGVaginalContact
+  name: wg-intimacy-vaginal-contact
+  group: Internal
+  gain: 6
+  source: Penis
+  target: Vagina
+  route: Vaginal
+  intimate: true
+
+- type: wgIntimacyAction
+  id: WGAnalContact
+  name: wg-intimacy-anal-contact
+  group: Internal
+  gain: 6
+  source: Penis
+  target: Rear
+  route: Anal
+  intimate: true
+
+- type: wgIntimacyAction
+  id: WGOralPenetration
+  name: wg-intimacy-oral-penetration
+  group: Internal
+  gain: 5
+  source: Penis
+  target: Mouth
+  route: Oral
+  intimate: true

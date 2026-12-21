@@ -64,6 +64,8 @@ public static class GenitalProfileJson
                 }
                 : null,
             Womb = profile.Womb,
+            CanKnot = profile.CanKnot,
+            CanBeKnotted = profile.CanBeKnotted,
             Fertile = profile.Fertile,
             Chance = profile.PregnancyChance,
             Routes = profile.Routes.ToString(),
@@ -143,26 +145,21 @@ public static class GenitalProfileJson
         var vagina = ReadOrgan<VaginaDto, VaginaProfile>(root, "vagina", ToVagina, failures);
         var breasts = ReadOrgan<BreastsDto, BreastsProfile>(root, "breasts", ToBreasts, failures);
 
-        var womb = false;
-        if (root.TryGetProperty("womb", out var wombElement))
+        bool ReadToggle(string key)
         {
-            if (wombElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
-                womb = wombElement.GetBoolean();
-            else
-                failures.Add("womb");
+            if (!root.TryGetProperty(key, out var value))
+                return false;
+            if (value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                return value.GetBoolean();
+
+            failures.Add(key);
+            return false;
         }
 
-        var fertile = false;
+        var womb = ReadToggle("womb");
+        var fertile = ReadToggle("fertile");
         var chance = 100;
         var routes = ConceptionRoute.None;
-        if (root.TryGetProperty("fertile", out var fertility))
-        {
-            if (fertility.ValueKind is JsonValueKind.True or JsonValueKind.False)
-                fertile = fertility.GetBoolean();
-            else
-                failures.Add("fertile");
-        }
-
         if (root.TryGetProperty("chance", out var percent)
             && (percent.ValueKind != JsonValueKind.Number || !percent.TryGetInt32(out chance) || chance is < 0 or > 100))
         {
@@ -216,6 +213,7 @@ public static class GenitalProfileJson
             .WithTesticles(testicles)
             .WithVagina(vagina)
             .WithWomb(womb)
+            .WithKnotting(ReadToggle("canKnot"), ReadToggle("canBeKnotted"))
             .WithFertility(fertile, chance, routes)
             .WithBreasts(breasts)
             .WithNsfwText(nsfw)
@@ -324,7 +322,7 @@ public static class GenitalProfileJson
     /// <summary>Holds nothing a player chose: what an empty column loads as. Only an edit changes a version-0 profile.</summary>
     private static bool IsUntouched(GenitalProfile profile)
     {
-        return profile.IsEmpty && !profile.Fertile && profile.PregnancyChance == 100
+        return profile.IsEmpty && !profile.CanKnot && !profile.CanBeKnotted && !profile.Fertile && profile.PregnancyChance == 100
                && profile.Routes == ConceptionRoute.None && profile.RevealMode == GenitalRevealMode.UndergarmentRemoval
                && string.IsNullOrEmpty(profile.NsfwText)
                && string.IsNullOrEmpty(profile.NsfwHeadshotUrl);
@@ -384,6 +382,8 @@ public static class GenitalProfileJson
         [JsonPropertyName("testicles")] public TesticlesDto? Testicles { get; init; }
         [JsonPropertyName("vagina")] public VaginaDto? Vagina { get; init; }
         [JsonPropertyName("womb")] public bool Womb { get; init; }
+        [JsonPropertyName("canKnot")] public bool CanKnot { get; init; }
+        [JsonPropertyName("canBeKnotted")] public bool CanBeKnotted { get; init; }
         [JsonPropertyName("fertile")] public bool Fertile { get; init; }
         [JsonPropertyName("chance")] public int Chance { get; init; }
         [JsonPropertyName("routes")] public string Routes { get; init; } = string.Empty;

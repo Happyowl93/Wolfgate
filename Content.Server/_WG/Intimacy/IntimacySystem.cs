@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Server.Nutrition.EntitySystems;
 using Content.Shared._Common.Consent;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals;
@@ -13,6 +14,11 @@ using Content.Shared.Mobs.Systems;
 using Content.Shared.Verbs;
 using Robust.Shared.Configuration;
 using Robust.Shared.Enums;
+using Robust.Shared.Map;
+using Robust.Shared.Physics;
+using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Dynamics.Joints;
+using Robust.Shared.Physics.Systems;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -34,6 +40,10 @@ public sealed partial class IntimacySystem : EntitySystem
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private ReproductionSystem _reproduction = default!;
 
+    [Dependency] private FoodSystem _food = default!;
+    [Dependency] private SharedJointSystem _joints = default!;
+    [Dependency] private IntimacyFluidSystem _fluids = default!;
+
     /// <summary>Both players must opt in independently.</summary>
     public static readonly ProtoId<ConsentTogglePrototype> Toggle = "WGIntimacy";
 
@@ -51,6 +61,10 @@ public sealed partial class IntimacySystem : EntitySystem
         public readonly Participant First = first;
         public readonly Participant Second = second;
         public Participant Proposer = first;
+        public Participant Initiator = first;
+        public DistanceJoint? Joint;
+        public int KnotSeconds;
+        public bool Deposit;
         public int Revision;
         public int FirstRevision;
         public IntimacyPhase Phase;
@@ -69,6 +83,9 @@ public sealed partial class IntimacySystem : EntitySystem
         SubscribeNetworkEvent<IntimacyRequest>(OnRequest);
         SubscribeLocalEvent<RoundRestartCleanupEvent>(_ =>
         {
+            foreach (var session in _sessions.Values.Distinct())
+                Detach(session);
+
             _sessions.Clear();
             _inviteAfter.Clear();
             _recoverUntil.Clear();
@@ -78,6 +95,8 @@ public sealed partial class IntimacySystem : EntitySystem
         Subs.CVar(_cfg, WolfgateCVars.IntimacyEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.ClimaxEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.ReproductionEnabled, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.KnottingEnabled, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyFluids, OnFlag);
     }
 
     private void OnFlag(bool enabled)
@@ -144,40 +163,155 @@ public sealed partial class IntimacySystem : EntitySystem
             && CanPair(s.First.Body, s.Second.Body);
     }
 
-    private bool Accessible(EntityUid body)
+    private bool Accessible(EntityUid body, ContactSite site)
     {
+        if (site == ContactSite.None)
+            return true;
+        if (site == ContactSite.Mouth)
+            return !_food.IsMouthBlocked(body);
+
         var anatomy = Comp<GenitalsComponent>(body);
         var coverage = _coverage.GetCoverage((body, anatomy, null));
-        return ((coverage.Clothing | coverage.Undergarments) & GenitalRegion.Groin) == 0
-            && (anatomy.HasExternalOrgan(GenitalSlot.Penis) || anatomy.HasExternalOrgan(GenitalSlot.Vagina));
+        var region = site == ContactSite.Chest
+            ? _coverage.GetRegion((body, anatomy), GenitalSlot.Breasts) : GenitalRegion.Groin;
+        if (((coverage.Clothing | coverage.Undergarments) & region) != 0)
+            return false;
+
+        return site switch
+        {
+            ContactSite.Chest => anatomy.HasExternalOrgan(GenitalSlot.Breasts),
+            ContactSite.Groin => anatomy.HasExternalOrgan(GenitalSlot.Penis) || anatomy.HasExternalOrgan(GenitalSlot.Vagina),
+            ContactSite.Penis => anatomy.HasExternalOrgan(GenitalSlot.Penis),
+            ContactSite.Vagina => anatomy.HasExternalOrgan(GenitalSlot.Vagina),
+            ContactSite.Rear => true,
+            _ => false,
+        };
     }
 
-    private bool Available(Session s, IntimacyActionPrototype action)
+    /// <summary>Actions are directional. The player requesting an outcome may differ from the initiator.</summary>
+    internal bool Available(EntityUid source, EntityUid target, IntimacyActionPrototype action)
     {
-        return (!s.Solo || action.Solo)
-            && (!action.Intimate || Accessible(s.First.Body) && Accessible(s.Second.Body));
+        return (source != target || action.Solo) && Accessible(source, action.Source)
+            && Accessible(target, action.Target);
     }
 
     private bool CanClimax(Session s, Participant who)
     {
         return _cfg.GetCVar(WolfgateCVars.ClimaxEnabled) && s.Action is { Intimate: true }
             && _recoverUntil.GetValueOrDefault(who.Body) <= _time.CurTime
+            && Accessible(who.Body, ContactSite.Groin)
             && Comp<GenitalsComponent>(who.Body).Arousal == SharedArousalSystem.MaxArousal;
     }
 
-    private bool CanConceive(Session s, Participant who)
+    private bool Ejaculates(EntityUid body)
     {
-        return !s.Solo && CanClimax(s, who) && _reproduction.CanConceive(who.Body, s.Other(who).Body);
+        var anatomy = Comp<GenitalsComponent>(body);
+        return anatomy.HasExternalOrgan(GenitalSlot.Penis) && anatomy.Testicles != null
+            && (anatomy.Lost & GenitalSlotFlags.Testicles) == 0;
     }
 
-    /// <summary>Reject stale accepts even when the same players immediately start another action.</summary>
-    private void OnRequest(IntimacyRequest ev, EntitySessionEventArgs args)
+    private ConceptionRoute Routes(Session s, Participant who)
     {
-        if (args.SenderSession.AttachedEntity is not { } body || !_sessions.TryGetValue(body, out var s))
+        if (s.Solo || !CanClimax(s, who) || s.Action == null)
+            return ConceptionRoute.None;
+
+        var allowed = _reproduction.AvailableRoutes(who.Body, s.Other(who).Body);
+        if (s.Action.Route != ConceptionRoute.None && s.Initiator == who)
+            return allowed & s.Action.Route;
+
+        // Preserve the original recipient-selected route for mutual intimate contact.
+        return s.Action is { Source: ContactSite.Groin, Target: ContactSite.Groin }
+            ? allowed : ConceptionRoute.None;
+    }
+
+    private bool CanFinishInside(Session s, Participant who)
+    {
+        return !s.Solo && who == s.Initiator && s.Action is { Route: not ConceptionRoute.None }
+            && CanClimax(s, who);
+    }
+
+    private bool CanDeposit(Session s, Participant who)
+    {
+        return Ejaculates(who.Body) && _fluids.Allowed(who.Body) && _fluids.Allowed(s.Other(who).Body);
+    }
+
+    /// <summary>The offer fixes the duration. Never add attachment or a deposit after the recipient saw the prompt.</summary>
+    private void Offer(Session s, Participant who, IntimacyPhase phase)
+    {
+        s.Proposer = who;
+        s.KnotSeconds = phase != IntimacyPhase.External && CanKnot(who.Body, s.Other(who).Body)
+            ? KnotDuration : 0;
+        s.Deposit = CanDeposit(s, who);
+        SetPhase(s, phase);
+    }
+
+    private bool StillAvailable(Session s)
+    {
+        if (s.Action != null && !Available(s.Initiator.Body, s.Other(s.Initiator).Body, s.Action))
+            return false;
+
+        var source = s.Proposer;
+        if (s.KnotSeconds > 0 && !CanKnot(source.Body, s.Other(source).Body))
+            return false;
+        if (s.Phase != IntimacyPhase.Attached && s.Deposit && !CanDeposit(s, source))
+            return false;
+
+        return s.Phase switch
+        {
+            IntimacyPhase.Internal => CanFinishInside(s, source),
+            IntimacyPhase.External => s.Deposit && CanClimax(s, source),
+            IntimacyPhase.Pregnancy => Routes(s, source) != ConceptionRoute.None,
+            IntimacyPhase.Attached => s.Joint != null && HasJoint(s.Joint),
+            _ => true,
+        };
+    }
+
+    private int KnotDuration => Math.Clamp(_cfg.GetCVar(WolfgateCVars.KnottingSeconds), 1, 300);
+
+    private bool CanKnot(EntityUid source, EntityUid target)
+    {
+        return source != target && WolfgateCVars.AllowsClimax(_cfg) && _cfg.GetCVar(WolfgateCVars.KnottingEnabled)
+            && Comp<GenitalsComponent>(source).SourceProfile?.CanKnot == true
+            && Comp<GenitalsComponent>(target).SourceProfile?.CanBeKnotted == true
+            && Accessible(source, ContactSite.Penis) && HasComp<PhysicsComponent>(source) && HasComp<PhysicsComponent>(target)
+            && Transform(source).MapID != MapId.Nullspace && Transform(source).MapID == Transform(target).MapID;
+    }
+
+    /// <summary>A short distance limit allows moving together without parenting either body to the other.</summary>
+    private DistanceJoint Attach(EntityUid source, EntityUid target)
+    {
+        var joint = _joints.CreateDistanceJoint(source, target, minimumDistance: 0.1f);
+        joint.MinLength = 0f;
+        joint.MaxLength = 0.85f;
+        joint.Length = 0.85f;
+        joint.Stiffness = 0f;
+        joint.Damping = 0f;
+        return joint;
+    }
+
+    private bool HasJoint(DistanceJoint joint)
+    {
+        return TryComp<JointComponent>(joint.BodyAUid, out var joints)
+            && joints.GetJoints.TryGetValue(joint.ID, out var existing) && existing == joint;
+    }
+
+    private void Detach(Session s)
+    {
+        if (s.Joint is { } joint && HasJoint(joint))
+            _joints.RemoveJoint(joint);
+        s.Joint = null;
+    }
+
+    private void OnRequest(IntimacyRequest ev, EntitySessionEventArgs args) => Handle(args.SenderSession, ev);
+
+    /// <summary>Reject stale accepts even when the same players immediately start another action.</summary>
+    internal void Handle(ICommonSession sender, IntimacyRequest ev)
+    {
+        if (sender.AttachedEntity is not { } body || !_sessions.TryGetValue(body, out var s))
             return;
 
         var who = body == s.First.Body ? s.First : s.Second;
-        if (who.Player != args.SenderSession)
+        if (who.Player != sender)
             return;
 
         if (ev.Revision < s.FirstRevision || ev.Revision > s.Revision)
@@ -192,7 +326,7 @@ public sealed partial class IntimacySystem : EntitySystem
         if (ev.Revision != s.Revision)
             return;
 
-        if (s.Action != null && !Available(s, s.Action))
+        if (!StillAvailable(s))
         {
             SetPhase(s, IntimacyPhase.Idle);
             return;
@@ -205,31 +339,41 @@ public sealed partial class IntimacySystem : EntitySystem
                     SetPhase(s, IntimacyPhase.Idle);
                 else if (s.Phase == IntimacyPhase.Proposal)
                     SetPhase(s, IntimacyPhase.Active);
-                else if (s.Phase == IntimacyPhase.Pregnancy && CanConceive(s, s.Proposer))
-                {
-                    if (_reproduction.AllowsRoute(s.Proposer.Body, who.Body, ev.Route))
-                        Finish(s, s.Proposer, ev.Route);
-                }
+                else if (s.Phase is IntimacyPhase.Internal or IntimacyPhase.External)
+                    Finish(s, s.Proposer);
+                else if (s.Phase == IntimacyPhase.Pregnancy && (Routes(s, s.Proposer) & ev.Route) == ev.Route
+                         && _reproduction.AllowsRoute(s.Proposer.Body, who.Body, ev.Route))
+                    Finish(s, s.Proposer, ev.Route);
                 break;
-            case IntimacyCommand.Stop when s.Phase is IntimacyPhase.Proposal or IntimacyPhase.Active or IntimacyPhase.Pregnancy:
+            case IntimacyCommand.Stop when s.Phase is not (IntimacyPhase.Invitation or IntimacyPhase.Idle):
                 SetPhase(s, IntimacyPhase.Idle);
                 break;
             case IntimacyCommand.Propose when s.Phase == IntimacyPhase.Idle:
                 if (_time.CurTime < s.NextInput || ev.Action is not { Length: > 0 and <= 64 } id
-                    || !_proto.TryIndex<IntimacyActionPrototype>(id, out var action) || !Available(s, action))
+                    || !_proto.TryIndex<IntimacyActionPrototype>(id, out var action) || !Available(body, s.Other(who).Body, action))
                     return;
 
                 s.NextInput = _time.CurTime + TimeSpan.FromSeconds(2);
                 s.Action = action;
-                s.Proposer = who;
+                s.Initiator = s.Proposer = who;
                 SetPhase(s, s.Solo ? IntimacyPhase.Active : IntimacyPhase.Proposal);
                 break;
             case IntimacyCommand.Climax when s.Phase == IntimacyPhase.Active && CanClimax(s, who):
                 Finish(s, who);
                 break;
-            case IntimacyCommand.RequestPregnancy when s.Phase == IntimacyPhase.Active && CanConceive(s, who):
-                s.Proposer = who;
-                SetPhase(s, IntimacyPhase.Pregnancy);
+            case IntimacyCommand.RequestInternal when s.Phase == IntimacyPhase.Active && CanFinishInside(s, who):
+                Offer(s, who, IntimacyPhase.Internal);
+                break;
+            case IntimacyCommand.RequestExternal when s.Phase == IntimacyPhase.Active && !s.Solo
+                && CanClimax(s, who) && CanDeposit(s, who):
+                Offer(s, who, IntimacyPhase.External);
+                break;
+            case IntimacyCommand.RequestPregnancy when s.Phase == IntimacyPhase.Active && Routes(s, who) != ConceptionRoute.None:
+                Offer(s, who, IntimacyPhase.Pregnancy);
+                break;
+            case IntimacyCommand.Wipe or IntimacyCommand.ReleaseFluid or IntimacyCommand.Spill when s.Phase == IntimacyPhase.Idle:
+                if (_fluids.Handle(body, ev.Command))
+                    SetPhase(s, IntimacyPhase.Idle);
                 break;
             case IntimacyCommand.ClearPregnancy when s.Solo && s.Phase == IntimacyPhase.Idle:
                 if (_reproduction.Clear(body))
@@ -243,8 +387,9 @@ public sealed partial class IntimacySystem : EntitySystem
     {
         var body = who.Body;
         var anatomy = Comp<GenitalsComponent>(body);
-        var ejaculated = anatomy.HasExternalOrgan(GenitalSlot.Penis) && anatomy.Testicles != null
-            && (anatomy.Lost & GenitalSlotFlags.Testicles) == 0;
+        var ejaculated = Ejaculates(body);
+        var target = s.Other(who).Body;
+        var inside = s.Phase is IntimacyPhase.Internal or IntimacyPhase.Pregnancy;
         if (!_arousal.SetArousal((body, anatomy), 0))
             return;
 
@@ -254,7 +399,16 @@ public sealed partial class IntimacySystem : EntitySystem
             outcome = _reproduction.Conceive(body, s.Other(who).Body, route)
                 ? "wg-intimacy-conceived" : "wg-intimacy-missed";
 
-        SetPhase(s, IntimacyPhase.Idle, who, ejaculated ? "wg-intimacy-ejaculation" : "wg-intimacy-finished", outcome);
+        if (s.Deposit)
+            _fluids.Deposit(target, inside);
+        else if (s.Phase == IntimacyPhase.Active && ejaculated && _fluids.Allowed(body))
+            _fluids.Deposit(body, false);
+
+        if (inside && s.KnotSeconds > 0)
+            s.Joint = Attach(body, target);
+
+        SetPhase(s, s.Joint == null ? IntimacyPhase.Idle : IntimacyPhase.Attached,
+            who, ejaculated ? "wg-intimacy-ejaculation" : "wg-intimacy-finished", outcome);
     }
 
     public override void Update(float frameTime)
@@ -267,14 +421,13 @@ public sealed partial class IntimacySystem : EntitySystem
         _nextCheck = now + TimeSpan.FromSeconds(0.2);
         foreach (var s in _sessions.Values.Distinct().ToArray())
         {
-            if (!Valid(s) || now >= s.Deadline)
+            if (!Valid(s) || now >= s.Deadline && s.Phase != IntimacyPhase.Attached)
             {
                 End(s);
                 continue;
             }
 
-            if (s.Action != null && !Available(s, s.Action)
-                || s.Phase == IntimacyPhase.Pregnancy && !CanConceive(s, s.Proposer))
+            if (now >= s.Deadline || !StillAvailable(s))
             {
                 SetPhase(s, IntimacyPhase.Idle);
                 continue;
@@ -291,7 +444,7 @@ public sealed partial class IntimacySystem : EntitySystem
                     Gain(s.Second, s.First, action.Gain);
             }
 
-            if (s.Phase is IntimacyPhase.Idle or IntimacyPhase.Active)
+            if (s.Phase is IntimacyPhase.Idle or IntimacyPhase.Active or IntimacyPhase.Attached)
                 Publish(s);
         }
     }
@@ -315,14 +468,24 @@ public sealed partial class IntimacySystem : EntitySystem
         if (s.FirstRevision == 0)
             s.FirstRevision = s.Revision;
 
-        s.Phase = phase;
-        if (phase == IntimacyPhase.Idle)
+        if (phase is IntimacyPhase.Closed or IntimacyPhase.Idle)
+        {
+            if (s.Phase == IntimacyPhase.Attached)
+                notice = other = "wg-intimacy-released";
+
+            Detach(s);
             s.Action = null;
+            s.KnotSeconds = 0;
+            s.Deposit = false;
+        }
+
+        s.Phase = phase;
 
         var duration = phase switch
         {
             IntimacyPhase.Idle => 120,
             IntimacyPhase.Active => 60,
+            IntimacyPhase.Attached => s.KnotSeconds,
             _ => 30,
         };
         s.Deadline = _time.CurTime + TimeSpan.FromSeconds(duration);
@@ -355,16 +518,27 @@ public sealed partial class IntimacySystem : EntitySystem
             view.PregnancyStage = _reproduction.Stage(who.Body);
             if (s.Phase == IntimacyPhase.Pregnancy && view.CanAccept)
             {
-                view.Routes = _reproduction.AvailableRoutes(s.Proposer.Body, who.Body);
+                view.Routes = Routes(s, s.Proposer);
                 view.Chance = Comp<GenitalsComponent>(who.Body).SourceProfile?.PregnancyChance ?? 0;
             }
+            view.PartnerInitiated = !s.Solo && who != s.Initiator;
+            view.KnotSeconds = s.Phase == IntimacyPhase.Attached
+                ? Math.Max(0, (int) Math.Ceiling((s.Deadline - _time.CurTime).TotalSeconds)) : s.KnotSeconds;
+            view.DepositsFluid = s.Deposit;
+            _fluids.Describe(who.Body, view);
             if (s.Phase == IntimacyPhase.Idle)
                 view.Choices = _proto.EnumeratePrototypes<IntimacyActionPrototype>()
-                    .Where(a => Available(s, a)).OrderBy(a => a.Gain).Select(a => a.ID).ToArray();
+                    .Where(a => Available(who.Body, s.Other(who).Body, a))
+                    .OrderBy(a => a.Group).ThenBy(a => a.Gain).ThenBy(a => a.ID).Select(a => a.ID).ToArray();
             if (s.Phase == IntimacyPhase.Active)
             {
                 view.CanClimax = CanClimax(s, who);
-                view.CanRequestPregnancy = CanConceive(s, who);
+                view.CanRequestPregnancy = Routes(s, who) != ConceptionRoute.None;
+                view.CanRequestInternal = CanFinishInside(s, who);
+                view.CanRequestExternal = !s.Solo && view.CanClimax && CanDeposit(s, who);
+                view.DepositsFluid = view.CanClimax && Ejaculates(who.Body) && _fluids.Allowed(who.Body);
+                if ((view.CanRequestInternal || view.CanRequestPregnancy) && CanKnot(who.Body, s.Other(who).Body))
+                    view.KnotSeconds = KnotDuration;
             }
         }
 
