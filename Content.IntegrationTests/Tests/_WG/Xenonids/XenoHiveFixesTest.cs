@@ -348,6 +348,32 @@ public sealed class XenoHiveFixesTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>Queens keep their normal combat actions without the targeted Gut execution.</summary>
+    [Test]
+    public async Task QueensCannotGut()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var actions = entities.System<SharedActionsSystem>();
+
+        await server.WaitAssertion(() =>
+        {
+            foreach (var id in new[] { "CMXenoQueen", "RMCXenoQueenMaid", "RMCXenoQueenMagical", "RMCXenoQueenBlood" })
+            {
+                var queen = entities.SpawnAttachedTo(id, map.GridCoords);
+                var granted = actions.GetActions(queen)
+                    .Select(action => entities.GetComponent<MetaDataComponent>(action.Id).EntityPrototype?.ID)
+                    .ToArray();
+                Assert.That(granted, Does.Contain("ActionXenoTailStab"), id);
+                Assert.That(granted, Does.Not.Contain("ActionXenoGut"), id);
+            }
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
     /// <summary>Xenonids lack pilot permission and reject both ship consoles before the console checks power or access.</summary>
     [Test]
     public async Task XenonidsCannotPilotOrUseGunnery()

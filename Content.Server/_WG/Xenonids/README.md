@@ -4,8 +4,7 @@ RMC-14's xenomorphs (`7fca80389a`), ported onto the RMCCore module. Xenos are pl
 `RMCXeno*` prototypes: they belong to a hive, spend plasma on abilities, heal on weeds, rest, evolve through
 castes, build in resin and talk to their hive with the radio prefix (`;` or `:`), which only hive members and ghosts
 hear. They keep Wolfgate's `Xeno` NPC faction and night vision. The spawn menu lists them under Xenonids.
-No caste can operate ship helms or gunnery consoles. Queens, including Blood Queens, lose `Gibbable` at
-spawn. They die normally and leave intact corpses for butchering or dissection even after heavy damage.
+No caste can operate ship helms or gunnery consoles. Queens no longer have the Gut action.
 
 Hive construction, weed growth, planted eggs and deployable traps leave four tiles clear in every direction
 around each open cavern tile on both levels. SharedXenoWeedsSystem.BlocksCavernAccess checks the placement
@@ -687,11 +686,6 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
 - [`Content.Shared/_WG/Xenonids/GasToggle/XenoGasToggleActionEvent.cs`](../../../Content.Shared/_WG/Xenonids/GasToggle/XenoGasToggleActionEvent.cs)
 - [`Content.Shared/_WG/Xenonids/GasToggle/XenoGasToggleComponent.cs`](../../../Content.Shared/_WG/Xenonids/GasToggle/XenoGasToggleComponent.cs)
 - [`Content.Shared/_WG/Xenonids/GasToggle/XenoGasToggleSystem.cs`](../../../Content.Shared/_WG/Xenonids/GasToggle/XenoGasToggleSystem.cs)
-- [`Content.Shared/_WG/Xenonids/Gut/SharedXenoGutSystem.cs`](../../../Content.Shared/_WG/Xenonids/Gut/SharedXenoGutSystem.cs)
-- [`Content.Shared/_WG/Xenonids/Gut/XenoGutActionEvent.cs`](../../../Content.Shared/_WG/Xenonids/Gut/XenoGutActionEvent.cs)
-- [`Content.Shared/_WG/Xenonids/Gut/XenoGutAttemptEvent.cs`](../../../Content.Shared/_WG/Xenonids/Gut/XenoGutAttemptEvent.cs)
-- [`Content.Shared/_WG/Xenonids/Gut/XenoGutComponent.cs`](../../../Content.Shared/_WG/Xenonids/Gut/XenoGutComponent.cs)
-- [`Content.Shared/_WG/Xenonids/Gut/XenoGutDoAfterEvent.cs`](../../../Content.Shared/_WG/Xenonids/Gut/XenoGutDoAfterEvent.cs)
 - [`Content.Shared/_WG/Xenonids/Headbite/XenoHeadbiteActionEvent.cs`](../../../Content.Shared/_WG/Xenonids/Headbite/XenoHeadbiteActionEvent.cs)
 - [`Content.Shared/_WG/Xenonids/Headbite/XenoHeadbiteComponent.cs`](../../../Content.Shared/_WG/Xenonids/Headbite/XenoHeadbiteComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Headbite/XenoHeadbiteDoAfterEvent.cs`](../../../Content.Shared/_WG/Xenonids/Headbite/XenoHeadbiteDoAfterEvent.cs)
@@ -1848,7 +1842,6 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
   - a hive's wide swings spare wild xenos
   - xeno wide swing calls it
   - what a hive's wide swing spares goes last, so it takes no target's place
-- [`Content.Server/Body/Systems/BodySystem.cs`](../../Body/Systems/BodySystem.cs): Queens remove Gibbable and must survive direct gib attempts intact.
 - [`Content.Server/Chat/Systems/ChatSystem.cs`](../../Chat/Systems/ChatSystem.cs): a xeno's radio prefix sends the message to its hive instead
 - [`Content.Server/NPC/Systems/NPCSteeringSystem.Context.cs`](../../NPC/Systems/NPCSteeringSystem.Context.cs): one that climbs or smashes its way settles too, or it sways in and out of reach and never starts
 - [`Content.Server/NPC/Systems/NPCSteeringSystem.Obstacles.cs`](../../NPC/Systems/NPCSteeringSystem.Obstacles.cs)
@@ -1875,6 +1868,7 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
   - a swing that met only wild xenos sounds like a miss
 - [`Content.Shared/Weapons/Ranged/Components/TargetedProjectileComponent.cs`](../../../Content.Shared/Weapons/Ranged/Components/TargetedProjectileComponent.cs): the xeno projectile system sets the target of its shots
 - [`Resources/keybinds.yml`](../../../Resources/keybinds.yml): RMC's xeno wide swing, xeno rest and resist keys
+- [`Resources/migration.yml`](../../../Resources/migration.yml): Retire the queen's Gut action.
 - [`Resources/Prototypes/_Mono/ai_factions.yml`](../../../Resources/Prototypes/_Mono/ai_factions.yml): station turrets shoot xenos
 - [`Resources/Prototypes/_Mono/Entities/Objects/Devices/nuke.yml`](../../../Resources/Prototypes/_Mono/Entities/Objects/Devices/nuke.yml): a xeno's acid can't melt a nuke
 - [`Resources/Prototypes/_Mono/Entities/Structures/Machines/shield_generator.yml`](../../../Resources/Prototypes/_Mono/Entities/Structures/Machines/shield_generator.yml): the biodome excites xenonid DNA too

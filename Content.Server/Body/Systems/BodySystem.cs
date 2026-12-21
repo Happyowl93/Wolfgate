@@ -2,9 +2,7 @@ using Content.Server.Body.Components;
 using Content.Server.Ghost;
 using Content.Server.Humanoid;
 using Content.Shared._Shitmed.Body.Part;
-using Content.Shared._WG.Xenonids; // WOLFGATE(Xenonids)
 using Content.Shared.Body.Components;
-using Content.Shared.Gibbing.Components; // WOLFGATE(Xenonids)
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
 using Content.Shared.Humanoid;
@@ -124,10 +122,6 @@ public sealed partial class BodySystem : SharedBodySystem // Shitmed change: mad
 
         var xform = Transform(bodyId);
         if (xform.MapUid is null)
-            return new HashSet<EntityUid>();
-
-        // WOLFGATE(Xenonids): Queens remove Gibbable and must survive direct gib attempts intact.
-        if (HasComp<XenoComponent>(bodyId) && !HasComp<GibbableComponent>(bodyId))
             return new HashSet<EntityUid>();
 
         var beforeEv = new BeforeGibbedEvent(bodyId); // Frontier: before gibbed event
