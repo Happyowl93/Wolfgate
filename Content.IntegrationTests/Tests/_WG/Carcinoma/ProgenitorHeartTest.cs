@@ -7,6 +7,7 @@ using Content.Server._WG.Carcinoma;
 using Content.Server._WG.CavernEncounters;
 using Content.Server._WG.LivingWorld;
 using Content.Server._WG.Numob;
+using Content.Server.NPC.HTN;
 using Content.Shared._WG.Fauna;
 using Content.Shared._WG.LivingWorld;
 using Content.Shared.Audio;
@@ -18,6 +19,7 @@ using Content.Shared.Tag;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
+using Content.Shared.DoAfter;
 using Content.Shared.FixedPoint;
 using Content.Shared.Mech.EntitySystems;
 using Content.Shared.Mobs;
@@ -761,9 +763,13 @@ public sealed class ProgenitorHeartTest
         var at = NumobTestKit.Tile(map, 13, 13);
         EntityUid uid = default, crew = default;
         void Touch() => em.EventBus.RaiseLocalEvent(uid, new InteractHandEvent(crew, uid));
+        bool Harvesting() => em.GetComponent<DoAfterComponent>(crew).DoAfters.Values
+            .Any(draw => draw.Args.Event is WGHarvestDoAfterEvent && !draw.Cancelled && !draw.Completed);
+        await server.WaitPost(() => NumobTestKit.Floor(pair, map, 26, 26, gravity: true));
+        await server.WaitRunTicks(2);
         await server.WaitAssertion(() =>
         {
-            NumobTestKit.Floor(pair, map, 26, 26, gravity: true);
+            NumobTestKit.FillAir(pair, map);
             uid = em.SpawnAttachedTo("WGProgenitorHeart", at);
             crew = em.SpawnAttachedTo("MobHuman", at);
             server.PlayerMan.SetAttachedEntity(pair.Player, crew);
@@ -779,9 +785,11 @@ public sealed class ProgenitorHeartTest
             Assert.That(heart.Delivered, Is.EqualTo(FixedPoint2.New(400)));
             Assert.That(heart.Avatar, Is.Not.Null.And.Not.EqualTo(missing));
             Assert.That(heart.Defenders.Single(), Is.EqualTo(heart.Avatar));
-            // Keep the live replacement outside attack range during the timed pickup.
-            server.System<SharedTransformSystem>().SetCoordinates(heart.Avatar!.Value, NumobTestKit.Tile(map, 1, 1));
+            // Keep the reserve locked without letting combat interrupt the pickup.
+            var avatar = heart.Avatar!.Value;
+            server.System<HTNSystem>().SetHTNEnabled((avatar, em.GetComponent<HTNComponent>(avatar)), false);
             Touch();
+            Assert.That(Harvesting());
             Assert.That(heart.Spent, Is.False);
             server.System<SharedTransformSystem>().SetCoordinates(crew, NumobTestKit.Tile(map, 17, 13));
         });
@@ -791,8 +799,10 @@ public sealed class ProgenitorHeartTest
             var heart = em.GetComponent<WGProgenitorHeartComponent>(uid);
             Assert.That(heart.Growing);
             Assert.That(heart.Delivered, Is.EqualTo(FixedPoint2.New(400)));
+            Assert.That(Harvesting(), Is.False);
             server.System<SharedTransformSystem>().SetCoordinates(crew, at);
             Touch();
+            Assert.That(Harvesting());
             Assert.That(heart.Spent, Is.False);
         });
         await pair.RunSeconds(2.5f);
