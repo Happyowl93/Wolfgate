@@ -88,11 +88,11 @@ public sealed class ChimeraAppearanceTest
         await Restore("Bio:DNA:WGChimeraMantle=3", 2);
         var bodies = server.System<SharedBodySystem>();
         EntityUid arm = default;
-        (EntityUid Parent, string Slot) socket = default;
+        (EntityUid Parent, string Slot)? socket = null;
         await server.WaitAssertion(() =>
         {
             arm = bodies.GetBodyChildrenOfType(host, BodyPartType.Arm, symmetry: BodyPartSymmetry.Left).Single().Id;
-            socket = bodies.GetParentPartAndSlotOrNull(arm)!.Value;
+            socket = bodies.GetParentPartAndSlotOrNull(arm);
             Assert.That(server.System<WolfmedBodySystem>().TryDetachPart(arm));
         });
         await pair.RunSeconds(0.5f);
@@ -102,7 +102,8 @@ public sealed class ChimeraAppearanceTest
             Assert.That(sprites.LayerMapTryGet((body, sprite), "wg-chimera-left", out _, false), Is.False);
             Assert.That(sprites.LayerMapTryGet((body, sprite), "wg-chimera-right", out _, false));
         });
-        await server.WaitAssertion(() => Assert.That(bodies.AttachPart(socket.Parent, socket.Slot, arm)));
+        var (parent, slot) = socket ?? throw new AssertionException("The left arm had no attachment slot before removal.");
+        await server.WaitAssertion(() => Assert.That(bodies.AttachPart(parent, slot, arm)));
         await pair.RunSeconds(0.5f);
         await client.WaitAssertion(() => Check(2));
         await Restore("Bio:DNA:WGChimeraMantle=3,WGChimeraMarrow=2", 2);
