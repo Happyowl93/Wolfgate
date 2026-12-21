@@ -6,8 +6,8 @@ panel ends the session. A solo session also lets the owner clear a pregnancy.
 
 The server-wide `wg.nsfw_enabled` switch defaults to true for existing anatomy servers. Set it to false
 to disable all adult mechanics, including the existing anatomy and adult examine content. The existing
-`wg.anatomy_enabled` must also be on. Each of the following flags defaults to false and depends on the
-ones above it.
+`wg.anatomy_enabled` must also be on. The three new mechanics default to off. Each needs all the switches above it.
+This example enables all three.
 
 ```toml
 [wg]
@@ -16,14 +16,34 @@ anatomy_enabled = true
 intimacy_enabled = true
 climax_enabled = true
 reproduction_enabled = true
+pregnancy_stage_minutes = 15
+pregnancy_visuals = true
+pregnancy_effects = true
 ```
 
 `IntimacySystem` validates the participants, range, action prototypes, clothing and session commands.
 The panel sends only private snapshots and omits those events from replays. Existing anatomy state,
 including arousal, still follows Genitals visibility and replay rules. Keep replays admin-only.
-`ReproductionSystem` stores a confirmed pregnancy on the body for this round. Stages advance every
-15 minutes to stage four. Withdrawing consent, losing the required anatomy or disabling the feature clears it.
-There are no automatic births, public overlays or character profile writes.
+The NSFW tab groups anatomy, adult description, headshot and pregnancy settings. Fertility starts off and
+no routes start selected. Both profiles must be fertile. The recipient needs a womb for every route,
+a vagina for vaginal conception and an unblocked mouth for oral conception. These are game rules.
+Only the recipient chooses the route and sees their percentage. The server rolls once on acceptance.
+
+`ReproductionSystem` stores pregnancy on the body for this round. Withdrawing consent, losing the womb
+or disabling reproduction clears it. Stages advance every 15 minutes by default and stop at four.
+Stage duration accepts 1 to 1440 minutes. There is no automatic delivery.
+
+| Stage | Hunger drain | Thirst drain | Speed | Stamina recovery |
+| --- | --- | --- | --- | --- |
+| 1 | +0% | +0% | 100% | 100% |
+| 2 | +10% | +5% | 100% | 95% |
+| 3 | +20% | +10% | 97% | 90% |
+| 4 | +30% | +15% | 94% | 85% |
+
+The existing Pregnant-1 through Pregnant-4 markings follow the current stage without changing saved markings.
+Show pregnancy opts into sharing the overlay and health analyzer results with eligible adult anatomy viewers.
+Pregnancy symptoms opts into occasional private nausea and movement notices. Both are off by default.
+The server can disable stage visuals and physical effects independently. Effects also controls symptom notices.
 
 The age check uses the character's age. Deploy only on a server with adult-only player access.
 
@@ -34,20 +54,28 @@ The age check uses the character's age. Deploy only on a server with adult-only 
 
 ### Server
 
+- [`Content.Server/_WG/Intimacy/HealthAnalyzerSystem.Pregnancy.cs`](HealthAnalyzerSystem.Pregnancy.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.cs`](IntimacySystem.cs)
 - [`Content.Server/_WG/Intimacy/ReproductionSystem.cs`](ReproductionSystem.cs)
 
 ### Shared
 
 - [`Content.Shared/_WG/Intimacy/IntimacyMessages.cs`](../../../Content.Shared/_WG/Intimacy/IntimacyMessages.cs)
+- [`Content.Shared/_WG/Intimacy/PregnancyStageComponent.cs`](../../../Content.Shared/_WG/Intimacy/PregnancyStageComponent.cs)
 
 ### Client
 
+- [`Content.Client/_WG/Intimacy/HumanoidProfileEditor.Nsfw.cs`](../../../Content.Client/_WG/Intimacy/HumanoidProfileEditor.Nsfw.cs)
 - [`Content.Client/_WG/Intimacy/IntimacySystem.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.cs)
 
 ### Integration tests
 
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/IntimacyTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/IntimacyTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Intimacy/PregnancyTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/PregnancyTest.cs)
+
+### Unit tests
+
+- [`Content.Tests/_WG/Intimacy/PregnancySettingsTest.cs`](../../../Content.Tests/_WG/Intimacy/PregnancySettingsTest.cs)
 
 ### Prototypes
 
@@ -60,6 +88,22 @@ The age check uses the character's age. Deploy only on a server with adult-only 
 
 ## Non-modular edits
 
-None.
+- [`Content.Client/Humanoid/HumanoidAppearanceSystem.cs`](../../../Content.Client/Humanoid/HumanoidAppearanceSystem.cs)
+  - select the stage this viewer can see
+  - draw the pregnancy overlay once under clothing
+  - keep the runtime overlay in sync when clothing changes chest visibility
+  - avoid restoring a hidden or replaced marking on a partial redraw
+- [`Content.Client/Lobby/UI/HumanoidProfileEditor.xaml`](../../../Content.Client/Lobby/UI/HumanoidProfileEditor.xaml): independently coloured NSFW tab
+- [`Content.Client/Lobby/UI/HumanoidProfileEditor.xaml.cs`](../../../Content.Client/Lobby/UI/HumanoidProfileEditor.xaml.cs)
+  - the NSFW tab includes anatomy and character preferences
+  - reflect saved item tab changes
+  - leave a disappearing page before updating the tab strip
+  - update creator tabs on live server changes
+  - release creator tab subscriptions
+- [`Content.Server/Medical/HealthAnalyzerSystem.cs`](../../Medical/HealthAnalyzerSystem.cs): privately report authorized pregnancy scans
+- [`Content.Shared/Damage/Systems/StaminaSystem.cs`](../../../Content.Shared/Damage/Systems/StaminaSystem.cs)
+  - use the effective decay for both the meter and recovery ticks
+  - stage-dependent natural recovery
+- [`Content.Shared/Nutrition/EntitySystems/ThirstSystem.cs`](../../../Content.Shared/Nutrition/EntitySystems/ThirstSystem.cs): pregnancy affects thirst and hunger at different rates
 
 <!-- WOLFGATE-GENERATED END -->

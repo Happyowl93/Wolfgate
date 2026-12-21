@@ -6,6 +6,7 @@ using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Genitals.Components;
 using Content.Shared._WG.Genitals.Systems;
+using Content.Shared._WG.Genitals.Profile;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.Humanoid;
 using Content.Shared.Verbs;
@@ -55,7 +56,7 @@ public sealed class IntimacyTest
                 appearance.Age = 30;
                 Assert.That(sessions.Eligible(b), Is.True);
 
-                SetMirror(em, a, penis: new GenitalOrganState { Shape = PenisHuman }, testicles: new GenitalOrganState());
+                var donor = SetMirror(em, a, penis: new GenitalOrganState { Shape = PenisHuman }, testicles: new GenitalOrganState());
                 SetMirror(em, b, vagina: new GenitalOrganState { Shape = VaginaHuman }, womb: true);
                 cfg.SetCVar(WolfgateCVars.ReproductionEnabled, true);
                 Assert.That(reproduction.CanConceive(a, b), Is.False);
@@ -63,6 +64,19 @@ public sealed class IntimacyTest
                 Assert.That(reproduction.CanConceive(a, b), Is.False);
                 GrantConsent(em, b, "WGIntimacy", "WGReproduction");
                 var recipient = SetMirror(em, b, vagina: new GenitalOrganState { Shape = VaginaHuman }, womb: true);
+                Assert.That(reproduction.CanConceive(a, b), Is.False, "Existing characters are not opted in.");
+                donor.SourceProfile = GenitalProfile.Empty.WithFertility(true, 100, ConceptionRoute.None);
+                recipient.SourceProfile = GenitalProfile.Empty.WithFertility(true, 0, ConceptionRoute.All);
+                Assert.That(reproduction.CanConceive(a, b), Is.False);
+                recipient.SourceProfile = GenitalProfile.Empty.WithFertility(true, 45, ConceptionRoute.All);
+                Assert.That(reproduction.AvailableRoutes(a, b), Is.EqualTo(ConceptionRoute.All));
+                Assert.That(reproduction.AllowsRoute(a, b, ConceptionRoute.All), Is.False);
+                Assert.That(reproduction.AllowsRoute(a, b, ConceptionRoute.None), Is.False);
+                recipient.SourceProfile = recipient.SourceProfile.WithFertility(true, 45, ConceptionRoute.Anal);
+                Assert.That(reproduction.AllowsRoute(a, b, ConceptionRoute.Anal), Is.True);
+                Assert.That(reproduction.AllowsRoute(a, b, ConceptionRoute.Oral), Is.False);
+                Assert.That(reproduction.AllowsRoute(a, b, ConceptionRoute.Vaginal), Is.False);
+                recipient.SourceProfile = recipient.SourceProfile.WithFertility(true, 45, ConceptionRoute.All);
                 Assert.That(reproduction.CanConceive(a, b), Is.True);
                 recipient.Lost = GenitalSlotFlags.Womb;
                 Assert.That(reproduction.CanConceive(a, b), Is.False);

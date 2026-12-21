@@ -64,6 +64,9 @@ public static class GenitalProfileJson
                 }
                 : null,
             Womb = profile.Womb,
+            Fertile = profile.Fertile,
+            Chance = profile.PregnancyChance,
+            Routes = profile.Routes.ToString(),
             Breasts = profile.Breasts is { } breasts
                 ? new BreastsDto
                 {
@@ -149,6 +152,32 @@ public static class GenitalProfileJson
                 failures.Add("womb");
         }
 
+        var fertile = false;
+        var chance = 100;
+        var routes = ConceptionRoute.None;
+        if (root.TryGetProperty("fertile", out var fertility))
+        {
+            if (fertility.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                fertile = fertility.GetBoolean();
+            else
+                failures.Add("fertile");
+        }
+
+        if (root.TryGetProperty("chance", out var percent)
+            && (percent.ValueKind != JsonValueKind.Number || !percent.TryGetInt32(out chance) || chance is < 0 or > 100))
+        {
+            chance = 0;
+            failures.Add("chance");
+        }
+
+        if (root.TryGetProperty("routes", out var allowed)
+            && (allowed.ValueKind != JsonValueKind.String
+                || !Enum.TryParse(allowed.GetString(), out routes) || (routes & ~ConceptionRoute.All) != 0))
+        {
+            routes = ConceptionRoute.None;
+            failures.Add("routes");
+        }
+
         var nsfw = string.Empty;
         if (root.TryGetProperty("nsfw", out var nsfwElement) && nsfwElement.ValueKind != JsonValueKind.Null)
         {
@@ -187,6 +216,7 @@ public static class GenitalProfileJson
             .WithTesticles(testicles)
             .WithVagina(vagina)
             .WithWomb(womb)
+            .WithFertility(fertile, chance, routes)
             .WithBreasts(breasts)
             .WithNsfwText(nsfw)
             .WithNsfwHeadshotUrl(headshot);
@@ -294,7 +324,8 @@ public static class GenitalProfileJson
     /// <summary>Holds nothing a player chose: what an empty column loads as. Only an edit changes a version-0 profile.</summary>
     private static bool IsUntouched(GenitalProfile profile)
     {
-        return profile.IsEmpty && profile.RevealMode == GenitalRevealMode.UndergarmentRemoval
+        return profile.IsEmpty && !profile.Fertile && profile.PregnancyChance == 100
+               && profile.Routes == ConceptionRoute.None && profile.RevealMode == GenitalRevealMode.UndergarmentRemoval
                && string.IsNullOrEmpty(profile.NsfwText)
                && string.IsNullOrEmpty(profile.NsfwHeadshotUrl);
     }
@@ -353,6 +384,9 @@ public static class GenitalProfileJson
         [JsonPropertyName("testicles")] public TesticlesDto? Testicles { get; init; }
         [JsonPropertyName("vagina")] public VaginaDto? Vagina { get; init; }
         [JsonPropertyName("womb")] public bool Womb { get; init; }
+        [JsonPropertyName("fertile")] public bool Fertile { get; init; }
+        [JsonPropertyName("chance")] public int Chance { get; init; }
+        [JsonPropertyName("routes")] public string Routes { get; init; } = string.Empty;
         [JsonPropertyName("breasts")] public BreastsDto? Breasts { get; init; }
         [JsonPropertyName("nsfw")] public string? Nsfw { get; init; }
         [JsonPropertyName("headshot")] public string? Headshot { get; init; }

@@ -43,6 +43,18 @@ public sealed partial class GenitalProfile
     [DataField]
     public BreastsProfile? Breasts { get; private set; }
 
+    /// <summary>Whether the character can cause or carry a pregnancy.</summary>
+    [DataField]
+    public bool Fertile { get; private set; }
+
+    /// <summary>The chance per confirmed attempt when receiving, in percent.</summary>
+    [DataField]
+    public int PregnancyChance { get; private set; } = 100;
+
+    /// <summary>Allowed routes when receiving. All require a womb.</summary>
+    [DataField]
+    public ConceptionRoute Routes { get; private set; }
+
     /// <summary>The character's adult description, shown on the examine card only to examiners who may read anatomy.</summary>
     [DataField]
     public string NsfwText { get; private set; } = string.Empty;
@@ -77,6 +89,9 @@ public sealed partial class GenitalProfile
             Testicles = Testicles?.Clone(),
             Vagina = Vagina?.Clone(),
             Womb = Womb,
+            Fertile = Fertile,
+            PregnancyChance = PregnancyChance,
+            Routes = Routes,
             Breasts = Breasts?.Clone(),
             NsfwText = NsfwText,
             NsfwHeadshotUrl = NsfwHeadshotUrl,
@@ -94,6 +109,9 @@ public sealed partial class GenitalProfile
         return Version == other.Version
                && RevealMode == other.RevealMode
                && Womb == other.Womb
+               && Fertile == other.Fertile
+               && PregnancyChance == other.PregnancyChance
+               && Routes == other.Routes
                && LoadFailed == other.LoadFailed
                && NsfwText == other.NsfwText
                && NsfwHeadshotUrl == other.NsfwHeadshotUrl
@@ -155,6 +173,16 @@ public sealed partial class GenitalProfile
         return copy;
     }
 
+    /// <summary>Replace reproductive preferences independently of the current organ preset.</summary>
+    public GenitalProfile WithFertility(bool fertile, int chance, ConceptionRoute routes)
+    {
+        var copy = Edit();
+        copy.Fertile = fertile;
+        copy.PregnancyChance = Math.Clamp(chance, 0, 100);
+        copy.Routes = routes & ConceptionRoute.All;
+        return copy;
+    }
+
     public GenitalProfile WithNsfwText(string text)
     {
         var copy = Edit();
@@ -198,6 +226,8 @@ public sealed partial class GenitalProfile
         VaginaProfile? vagina, bool womb, BreastsProfile? breasts, string nsfwText, string nsfwHeadshotUrl, List<string>? legacy)
     {
         if (version == Version
+            && PregnancyChance is >= 0 and <= 100
+            && (Routes & ~ConceptionRoute.All) == 0
             && nsfwText == NsfwText
             && nsfwHeadshotUrl == NsfwHeadshotUrl
             && reveal == RevealMode
@@ -217,6 +247,9 @@ public sealed partial class GenitalProfile
             Testicles = testicles,
             Vagina = vagina,
             Womb = womb,
+            Fertile = Fertile,
+            PregnancyChance = Math.Clamp(PregnancyChance, 0, 100),
+            Routes = Routes & ConceptionRoute.All,
             Breasts = breasts,
             NsfwText = nsfwText,
             NsfwHeadshotUrl = nsfwHeadshotUrl,
@@ -236,6 +269,9 @@ public sealed partial class GenitalProfile
             Testicles = Testicles,
             Vagina = Vagina,
             Womb = Womb,
+            Fertile = Fertile,
+            PregnancyChance = PregnancyChance,
+            Routes = Routes,
             Breasts = Breasts,
             NsfwText = NsfwText,
             NsfwHeadshotUrl = NsfwHeadshotUrl,

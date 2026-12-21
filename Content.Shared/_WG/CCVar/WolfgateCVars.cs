@@ -62,6 +62,25 @@ public sealed class WolfgateCVars
     public static readonly CVarDef<bool> ReproductionEnabled =
         CVarDef.Create("wg.reproduction_enabled", false, CVar.SERVER | CVar.REPLICATED);
 
+    /// <summary>Minutes per pregnancy stage, clamped to 1 through 1440.</summary>
+    public static readonly CVarDef<int> PregnancyStageMinutes =
+        CVarDef.Create("wg.pregnancy_stage_minutes", 15, CVar.SERVERONLY);
+
+    /// <summary>Allow metabolic, movement and stamina changes and optional symptoms.</summary>
+    public static readonly CVarDef<bool> PregnancyEffects =
+        CVarDef.Create("wg.pregnancy_effects", true, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Allow the stage overlay for the owner and any opted-in viewers.</summary>
+    public static readonly CVarDef<bool> PregnancyVisuals =
+        CVarDef.Create("wg.pregnancy_visuals", true, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>All server switches required for reproduction.</summary>
+    public static bool AllowsReproduction(IConfigurationManager cfg)
+    {
+        return AllowsAnatomy(cfg) && cfg.GetCVar(IntimacyEnabled) && cfg.GetCVar(ClimaxEnabled)
+            && cfg.GetCVar(ReproductionEnabled);
+    }
+
     /// <summary>Both server switches must allow anatomy.</summary>
     public static bool AllowsAnatomy(IConfigurationManager cfg)
     {

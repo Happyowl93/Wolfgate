@@ -1,3 +1,4 @@
+using Content.Shared._WG.Genitals;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 using Robust.Shared.Utility;
@@ -37,11 +38,13 @@ public enum IntimacyCommand : byte
 
 /// <summary>Only the server selects the participants and the pending proposal.</summary>
 [Serializable, NetSerializable]
-public sealed class IntimacyRequest(int revision, IntimacyCommand command, string? action = null) : EntityEventArgs
+public sealed class IntimacyRequest(int revision, IntimacyCommand command, string? action = null,
+    ConceptionRoute route = ConceptionRoute.None) : EntityEventArgs
 {
     public readonly int Revision = revision;
     public readonly IntimacyCommand Command = command;
     public readonly string? Action = action;
+    public readonly ConceptionRoute Route = route;
 }
 
 /// <summary>Phases of a private session as seen by one participant.</summary>
@@ -65,6 +68,8 @@ public sealed class IntimacyView : EntityEventArgs
     public byte Arousal;
     public bool CanClimax;
     public bool CanRequestPregnancy;
+    public ConceptionRoute Routes;
+    public int Chance;
     public int PregnancyStage;
     public string? Notice;
 }

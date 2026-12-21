@@ -206,7 +206,10 @@ public sealed partial class IntimacySystem : EntitySystem
                 else if (s.Phase == IntimacyPhase.Proposal)
                     SetPhase(s, IntimacyPhase.Active);
                 else if (s.Phase == IntimacyPhase.Pregnancy && CanConceive(s, s.Proposer))
-                    Finish(s, s.Proposer, true);
+                {
+                    if (_reproduction.AllowsRoute(s.Proposer.Body, who.Body, ev.Route))
+                        Finish(s, s.Proposer, ev.Route);
+                }
                 break;
             case IntimacyCommand.Stop when s.Phase is IntimacyPhase.Proposal or IntimacyPhase.Active or IntimacyPhase.Pregnancy:
                 SetPhase(s, IntimacyPhase.Idle);
@@ -222,7 +225,7 @@ public sealed partial class IntimacySystem : EntitySystem
                 SetPhase(s, s.Solo ? IntimacyPhase.Active : IntimacyPhase.Proposal);
                 break;
             case IntimacyCommand.Climax when s.Phase == IntimacyPhase.Active && CanClimax(s, who):
-                Finish(s, who, false);
+                Finish(s, who);
                 break;
             case IntimacyCommand.RequestPregnancy when s.Phase == IntimacyPhase.Active && CanConceive(s, who):
                 s.Proposer = who;
@@ -236,7 +239,7 @@ public sealed partial class IntimacySystem : EntitySystem
     }
 
     /// <summary>Resolve once, after a fresh check of the actor and any requested outcome.</summary>
-    private void Finish(Session s, Participant who, bool conceive)
+    private void Finish(Session s, Participant who, ConceptionRoute route = ConceptionRoute.None)
     {
         var body = who.Body;
         var anatomy = Comp<GenitalsComponent>(body);
@@ -246,11 +249,12 @@ public sealed partial class IntimacySystem : EntitySystem
             return;
 
         _recoverUntil[body] = _time.CurTime + TimeSpan.FromSeconds(15);
-        if (conceive && ejaculated)
-            _reproduction.Conceive(body, s.Other(who).Body);
+        var outcome = "wg-intimacy-complete";
+        if (route != ConceptionRoute.None && ejaculated)
+            outcome = _reproduction.Conceive(body, s.Other(who).Body, route)
+                ? "wg-intimacy-conceived" : "wg-intimacy-missed";
 
-        SetPhase(s, IntimacyPhase.Idle, who, ejaculated ? "wg-intimacy-ejaculation" : "wg-intimacy-finished",
-            conceive ? "wg-intimacy-conceived" : "wg-intimacy-complete");
+        SetPhase(s, IntimacyPhase.Idle, who, ejaculated ? "wg-intimacy-ejaculation" : "wg-intimacy-finished", outcome);
     }
 
     public override void Update(float frameTime)
@@ -349,6 +353,11 @@ public sealed partial class IntimacySystem : EntitySystem
             view.Action = s.Action?.ID;
             view.Notice = notice;
             view.PregnancyStage = _reproduction.Stage(who.Body);
+            if (s.Phase == IntimacyPhase.Pregnancy && view.CanAccept)
+            {
+                view.Routes = _reproduction.AvailableRoutes(s.Proposer.Body, who.Body);
+                view.Chance = Comp<GenitalsComponent>(who.Body).SourceProfile?.PregnancyChance ?? 0;
+            }
             if (s.Phase == IntimacyPhase.Idle)
                 view.Choices = _proto.EnumeratePrototypes<IntimacyActionPrototype>()
                     .Where(a => Available(s, a)).OrderBy(a => a.Gain).Select(a => a.ID).ToArray();

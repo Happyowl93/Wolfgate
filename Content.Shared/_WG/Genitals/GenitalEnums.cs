@@ -3,6 +3,17 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._WG.Genitals;
 
+/// <summary>Conception routes that a character explicitly permits.</summary>
+[Flags, Serializable, NetSerializable]
+public enum ConceptionRoute : byte
+{
+    None = 0,
+    Vaginal = 1,
+    Anal = 2,
+    Oral = 4,
+    All = Vaginal | Anal | Oral,
+}
+
 /// <summary>Organ slot a genital organ occupies.</summary>
 [Serializable, NetSerializable]
 public enum GenitalSlot : byte

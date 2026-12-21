@@ -156,7 +156,7 @@ public sealed partial class WolfgateConsentTab : Control
     private static readonly CVarDef<bool>[] AdultFlags =
     {
         WolfgateCVars.NsfwEnabled, WolfgateCVars.AnatomyEnabled, WolfgateCVars.IntimacyEnabled,
-        WolfgateCVars.ClimaxEnabled, WolfgateCVars.ReproductionEnabled,
+        WolfgateCVars.ClimaxEnabled, WolfgateCVars.ReproductionEnabled, WolfgateCVars.PregnancyEffects,
     };
 
     private void OnAdultFlagChanged(bool value) => UpdateRequirements();
@@ -170,8 +170,9 @@ public sealed partial class WolfgateConsentTab : Control
         {
             "GenitalMarkings" or "WGUndergarmentStrip" or "WGAnatomySurgery" => anatomy,
             "WGIntimacy" => interactions,
-            "WGReproduction" => interactions && _configManager.GetCVar(WolfgateCVars.ClimaxEnabled)
-                                             && _configManager.GetCVar(WolfgateCVars.ReproductionEnabled),
+            "WGReproduction" or "WGSharePregnancy" => WolfgateCVars.AllowsReproduction(_configManager),
+            "WGPregnancySymptoms" => WolfgateCVars.AllowsReproduction(_configManager)
+                                     && _configManager.GetCVar(WolfgateCVars.PregnancyEffects),
             _ => true,
         };
     }

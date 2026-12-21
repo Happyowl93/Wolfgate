@@ -3,6 +3,7 @@ using System.Numerics;
 using Content.Client._WG.FontAwesome;
 using Content.Client._WG.UserInterface.Controls;
 using Content.Shared._WG.CCVar;
+using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.GameTicking;
 using Robust.Client.UserInterface.Controls;
@@ -174,8 +175,15 @@ internal sealed class IntimacyWindow : DefaultWindow
                     Note("wg-intimacy-wait");
                 else if (view.Phase == IntimacyPhase.Pregnancy)
                 {
-                    Note("wg-intimacy-pregnancy");
-                    Warn("wg-intimacy-confirm", "wg-intimacy-pregnancy", IntimacyCommand.Accept);
+                    var prompt = new RichTextLabel();
+                    prompt.SetMessage(Loc.GetString("wg-intimacy-pregnancy", ("chance", view.Chance)));
+                    _actions.AddChild(prompt);
+                    if ((view.Routes & ConceptionRoute.Vaginal) != 0)
+                        Warn("wg-intimacy-vaginal", "wg-intimacy-confirm", IntimacyCommand.Accept, ConceptionRoute.Vaginal);
+                    if ((view.Routes & ConceptionRoute.Anal) != 0)
+                        Warn("wg-intimacy-anal", "wg-intimacy-confirm", IntimacyCommand.Accept, ConceptionRoute.Anal);
+                    if ((view.Routes & ConceptionRoute.Oral) != 0)
+                        Warn("wg-intimacy-oral", "wg-intimacy-confirm", IntimacyCommand.Accept, ConceptionRoute.Oral);
                 }
                 else
                 {
@@ -206,9 +214,9 @@ internal sealed class IntimacyWindow : DefaultWindow
         _actions.AddChild(button);
     }
 
-    private void Warn(string key, string warning, IntimacyCommand command)
+    private void Warn(string key, string warning, IntimacyCommand command, ConceptionRoute route = ConceptionRoute.None)
     {
-        var request = new IntimacyRequest(Revision, command);
+        var request = new IntimacyRequest(Revision, command, route: route);
         var button = new WGWarnButton { Text = Loc.GetString(key), Warning = Loc.GetString(warning) };
         button.OnConfirmed += _ => _send(request);
         _actions.AddChild(button);

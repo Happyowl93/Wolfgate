@@ -11,3 +11,17 @@
   description: Allow pregnancy requests during private interactions. Each pregnancy requires separate confirmation.
   sortKey: 0-adult-4
   requires: WGIntimacy
+
+- type: consentToggle
+  id: WGSharePregnancy
+  name: Show pregnancy
+  description: Show pregnancy to adult anatomy viewers and allow detection during health scans.
+  sortKey: 0-adult-5
+  requires: WGReproduction
+
+- type: consentToggle
+  id: WGPregnancySymptoms
+  name: Pregnancy symptoms
+  description: Receive private notices about nausea and movement.
+  sortKey: 0-adult-6
+  requires: WGReproduction

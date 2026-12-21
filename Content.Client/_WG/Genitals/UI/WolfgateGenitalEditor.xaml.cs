@@ -306,6 +306,10 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         _consent.OnServerDataLoaded += RefreshConsent;
         _cfg.OnValueChanged(WolfgateCVars.AnatomyEnabled, OnAnatomyEnabledChanged);
         _cfg.OnValueChanged(WolfgateCVars.NsfwEnabled, OnAnatomyEnabledChanged);
+        _cfg.OnValueChanged(WolfgateCVars.IntimacyEnabled, OnReproductionChanged);
+        _cfg.OnValueChanged(WolfgateCVars.ClimaxEnabled, OnReproductionChanged);
+        _cfg.OnValueChanged(WolfgateCVars.ReproductionEnabled, OnReproductionChanged);
+
         Refresh();
     }
 
@@ -315,6 +319,10 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         _consent.OnServerDataLoaded -= RefreshConsent;
         _cfg.UnsubValueChanged(WolfgateCVars.AnatomyEnabled, OnAnatomyEnabledChanged);
         _cfg.UnsubValueChanged(WolfgateCVars.NsfwEnabled, OnAnatomyEnabledChanged);
+        _cfg.UnsubValueChanged(WolfgateCVars.IntimacyEnabled, OnReproductionChanged);
+        _cfg.UnsubValueChanged(WolfgateCVars.ClimaxEnabled, OnReproductionChanged);
+        _cfg.UnsubValueChanged(WolfgateCVars.ReproductionEnabled, OnReproductionChanged);
+
         ResetPreview();
         CloseNsfwHeadshotWindow();
     }
@@ -339,8 +347,17 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         Refresh();
     }
 
+    private void OnReproductionChanged(bool value) => Refresh();
+
     private void WireControls()
     {
+        FertilityHint.SetMessage(Loc.GetString("wg-intimacy-fertile-hint"));
+        FertileCheck.OnToggled += _ => SaveFertility();
+        ChanceSlider.OnValueChanged += _ => SaveFertility();
+        VaginalRoute.OnToggled += _ => SaveFertility();
+        AnalRoute.OnToggled += _ => SaveFertility();
+        OralRoute.OnToggled += _ => SaveFertility();
+
         OpenConsentButton.OnPressed += _ =>
             UserInterfaceManager.GetUIController<OptionsUIController>().OpenWindow(OptionsMenu.ConsentTabIndex);
         ChooseUndergarmentsButton.OnPressed += _ => OnOpenMarkingsRequested?.Invoke();
@@ -756,6 +773,7 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
             var settings = GenitalProfileValidator.GetSettings(_proto);
             var tissue = GenitalColorDefaults.TissueColorFor(_species, _proto);
             RefreshHeader();
+            RefreshFertility();
             RefreshPenis(settings, tissue);
             RefreshVagina(tissue);
             RefreshBreasts();
@@ -846,6 +864,36 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         PregnancyNote.Visible = _pregnancyMarking && !_profile.Womb;
         LoadFailedWarning.Visible = _profile.LoadFailed;
         SetWarnings(GeneralWarning, GeneralIssues);
+    }
+
+    private void SaveFertility()
+    {
+        if (_syncing || !WolfgateCVars.AllowsReproduction(_cfg))
+            return;
+
+        var routes = (VaginalRoute.Pressed ? ConceptionRoute.Vaginal : ConceptionRoute.None)
+            | (AnalRoute.Pressed ? ConceptionRoute.Anal : ConceptionRoute.None)
+            | (OralRoute.Pressed ? ConceptionRoute.Oral : ConceptionRoute.None);
+        Commit(_profile.WithFertility(FertileCheck.Pressed, (int) MathF.Round(ChanceSlider.Value), routes));
+    }
+
+    private void RefreshFertility()
+    {
+        PregnancyCard.Visible = WolfgateCVars.AllowsReproduction(_cfg);
+        if (!PregnancyCard.Visible)
+            return;
+
+        FertileCheck.Pressed = _profile.Fertile;
+        PregnancySettings.Visible = _profile.Fertile && _profile.Womb;
+        ChanceSlider.Value = _profile.PregnancyChance;
+        ChanceValue.Text = Loc.GetString("wg-intimacy-percent", ("chance", _profile.PregnancyChance));
+        VaginalRoute.Pressed = (_profile.Routes & ConceptionRoute.Vaginal) != 0;
+        AnalRoute.Pressed = (_profile.Routes & ConceptionRoute.Anal) != 0;
+        OralRoute.Pressed = (_profile.Routes & ConceptionRoute.Oral) != 0;
+        FertilityStatus.Visible = _profile.Fertile;
+        FertilityStatus.SetMessage(Loc.GetString(!_profile.Womb ? "wg-intimacy-womb-required"
+            : _profile.Routes == ConceptionRoute.None || _profile.PregnancyChance == 0 ? "wg-intimacy-no-routes"
+            : "wg-intimacy-route-hint"));
     }
 
     private void RefreshPenis(GenitalSettingsPrototype settings, Color? tissue)
