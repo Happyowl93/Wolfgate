@@ -142,6 +142,9 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     /// <summary>Stamina spent by the receiving participant.</summary>
     [DataField] public int PartnerEffort;
 
+    /// <summary>Asphyxiation dealt per beat to the participant whose mouth is used. Only applies to the oral route.</summary>
+    [DataField] public float Airloss;
+
     /// <summary>Family driving the movement, sounds and private reaction text.</summary>
     [DataField] public InteractionStyle Style;
 
@@ -250,9 +253,19 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     public float Cost(InteractionIntensity intensity, bool recipient)
     {
         var effort = recipient ? PartnerEffort : Effort;
-        return effort * (intensity == InteractionIntensity.Gentle ? 0.5f :
-            intensity == InteractionIntensity.Strong ? 1.5f : 1f);
+        return effort * Strength(intensity);
     }
+
+    /// <summary>Asphyxiation per beat at this intensity.</summary>
+    public float AirlossAt(InteractionIntensity intensity) =>
+        Route == ConceptionRoute.Oral ? Airloss * Strength(intensity) : 0;
+
+    private static float Strength(InteractionIntensity intensity) => intensity switch
+    {
+        InteractionIntensity.Gentle => 0.5f,
+        InteractionIntensity.Strong => 1.5f,
+        _ => 1f,
+    };
 
     /// <summary>Round to whole server checks so the preview and the simulation agree.</summary>
     public int Interval(InteractionPace pace) => Math.Max(2, (Ticks * PeriodMs(pace) + 500) / 1000) * 200;

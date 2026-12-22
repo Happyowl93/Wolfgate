@@ -237,6 +237,9 @@ The 162 actions in `actions.yml` and `organ_actions.yml` include 65 solo options
 a motion and sound family, and separate effort and gain for each role. The panel shows the viewer's
 own values. Slow doubles the duration. Quick shortens it to about 80%, rounded to a server tick.
 Gentle lowers positive gain by one and halves effort. Strong adds one and raises effort by 50%.
+Deepthroat and Fuck mouth also deal Asphyxiation each beat to whoever's mouth is used, set by `airloss` in the
+prototype and scaled by intensity like effort. The tooltip shows it. Choking stops at 50 Asphyxiation, recovers with
+normal breathing and skips characters that don't breathe.
 Exhaustion ends the action before either player spends stamina. Either partner can adjust the rhythm
 directly. Changing the rhythm resets the next tick and preserves the original deadline.
 
@@ -367,6 +370,8 @@ egg preference until the recipient changes it. The game never silently substitut
 By default the first egg appears after five minutes, followed by two more at one-minute intervals.
 Admins can set the initial delay to 1–1440 minutes, count to 1–12, and interval to 1–3600 seconds.
 Each clutch keeps its starting settings. The four stages span incubation and ease as eggs are laid.
+Egg color in the NSFW tab picks the shell from `EggColor`, each with a `WGInertEgg` prototype. An egg lands just
+behind the body, or on another free side, because items draw under characters.
 Eggs wait for the owner to be present and alive. Personal interactions shows the countdown and lets
 the owner cancel the rest. The last egg clears the effects. Already laid eggs remain ordinary pickup
 items with no food, hatch or parent data.
@@ -428,6 +433,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Server/_WG/Intimacy/IntimacyFluidSystem.Stains.cs`](IntimacyFluidSystem.Stains.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Access.cs`](IntimacySystem.Access.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Actions.cs`](IntimacySystem.Actions.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.Choking.cs`](IntimacySystem.Choking.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Climax.cs`](IntimacySystem.Climax.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Commands.cs`](IntimacySystem.Commands.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Continuity.cs`](IntimacySystem.Continuity.cs)

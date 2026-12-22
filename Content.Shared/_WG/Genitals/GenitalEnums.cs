@@ -11,6 +11,18 @@ public enum EjaculateType : byte
     Clear,
 }
 
+/// <summary>Shell colours for laid eggs. Saved by name, and each has a WGInertEgg prototype.</summary>
+[Serializable, NetSerializable]
+public enum EggColor : byte
+{
+    White,
+    Cream,
+    Blue,
+    Green,
+    Purple,
+    Red,
+}
+
 /// <summary>Conception routes that a character explicitly permits.</summary>
 [Flags, Serializable, NetSerializable]
 public enum ConceptionRoute : byte

@@ -391,6 +391,14 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
                 && (!LayEggsCheck.Pressed || _cfg.GetCVar(WolfgateCVars.OvipositionEnabled)))
                 Commit(_profile.WithOviposition(LayEggsCheck.Pressed));
         };
+        foreach (var color in Enum.GetValues<EggColor>())
+            EggColorChoice.AddItem(Loc.GetString($"wg-intimacy-egg-color-{color}"), (int) color);
+
+        EggColorChoice.OnItemSelected += args =>
+        {
+            if (!_syncing && WolfgateCVars.AllowsReproduction(_cfg))
+                Commit(_profile.WithEggColor((EggColor) args.Id));
+        };
         FertileCheck.OnToggled += _ => SaveFertility();
         ChanceSlider.OnValueChanged += _ => SaveFertility();
         VaginalRoute.OnToggled += _ => SaveFertility();
@@ -1000,6 +1008,8 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         LayEggsCheck.Visible = eggsEnabled || _profile.LayEggs;
         LayEggsCheck.Pressed = _profile.LayEggs;
         EggHint.Visible = _profile.LayEggs;
+        EggColorRow.Visible = eggsEnabled && _profile.LayEggs;
+        EggColorChoice.SelectId((int) _profile.EggColor);
         EggHint.SetMessage(Loc.GetString(eggsEnabled ? "wg-intimacy-egg-hint" : "wg-intimacy-egg-unavailable"));
         PregnancySettings.Visible = _profile.Fertile && _profile.Womb;
         ChanceSlider.Value = _profile.PregnancyChance;

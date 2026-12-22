@@ -44,15 +44,20 @@ public sealed class PregnancySettingsTest
         var log = new Mock<ISawmill>().Object;
         var legacy = GenitalProfileJson.Deserialize("{\"v\":1}", log, 1)!;
         Assert.That(legacy.LayEggs, Is.False);
+        Assert.That(legacy.EggColor, Is.EqualTo(EggColor.White));
+        Assert.That(legacy.WithEggColor(EggColor.Red).MemberwiseEquals(legacy), Is.False);
+        Assert.That(legacy.WithEggColor((EggColor) 255).EggColor, Is.EqualTo(EggColor.White));
         Assert.That(legacy.Ejaculate, Is.EqualTo(EjaculateType.Cum));
-        var profile = legacy.WithOviposition(true).WithEjaculate(EjaculateType.Cum).Clone();
+        var profile = legacy.WithOviposition(true).WithEggColor(EggColor.Blue).WithEjaculate(EjaculateType.Cum).Clone();
         Assert.That(profile.MemberwiseEquals(legacy), Is.False);
         var saved = GenitalProfileJson.Deserialize(GenitalProfileJson.Serialize(profile), log, 1)!;
         Assert.That(saved.MemberwiseEquals(profile), Is.True);
+        Assert.That(saved.EggColor, Is.EqualTo(EggColor.Blue));
         Assert.That(saved.LoadFailed, Is.False);
-        var invalid = GenitalProfileJson.Deserialize("{\"v\":1,\"ejaculate\":\"Water\",\"layEggs\":1}", log, 1)!;
+        var invalid = GenitalProfileJson.Deserialize("{\"v\":1,\"ejaculate\":\"Water\",\"layEggs\":1,\"eggColor\":\"Plaid\"}", log, 1)!;
         Assert.That(invalid.LoadFailed, Is.True);
         Assert.That(invalid.LayEggs, Is.False);
+        Assert.That(invalid.EggColor, Is.EqualTo(EggColor.White));
         Assert.That(invalid.Ejaculate, Is.EqualTo(EjaculateType.Cum));
         Assert.That(profile.WithEjaculate((EjaculateType) 255).Ejaculate, Is.EqualTo(EjaculateType.Cum));
     }

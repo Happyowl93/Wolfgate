@@ -180,6 +180,14 @@ public sealed class IntimateOrganTest : IntimacySceneTest
             Assert.That(Em.TryGetComponent<PrivatePregnancyComponent>(Target, out var clutch), Is.True);
             Assert.That(clutch!.Remaining, Is.EqualTo(Cfg.GetCVar(WolfgateCVars.EggCount)));
             Assert.That(Can("WGLayVaginal"), Is.False, "One clutch at a time.");
+            Em.RemoveComponent<GenitalsComponent>(Target);
+            clutch.NextEgg = TimeSpan.Zero;
+        });
+        await Pair.RunTicksSync(Second * 2);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Em.GetComponent<PrivatePregnancyComponent>(Target).Remaining, Is.EqualTo(Cfg.GetCVar(WolfgateCVars.EggCount) - 1),
+                "A body without anatomy still lays them.");
             Consents("WGIntimacy", "WGReproduction");
         });
         await Pair.RunTicksSync(Second * 2);
