@@ -344,7 +344,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         if (view.Action != null)
         {
             var action = _proto.Index<IntimacyActionPrototype>(view.Action);
-            var description = new RichTextLabel { Name = "ActionDescription", Modulate = Lilac };
+            var description = new RichTextLabel { Name = "ActionDescription", Modulate = IntensityColor(view.Intensity) };
             var text = ActionLine(view, action, view.Pace, view.Intensity, view.PartnerInitiated);
             description.SetMessage(FormattedMessage.FromMarkupOrThrow(IntensityMarkup(text, view.Intensity)), WGChatFontTags.Allowed);
             _body.AddChild(description);

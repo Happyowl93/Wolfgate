@@ -109,6 +109,7 @@ internal sealed partial class IntimacyWindow
         }
     }
 
+    /// <summary>Shared by the intensity buttons, the action line and chat.</summary>
     private static Color IntensityColor(InteractionIntensity intensity) => intensity switch
     {
         InteractionIntensity.Gentle => Color.FromHex("#B8ECF2"),

@@ -234,7 +234,7 @@ Enable Can knot on the penetrating character and Can be knotted on the recipient
 Both start off. Compatible actions allow skipping attachment before finishing. The server and both
 character limits apply. An attempt can attach even if conception fails. While attached, either participant
 can start or stop holding hands if both allow Affection. Release now, closing the panel, combat, separation,
-consent withdrawal or disabling the feature ends the tether. The knot produces one purple chat
+consent withdrawal or disabling the feature ends the tether. The knot produces one coloured chat
 line and one popup for each participant. Nearby chat follows the same sharing rules as other poses.
 
 ### Reactions, positions and aftercare
@@ -272,15 +272,15 @@ Stop clears both. Changing size, standing up from a lap pose or losing the wall 
 Release blends back into the current action over 0.48 seconds. Discreet mode suppresses the motion and sound.
 
 Action tooltips and private chat use the localized lines in `descriptions.ftl`.
-Each action needs a `wg-intimacy-describe-<prototype ID>` entry. The client adds one purple line
+Each action needs a `wg-intimacy-describe-<prototype ID>` entry. The client adds one coloured line
 to the Emotes channel for a confirmed action, posture change, pose or release. Only participants
 receive the session view. Their Private lines remain in local chat history, including in Discreet
 mode, with no speech bubble or public chat broadcast.
 
 Share nearby starts off each session. Both participants must check it (just the player for solo).
 The chat prefix changes to Sharing nearby while enabled and observers see Nearby.
-The panel and purple lines reflect intensity. Gentle is smaller, Normal uses the usual size,
-and Strong is larger and bold. Chat respects each reader's text size setting.
+The panel and chat lines take the colour of their intensity button: pale cyan for Gentle, soft pink for
+Normal and purple for Strong. Gentle is also smaller, and Strong is larger and bold. Chat respects each reader's text size setting.
 Either can withdraw immediately. Discreet clears both choices. To read Nearby lines, enable
 Nearby interaction messages under Wolfgate > Consent. Nearby interaction effects is independent.
 The server checks adult eligibility, round blocks, clear sight to both participants and one tile
@@ -403,14 +403,19 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Server/_WG/Intimacy/InteractionGearSystem.cs`](InteractionGearSystem.cs)
 - [`Content.Server/_WG/Intimacy/IntimacyFluidSystem.cs`](IntimacyFluidSystem.cs)
 - [`Content.Server/_WG/Intimacy/IntimacyFluidSystem.Stains.cs`](IntimacyFluidSystem.Stains.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.Access.cs`](IntimacySystem.Access.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Actions.cs`](IntimacySystem.Actions.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Climax.cs`](IntimacySystem.Climax.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.Commands.cs`](IntimacySystem.Commands.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Continuity.cs`](IntimacySystem.Continuity.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.cs`](IntimacySystem.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Holds.cs`](IntimacySystem.Holds.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.Knot.cs`](IntimacySystem.Knot.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Positions.cs`](IntimacySystem.Positions.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Reactions.cs`](IntimacySystem.Reactions.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.Session.cs`](IntimacySystem.Session.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Targets.cs`](IntimacySystem.Targets.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.View.cs`](IntimacySystem.View.cs)
 - [`Content.Server/_WG/Intimacy/LustVendorSystem.cs`](LustVendorSystem.cs)
 - [`Content.Server/_WG/Intimacy/ReproductionSystem.cs`](ReproductionSystem.cs)
 
@@ -446,6 +451,11 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/AphrodisiacTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/AphrodisiacTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/InteractionFeaturesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/InteractionFeaturesTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Intimacy/IntimacyClimaxTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/IntimacyClimaxTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Intimacy/IntimacyContactTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/IntimacyContactTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Intimacy/IntimacyHoldTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/IntimacyHoldTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Intimacy/IntimacySceneTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/IntimacySceneTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Intimacy/IntimacySessionTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/IntimacySessionTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/IntimacyTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/IntimacyTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/PregnancyTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/PregnancyTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/PrivateServicesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/PrivateServicesTest.cs)

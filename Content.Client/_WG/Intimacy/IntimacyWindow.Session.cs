@@ -84,18 +84,20 @@ internal sealed partial class IntimacyWindow
     /// <summary>Observers only receive a line and never open the interaction window.</summary>
     internal static void NearbyLine(IUserInterfaceManager ui, NearbyInteractionLine line) =>
         ChatLine(ui, Describe(line.Key, line.Actor, line.Target, line.Solo)
-            + (line.Manner == null ? string.Empty : " " + Loc.GetString(line.Manner)), "wg-intimacy-chat-nearby", line.Intensity);
+            + (line.Manner == null ? string.Empty : " " + Loc.GetString(line.Manner)), "wg-intimacy-chat-nearby", line.Intensity,
+            IntensityColor(line.Intensity));
 
     /// <summary>A line only this player sees, outside any session.</summary>
     internal static void PrivateLine(IUserInterfaceManager ui, string text) =>
-        ChatLine(ui, text, "wg-intimacy-chat-private", InteractionIntensity.Normal);
+        ChatLine(ui, text, "wg-intimacy-chat-private", InteractionIntensity.Normal, Lilac);
 
-    private static void ChatLine(IUserInterfaceManager ui, string text, string labelKey, InteractionIntensity intensity)
+    private static void ChatLine(IUserInterfaceManager ui, string text, string labelKey, InteractionIntensity intensity,
+        Color color)
     {
         var label = Loc.GetString(labelKey);
         var line = Loc.GetString("wg-intimacy-chat-line", ("label", label), ("line", text));
         var message = new ChatMessage(ChatChannel.Emotes, label, IntensityMarkup(line, intensity),
-            NetEntity.Invalid, null, colorOverride: Lilac);
+            NetEntity.Invalid, null, colorOverride: color);
         ui.GetUIController<ChatUIController>().ProcessChatMessage(message, speechBubble: false);
     }
 
@@ -106,7 +108,7 @@ internal sealed partial class IntimacyWindow
             var knot = Describe(view, "wg-intimacy-knot-chat", !view.KnotSource);
             var shared = !view.Discreet && view.MineShareNearby && view.PartnerShareNearby;
             ChatLine(UserInterfaceManager, knot, shared ? "wg-intimacy-share-active" : "wg-intimacy-chat-private",
-                view.Intensity);
+                view.Intensity, IntensityColor(view.Intensity));
         }
 
         if (view.Notice == null && view.PartnerEmote == null)
@@ -122,7 +124,7 @@ internal sealed partial class IntimacyWindow
             // Stop resets the session's intensity before the release reaches the participants.
             var intensity = view.Notice == "wg-intimacy-stopped" && _view != null ? _view.Intensity : view.Intensity;
             ChatLine(UserInterfaceManager, narrative, sharing ? "wg-intimacy-share-active" : "wg-intimacy-chat-private",
-                intensity);
+                intensity, IntensityColor(intensity));
         }
         // Reserve the fixed banner for feedback that is not already in chat.
         var banner = view.Notice != null && (narrative == null || view.Notice == "wg-intimacy-stopped")
