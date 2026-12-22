@@ -185,7 +185,7 @@ public sealed partial class StrikeGlandSystem : EntitySystem
                 || !TryComp<MeleeChemicalInjectorComponent>(uid, out var injector))
                 continue;
 
-            var strike = Strike((uid, gland), body);
+            var strike = Strike(uid, body);
             if (strike == WGStrike.Skin != skin
                 || IsBlocked(body, strike)
                 || !_injector.WgTryStrike((uid, injector), target, body))
@@ -200,7 +200,7 @@ public sealed partial class StrikeGlandSystem : EntitySystem
     }
 
     /// <summary>How a gland strikes from the part it is in.</summary>
-    public WGStrike Strike(Entity<WGStrikeGlandComponent> gland, EntityUid body)
+    public WGStrike Strike(EntityUid gland, EntityUid body)
     {
         var part = CompOrNull<BodyPartComponent>(Transform(gland).ParentUid)?.PartType ?? BodyPartType.Torso;
         return InnateOrganRules.StrikeOf(part, part == BodyPartType.Torso && HasDrawnTail(body));
@@ -234,7 +234,7 @@ public sealed partial class StrikeGlandSystem : EntitySystem
             if (!TryComp<WGStrikeGlandComponent>(uid, out var gland))
                 continue;
 
-            var strike = Strike((uid, gland), ent);
+            var strike = Strike(uid, ent);
             if (!IsBlocked(ent, strike))
                 args.PushMarkup(Loc.GetString($"wg-strike-examine-{strike.ToString().ToLowerInvariant()}", ("user", ent.Owner)));
         }

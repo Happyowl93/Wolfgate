@@ -13,6 +13,9 @@ proposal below it.
 - **Starting tank:** `BreathingGearSystem` gives every organic nitrogen or plasma breather, Vox and slimes included, one double
   emergency tank at hand. It takes the one in the survival box if there is one, and turns internals on where the air
   can't be breathed. EVA tank dispensers hold 10 double plasma tanks: limited, because plasma burns and sells.
+- **Private interactions** (owner, 2026-12-22): six organs for them are free and have a limit of their own, so nobody has to
+  choose between them and useful ones. The limit of 3 and all amounts are implementation choices. The Intimacy module's
+  README describes them.
 - **Grants:** `InnateOrganSystem.Grants.cs` does what this document calls `InnateOrganGrantSystem`. It also takes components back when an
   organ is deleted, because a rebuilt body deletes its organs without raising an event.
 - **Small stomach** and moved organs have no organ of their own: the option changes or moves the body's own, so the

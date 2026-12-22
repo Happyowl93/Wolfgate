@@ -7,6 +7,8 @@ own organs, such as the heart, to another part.
 
 Players open the studio's **Organs** mode (Shift+6, or the Organs button in the character creator's Body card). They
 have 6 points, get up to 4 more from drawbacks, and may take 2 organs with an ability. Synthetic characters get none.
+Organs for private interactions (`adult: true`) are free, have a limit of 3 and belong to the
+[Intimacy](../Intimacy/README.md) module.
 
 - **A new option** is a `wgOrganOption` prototype and, usually, an organ entity in
   `Resources/Prototypes/_WG/InnateOrgans`. What the organ gives its body goes under `WGInnateOrgan.grants`, never the
@@ -21,7 +23,7 @@ have 6 points, get up to 4 more from drawbacks, and may take 2 organs with an ab
   in their torso, so these can be lost too.
 - **Wing markings:** `wings.yml` lists which markings count as wings. A test fails for one that is named like a wing and
   isn't listed.
-- **Limits:** the cvars `wg.innate_organs.budget`, `.max_refund` and `.max_active`.
+- **Limits:** the cvars `wg.innate_organs.budget`, `.max_refund`, `.max_active` and `.max_adult`.
 
 [DESIGN.md](../../../Docs/_WG/InnateOrgans/DESIGN.md) has the reasons and what to watch in playtests.
 

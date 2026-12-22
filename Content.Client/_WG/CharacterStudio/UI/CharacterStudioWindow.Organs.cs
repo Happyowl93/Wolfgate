@@ -1,6 +1,8 @@
 using System.Linq;
 using System.Numerics;
+using Content.Client._Common.Consent;
 using Content.Client._WG.FontAwesome;
+using Content.Client._WG.Genitals;
 using Content.Client._WG.Stylesheets;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.BodyRig;
@@ -61,6 +63,16 @@ public sealed partial class CharacterStudioWindow
 
     private InnateOrganRules.Limits OrganLimits => InnateOrganRules.Limits.Of(_cfg);
 
+    /// <summary>
+    /// Whether adult organs are listed: the server has private interactions, the player turned them on and the character is
+    /// adult. Ones picked before stay picked while they aren't.
+    /// </summary>
+    private bool ShowAdultOrgans => _organBody is { Adult: true }
+        && InnateOrganRules.AdultEnabled(_cfg)
+        && _entMan.System<ClientGenitalConsentSystem>().ViewerHasMaster()
+        && IoCManager.Resolve<IClientConsentManager>().GetConsentSettings().Toggles.TryGetValue("WGIntimacy", out var state)
+        && state == "on";
+
     private Control BuildOrganPanel()
     {
         _organSummary = Column();
@@ -94,9 +106,10 @@ public sealed partial class CharacterStudioWindow
         if (_organBody is not { } body)
             return problems;
 
+        var adult = ShowAdultOrgans;
         foreach (var pick in _doc.Organs)
         {
-            if (!_proto.TryIndex(pick.Option, out var option))
+            if (!_proto.TryIndex(pick.Option, out var option) || option.Adult && !adult)
                 continue;
 
             var name = Loc.GetString(option.Name);
@@ -106,6 +119,8 @@ public sealed partial class CharacterStudioWindow
                 problems.Add(Loc.GetString("wg-organ-task", ("organ", name), ("reason", Loc.GetString("wg-organ-task-host"))));
             else if (option.NeedsWings && !body.Wings)
                 problems.Add(Loc.GetString("wg-organ-task", ("organ", name), ("reason", Loc.GetString("wg-organ-task-wings"))));
+            else if (!InnateOrganRules.HasTailFor(option, pick.Host, body))
+                problems.Add(Loc.GetString("wg-organ-task", ("organ", name), ("reason", Loc.GetString("wg-organ-task-tail"))));
         }
 
         var limits = OrganLimits;
@@ -114,6 +129,9 @@ public sealed partial class CharacterStudioWindow
 
         if (InnateOrganRules.CountActive(_doc.Organs, _proto) > limits.MaxActive)
             problems.Add(Loc.GetString("wg-organ-task-active", ("max", limits.MaxActive)));
+
+        if (adult && InnateOrganRules.CountAdult(_doc.Organs, _proto) > limits.MaxAdult)
+            problems.Add(Loc.GetString("wg-organ-task-adult", ("max", limits.MaxAdult)));
 
         return problems;
     }
@@ -134,9 +152,13 @@ public sealed partial class CharacterStudioWindow
         if (_organBody is not { } body)
             return;
 
+        var adult = ShowAdultOrgans;
         WGOrganGroup? group = null;
         foreach (var option in _proto.EnumeratePrototypes<WGOrganOptionPrototype>().OrderBy(option => option.Group).ThenBy(option => option.Order))
         {
+            if (option.Adult && !adult)
+                continue;
+
             var pick = _doc.Organs.FirstOrDefault(pick => pick.Option == option.ID);
             if (_organFilter is { } filter && !InnateOrganRules.Fits(option, filter, body) && pick?.Host != filter)
                 continue;
@@ -145,6 +167,8 @@ public sealed partial class CharacterStudioWindow
             {
                 group = option.Group;
                 _organList.AddChild(Heading($"wg-organ-group-{option.Group.ToString().ToLowerInvariant()}"));
+                if (group == WGOrganGroup.Adult)
+                    _organList.AddChild(Text(Loc.GetString("wg-organ-adult-count", ("count", InnateOrganRules.CountAdult(_doc.Organs, _proto)), ("max", OrganLimits.MaxAdult))));
             }
 
             _organList.AddChild(OrganCard(option, pick, body));
@@ -250,6 +274,12 @@ public sealed partial class CharacterStudioWindow
             card.AddChild(Text(Loc.GetString($"wg-organ-strike-{strike.ToString().ToLowerInvariant()}")));
         }
 
+        if (option.Delivery == WGOrganDelivery.Dose)
+        {
+            var dose = InnateOrganRules.StrikeOf(InnateOrganRules.PartType(pick.Host), body.DrawnTail);
+            card.AddChild(Text(Loc.GetString($"wg-organ-dose-{dose.ToString().ToLowerInvariant()}")));
+        }
+
         if (option.Vital && InnateOrganRules.PartType(pick.Host) is not (BodyPartType.Torso or BodyPartType.Head))
             card.AddChild(Text(Loc.GetString("wg-organ-vital", ("part", PlaceName(pick.Host))), true));
 
@@ -300,6 +330,9 @@ public sealed partial class CharacterStudioWindow
         var limits = OrganLimits;
         if (option.Active && InnateOrganRules.CountActive(_doc.Organs, _proto) >= limits.MaxActive)
             return Loc.GetString("wg-organ-reason-active");
+
+        if (option.Adult && InnateOrganRules.CountAdult(_doc.Organs, _proto) >= limits.MaxAdult)
+            return Loc.GetString("wg-organ-reason-adult-limit");
 
         var after = _doc.Organs.Append(new WGOrganPick(option.ID, place));
         return InnateOrganRules.Cost(option, place) > 0 && InnateOrganRules.Spent(after, limits.MaxRefund, _proto) > limits.Budget

@@ -77,7 +77,8 @@ public sealed partial class InnateOrganSurgerySystem : EntitySystem
     {
         foreach (var option in _proto.EnumeratePrototypes<WGOrganOptionPrototype>())
         {
-            if (InnateOrganRules.IsAdded(option.Slot) && (option.Hosts.Count == 0 || option.Hosts.Contains(type)))
+            // Adult organs aren't transplanted, and an empty slot would tell of them.
+            if (!option.Adult && InnateOrganRules.IsAdded(option.Slot) && (option.Hosts.Count == 0 || option.Hosts.Contains(type)))
                 yield return option.Slot;
         }
     }

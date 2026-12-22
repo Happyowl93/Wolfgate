@@ -209,9 +209,31 @@ only the drinker's pleasure gain from intimate contact and preserves zero sensit
 100% base if character physiology is off. Neither effect edits the saved profile. The server checks
 the body, player, consent and adult gates throughout. The chat lines are excluded from replays.
 
+### Organs from the character studio
+
+The studio's Organs mode lists six more organs under Private interactions. They need an adult flesh character, the
+server's anatomy and interaction switches, and Adult content and Private interactions turned on. They cost no points, and
+a character may have three (`wg.innate_organs.max_adult`). They stay saved while a switch is off.
+
+| Organ | Goes in | What it adds | Who has to opt in |
+| --- | --- | --- | --- |
+| Aphrodisiac gland | Head, torso, tail | One 4-unit dose of Roseglow or Sunbright per action. Three doses, one more every two minutes. In the head it kisses or bites, in a tail it stings, in the torso it rubs off | The partner, to Aphrodisiacs |
+| Prehensile tail | Tail, or a torso with a drawn tail | Tail actions | Private interactions |
+| Tentacles | Torso | Tentacle actions, and a line for examiners who may read about anatomy | Private interactions |
+| Long tongue | Head | Tongue actions | Private interactions |
+| Pheromone gland | Head, torso | An action that raises arousal within two tiles for 30 seconds, by 3 every 5 seconds up to 50 | Whoever smells it, to Pheromones |
+| Ovipositor | Torso | Ovipositor actions, and laying a clutch in the partner in 20 seconds | Both to Pregnancy attempts, the partner also to Eggs from partners |
+
+`organs.yml` holds the organs and `organ_actions.yml` their actions. An action names its organ in `organ`, or in
+`targetOrgan` when it is the partner's, and a further opt-in of the partner in `consent`. `IntimateOrganSystem` decides
+what an organ reaches, and the server checks it all for as long as the action runs. A clutch from an ovipositor uses the
+eggs of pregnancy but needs no womb, fertility or route. Stopping early leaves none, and withdrawing consent ends it.
+`PheromoneSystem` tells nobody else of a scent, and a round block or a recent stop keeps it from the other player.
+The organs can be lost like any other, and have neutral names as items. No surgery transplants them.
+
 ### Interaction settings
 
-The 132 actions in `actions.yml` include 55 solo options. Each sets a base duration in 200 ms ticks,
+The 162 actions in `actions.yml` and `organ_actions.yml` include 65 solo options. Each sets a base duration in 200 ms ticks,
 a motion and sound family, and separate effort and gain for each role. The panel shows the viewer's
 own values. Slow doubles the duration. Quick shortens it to about 80%, rounded to a server tick.
 Gentle lowers positive gain by one and halves effort. Strong adds one and raises effort by 50%.
@@ -412,13 +434,17 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Server/_WG/Intimacy/IntimacySystem.cs`](IntimacySystem.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Holds.cs`](IntimacySystem.Holds.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Knot.cs`](IntimacySystem.Knot.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.Organs.cs`](IntimacySystem.Organs.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Positions.cs`](IntimacySystem.Positions.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Reactions.cs`](IntimacySystem.Reactions.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Session.cs`](IntimacySystem.Session.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Targets.cs`](IntimacySystem.Targets.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.View.cs`](IntimacySystem.View.cs)
+- [`Content.Server/_WG/Intimacy/IntimateOrganSystem.cs`](IntimateOrganSystem.cs)
 - [`Content.Server/_WG/Intimacy/LustVendorSystem.cs`](LustVendorSystem.cs)
+- [`Content.Server/_WG/Intimacy/PheromoneSystem.cs`](PheromoneSystem.cs)
 - [`Content.Server/_WG/Intimacy/ReproductionSystem.cs`](ReproductionSystem.cs)
+- [`Content.Server/_WG/Intimacy/WGIntimateOrgansComponent.cs`](WGIntimateOrgansComponent.cs)
 
 ### Shared
 
@@ -426,6 +452,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Shared/_WG/Intimacy/InteractionPhysiology.cs`](../../../Content.Shared/_WG/Intimacy/InteractionPhysiology.cs)
 - [`Content.Shared/_WG/Intimacy/InteractionReactions.cs`](../../../Content.Shared/_WG/Intimacy/InteractionReactions.cs)
 - [`Content.Shared/_WG/Intimacy/IntimacyMessages.cs`](../../../Content.Shared/_WG/Intimacy/IntimacyMessages.cs)
+- [`Content.Shared/_WG/Intimacy/IntimateOrgans.cs`](../../../Content.Shared/_WG/Intimacy/IntimateOrgans.cs)
 - [`Content.Shared/_WG/Intimacy/LustVendor.cs`](../../../Content.Shared/_WG/Intimacy/LustVendor.cs)
 - [`Content.Shared/_WG/Intimacy/PregnancyStageComponent.cs`](../../../Content.Shared/_WG/Intimacy/PregnancyStageComponent.cs)
 
@@ -458,6 +485,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/IntimacySceneTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/IntimacySceneTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/IntimacySessionTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/IntimacySessionTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/IntimacyTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/IntimacyTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Intimacy/IntimateOrganTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/IntimateOrganTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/PregnancyTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/PregnancyTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/PrivateServicesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/PrivateServicesTest.cs)
 
@@ -475,11 +503,14 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Resources/Prototypes/_WG/Intimacy/eggs.yml`](../../../Resources/Prototypes/_WG/Intimacy/eggs.yml)
 - [`Resources/Prototypes/_WG/Intimacy/equipment.yml`](../../../Resources/Prototypes/_WG/Intimacy/equipment.yml)
 - [`Resources/Prototypes/_WG/Intimacy/fluids.yml`](../../../Resources/Prototypes/_WG/Intimacy/fluids.yml)
+- [`Resources/Prototypes/_WG/Intimacy/organ_actions.yml`](../../../Resources/Prototypes/_WG/Intimacy/organ_actions.yml)
+- [`Resources/Prototypes/_WG/Intimacy/organs.yml`](../../../Resources/Prototypes/_WG/Intimacy/organs.yml)
 
 ### Localization
 
 - [`Resources/Locale/en-US/_WG/Intimacy/descriptions.ftl`](../../../Resources/Locale/en-US/_WG/Intimacy/descriptions.ftl)
 - [`Resources/Locale/en-US/_WG/Intimacy/intimacy.ftl`](../../../Resources/Locale/en-US/_WG/Intimacy/intimacy.ftl)
+- [`Resources/Locale/en-US/_WG/Intimacy/organs.ftl`](../../../Resources/Locale/en-US/_WG/Intimacy/organs.ftl)
 
 ### Audio
 

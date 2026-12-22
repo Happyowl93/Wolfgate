@@ -7,12 +7,14 @@ using Content.Client._WG.BodyRig.UI;
 using Content.Client._WG.CharacterStudio;
 using Content.Client._WG.CharacterStudio.UI;
 using Content.IntegrationTests.Tests._WG.CharacterStudio;
+using Content.IntegrationTests.Tests._WG.Genitals;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server._WG.InnateOrgans;
 using Content.Shared._CE.ZLevels.Flight;
 using Content.Shared._CE.ZLevels.Flight.Components;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.CCVar;
 using Content.Shared._WG.InnateOrgans;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
@@ -111,6 +113,37 @@ public sealed class InnateOrganStudioTest : InteractionTest
         });
         await RunTicks(10);
         Assert.That(_profile.InnateOrgans.Select(pick => $"{pick.Option}@{pick.Host}"), Is.EqualTo(new[] { "WGVenomGland@LeftHand" }));
+    }
+
+    /// <summary>Adult organs are only listed for a player who turned private interactions on.</summary>
+    [Test]
+    public async Task AdultOrgansNeedConsentTest()
+    {
+        bool Listed() => Under(_window).Any(control => control.Name == "OrganWGTentacles");
+        try
+        {
+            await Server.WaitPost(() => Server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, true));
+            await RunTicks(10);
+            await Client.WaitAssertion(() =>
+            {
+                Call("FillOrgans");
+                Assert.That(Listed(), Is.False);
+            });
+            await GenitalConsentTestHelpers.SetPlayerConsent(Pair, GenitalTestHelpers.MasterToggle, "WGIntimacy");
+            await Client.WaitAssertion(() =>
+            {
+                Call("FillOrgans");
+                Assert.That(Listed(), Is.True);
+                _window.AddOrgan("WGPrehensileTail", WGAugmentSlot.Chest);
+                Assert.That((List<string>) Call("OrganProblems")!, Has.Count.EqualTo(1), "A human has no tail.");
+            });
+        }
+        finally
+        {
+            await GenitalConsentTestHelpers.SetPlayerConsent(Pair);
+            await Server.WaitPost(() => Server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, false));
+            await RunTicks(5);
+        }
     }
 
     /// <summary>What is wrong with the picks is said before they are saved.</summary>

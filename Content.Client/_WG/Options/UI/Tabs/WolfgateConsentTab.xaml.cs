@@ -160,6 +160,7 @@ public sealed partial class WolfgateConsentTab : Control
         WolfgateCVars.IntimacyPositions, WolfgateCVars.IntimacyPairing,
         WolfgateCVars.IntimacyEquipment, WolfgateCVars.IntimacyLeaks, WolfgateCVars.UrinationEnabled,
         WolfgateCVars.ClimaxEnabled, WolfgateCVars.ReproductionEnabled, WolfgateCVars.PregnancyEffects,
+        WolfgateCVars.OvipositionEnabled,
     };
 
     private void OnAdultFlagChanged(bool value) => UpdateRequirements();
@@ -172,7 +173,7 @@ public sealed partial class WolfgateConsentTab : Control
         return id.Id switch
         {
             "GenitalMarkings" or "WGUndergarmentStrip" or "WGAnatomySurgery" => anatomy,
-            "WGIntimacy" or "WGIntimacyNearby" or "WGIntimacyNearbyChat" or "WGIntimacyVoice" => interactions,
+            "WGPheromones" or "WGIntimacy" or "WGIntimacyNearby" or "WGIntimacyNearbyChat" or "WGIntimacyVoice" => interactions,
             "WGIntimacyStrongHolds" => interactions && _configManager.GetCVar(WolfgateCVars.IntimacyPositions)
                 && _configManager.GetCVar(WolfgateCVars.IntimacyPairing),
             "WGUrination" or "WGUrinationAccidents" => WolfgateCVars.AllowsUrination(_configManager),
@@ -184,6 +185,8 @@ public sealed partial class WolfgateConsentTab : Control
             "WGIntimacyFluids" => WolfgateCVars.AllowsClimax(_configManager)
                                   && _configManager.GetCVar(WolfgateCVars.IntimacyFluids),
             "WGReproduction" or "WGSharePregnancy" => WolfgateCVars.AllowsReproduction(_configManager),
+            "WGEggCarrying" => WolfgateCVars.AllowsReproduction(_configManager)
+                               && _configManager.GetCVar(WolfgateCVars.OvipositionEnabled),
             "WGPregnancySymptoms" => WolfgateCVars.AllowsReproduction(_configManager)
                                      && _configManager.GetCVar(WolfgateCVars.PregnancyEffects),
             _ => true,

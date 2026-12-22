@@ -43,7 +43,7 @@ public sealed partial class IntimacySystem
             && (!action.SpeciesAction || SpeciesEnabled)
             && Fits(source, target, action.Stance) && PoseMatches(source, target, action.Pose)
             && _gear.GearMatches(source, target, action.Gear) && Accessible(source, action.Source)
-            && Accessible(target, action.Target);
+            && Accessible(target, action.Target) && OrgansMatch(source, target, action);
     }
 
     /// <summary>Check incoming categories on both discovery and execution.</summary>

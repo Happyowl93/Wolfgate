@@ -41,6 +41,20 @@
   requires: WGIntimacy
 
 - type: consentToggle
+  id: WGPheromones
+  name: Pheromones
+  description: The pheromones of characters within two tiles slowly raise my character's arousal, up to half.
+  sortKey: 0-adult-8-scent
+  requires: WGIntimacy
+
+- type: consentToggle
+  id: WGEggCarrying
+  name: Eggs from partners
+  description: A partner with an ovipositor can leave a clutch in my character. Any character can carry one, and fertility and pregnancy routes don't apply.
+  sortKey: 0-adult-6-eggs
+  requires: WGReproduction
+
+- type: consentToggle
   id: WGIntimacyNearby
   name: Nearby interaction effects
   description: See and hear nearby interactions between adults.

@@ -1,0 +1,232 @@
+using System.Collections.Generic;
+using System.Linq;
+using Content.Server._WG.InnateOrgans;
+using Content.Server._WG.Intimacy;
+using Content.Server.Atmos.Components;
+using Content.Server.Body.Components;
+using Content.Shared._Shitmed.Body.Components;
+using Content.Shared._WG.Augments;
+using Content.Shared._WG.CCVar;
+using Content.Shared._WG.Genitals.Components;
+using Content.Shared._WG.InnateOrgans;
+using Content.Shared._WG.Intimacy;
+using Content.Shared.Body.Systems;
+using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Humanoid;
+using Content.Shared.Humanoid.Markings;
+using Content.Shared.Inventory;
+using Content.Shared.Temperature.Components;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Prototypes;
+using static Content.IntegrationTests.Tests._WG.Genitals.GenitalTestHelpers;
+
+namespace Content.IntegrationTests.Tests._WG.Intimacy;
+
+/// <summary>Picked organs in private interactions: what they unlock, what blocks them and which opt-ins they need.</summary>
+[TestFixture]
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
+public sealed class IntimateOrganTest : IntimacySceneTest
+{
+    private static readonly string[] Everything = { "WGIntimacy", "WGReproduction", "WGEggCarrying", "WGAphrodisiacs", "WGPheromones" };
+
+    private static WGOrganPick Pick(string option, WGAugmentPlace host, string drug = null) =>
+        new(option, host, drug == null ? null : new Dictionary<string, string> { ["aphrodisiac"] = drug });
+
+    /// <summary>Changes what the player opted in to. That rebuilds the anatomy from organs, which this body has none of.</summary>
+    private void Consents(params string[] toggles)
+    {
+        GrantConsent(Em, Target, toggles);
+        SetMirror(Em, Target, vagina: new GenitalOrganState { Shape = VaginaHuman, Step = 1 });
+    }
+
+    private void Give(params WGOrganPick[] picks) => Em.System<InnateOrganSystem>().SetPicks(Source, picks);
+
+    private bool Can(string action)
+    {
+        ProtoId<IntimacyActionPrototype> id = action;
+        return Sessions.Available(Source, Target, Pair.Server.ResolveDependency<IPrototypeManager>().Index(id));
+    }
+
+    private float InBlood(string reagent)
+    {
+        var name = Em.GetComponent<BloodstreamComponent>(Target).ChemicalSolutionName;
+        return Em.System<SharedSolutionContainerSystem>().TryGetSolution(Target, name, out _, out var blood)
+            ? blood.GetTotalPrototypeQuantity(reagent).Float() : 0;
+    }
+
+    private Task KeepAlive() => Pair.Server.WaitPost(() =>
+    {
+        foreach (var body in new[] { Source, Target })
+        {
+            Em.EnsureComponent<BreathingImmunityComponent>(body);
+            Em.EnsureComponent<PressureImmunityComponent>(body);
+            Em.EnsureComponent<TemperatureImmunityComponent>(body);
+        }
+    });
+
+    private void Enable()
+    {
+        Cfg.SetCVar(WolfgateCVars.AphrodisiacsEnabled, true);
+        Cfg.SetCVar(WolfgateCVars.OvipositionEnabled, true);
+    }
+
+    private async Task Restore() => await Pair.Server.WaitPost(() =>
+    {
+        Cfg.SetCVar(WolfgateCVars.AphrodisiacsEnabled, false);
+        Cfg.SetCVar(WolfgateCVars.OvipositionEnabled, false);
+    });
+
+    private Task Play(SceneSetup setup, Func<Task> scene) => Run(setup, async () =>
+    {
+        await Pair.Server.WaitPost(Enable);
+        try
+        {
+            await KeepAlive();
+            await scene();
+        }
+        finally
+        {
+            await Restore();
+        }
+    });
+
+    [Test]
+    public Task OrgansUnlockActions() => Play(new SceneSetup(), () => Pair.Server.WaitAssertion(() =>
+    {
+        var actions = Pair.Server.ResolveDependency<IPrototypeManager>().EnumeratePrototypes<IntimacyActionPrototype>()
+            .Where(action => action.Organ != InteractionOrgan.None).ToArray();
+        Assert.That(actions.Select(action => action.Organ).Distinct().Count(), Is.EqualTo(Enum.GetValues<InteractionOrgan>().Length - 1));
+        Assert.That(actions.Where(action => Can(action.ID)), Is.Empty, "None of them works without its organ.");
+
+        var inventory = Em.System<InventorySystem>();
+        var markings = Em.GetComponent<HumanoidAppearanceComponent>(Source).MarkingSet.Markings;
+        markings.Remove(MarkingCategories.Tail);
+        Give(Pick("WGPrehensileTail", WGAugmentSlot.Chest), Pick("WGTentacles", WGAugmentSlot.Chest), Pick("WGLongTongue", WGAugmentSlot.Head));
+        Assert.That(Can("WGGraspVaginal"), Is.False, "It has no tail.");
+        markings[MarkingCategories.Tail] = new() { new Marking("CatTail", 1) };
+        Assert.That(Can("WGGraspVaginal"), Is.True);
+        Assert.That(Can("WGTentacleVaginal"), Is.True);
+        Assert.That(Can("WGTongueVaginal"), Is.True);
+        Assert.That(Can("WGOvipositorVaginal"), Is.False);
+
+        var mask = Em.SpawnAttachedTo("ClothingMaskGas", Player.Map.GridCoords);
+        Assert.That(inventory.TryEquip(Source, mask, "mask", silent: true, force: true), Is.True);
+        Assert.That(Can("WGTongueVaginal"), Is.False, "A mask covers the mouth.");
+        Assert.That(Can("WGTentacleVaginal"), Is.True);
+        Assert.That(inventory.TryUnequip(Source, "mask", silent: true, force: true), Is.True);
+
+        var tongue = Em.System<SharedBodySystem>().GetBodyOrgans(Source).Single(organ => organ.Component.SlotId == "wg_innate_lingual").Id;
+        Assert.That(Em.System<SharedBodySystem>().RemoveOrgan(tongue), Is.True);
+        Assert.That(Can("WGTongueVaginal"), Is.False, "It was cut out.");
+        Give();
+        Assert.That(actions.Where(action => Can(action.ID)), Is.Empty);
+    }));
+
+    [TestCase("WGRoseglow", "WGSunbright")]
+    [TestCase("WGSunbright", "WGRoseglow")]
+    public Task GlandDosesOnce(string drug, string other) => Play(new SceneSetup(), async () =>
+    {
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Give(Pick("WGAphrodisiacGland", WGAugmentSlot.Head, drug));
+            Assert.That(Can("WGDoseKiss"), Is.False, "The partner didn't turn on Aphrodisiacs.");
+            Consents(Everything);
+            Assert.That(Can("WGDoseKiss"), Is.True);
+            Assert.That(Can("WGDoseSting"), Is.False, "It is in the head.");
+        });
+        await PartnerSends(IntimacyCommand.Start, "WGDoseKiss");
+        await Pair.RunTicksSync(Second * 5);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(InBlood(drug), Is.InRange(3f, 4f), "One dose, however long it goes on.");
+            Assert.That(InBlood(other), Is.Zero);
+            Consents("WGIntimacy");
+        });
+        var revision = Panel.Revision;
+        await WaitFor(() => Panel.Revision > revision, "withdrawn consent");
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Can("WGDoseKiss"), Is.False);
+            var organs = Em.System<IntimateOrganSystem>();
+            Assert.That(organs.TryDose(Source, Target), Is.True);
+            Assert.That(organs.TryDose(Source, Target), Is.True);
+            Assert.That(organs.TryDose(Source, Target), Is.False, "It holds three.");
+        });
+    });
+
+    [Test]
+    public Task ClutchNeedsTimeAndConsent() => Play(new SceneSetup { Reproduction = true, PlayerConsent = new[] { "WGIntimacy", "WGReproduction" },
+        PartnerConsent = new[] { "WGIntimacy", "WGReproduction" } }, async () =>
+    {
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Give(Pick("WGOvipositor", WGAugmentSlot.Chest));
+            Assert.That(Can("WGOvipositorVaginal"), Is.True);
+            Assert.That(Can("WGLayVaginal"), Is.False, "Pregnancy attempts alone don't allow it.");
+            Consents(Everything);
+            Assert.That(Em.GetComponent<GenitalsComponent>(Target).Womb, Is.False);
+            Assert.That(Can("WGLayVaginal"), Is.True, "It needs no womb.");
+        });
+        await PartnerSends(IntimacyCommand.Start, "WGLayVaginal");
+        await Pair.RunTicksSync(Second * 10);
+        await PartnerSends(IntimacyCommand.Settle);
+        await Pair.Server.WaitAssertion(() => Assert.That(Em.HasComponent<PrivatePregnancyComponent>(Target), Is.False, "It was cut short."));
+
+        await Pair.RunTicksSync(Second * 2);
+        await PartnerSends(IntimacyCommand.Start, "WGLayVaginal");
+        await Pair.RunTicksSync(Second * 22);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Em.TryGetComponent<PrivatePregnancyComponent>(Target, out var clutch), Is.True);
+            Assert.That(clutch!.Remaining, Is.EqualTo(Cfg.GetCVar(WolfgateCVars.EggCount)));
+            Assert.That(Can("WGLayVaginal"), Is.False, "One clutch at a time.");
+            Consents("WGIntimacy", "WGReproduction");
+        });
+        await Pair.RunTicksSync(Second * 2);
+        await Pair.Server.WaitAssertion(() => Assert.That(Em.HasComponent<PrivatePregnancyComponent>(Target), Is.False, "Consent ended it."));
+    });
+
+    [Test]
+    public Task PheromonesNeedConsent() => Play(new SceneSetup(), async () =>
+    {
+        async Task Release()
+        {
+            await Pair.Server.WaitPost(() =>
+            {
+                var gland = Em.System<SharedBodySystem>().GetBodyOrgans(Source).Single(organ => organ.Component.SlotId == "wg_innate_musk").Id;
+                Em.EventBus.RaiseLocalEvent(gland, new WGReleasePheromonesActionEvent { Performer = Source });
+            });
+            await Pair.RunTicksSync(Second * 8);
+        }
+
+        await Pair.Server.WaitPost(() =>
+        {
+            Give(Pick("WGPheromoneGland", WGAugmentSlot.Chest));
+            Arousal.SetArousal((Target, Em.GetComponent<GenitalsComponent>(Target)), 0);
+        });
+        await Release();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(ArousalOf(Target), Is.Zero, "The player didn't turn on Pheromones.");
+            Assert.That(Can("WGMuskRub"), Is.False);
+            Consents(Everything);
+            Assert.That(Can("WGMuskRub"), Is.True);
+        });
+        await Release();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(ArousalOf(Target), Is.InRange(3, 6));
+            Arousal.SetArousal((Target, Em.GetComponent<GenitalsComponent>(Target)), 49);
+        });
+        await Release();
+        await Pair.Server.WaitAssertion(() => Assert.That(ArousalOf(Target), Is.EqualTo(50), "A scent goes no further."));
+    });
+
+    [Test]
+    public Task SwitchedOffServerBuildsNone() => Play(new SceneSetup(), () => Pair.Server.WaitAssertion(() =>
+    {
+        Cfg.SetCVar(WolfgateCVars.NsfwEnabled, false);
+        Give(Pick("WGTentacles", WGAugmentSlot.Chest));
+        Assert.That(Em.HasComponent<WGIntimateOrgansComponent>(Source), Is.False);
+    }));
+}

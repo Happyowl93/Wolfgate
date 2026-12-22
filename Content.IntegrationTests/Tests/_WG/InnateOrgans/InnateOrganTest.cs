@@ -335,7 +335,7 @@ public sealed class InnateOrganTest
             var body = Spawn("MobHuman", Pick("WGVenomGland", host));
             var target = Spawn("MobHuman");
             var gland = Organ(body, "wg_innate_venom");
-            Assert.That(strikes.Strike((gland, Ent.GetComponent<WGStrikeGlandComponent>(gland)), body), Is.EqualTo(strike));
+            Assert.That(strikes.Strike(gland, body), Is.EqualTo(strike));
 
             var inventory = _server.System<InventorySystem>();
             inventory.TryUnequip(body, slot, silent: true, force: true);
@@ -453,7 +453,7 @@ public sealed class InnateOrganTest
             var untagged = proto.EnumeratePrototypes<EntityPrototype>()
                 .Where(entity => !entity.Abstract
                                  && proto.EnumerateParents<EntityPrototype>(entity.ID).Any(parent => parent?.ID == "ClothingOuterHardsuitBase")
-                                 && !(entity.TryGetComponent<TagComponent>(out var tags, Ent.ComponentFactory) && _server.System<TagSystem>().HasTag(tags, "Hardsuit")))
+                                 && !(entity.TryComp<TagComponent>(out var tags, Ent.ComponentFactory) && _server.System<TagSystem>().HasTag(tags, "Hardsuit")))
                 .Select(entity => entity.ID)
                 .ToList();
             Assert.That(untagged, Is.Empty);

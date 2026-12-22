@@ -62,6 +62,12 @@ public sealed partial class WGOrganOptionPrototype : IPrototype
     [DataField]
     public bool Active;
 
+    /// <summary>
+    /// Whether it is for private interactions: free, only for adult characters, and counted against a limit of its own.
+    /// </summary>
+    [DataField]
+    public bool Adult;
+
     /// <summary>Whether losing the part it is in kills.</summary>
     [DataField]
     public bool Vital;
@@ -69,6 +75,10 @@ public sealed partial class WGOrganOptionPrototype : IPrototype
     /// <summary>Whether it does nothing without wings that show.</summary>
     [DataField]
     public bool NeedsWings;
+
+    /// <summary>Whether it does nothing outside a tail, or a torso with a tail that shows.</summary>
+    [DataField]
+    public bool NeedsTail;
 
     /// <summary>The gas it breathes, for lungs that breathe another than the species'.</summary>
     [DataField]
@@ -136,6 +146,7 @@ public enum WGOrganGroup : byte
     Glands,
     Movement,
     Placement,
+    Adult,
 }
 
 /// <summary>The gases a body's survival gear comes with.</summary>
@@ -154,6 +165,9 @@ public enum WGOrganDelivery : byte
 
     /// <summary>It strikes with that part, see <see cref="InnateOrganRules.StrikeOf"/>.</summary>
     Strike,
+
+    /// <summary>It doses a partner with that part during private interactions, reached as a strike would.</summary>
+    Dose,
 }
 
 /// <summary>How a gland in a part strikes.</summary>

@@ -63,9 +63,12 @@ public sealed class InnateOrganRulesTest
                     if (option.Organ is { } organ)
                     {
                         Assert.That(proto.TryIndex(organ, out var entity), Is.True, $"{option.ID}: no {organ}.");
-                        Assert.That(entity!.TryGetComponent<OrganComponent>(out var comp, factory) && comp.SlotId == option.Slot, Is.True,
+                        Assert.That(entity!.TryComp<OrganComponent>(out var comp, factory) && comp.SlotId == option.Slot, Is.True,
                             $"{organ} says it goes in another slot than {option.Slot}.");
                     }
+
+                    if (option.Adult)
+                        Assert.That(option is { Cost: 0, MoveCost: 0, Active: false }, Is.True, $"{option.ID} is for private interactions, so it is free.");
 
                     foreach (var setting in option.Settings)
                     {
@@ -74,12 +77,33 @@ public sealed class InnateOrganRulesTest
                         foreach (var value in setting.Options)
                         {
                             Assert.That(loc.HasString($"wg-organ-setting-{setting.Id}-{value}"), Is.True, $"{value} has no name.");
-                            if (setting.Id == "venom")
+                            if (setting.Id is "venom" or "aphrodisiac")
                                 Assert.That(proto.HasIndex<ReagentPrototype>(value), Is.True);
                         }
                     }
                 }
             });
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Adult organs leave the points alone, have a limit of their own and need an adult character.</summary>
+    [Test]
+    public async Task AdultOrgansTest()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        await server.WaitAssertion(() =>
+        {
+            var body = InnateOrganBody.Of(HumanoidCharacterProfile.DefaultWithSpecies("Human"), server.ProtoMan, server.EntMan.ComponentFactory);
+            Assert.That(body.Adult, Is.True);
+            var picks = new[] { Pick("WGVenomGland"), Pick("WGSilkGland"), Pick("WGTentacles"), Pick("WGOvipositor"), Pick("WGPheromoneGland"), Pick("WGLongTongue", WGAugmentSlot.Head) };
+            var kept = InnateOrganRules.Validate(picks, body, Limits, server.ProtoMan);
+            Assert.That(kept.Select(pick => pick.Option.Id), Is.EqualTo(new[] { "WGVenomGland", "WGSilkGland", "WGTentacles", "WGOvipositor", "WGPheromoneGland" }));
+
+            body.Adult = false;
+            kept = InnateOrganRules.Validate(picks, body, Limits, server.ProtoMan);
+            Assert.That(kept.Select(pick => pick.Option.Id), Is.EqualTo(new[] { "WGVenomGland", "WGSilkGland" }));
         });
         await pair.CleanReturnAsync();
     }
@@ -114,7 +138,7 @@ public sealed class InnateOrganRulesTest
 
             IEnumerable<string> Types(string organ)
             {
-                return proto.Index<EntityPrototype>(organ).TryGetComponent<MetabolizerComponent>(out var comp, factory)
+                return proto.Index<EntityPrototype>(organ).TryComp<MetabolizerComponent>(out var comp, factory)
                     ? comp.MetabolizerTypes?.Select(type => type.Id) ?? []
                     : [];
             }

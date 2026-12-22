@@ -2,6 +2,7 @@ using System.Linq;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.Biotype;
 using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.Genitals.Profile;
 using Content.Shared.Body.Prototypes;
 using Content.Shared.Preferences;
 using Robust.Shared.Prototypes;
@@ -29,6 +30,9 @@ public sealed class InnateOrganBody
     public readonly HashSet<string> Augmented = new();
 
     public bool Wings;
+
+    /// <summary>Whether the character may have adult organs, by the rule its anatomy follows.</summary>
+    public bool Adult;
 
     /// <summary>Whether it has a tail that is only drawn, which a gland in the torso stings with.</summary>
     public bool DrawnTail;
@@ -61,6 +65,7 @@ public sealed class InnateOrganBody
             Species = profile.Species,
             Biotype = WGBiotypeGates.Effective(profile, proto),
             Body = WGAugmentRules.Body(profile.Species, profile.Biotype, proto, factory),
+            Adult = GenitalProfileValidator.IsEligibleClamped(profile.Age, profile.Species, proto),
         };
 
         var custom = rig != null || profile.BodyRig != null;

@@ -23,6 +23,12 @@ public sealed partial class IntimacySystem
         if (_time.CurTime < (s.PausedAt is { } paused ? paused + TimeSpan.FromMinutes(10) : s.Deadline))
             return false;
 
+        if (s.PausedAt == null && s.Phase == IntimacyPhase.Active && s.Action is { Eggs: true } && StillAvailable(s))
+        {
+            FinishLaying(s);
+            return true;
+        }
+
         // A short gesture simply finishes. Reaching the full limit is worth explaining.
         var gesture = s.PausedAt == null && s.Action is { Duration: < 180 };
         var notice = gesture ? "wg-intimacy-settled" : "wg-intimacy-timeout";

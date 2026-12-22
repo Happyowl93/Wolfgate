@@ -1,4 +1,6 @@
+using Content.Shared._Common.Consent;
 using Content.Shared._WG.Genitals;
+using Content.Shared._WG.InnateOrgans;
 using Robust.Shared.Configuration;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
@@ -83,6 +85,12 @@ public enum InteractionGear : byte
     None, Wand, Beads, Brush, Belt, Key, Bell, Paddle, Flogger, Bullet, Probe, Roller,
 }
 
+/// <summary>An organ picked in the character studio that an interaction is done with.</summary>
+public enum InteractionOrgan : byte
+{
+    None, Gland, Tail, Tentacles, Tongue, Musk, Ovipositor,
+}
+
 /// <summary>A selectable action and its server-side requirements.</summary>
 [Prototype("wgIntimacyAction")]
 public sealed partial class IntimacyActionPrototype : IPrototype
@@ -148,6 +156,21 @@ public sealed partial class IntimacyActionPrototype : IPrototype
 
     /// <summary>Held tool or worn accessory needed to perform this action.</summary>
     [DataField] public InteractionGear Gear;
+
+    /// <summary>Picked organ the initiator does it with.</summary>
+    [DataField] public InteractionOrgan Organ;
+
+    /// <summary>Picked organ of the other participant that it is about.</summary>
+    [DataField] public InteractionOrgan TargetOrgan;
+
+    /// <summary>How the initiator's gland has to reach the partner, which follows from the part it is in. Doses them once.</summary>
+    [DataField] public WGStrike? Dose;
+
+    /// <summary>Leaves a clutch in the partner when it runs its full duration.</summary>
+    [DataField] public bool Eggs;
+
+    /// <summary>A further opt-in the partner needs, checked for as long as the action runs.</summary>
+    [DataField] public ProtoId<ConsentTogglePrototype>? Consent;
 
     /// <summary>The recipient supplies the penetrating organ on a reversed action.</summary>
     [DataField] public bool Reverse;

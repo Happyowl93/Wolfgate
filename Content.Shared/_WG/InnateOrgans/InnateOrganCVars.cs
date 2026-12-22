@@ -17,4 +17,8 @@ public sealed class InnateOrganCVars
     /// <summary>The most organs with an action.</summary>
     public static readonly CVarDef<int> MaxActive =
         CVarDef.Create("wg.innate_organs.max_active", 2, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>The most organs for private interactions, which cost no points.</summary>
+    public static readonly CVarDef<int> MaxAdult =
+        CVarDef.Create("wg.innate_organs.max_adult", 3, CVar.SERVER | CVar.REPLICATED);
 }

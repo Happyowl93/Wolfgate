@@ -15,6 +15,7 @@ using Content.Shared.Cloning;
 using Content.Shared.Humanoid;
 using Content.Shared.Polymorph;
 using Content.Shared.Rejuvenate;
+using Robust.Shared.Configuration;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
@@ -28,6 +29,7 @@ namespace Content.Server._WG.InnateOrgans;
 public sealed partial class InnateOrganSystem : EntitySystem
 {
     [Dependency] private BodyRigSystem _bodyRig = default!;
+    [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private SharedBodySystem _body = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
@@ -137,6 +139,7 @@ public sealed partial class InnateOrganSystem : EntitySystem
         foreach (var pick in ent.Comp.Picks)
         {
             if (!_proto.TryIndex(pick.Option, out var option)
+                || option.Adult && !InnateOrganRules.AdultEnabled(_cfg)
                 || ent.Comp.Lost.Contains(option.Slot)
                 || Host((ent, body), pick, option) is not { } host)
                 continue;

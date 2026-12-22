@@ -1,0 +1,174 @@
+# The organs for private interactions, listed with the others in the character studio. They cost no points, are only for
+# adult characters and have a limit of their own. Their entity names stay neutral: anyone can find one on the floor.
+
+- type: wgOrganOption
+  id: WGAphrodisiacGland
+  name: wg-organ-aphrodisiac-gland
+  description: wg-organ-aphrodisiac-gland-desc
+  limit: wg-organ-aphrodisiac-gland-limit
+  organ: WGOrganAphrodisiacGland
+  slot: wg_innate_dose
+  hosts: [ Head, Torso, Tail, Segment ]
+  group: Adult
+  order: 0
+  adult: true
+  home: Head
+  delivery: Dose
+  settings:
+  - id: aphrodisiac
+    options: [ WGRoseglow, WGSunbright ]
+  icon: syringe
+
+- type: wgOrganOption
+  id: WGPrehensileTail
+  name: wg-organ-prehensile-tail
+  description: wg-organ-prehensile-tail-desc
+  limit: wg-organ-prehensile-tail-limit
+  organ: WGOrganPrehensileTail
+  slot: wg_innate_grasper
+  hosts: [ Torso, Tail, Segment ]
+  group: Adult
+  order: 1
+  adult: true
+  needsTail: true
+  icon: staff-snake
+
+- type: wgOrganOption
+  id: WGTentacles
+  name: wg-organ-tentacles
+  description: wg-organ-tentacles-desc
+  limit: wg-organ-tentacles-limit
+  organ: WGOrganTentacles
+  slot: wg_innate_tentacles
+  hosts: [ Torso, Segment ]
+  group: Adult
+  order: 2
+  adult: true
+  icon: worm
+
+- type: wgOrganOption
+  id: WGLongTongue
+  name: wg-organ-long-tongue
+  description: wg-organ-long-tongue-desc
+  limit: wg-organ-long-tongue-limit
+  organ: WGOrganLongTongue
+  slot: wg_innate_lingual
+  hosts: [ Head ]
+  group: Adult
+  order: 3
+  adult: true
+  home: Head
+  icon: face-grin-tongue
+
+- type: wgOrganOption
+  id: WGPheromoneGland
+  name: wg-organ-pheromone-gland
+  description: wg-organ-pheromone-gland-desc
+  limit: wg-organ-pheromone-gland-limit
+  organ: WGOrganPheromoneGland
+  slot: wg_innate_musk
+  hosts: [ Head, Torso ]
+  group: Adult
+  order: 4
+  adult: true
+  icon: spray-can-sparkles
+
+- type: wgOrganOption
+  id: WGOvipositor
+  name: wg-organ-ovipositor
+  description: wg-organ-ovipositor-desc
+  limit: wg-organ-ovipositor-limit
+  organ: WGOrganOvipositor
+  slot: wg_innate_ovipositor
+  hosts: [ Torso ]
+  group: Adult
+  order: 5
+  adult: true
+  icon: egg
+
+- type: entity
+  parent: WGBaseInnateOrgan
+  id: WGOrganAphrodisiacGland
+  name: rosy gland
+  description: A small, warm gland with a fine duct.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Organ
+    slotId: wg_innate_dose
+  - type: WGIntimateOrgan
+    kind: Gland
+  - type: WGDoseGland
+
+- type: entity
+  parent: WGBaseInnateOrgan
+  id: WGOrganPrehensileTail
+  name: tail muscle
+  description: A long, limber band of muscle from a tail.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Organ
+    slotId: wg_innate_grasper
+  - type: WGIntimateOrgan
+    kind: Tail
+
+- type: entity
+  parent: WGBaseInnateOrgan
+  id: WGOrganTentacles
+  name: tentacles
+  description: A bundle of smooth, muscular tentacles.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Organ
+    slotId: wg_innate_tentacles
+  - type: WGIntimateOrgan
+    kind: Tentacles
+
+- type: entity
+  parent: WGBaseInnateOrgan
+  id: WGOrganLongTongue
+  name: long tongue
+  description: It goes on for longer than you would think.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Organ
+    slotId: wg_innate_lingual
+  - type: WGIntimateOrgan
+    kind: Tongue
+  - type: Sprite
+    state: tongue
+
+- type: entity
+  parent: WGBaseInnateOrgan
+  id: WGOrganPheromoneGland
+  name: scent gland
+  description: A soft gland with a heavy, sweet smell.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Organ
+    slotId: wg_innate_musk
+  - type: WGIntimateOrgan
+    kind: Musk
+  - type: WGPheromoneGland
+
+- type: entity
+  parent: WGBaseInnateOrgan
+  id: WGOrganOvipositor
+  name: ovipositor
+  description: A tapered, flexible tube that lays eggs.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Organ
+    slotId: wg_innate_ovipositor
+  - type: WGIntimateOrgan
+    kind: Ovipositor
+
+- type: entity
+  id: WGActionReleasePheromones
+  name: Let out pheromones
+  description: For 30 seconds your scent slowly arouses adults within two tiles who turned on Pheromones. Nobody else notices.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    useDelay: 90
+    icon: /Textures/_WG/FontAwesome/Solid/wand-magic-sparkles.svg.192dpi.png
+    event: !type:WGReleasePheromonesActionEvent {}

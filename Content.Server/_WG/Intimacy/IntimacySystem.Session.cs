@@ -48,6 +48,9 @@ public sealed partial class IntimacySystem
         public int KnotSeconds;
         public EntityUid Finisher;
         public bool Face;
+
+        /// <summary>Whether the current action gave its dose.</summary>
+        public bool Dosed;
         public bool SharesChat => !Discreet && First.ShareNearby && (Solo || Second.ShareNearby);
         public bool Discreet => First.Discreet || Second.Discreet;
         public bool Paused => First.Paused || Second.Paused;
@@ -146,6 +149,7 @@ public sealed partial class IntimacySystem
         }
         if (phase == IntimacyPhase.Active)
         {
+            s.Dosed = false;
             s.Started = _time.CurTime;
             s.NextReaction = s.Started + TimeSpan.FromSeconds(Reactions ? 3 : 6);
             s.First.NextReaction = s.Second.NextReaction = s.NextReaction;

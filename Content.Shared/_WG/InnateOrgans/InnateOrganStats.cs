@@ -24,7 +24,8 @@ public static class InnateOrganStats
 
         foreach (var pick in profile.InnateOrgans)
         {
-            if (!proto.TryIndex(pick.Option, out var option))
+            // These cost nothing and change nothing outside private interactions.
+            if (!proto.TryIndex(pick.Option, out var option) || option.Adult)
                 continue;
 
             var tone = option.Cost < 0 ? BodyRigStatTone.Worse : option.Cost > 0 ? BodyRigStatTone.Better : BodyRigStatTone.Same;

@@ -35,6 +35,7 @@ public sealed partial class ReproductionSystem : EntitySystem
     private static readonly ProtoId<ConsentTogglePrototype> Toggle = "WGReproduction";
     private static readonly ProtoId<ConsentTogglePrototype> Share = "WGSharePregnancy";
     private static readonly ProtoId<ConsentTogglePrototype> Symptoms = "WGPregnancySymptoms";
+    private static readonly ProtoId<ConsentTogglePrototype> Carry = "WGEggCarrying";
     private static readonly EntProtoId Egg = "WGInertEgg";
     private TimeSpan _nextCheck;
 
@@ -123,6 +124,11 @@ public sealed partial class ReproductionSystem : EntitySystem
             || Comp<GenitalsComponent>(recipient).SourceProfile?.LayEggs != true)
             return default;
 
+        return Clutch();
+    }
+
+    private EggPlan Clutch()
+    {
         return new EggPlan(Math.Clamp(_cfg.GetCVar(WolfgateCVars.EggCount), 1, 12),
             Math.Clamp(_cfg.GetCVar(WolfgateCVars.EggDelayMinutes), 1, 1440),
             Math.Clamp(_cfg.GetCVar(WolfgateCVars.EggIntervalSeconds), 1, 3600));
@@ -135,15 +141,43 @@ public sealed partial class ReproductionSystem : EntitySystem
             || _random.Next(100) >= Comp<GenitalsComponent>(recipient).SourceProfile!.PregnancyChance)
             return false;
 
+        Begin(recipient, actor, Plan(recipient), false);
+        return true;
+    }
+
+    /// <summary>Whether a body holds eggs from an ovipositor. It needs no womb or fertility, only this opt-in of its player.</summary>
+    private bool CanHoldClutch(EntityUid body)
+    {
+        return _cfg.GetCVar(WolfgateCVars.OvipositionEnabled) && OptedIn(body) && _consent.HasStrictConsent(body, Carry);
+    }
+
+    /// <summary>Whether an ovipositor may leave a clutch in a body.</summary>
+    internal bool CanImplant(EntityUid source, EntityUid recipient)
+    {
+        return source != recipient && OptedIn(source) && CanHoldClutch(recipient) && !HasComp<PrivatePregnancyComponent>(recipient);
+    }
+
+    /// <summary>Leaves a clutch, without a roll: both players chose it and it took its time.</summary>
+    internal bool Implant(EntityUid source, EntityUid recipient)
+    {
+        if (!CanImplant(source, recipient) || !TryComp<ActorComponent>(recipient, out var actor))
+            return false;
+
+        Begin(recipient, actor, Clutch(), true);
+        return true;
+    }
+
+    private void Begin(EntityUid recipient, ActorComponent actor, EggPlan plan, bool implanted)
+    {
         var pregnancy = EnsureComp<PrivatePregnancyComponent>(recipient);
+        pregnancy.Implanted = implanted;
         pregnancy.Started = _time.CurTime;
         pregnancy.NextSymptom = _time.CurTime + TimeSpan.FromMinutes(2);
         pregnancy.Player = actor.PlayerSession.UserId;
-        pregnancy.Plan = Plan(recipient);
-        pregnancy.Remaining = pregnancy.Plan.Count;
-        pregnancy.NextEgg = pregnancy.Started + TimeSpan.FromMinutes(pregnancy.Plan.DelayMinutes);
+        pregnancy.Plan = plan;
+        pregnancy.Remaining = plan.Count;
+        pregnancy.NextEgg = pregnancy.Started + TimeSpan.FromMinutes(plan.DelayMinutes);
         Refresh(recipient, pregnancy);
-        return true;
     }
 
     /// <summary>Clamp the stage length and stop progression at stage four.</summary>
@@ -170,6 +204,10 @@ public sealed partial class ReproductionSystem : EntitySystem
 
     private bool Retain(EntityUid body, PrivatePregnancyComponent pregnancy)
     {
+        if (pregnancy.Implanted)
+            return CanHoldClutch(body) && (!TryComp<ActorComponent>(body, out var carrier)
+                || carrier.PlayerSession.UserId == pregnancy.Player);
+
         return CanCarry(body)
             && (pregnancy.Plan.Count == 0 || _cfg.GetCVar(WolfgateCVars.OvipositionEnabled)
                 && Comp<GenitalsComponent>(body).SourceProfile?.LayEggs == true)
@@ -306,6 +344,9 @@ public sealed partial class PrivatePregnancyComponent : Component
 {
     internal EggPlan Plan;
     internal int Remaining;
+
+    /// <summary>Whether it is a clutch from an ovipositor, which goes by an opt-in of its own.</summary>
+    internal bool Implanted;
     internal TimeSpan NextEgg;
     public TimeSpan Started;
     public TimeSpan NextSymptom;

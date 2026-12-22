@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Shared._WG.Augments;
+using Content.Shared._WG.CCVar;
 using Content.Shared.Body.Part;
 using Content.Shared.Humanoid.Markings;
 using Content.Shared.Preferences.Loadouts.Effects;
@@ -17,13 +18,14 @@ public static class InnateOrganRules
     /// <summary>The most picks read from a profile a client sent, far more than the points allow.</summary>
     private const int MaxRead = 32;
 
-    public readonly record struct Limits(int Budget, int MaxRefund, int MaxActive)
+    public readonly record struct Limits(int Budget, int MaxRefund, int MaxActive, int MaxAdult = 3)
     {
         public static Limits Of(IConfigurationManager cfg)
         {
             return new Limits(cfg.GetCVar(InnateOrganCVars.Budget),
                 cfg.GetCVar(InnateOrganCVars.MaxRefund),
-                cfg.GetCVar(InnateOrganCVars.MaxActive));
+                cfg.GetCVar(InnateOrganCVars.MaxActive),
+                cfg.GetCVar(InnateOrganCVars.MaxAdult));
         }
     }
 
@@ -66,6 +68,23 @@ public static class InnateOrganRules
         return picks.Count(pick => proto.TryIndex(pick.Option, out var option) && option.Active);
     }
 
+    public static int CountAdult(IEnumerable<WGOrganPick> picks, IPrototypeManager proto)
+    {
+        return picks.Count(pick => proto.TryIndex(pick.Option, out var option) && option.Adult);
+    }
+
+    /// <summary>Whether the server has the private interactions adult organs are for.</summary>
+    public static bool AdultEnabled(IConfigurationManager cfg)
+    {
+        return WolfgateCVars.AllowsAnatomy(cfg) && cfg.GetCVar(WolfgateCVars.IntimacyEnabled);
+    }
+
+    /// <summary>Whether an organ in a part has the tail it needs.</summary>
+    public static bool HasTailFor(WGOrganOptionPrototype option, WGAugmentPlace host, InnateOrganBody body)
+    {
+        return !option.NeedsTail || StrikeOf(PartType(host), body.DrawnTail) == WGStrike.Sting;
+    }
+
     /// <summary>Whether an organ can go in a part.</summary>
     public static bool Fits(WGOrganOptionPrototype option, WGAugmentPlace place, InnateOrganBody body)
     {
@@ -83,6 +102,9 @@ public static class InnateOrganRules
     {
         if (!option.Biotypes.Contains(body.Biotype))
             return "wg-organ-reason-biotype";
+
+        if (option.Adult && !body.Adult)
+            return "wg-organ-reason-adult";
 
         if (option.SpeciesBlacklist.Contains(body.Species))
             return "wg-organ-reason-species";
@@ -135,6 +157,11 @@ public static class InnateOrganRules
         while (CountActive(valid, proto) > limits.MaxActive)
         {
             DropDearest(valid, options, option => option.Active);
+        }
+
+        while (CountAdult(valid, proto) > limits.MaxAdult)
+        {
+            DropDearest(valid, options, option => option.Adult);
         }
 
         while (valid.Count > 0 && Spent(valid, limits.MaxRefund, proto) > limits.Budget)
