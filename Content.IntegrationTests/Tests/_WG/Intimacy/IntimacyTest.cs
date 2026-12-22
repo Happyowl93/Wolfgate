@@ -12,6 +12,12 @@ using Content.Shared._WG.Genitals.Profile;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Reagent;
+using Content.Shared.Buckle.Components;
+using Content.Shared.Climbing.Components;
+using Content.Shared.CombatMode;
+using Content.Shared.Standing;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Prototypes;
 using Content.Shared.Humanoid;
 using Content.Shared.Verbs;
 using Robust.Client.UserInterface;
@@ -122,6 +128,8 @@ public sealed class IntimacyTest
         await pair.CleanReturnAsync();
     }
 
+    [TestCase("hit")]
+    [TestCase("combat")]
     [TestCase("external")]
     [TestCase("withdraw")]
     [TestCase("no-fluid")]
@@ -169,6 +177,8 @@ public sealed class IntimacyTest
                 cfg.SetCVar(WolfgateCVars.ClimaxEnabled, true);
                 cfg.SetCVar(WolfgateCVars.KnottingEnabled, true);
                 cfg.SetCVar(WolfgateCVars.KnottingSeconds, ending == "timeout" ? 1 : 30);
+                cfg.SetCVar(WolfgateCVars.IntimacyPositions, ending == "combat");
+                cfg.SetCVar(WolfgateCVars.IntimacyPhysiology, ending == "combat");
                 cfg.SetCVar(WolfgateCVars.IntimacyFluids, true);
                 source = GenitalConsentTestHelpers.SpawnPresentAdult(em, player.Map.GridCoords);
                 server.PlayerMan.SetAttachedEntity(dummy, source);
@@ -186,6 +196,13 @@ public sealed class IntimacyTest
                 var b = SetMirror(em, target, vagina: new GenitalOrganState { Shape = VaginaHuman, Step = 1 });
                 a.SourceProfile = GenitalProfile.Empty.WithKnotting(true, false);
                 b.SourceProfile = GenitalProfile.Empty.WithKnotting(false, ending != "opt-out");
+                if (ending == "combat")
+                {
+                    a.SourceProfile = a.SourceProfile.WithPhysiology(new InteractionPhysiology
+                        { KnotSeconds = 12, Capacity = 3, ProductionPerMinute = 60 });
+                    b.SourceProfile = b.SourceProfile.WithPhysiology(new InteractionPhysiology { KnotSeconds = 7 });
+                    Assert.That(sessions.KnotDuration(source, target), Is.EqualTo(7));
+                }
                 Assert.That(em.System<SharedArousalSystem>().SetArousal((source, a), 100), Is.True);
                 ProtoId<IntimacyActionPrototype> id = "WGVaginalContact";
                 var action = proto.Index(id);
@@ -247,6 +264,28 @@ public sealed class IntimacyTest
                 Assert.That(em.HasComponent<PrivateFluidComponent>(target), Is.EqualTo(ending is not ("decline" or "no-fluid")));
                 Assert.That(em.HasComponent<PrivateFluidComponent>(source), Is.False);
             });
+            if (ending == "combat")
+            {
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(em.GetComponent<PrivateFluidComponent>(target).Internal.Volume.Int(), Is.EqualTo(3));
+                    Assert.That(fluids.CanDeposit(source, target), Is.False);
+                    em.System<SharedCombatModeSystem>().SetInCombatMode(target, true);
+                });
+                await GenitalConsentTestHelpers.WaitFor(pair, () => !panel.IsOpen && !Joined(), "combat release");
+                await pair.RunTicksSync(65);
+                await server.WaitAssertion(() => Assert.That(fluids.CanDeposit(source, target), Is.True));
+            }
+            if (ending == "hit")
+            {
+                await server.WaitPost(() =>
+                {
+                    ProtoId<DamageTypePrototype> blunt = "Blunt";
+                    em.System<DamageableSystem>().TryChangeDamage(target, new DamageSpecifier(proto.Index(blunt), 1),
+                        origin: source);
+                });
+                await GenitalConsentTestHelpers.WaitFor(pair, () => !panel.IsOpen && !Joined(), "incoming hit");
+            }
             if (ending == "withdraw")
             {
                 await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle);
@@ -263,6 +302,8 @@ public sealed class IntimacyTest
             await server.WaitAssertion(() =>
             {
                 Assert.That(Joined(), Is.False);
+                if (ending is "combat" or "hit")
+                    return;
                 if (ending == "external")
                 {
                     Assert.That(em.GetComponent<PrivateFluidComponent>(target).Surface.Volume.Int(), Is.EqualTo(5));
@@ -314,6 +355,8 @@ public sealed class IntimacyTest
             {
                 cfg.SetCVar(WolfgateCVars.KnottingEnabled, false);
                 cfg.SetCVar(WolfgateCVars.KnottingSeconds, 30);
+                cfg.SetCVar(WolfgateCVars.IntimacyPositions, false);
+                cfg.SetCVar(WolfgateCVars.IntimacyPhysiology, false);
                 cfg.SetCVar(WolfgateCVars.IntimacyFluids, false);
                 cfg.SetCVar(WolfgateCVars.ClimaxEnabled, false);
                 cfg.SetCVar(WolfgateCVars.IntimacyEnabled, false);
@@ -324,8 +367,70 @@ public sealed class IntimacyTest
         await pair.CleanReturnAsync();
     }
 
-    [Test]
-    public async Task SearchAndAdjustProposal()
+    [TestCase("ADTSofaBlackMiddle", PositionChange.Recline)]
+    [TestCase("Bed", PositionChange.Bed)]
+    [TestCase("Table", PositionChange.Table)]
+    public async Task NearbyFurniture(string prototype, PositionChange move)
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var em = server.EntMan;
+        var player = await GenitalConsentTestHelpers.AttachToNewBody(pair);
+        var panel = pair.Client.EntMan.System<ClientPanel>();
+        var loc = server.ResolveDependency<ILocalizationManager>();
+        var verbs = em.System<SharedVerbSystem>();
+        EntityUid furniture = default;
+
+        try
+        {
+            await server.WaitPost(() =>
+            {
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, true);
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyPositions, true);
+            });
+            await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, "WGIntimacy");
+            await server.WaitPost(() =>
+            {
+                furniture = em.SpawnAttachedTo(prototype, player.Map.GridCoords);
+                var verb = verbs.GetLocalVerbs(player.Body, player.Body, typeof(InteractionVerb))
+                    .Single(v => v.Text == loc.GetString("wg-intimacy-self"));
+                verbs.ExecuteVerb(verb, player.Body, player.Body);
+            });
+            await GenitalConsentTestHelpers.WaitFor(pair, () => panel.IsOpen, "private panel");
+            var idle = panel.Revision;
+            await pair.Client.WaitPost(() => pair.Client.EntMan.EntityNetManager!.SendSystemNetworkMessage(
+                new IntimacyRequest(idle, IntimacyCommand.Position, position: move)));
+            await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > idle, prototype);
+            if (move == PositionChange.Table)
+            {
+                await pair.RunTicksSync(115);
+                await server.WaitAssertion(() => Assert.That(em.GetComponent<ClimbingComponent>(player.Body).IsClimbing,
+                    Is.True));
+            }
+            else
+            {
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(em.GetComponent<BuckleComponent>(player.Body).BuckledTo, Is.EqualTo(furniture));
+                    Assert.That(em.GetComponent<StandingStateComponent>(player.Body).CurrentState,
+                        Is.EqualTo(StandingState.Lying));
+                });
+            }
+        }
+        finally
+        {
+            await server.WaitPost(() =>
+            {
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyPositions, false);
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, false);
+            });
+        }
+        await pair.CleanReturnAsync();
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task SearchAndAdjustProposal(bool custom)
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
         var server = pair.Server;
@@ -341,24 +446,58 @@ public sealed class IntimacyTest
         {
             await client.WaitAssertion(() => WGButtonTestInput.Click(Find<OptionButton>(ui, field)));
             await pair.RunTicksSync(3);
-            await client.WaitAssertion(() => WGButtonTestInput.Click(Descendants(ui.ModalRoot)
-                .OfType<Button>().Single(b => b.VisibleInTree && b.Text == loc.GetString(key))));
+            await client.WaitAssertion(() =>
+            {
+                var buttons = Descendants(ui.ModalRoot).OfType<Button>().Where(b => b.VisibleInTree).ToArray();
+                Assert.That(buttons.Select(b => b.Text), Does.Contain(loc.GetString(key)), field);
+                WGButtonTestInput.Click(buttons.Single(b => b.Text == loc.GetString(key)));
+            });
             await pair.RunTicksSync(3);
         }
 
         try
         {
-            await server.WaitPost(() => server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, true));
+            await server.WaitPost(() =>
+            {
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, true);
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyPhysiology, custom);
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyPositions, custom);
+            });
             await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, "WGIntimacy");
             await server.WaitPost(() =>
             {
-                SetMirror(em, player.Body, penis: new GenitalOrganState { Shape = PenisHuman, Step = 1, LengthCm = 15 });
+                var anatomy = SetMirror(em, player.Body, penis: new GenitalOrganState { Shape = PenisHuman, Step = 1, LengthCm = 15 });
+                anatomy.SourceProfile = GenitalProfile.Empty.WithPhysiology(new InteractionPhysiology
+                    { Sensitivity = 50, PreferredIntensity = InteractionIntensity.Gentle, DecayPerMinute = 60 });
+                if (custom)
+                    em.SpawnAttachedTo("Chair", player.Map.GridCoords);
                 var verb = verbs.GetLocalVerbs(player.Body, player.Body, typeof(InteractionVerb))
                     .Single(v => v.Text == loc.GetString("wg-intimacy-self"));
                 verbs.ExecuteVerb(verb, player.Body, player.Body);
             });
             await GenitalConsentTestHelpers.WaitFor(pair, () => panel.IsOpen, "private panel");
             await pair.RunTicksSync(3);
+            if (custom)
+            {
+                await Select("Position", "wg-intimacy-position-Sit");
+                await GenitalConsentTestHelpers.WaitFor(pair,
+                    () => em.GetComponent<BuckleComponent>(player.Body).Buckled, "sitting on chair");
+                await server.WaitAssertion(() => Assert.That(em.GetComponent<StandingStateComponent>(player.Body).CurrentState,
+                    Is.EqualTo(StandingState.Standing)));
+                await pair.RunTicksSync(45);
+                await Select("Position", "wg-intimacy-position-Leave");
+                await GenitalConsentTestHelpers.WaitFor(pair,
+                    () => !em.GetComponent<BuckleComponent>(player.Body).Buckled, "leaving chair");
+                await pair.RunTicksSync(40);
+                await Select("Position", "wg-intimacy-position-Lie");
+                await GenitalConsentTestHelpers.WaitFor(pair,
+                    () => em.GetComponent<StandingStateComponent>(player.Body).CurrentState == StandingState.Lying, "lying down");
+                await pair.RunTicksSync(40);
+                await Select("Position", "wg-intimacy-position-Stand");
+                await pair.RunTicksSync(110);
+                await server.WaitAssertion(() => Assert.That(em.GetComponent<StandingStateComponent>(player.Body).CurrentState,
+                    Is.EqualTo(StandingState.Standing)));
+            }
             var idle = panel.Revision;
             await Select("TargetRegion", "wg-intimacy-region-Groin");
             await Select("ActionGroup", "wg-intimacy-group-Intimate");
@@ -372,6 +511,8 @@ public sealed class IntimacyTest
                 WGButtonTestInput.Click(Find<ContainerButton>(ui, "WGIntimateContact"));
             });
             await pair.RunTicksSync(3);
+            await client.WaitAssertion(() => Assert.That(Find<OptionButton>(ui, "Intensity").SelectedId,
+                Is.EqualTo((int) (custom ? InteractionIntensity.Gentle : InteractionIntensity.Normal))));
             await Select("Pace", "wg-intimacy-pace-Quick");
             await Select("Intensity", "wg-intimacy-intensity-Strong");
             await client.WaitAssertion(() =>
@@ -385,17 +526,28 @@ public sealed class IntimacyTest
             await GenitalConsentTestHelpers.WaitFor(pair,
                 () => em.GetComponent<GenitalsComponent>(player.Body).Arousal > 0, "the first action tick");
             await server.WaitAssertion(() =>
-                Assert.That(em.GetComponent<GenitalsComponent>(player.Body).Arousal, Is.EqualTo(6)));
+                Assert.That(em.GetComponent<GenitalsComponent>(player.Body).Arousal, Is.EqualTo(custom ? 3 : 6)));
             var active = panel.Revision;
             await client.WaitAssertion(() => WGButtonTestInput.Click(Find<Button>(ui, "DecisionStop")));
             await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > active, "stop");
             await pair.RunTicksSync(4);
+            if (custom)
+            {
+                await pair.RunTicksSync(65);
+                await server.WaitAssertion(() =>
+                    Assert.That(em.GetComponent<GenitalsComponent>(player.Body).Arousal, Is.LessThan(3)));
+            }
             await client.WaitAssertion(() => WGButtonTestInput.Click(Find<Button>(ui, "EndSession")));
             await GenitalConsentTestHelpers.WaitFor(pair, () => !panel.IsOpen, "session close");
         }
         finally
         {
-            await server.WaitPost(() => server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, false));
+            await server.WaitPost(() =>
+            {
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, false);
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyPositions, false);
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyPhysiology, false);
+            });
         }
         await pair.CleanReturnAsync();
     }

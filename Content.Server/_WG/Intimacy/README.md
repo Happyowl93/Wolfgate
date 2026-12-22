@@ -8,13 +8,15 @@ The server-wide `wg.nsfw_enabled` switch defaults to true for existing anatomy s
 to disable all adult mechanics, including the existing anatomy and adult examine content. The existing
 `wg.anatomy_enabled` must also be on. Private interactions require both switches. Climax requires private interactions.
 Reproduction, physical fluids and knotting each require climax and work independently of each other.
-Oviposition requires reproduction. All six new switches default to off. To enable them all, use the following settings.
+Oviposition requires reproduction. The interaction switches default to off. To enable them all, use the following settings.
 
 ```toml
 [wg]
 nsfw_enabled = true
 anatomy_enabled = true
 intimacy_enabled = true
+intimacy_positions = true
+intimacy_physiology = true
 climax_enabled = true
 reproduction_enabled = true
 oviposition_enabled = true
@@ -43,6 +45,27 @@ The star saves a favorite until this window closes. Recent holds your last six a
 Personal holds cleanup and cancellation controls. Boundaries limits incoming offers by category for the
 current session. The server rechecks them on every proposal. Either participant can always stop or leave.
 
+With `wg.intimacy_positions`, choose Change posture while idle to lie down, stand up, use a nearby
+chair, couch or bed, unbuckle or climb a table. Only your own character moves. The server checks
+reach and uses normal buckling, climbing and standing rules. A posture change is visible to bystanders
+and persists after closing the panel. On acceptance, free-standing partners turn toward each other.
+Only participants see the synchronized, pace-dependent lean. Either participant can disengage at any
+time. Combat mode, incoming hits, incapacitation or separation ends the session even during attachment.
+
+With `wg.intimacy_physiology`, the NSFW tab saves a preferred starting intensity and these settings.
+The preview shows your own average gain per tick. The server carries fractional gains across ticks.
+Decay pauses during proposals, actions and outcome confirmations. The shortest nonzero attachment
+limit among the server and both characters applies. A zero character limit uses the server setting.
+
+| Setting | Range | Default |
+| --- | --- | --- |
+| Sensitivity | 0–200% | 100% |
+| Passive decay | 0–60 points/min | 0 |
+| Recovery | 0–120 seconds | 15 |
+| Production | 0–60 units/min | 20 |
+| Reserve capacity | 0–100 units | 50 |
+| Maximum knot duration | 0–300 seconds | 0 |
+
 Pace and intensity are part of the proposal. Slow, steady and quick apply effects every 2, 1 or 0.8 seconds.
 Gentle subtracts one point per tick (minimum one), normal keeps the listed gain and strong adds one.
 Zero-gain actions stay neutral. The private beat animation follows the chosen pace. Stamina is a readout
@@ -60,8 +83,10 @@ The timer defaults to 30 seconds, limited to 1 through 300. Release now, closing
 ineligibility or switching the feature off releases the pair. Shape, fertility and fluid settings are independent.
 
 Physical fluids in Consent enables personal deposits. Deposits on a partner require both players to opt in
-and the recipient to accept the specific outcome. `IntimacyFluidSystem` stores 5 units per ejaculation
-up to 50 units per body. Only the owner sees their quantities. In an idle panel, release internal fluid
+and the recipient to accept the specific outcome. `IntimacyFluidSystem` stores up to 5 units per ejaculation
+and 50 units per recipient. With physiology enabled the sender starts with a full reserve, spends only
+whole units actually deposited and refills over time. An empty reserve prevents deposits. Fertility
+remains independent of physical deposits. Only the owner sees their quantities. In an idle panel, release internal fluid
 onto the skin, wipe exposed fluid away, or spill it onto the floor. Clean showers wash the skin.
 The NSFW tab selects the source's fluid. Cum is the only choice so far. The dedicated `WGCum` reagent
 retains its identity through spills and collection. Clients without the required consent see an organic
@@ -74,7 +99,7 @@ prompt shows the clutch size and timing before acceptance. A disabled ovipositio
 egg preference until the recipient changes it. The game never silently substitutes regular pregnancy.
 
 By default the first egg appears after five minutes, followed by two more at one-minute intervals.
-Admins can set the initial delay to 1?1440 minutes, count to 1?12, and interval to 1?3600 seconds.
+Admins can set the initial delay to 1–1440 minutes, count to 1–12, and interval to 1–3600 seconds.
 Each clutch keeps its starting settings. The four stages span incubation and ease as eggs are laid.
 Eggs wait for the owner to be present and alive. Personal interactions shows the countdown and lets
 the owner cancel the rest. The last egg clears the effects. Already laid eggs remain ordinary pickup
@@ -108,10 +133,12 @@ The age check uses the character's age. Deploy only on a server with adult-only 
 - [`Content.Server/_WG/Intimacy/HealthAnalyzerSystem.Pregnancy.cs`](HealthAnalyzerSystem.Pregnancy.cs)
 - [`Content.Server/_WG/Intimacy/IntimacyFluidSystem.cs`](IntimacyFluidSystem.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.cs`](IntimacySystem.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.Positions.cs`](IntimacySystem.Positions.cs)
 - [`Content.Server/_WG/Intimacy/ReproductionSystem.cs`](ReproductionSystem.cs)
 
 ### Shared
 
+- [`Content.Shared/_WG/Intimacy/InteractionPhysiology.cs`](../../../Content.Shared/_WG/Intimacy/InteractionPhysiology.cs)
 - [`Content.Shared/_WG/Intimacy/IntimacyMessages.cs`](../../../Content.Shared/_WG/Intimacy/IntimacyMessages.cs)
 - [`Content.Shared/_WG/Intimacy/PregnancyStageComponent.cs`](../../../Content.Shared/_WG/Intimacy/PregnancyStageComponent.cs)
 
@@ -119,6 +146,7 @@ The age check uses the character's age. Deploy only on a server with adult-only 
 
 - [`Content.Client/_WG/Intimacy/HumanoidProfileEditor.Nsfw.cs`](../../../Content.Client/_WG/Intimacy/HumanoidProfileEditor.Nsfw.cs)
 - [`Content.Client/_WG/Intimacy/IntimacySystem.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.cs)
+- [`Content.Client/_WG/Intimacy/IntimacySystem.Motion.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.Motion.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.cs)
 
@@ -129,6 +157,7 @@ The age check uses the character's age. Deploy only on a server with adult-only 
 
 ### Unit tests
 
+- [`Content.Tests/_WG/Intimacy/InteractionPhysiologyTest.cs`](../../../Content.Tests/_WG/Intimacy/InteractionPhysiologyTest.cs)
 - [`Content.Tests/_WG/Intimacy/PregnancySettingsTest.cs`](../../../Content.Tests/_WG/Intimacy/PregnancySettingsTest.cs)
 
 ### Prototypes

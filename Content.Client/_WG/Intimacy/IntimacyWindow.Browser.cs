@@ -210,7 +210,7 @@ internal sealed partial class IntimacyWindow
     }
 
     /// <summary>One summary drives the sender's preview, the recipient's review and the active action.</summary>
-    private static BoxContainer Summary(IntimacyActionPrototype action, InteractionPace pace, InteractionIntensity intensity)
+    private BoxContainer Summary(IntimacyActionPrototype action, InteractionPace pace, InteractionIntensity intensity)
     {
         var summary = Column(4);
         var title = Row(9);
@@ -229,7 +229,7 @@ internal sealed partial class IntimacyWindow
         effect.SetMessage(action.Gain == 0 ? Loc.GetString("wg-intimacy-neutral")
             : Loc.GetString("wg-intimacy-effect", ("pace", Loc.GetString($"wg-intimacy-pace-{pace}")),
                 ("strength", Loc.GetString($"wg-intimacy-intensity-{intensity}")),
-                ("amount", action.GainAt(intensity)), ("seconds", IntimacyActionPrototype.PeriodMs(pace) / 1000f)));
+                ("amount", action.GainAt(intensity) * (_view?.Sensitivity ?? 100) / 100f), ("seconds", IntimacyActionPrototype.PeriodMs(pace) / 1000f)));
         summary.AddChild(effect);
         return summary;
     }

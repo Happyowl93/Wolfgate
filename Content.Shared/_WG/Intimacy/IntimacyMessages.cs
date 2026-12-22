@@ -99,14 +99,29 @@ public sealed partial class IntimacyActionPrototype : IPrototype
 public enum IntimacyCommand : byte
 {
     Accept, End, Propose, Stop, Climax, RequestPregnancy, ClearPregnancy,
-    RequestInternal, RequestExternal, Wipe, ReleaseFluid, Spill, ToggleBoundary,
+    RequestInternal, RequestExternal, Wipe, ReleaseFluid, Spill, ToggleBoundary, Position,
+}
+
+/// <summary>Self-directed transitions. Furniture is selected and checked on the server.</summary>
+[Serializable, NetSerializable]
+public enum PositionChange : byte
+{
+    Stand, Lie, Sit, Bed, Table, Leave, Recline,
+}
+
+/// <summary>Visible posture during an accepted session.</summary>
+[Serializable, NetSerializable]
+public enum InteractionPosture : byte
+{
+    Standing, Lying, Seated, Reclining, Elevated,
 }
 
 /// <summary>Only the server selects the participants and the pending proposal.</summary>
 [Serializable, NetSerializable]
 public sealed class IntimacyRequest(int revision, IntimacyCommand command, string? action = null,
     ConceptionRoute route = ConceptionRoute.None, InteractionPace pace = InteractionPace.Steady,
-    InteractionIntensity intensity = InteractionIntensity.Normal, IntimacyGroup group = IntimacyGroup.Affection) : EntityEventArgs
+    InteractionIntensity intensity = InteractionIntensity.Normal, IntimacyGroup group = IntimacyGroup.Affection,
+    PositionChange position = PositionChange.Stand) : EntityEventArgs
 {
     public readonly int Revision = revision;
     public readonly IntimacyCommand Command = command;
@@ -115,6 +130,7 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
     public readonly InteractionPace Pace = pace;
     public readonly InteractionIntensity Intensity = intensity;
     public readonly IntimacyGroup Group = group;
+    public readonly PositionChange Position = position;
 }
 
 /// <summary>Phases of a private session as seen by one participant.</summary>
@@ -139,6 +155,16 @@ public sealed class IntimacyView : EntityEventArgs
     public byte Arousal;
     public int Stamina = -1;
     public int RecoverySeconds;
+    public InteractionIntensity PreferredIntensity;
+    public int Sensitivity = 100;
+    public int Reserve;
+    public int Capacity = -1;
+    public InteractionPosture? Posture;
+    public InteractionPosture PartnerPosture;
+    public PositionChange[] Positions = Array.Empty<PositionChange>();
+    public NetEntity Self;
+    public NetEntity PartnerBody;
+    public TimeSpan Started;
     public float SecondsLeft;
     public float OfferDelay;
     public InteractionPace Pace;

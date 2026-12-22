@@ -50,6 +50,7 @@ public sealed class PregnancyTest
             server.CfgMan.SetCVar(WolfgateCVars.KnottingEnabled, true);
             server.CfgMan.SetCVar(WolfgateCVars.OvipositionEnabled, true);
             server.CfgMan.SetCVar(WolfgateCVars.IntimacyFluids, true);
+            server.CfgMan.SetCVar(WolfgateCVars.IntimacyPhysiology, true);
         });
         await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle);
         HumanoidProfileEditor profile = default!;
@@ -84,7 +85,12 @@ public sealed class PregnancyTest
             Assert.That(choice.VisibleInTree, Is.True);
             Assert.That(choice.ItemCount, Is.EqualTo(1));
             Assert.That(choice.SelectedId, Is.EqualTo((int) EjaculateType.Cum));
+            var slider = Children(editor).OfType<Slider>().Single(c => c.Name == "sensitivity");
+            Assert.That(slider.VisibleInTree, Is.True);
+            Assert.That(slider.Value, Is.EqualTo(100));
+            slider.Value = 75;
             var anatomy = profile.Profile!.Genitals;
+            Assert.That(anatomy.Physiology.Sensitivity, Is.EqualTo(75));
             Assert.That(anatomy.CanKnot && anatomy.CanBeKnotted, Is.True);
             Assert.That(anatomy.LayEggs, Is.True);
             Assert.That(anatomy.Fertile, Is.True);
@@ -107,6 +113,7 @@ public sealed class PregnancyTest
             server.CfgMan.SetCVar(WolfgateCVars.KnottingEnabled, false);
             server.CfgMan.SetCVar(WolfgateCVars.OvipositionEnabled, false);
             server.CfgMan.SetCVar(WolfgateCVars.IntimacyFluids, false);
+            server.CfgMan.SetCVar(WolfgateCVars.IntimacyPhysiology, false);
         });
         await pair.CleanReturnAsync();
     }

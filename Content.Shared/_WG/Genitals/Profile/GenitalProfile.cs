@@ -1,4 +1,5 @@
 using Content.Shared._WG.Genitals.Prototypes;
+using Content.Shared._WG.Intimacy;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 
@@ -46,6 +47,10 @@ public sealed partial class GenitalProfile
     /// <summary>Fluid produced by this character when physical deposits are enabled.</summary>
     [DataField]
     public EjaculateType Ejaculate { get; private set; }
+
+    /// <summary>Private interaction settings for this character.</summary>
+    [DataField]
+    public InteractionPhysiology Physiology { get; private set; } = new();
 
     /// <summary>Offer temporary attachment when initiating internal contact.</summary>
     [DataField]
@@ -105,6 +110,7 @@ public sealed partial class GenitalProfile
             Testicles = Testicles?.Clone(),
             Vagina = Vagina?.Clone(),
             Womb = Womb,
+            Physiology = Physiology.Normalized(),
             Ejaculate = Enum.IsDefined(Ejaculate) ? Ejaculate : EjaculateType.Cum,
             CanKnot = CanKnot,
             CanBeKnotted = CanBeKnotted,
@@ -130,6 +136,7 @@ public sealed partial class GenitalProfile
                && RevealMode == other.RevealMode
                && Womb == other.Womb
                && Ejaculate == other.Ejaculate
+               && Physiology == other.Physiology
                && CanKnot == other.CanKnot
                && CanBeKnotted == other.CanBeKnotted
                && LayEggs == other.LayEggs
@@ -194,6 +201,14 @@ public sealed partial class GenitalProfile
     {
         var copy = Edit();
         copy.Breasts = breasts;
+        return copy;
+    }
+
+    /// <summary>Save bounded interaction preferences independently of anatomy.</summary>
+    public GenitalProfile WithPhysiology(InteractionPhysiology settings)
+    {
+        var copy = Edit();
+        copy.Physiology = settings.Normalized();
         return copy;
     }
 
@@ -276,6 +291,7 @@ public sealed partial class GenitalProfile
     {
         if (version == Version
             && Enum.IsDefined(Ejaculate)
+            && Physiology == Physiology.Normalized()
             && PregnancyChance is >= 0 and <= 100
             && (Routes & ~ConceptionRoute.All) == 0
             && nsfwText == NsfwText
@@ -297,6 +313,7 @@ public sealed partial class GenitalProfile
             Testicles = testicles,
             Vagina = vagina,
             Womb = womb,
+            Physiology = Physiology.Normalized(),
             Ejaculate = Enum.IsDefined(Ejaculate) ? Ejaculate : EjaculateType.Cum,
             CanKnot = CanKnot,
             CanBeKnotted = CanBeKnotted,
@@ -323,6 +340,7 @@ public sealed partial class GenitalProfile
             Testicles = Testicles,
             Vagina = Vagina,
             Womb = Womb,
+            Physiology = Physiology.Normalized(),
             Ejaculate = Enum.IsDefined(Ejaculate) ? Ejaculate : EjaculateType.Cum,
             CanKnot = CanKnot,
             CanBeKnotted = CanBeKnotted,

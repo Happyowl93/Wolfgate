@@ -53,6 +53,15 @@
                 <RichTextLabel Name="GeneralWarning" StyleClasses="CreatorWarning" Visible="False" />
             </BoxContainer>
         </PanelContainer>
+        <PanelContainer Name="PhysiologyCard" StyleClasses="CreatorCard" HorizontalExpand="True" Visible="False">
+            <BoxContainer Name="PhysiologyRows" Orientation="Vertical" SeparationOverride="6">
+                <BoxContainer SeparationOverride="12">
+                    <Label Text="{Loc 'wg-intimacy-physiology'}" StyleClasses="CreatorHeading" HorizontalExpand="True" VAlign="Center" />
+                    <Label Text="{Loc 'wg-intimacy-preferred'}" StyleClasses="CreatorFieldLabel" VAlign="Center" />
+                    <OptionButton Name="PreferredIntensity" MinWidth="135" />
+                </BoxContainer>
+            </BoxContainer>
+        </PanelContainer>
         <PanelContainer Name="FluidCard" StyleClasses="CreatorCard" HorizontalExpand="True" Visible="False">
             <BoxContainer SeparationOverride="12">
                 <Label Text="{Loc 'wg-intimacy-fluid-heading'}" StyleClasses="CreatorHeading" HorizontalExpand="True" VAlign="Center" />

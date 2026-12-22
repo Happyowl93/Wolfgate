@@ -54,6 +54,14 @@ public sealed class WolfgateCVars
     public static readonly CVarDef<bool> IntimacyEnabled =
         CVarDef.Create("wg.intimacy_enabled", false, CVar.SERVER | CVar.REPLICATED);
 
+    /// <summary>Enable contextual posture controls, facing and private motion during interactions.</summary>
+    public static readonly CVarDef<bool> IntimacyPositions =
+        CVarDef.Create("wg.intimacy_positions", false, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Enable character-specific interaction settings and finite fluid reserves.</summary>
+    public static readonly CVarDef<bool> IntimacyPhysiology =
+        CVarDef.Create("wg.intimacy_physiology", false, CVar.SERVER | CVar.REPLICATED);
+
     /// <summary>Allow climax and ejaculation within an active interaction.</summary>
     public static readonly CVarDef<bool> ClimaxEnabled =
         CVarDef.Create("wg.climax_enabled", false, CVar.SERVER | CVar.REPLICATED);

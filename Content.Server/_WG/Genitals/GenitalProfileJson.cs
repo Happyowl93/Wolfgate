@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Genitals.Profile;
+using Content.Shared._WG.Intimacy;
 using Content.Shared._WG.Prototypes;
 
 namespace Content.Server._WG.Genitals;
@@ -64,6 +65,13 @@ public static class GenitalProfileJson
                 }
                 : null,
             Womb = profile.Womb,
+            Sensitivity = profile.Physiology.Sensitivity,
+            DecayPerMinute = profile.Physiology.DecayPerMinute,
+            RecoverySeconds = profile.Physiology.RecoverySeconds,
+            ProductionPerMinute = profile.Physiology.ProductionPerMinute,
+            Capacity = profile.Physiology.Capacity,
+            KnotSeconds = profile.Physiology.KnotSeconds,
+            PreferredIntensity = profile.Physiology.PreferredIntensity.ToString(),
             Ejaculate = profile.Ejaculate.ToString(),
             CanKnot = profile.CanKnot,
             CanBeKnotted = profile.CanBeKnotted,
@@ -158,6 +166,27 @@ public static class GenitalProfileJson
             return false;
         }
 
+        int ReadNumber(string key, int fallback)
+        {
+            if (!root.TryGetProperty(key, out var value))
+                return fallback;
+            if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number))
+                return number;
+
+            failures.Add(key);
+            return fallback;
+        }
+
+        var settings = new InteractionPhysiology();
+        var intensity = settings.PreferredIntensity;
+        if (root.TryGetProperty("preferredIntensity", out var preferred)
+            && (preferred.ValueKind != JsonValueKind.String
+                || !TryParseEnum(preferred.GetString(), settings.PreferredIntensity, out intensity)))
+        {
+            intensity = settings.PreferredIntensity;
+            failures.Add("preferredIntensity");
+        }
+
         var ejaculate = EjaculateType.Cum;
         if (root.TryGetProperty("ejaculate", out var fluid)
             && (fluid.ValueKind != JsonValueKind.String || !TryParseEnum(fluid.GetString(), EjaculateType.Cum, out ejaculate)))
@@ -224,6 +253,16 @@ public static class GenitalProfileJson
             .WithVagina(vagina)
             .WithWomb(womb)
             .WithEjaculate(ejaculate)
+            .WithPhysiology(settings with
+            {
+                Sensitivity = ReadNumber("sensitivity", settings.Sensitivity),
+                DecayPerMinute = ReadNumber("decayPerMinute", settings.DecayPerMinute),
+                RecoverySeconds = ReadNumber("recoverySeconds", settings.RecoverySeconds),
+                ProductionPerMinute = ReadNumber("productionPerMinute", settings.ProductionPerMinute),
+                Capacity = ReadNumber("capacity", settings.Capacity),
+                KnotSeconds = ReadNumber("knotSeconds", settings.KnotSeconds),
+                PreferredIntensity = intensity,
+            })
             .WithKnotting(ReadToggle("canKnot"), ReadToggle("canBeKnotted"))
             .WithOviposition(ReadToggle("layEggs"))
             .WithFertility(fertile, chance, routes)
@@ -334,7 +373,7 @@ public static class GenitalProfileJson
     /// <summary>Holds nothing a player chose: what an empty column loads as. Only an edit changes a version-0 profile.</summary>
     private static bool IsUntouched(GenitalProfile profile)
     {
-        return profile.IsEmpty && profile.Ejaculate == EjaculateType.Cum
+        return profile.IsEmpty && profile.Ejaculate == EjaculateType.Cum && profile.Physiology == new InteractionPhysiology()
                && !profile.CanKnot && !profile.CanBeKnotted && !profile.LayEggs && !profile.Fertile && profile.PregnancyChance == 100
                && profile.Routes == ConceptionRoute.None && profile.RevealMode == GenitalRevealMode.UndergarmentRemoval
                && string.IsNullOrEmpty(profile.NsfwText)
@@ -395,6 +434,13 @@ public static class GenitalProfileJson
         [JsonPropertyName("testicles")] public TesticlesDto? Testicles { get; init; }
         [JsonPropertyName("vagina")] public VaginaDto? Vagina { get; init; }
         [JsonPropertyName("womb")] public bool Womb { get; init; }
+        [JsonPropertyName("sensitivity")] public int Sensitivity { get; init; }
+        [JsonPropertyName("decayPerMinute")] public int DecayPerMinute { get; init; }
+        [JsonPropertyName("recoverySeconds")] public int RecoverySeconds { get; init; }
+        [JsonPropertyName("productionPerMinute")] public int ProductionPerMinute { get; init; }
+        [JsonPropertyName("capacity")] public int Capacity { get; init; }
+        [JsonPropertyName("knotSeconds")] public int KnotSeconds { get; init; }
+        [JsonPropertyName("preferredIntensity")] public string? PreferredIntensity { get; init; }
         [JsonPropertyName("ejaculate")] public string? Ejaculate { get; init; }
         [JsonPropertyName("canKnot")] public bool CanKnot { get; init; }
         [JsonPropertyName("canBeKnotted")] public bool CanBeKnotted { get; init; }

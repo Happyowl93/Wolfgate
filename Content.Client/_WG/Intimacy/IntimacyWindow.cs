@@ -30,6 +30,10 @@ internal sealed partial class IntimacyWindow : DefaultWindow
     private readonly Label _recovery = new() { Modulate = Muted };
     private readonly Label _stage = new();
     private readonly Label _fluid = new();
+    private readonly Label _reserve = new() { Modulate = Mint };
+    private readonly BoxContainer _postureRow = Row(8);
+    private readonly Label _posture = new() { HorizontalExpand = true, VerticalAlignment = VAlignment.Center };
+    private readonly OptionButton _positions = new() { Name = "Position", MinWidth = 160 };
     private readonly RichTextLabel _notice = new() { Modulate = Mint };
     private readonly ProgressBar _arousalBar = Meter(Rose);
     private readonly ProgressBar _staminaBar = Meter(Mint);
@@ -76,6 +80,15 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         _status.AddChild(_recovery);
         _status.AddChild(_stage);
         _status.AddChild(_fluid);
+        _status.AddChild(_reserve);
+        _postureRow.AddChild(_posture);
+        _postureRow.AddChild(_positions);
+        _positions.OnItemSelected += args =>
+        {
+            if (_view?.Phase == IntimacyPhase.Idle && args.Id >= 0)
+                _send(new IntimacyRequest(Revision, IntimacyCommand.Position, position: (PositionChange) args.Id));
+        };
+        _status.AddChild(_postureRow);
         page.AddChild(Plate(_status));
         page.AddChild(_notice);
         BuildBrowser();
@@ -186,6 +199,31 @@ internal sealed partial class IntimacyWindow : DefaultWindow
     public void UpdateView(IntimacyView view)
     {
         var old = _view;
+        if (old == null)
+            _intensity = view.PreferredIntensity;
+        _reserve.Visible = view.Capacity >= 0;
+        _reserve.Text = Loc.GetString("wg-intimacy-reserve", ("value", view.Reserve), ("max", view.Capacity));
+        _postureRow.Visible = view.Posture != null;
+        if (view.Posture is { } posture)
+        {
+            var self = Loc.GetString($"wg-intimacy-posture-{posture}");
+            _posture.Text = view.Solo ? self : Loc.GetString("wg-intimacy-positions",
+                ("self", self), ("partner", Loc.GetString($"wg-intimacy-posture-{view.PartnerPosture}")));
+            _positions.Visible = view.Positions.Length > 0;
+            if (_positions.Visible && (old == null || !old.Positions.SequenceEqual(view.Positions)))
+            {
+                _positions.Clear();
+                _positions.AddItem(Loc.GetString("wg-intimacy-position"), -1);
+                _positions.SetItemDisabled(0, true);
+                foreach (var change in view.Positions)
+                    _positions.AddItem(Loc.GetString($"wg-intimacy-position-{change}"), (int) change);
+            }
+        }
+        if (view.Notice != null)
+        {
+            _notice.Visible = true;
+            _notice.SetMessage(Loc.GetString(view.Notice));
+        }
         _view = view;
         _remaining = view.SecondsLeft;
         _delay = view.OfferDelay;
@@ -213,8 +251,6 @@ internal sealed partial class IntimacyWindow : DefaultWindow
             _duration = Math.Max(1, _remaining);
             _heart.Modulate = Rose;
             _notice.Visible = view.Notice != null;
-            if (view.Notice != null)
-                _notice.SetMessage(Loc.GetString(view.Notice));
             if (view.Phase == IntimacyPhase.Active && view.Action is { } id && !view.PartnerInitiated)
                 Remember(id);
             if (old?.Phase != view.Phase)

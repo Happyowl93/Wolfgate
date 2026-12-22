@@ -36,6 +36,11 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
         Subs.CVar(_cfg, WolfgateCVars.IntimacyEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.ClimaxEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyFluids, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyPhysiology, enabled =>
+        {
+            if (!enabled)
+                PurgeReserves(true);
+        });
     }
 
     private void OnFlag(bool enabled)
@@ -44,6 +49,7 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
             return;
 
         Purge(true);
+        PurgeReserves(true);
         ClearWorldFluid();
     }
 
@@ -82,10 +88,59 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
         return Allowed(body) && Comp<ActorComponent>(body).PlayerSession.UserId == fluid.Player;
     }
 
+    /// <summary>Refill lazily. Reading a private panel must never discard partial units.</summary>
+    private PrivateReserveComponent? Reserve(EntityUid uid)
+    {
+        if (!_cfg.GetCVar(WolfgateCVars.IntimacyPhysiology))
+            return null;
+
+        var settings = Comp<GenitalsComponent>(uid).SourceProfile?.Physiology.Normalized() ?? new InteractionPhysiology();
+        var owner = Comp<ActorComponent>(uid).PlayerSession.UserId;
+        if (!TryComp<PrivateReserveComponent>(uid, out var reserve) || reserve.Player != owner)
+        {
+            reserve = EnsureComp<PrivateReserveComponent>(uid);
+            reserve.Player = owner;
+            reserve.Units = settings.Capacity;
+        }
+
+        reserve.Capacity = settings.Capacity;
+        var elapsed = Math.Max(0, (_time.CurTime - reserve.LastUpdate).TotalMinutes);
+        reserve.Units = Math.Min(reserve.Capacity, reserve.Units + settings.ProductionPerMinute * elapsed);
+        reserve.LastUpdate = _time.CurTime;
+        return reserve;
+    }
+
+    private void PurgeReserves(bool all)
+    {
+        var query = AllEntityQuery<PrivateReserveComponent>();
+        while (query.MoveNext(out var uid, out var reserve))
+        {
+            if (all || !Allowed(uid) || Comp<ActorComponent>(uid).PlayerSession.UserId != reserve.Player)
+                RemComp<PrivateReserveComponent>(uid);
+        }
+    }
+
+    internal void DescribeReserve(EntityUid body, IntimacyView view)
+    {
+        if (!Allowed(body) || Reserve(body) is not { } reserve)
+            return;
+
+        view.Reserve = (int) reserve.Units;
+        view.Capacity = reserve.Capacity;
+    }
+
+    internal bool CanDeposit(EntityUid source, EntityUid target)
+    {
+        return Allowed(source) && Allowed(target) && HasComp<GenitalsComponent>(source)
+            && Reserve(source) is not { Units: < 1 }
+            && (!TryComp<PrivateFluidComponent>(target, out var fluid) || !Owned(target, fluid)
+                || fluid.Surface.Volume + fluid.Internal.Volume < PrivateFluidComponent.Capacity);
+    }
+
     /// <summary>Bound total volume so releasing internal fluid always fits on the surface.</summary>
     internal void Deposit(EntityUid source, EntityUid body, bool inside)
     {
-        if (!Allowed(source) || !Allowed(body) || !TryComp<GenitalsComponent>(source, out var anatomy))
+        if (!CanDeposit(source, body) || !TryComp<GenitalsComponent>(source, out var anatomy))
             return;
 
         if (TryComp<PrivateFluidComponent>(body, out var previous) && !Owned(body, previous))
@@ -93,15 +148,18 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
 
         var fluid = EnsureComp<PrivateFluidComponent>(body);
         fluid.Player = Comp<ActorComponent>(body).PlayerSession.UserId;
-        if (fluid.Surface.Volume + fluid.Internal.Volume >= PrivateFluidComponent.Capacity)
-            return;
+        var reserve = Reserve(source);
+        var space = PrivateFluidComponent.Capacity - (fluid.Surface.Volume + fluid.Internal.Volume).Int();
+        var amount = Math.Min(5, Math.Min(space, (int) (reserve?.Units ?? 5)));
 
         var solution = inside ? fluid.Internal : fluid.Surface;
         // Select from the sender's profile, never a reagent ID supplied by the interaction request.
         switch (anatomy.SourceProfile?.Ejaculate ?? EjaculateType.Cum)
         {
             case EjaculateType.Cum:
-                solution.AddReagent("WGCum", 5);
+                solution.AddReagent("WGCum", amount);
+                if (reserve != null)
+                    reserve.Units -= amount;
                 break;
         }
     }
@@ -159,6 +217,7 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
 
         _nextCheck = _time.CurTime + TimeSpan.FromSeconds(1);
         Purge(false);
+        PurgeReserves(false);
     }
 
     private void Purge(bool all)
@@ -180,4 +239,14 @@ public sealed partial class PrivateFluidComponent : Component
     internal readonly Solution Surface = new() { MaxVolume = Capacity };
     internal readonly Solution Internal = new() { MaxVolume = Capacity };
     internal NetUserId Player;
+}
+
+/// <summary>Private production state follows the current player on this body only.</summary>
+[RegisterComponent]
+public sealed partial class PrivateReserveComponent : Component
+{
+    internal NetUserId Player;
+    internal double Units;
+    internal int Capacity;
+    internal TimeSpan LastUpdate;
 }

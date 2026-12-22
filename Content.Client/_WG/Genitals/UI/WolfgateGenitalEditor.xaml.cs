@@ -5,6 +5,7 @@ using Content.Client._WG.UserInterface.Controls;
 using Content.Client.Options.UI;
 using Content.Client.UserInterface.Systems.EscapeMenu;
 using Content.Shared._WG.CCVar;
+using Content.Shared._WG.Intimacy;
 using Content.Shared._WG.Underwear;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Genitals.Profile;
@@ -307,6 +308,7 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         _cfg.OnValueChanged(WolfgateCVars.AnatomyEnabled, OnAnatomyEnabledChanged);
         _cfg.OnValueChanged(WolfgateCVars.NsfwEnabled, OnAnatomyEnabledChanged);
         _cfg.OnValueChanged(WolfgateCVars.IntimacyEnabled, OnReproductionChanged);
+        _cfg.OnValueChanged(WolfgateCVars.IntimacyPhysiology, OnReproductionChanged);
         _cfg.OnValueChanged(WolfgateCVars.ClimaxEnabled, OnReproductionChanged);
         _cfg.OnValueChanged(WolfgateCVars.ReproductionEnabled, OnReproductionChanged);
         _cfg.OnValueChanged(WolfgateCVars.OvipositionEnabled, OnReproductionChanged);
@@ -323,6 +325,7 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         _cfg.UnsubValueChanged(WolfgateCVars.AnatomyEnabled, OnAnatomyEnabledChanged);
         _cfg.UnsubValueChanged(WolfgateCVars.NsfwEnabled, OnAnatomyEnabledChanged);
         _cfg.UnsubValueChanged(WolfgateCVars.IntimacyEnabled, OnReproductionChanged);
+        _cfg.UnsubValueChanged(WolfgateCVars.IntimacyPhysiology, OnReproductionChanged);
         _cfg.UnsubValueChanged(WolfgateCVars.ClimaxEnabled, OnReproductionChanged);
         _cfg.UnsubValueChanged(WolfgateCVars.ReproductionEnabled, OnReproductionChanged);
         _cfg.UnsubValueChanged(WolfgateCVars.OvipositionEnabled, OnReproductionChanged);
@@ -357,6 +360,7 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
 
     private void WireControls()
     {
+        WirePhysiology();
         foreach (var fluid in Enum.GetValues<EjaculateType>())
             FluidChoice.AddItem(Loc.GetString($"wg-intimacy-fluid-{fluid}"), (int) fluid);
 
@@ -889,6 +893,57 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         SetWarnings(GeneralWarning, GeneralIssues);
     }
 
+    private Action<InteractionPhysiology>? _refreshPhysiology;
+
+    /// <summary>Show only settings supported by the current server.</summary>
+    private void WirePhysiology()
+    {
+        foreach (var intensity in Enum.GetValues<InteractionIntensity>())
+            PreferredIntensity.AddItem(Loc.GetString($"wg-intimacy-intensity-{intensity}"), (int) intensity);
+        PreferredIntensity.OnItemSelected += args =>
+        {
+            if (!_syncing && PhysiologyCard.Visible)
+                Commit(_profile.WithPhysiology(_profile.Physiology with { PreferredIntensity = (InteractionIntensity) args.Id }));
+        };
+
+        AddSetting("sensitivity", 200, p => p.Sensitivity, (p, value) => p with { Sensitivity = value });
+        AddSetting("decay", 60, p => p.DecayPerMinute, (p, value) => p with { DecayPerMinute = value });
+        AddSetting("recovery-time", 120, p => p.RecoverySeconds, (p, value) => p with { RecoverySeconds = value },
+            () => WolfgateCVars.AllowsClimax(_cfg));
+        AddSetting("production", 60, p => p.ProductionPerMinute, (p, value) => p with { ProductionPerMinute = value },
+            () => FluidCard.Visible);
+        AddSetting("capacity", 100, p => p.Capacity, (p, value) => p with { Capacity = value },
+            () => FluidCard.Visible);
+        AddSetting("attachment", 300, p => p.KnotSeconds, (p, value) => p with { KnotSeconds = value },
+            () => KnottingCard.Visible && (_profile.CanKnot || _profile.CanBeKnotted));
+    }
+
+    private void AddSetting(string key, int max, Func<InteractionPhysiology, int> read,
+        Func<InteractionPhysiology, int, InteractionPhysiology> edit, Func<bool>? visible = null)
+    {
+        var row = new BoxContainer { SeparationOverride = 8 };
+        var slider = new Slider { Name = key, MaxValue = max, Rounded = true, HorizontalExpand = true };
+        var label = new Label { MinWidth = 75 };
+        row.AddChild(new Label { Text = Loc.GetString($"wg-intimacy-{key}"), MinWidth = 220 });
+        row.AddChild(slider);
+        row.AddChild(label);
+        PhysiologyRows.AddChild(row);
+        slider.OnValueChanged += _ =>
+        {
+            if (!_syncing && PhysiologyCard.Visible && row.Visible)
+                Commit(_profile.WithPhysiology(edit(_profile.Physiology, (int) MathF.Round(slider.Value))));
+        };
+        _refreshPhysiology += settings =>
+        {
+            row.Visible = visible?.Invoke() ?? true;
+            var value = read(settings);
+            slider.Value = value;
+            label.Text = key == "attachment" && value == 0
+                ? Loc.GetString("wg-intimacy-default-time")
+                : Loc.GetString($"wg-intimacy-{key}-value", ("value", value));
+        };
+    }
+
     private void SaveKnotting()
     {
         if (!_syncing && KnottingCard.Visible)
@@ -913,6 +968,13 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         KnottingCard.Visible = WolfgateCVars.AllowsClimax(_cfg) && _cfg.GetCVar(WolfgateCVars.KnottingEnabled);
         CanKnotCheck.Pressed = _profile.CanKnot;
         CanBeKnottedCheck.Pressed = _profile.CanBeKnotted;
+        PhysiologyCard.Visible = WolfgateCVars.AllowsAnatomy(_cfg) && _cfg.GetCVar(WolfgateCVars.IntimacyEnabled)
+            && _cfg.GetCVar(WolfgateCVars.IntimacyPhysiology);
+        if (PhysiologyCard.Visible)
+        {
+            PreferredIntensity.SelectId((int) _profile.Physiology.PreferredIntensity);
+            _refreshPhysiology?.Invoke(_profile.Physiology);
+        }
         PregnancyCard.Visible = WolfgateCVars.AllowsReproduction(_cfg);
         if (!PregnancyCard.Visible)
             return;

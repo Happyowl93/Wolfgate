@@ -30,6 +30,8 @@ public sealed partial class IntimacySystem : EntitySystem
         Subs.CVar(_cfg, WolfgateCVars.NsfwEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.AnatomyEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyEnabled, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyPositions, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyPhysiology, OnFlag);
     }
 
     private void OnFlag(bool enabled)
@@ -46,6 +48,7 @@ public sealed partial class IntimacySystem : EntitySystem
 
     private void Close()
     {
+        StopMotion();
         var window = _window;
         _window = null;
         window?.Close();
@@ -60,6 +63,12 @@ public sealed partial class IntimacySystem : EntitySystem
             return;
         }
 
+        if (view.Phase == IntimacyPhase.Active && !view.Solo && view.Posture != null
+            && _cfg.GetCVar(WolfgateCVars.IntimacyPositions))
+            _motion = view;
+        else
+            StopMotion();
+
         if (view.Phase == IntimacyPhase.Attached && _window?.Revision != view.Revision)
             _popup.PopupCursor(Loc.GetString("wg-intimacy-attached", ("seconds", view.KnotSeconds)));
 
@@ -72,6 +81,7 @@ public sealed partial class IntimacySystem : EntitySystem
                 if (_window != window)
                     return;
 
+                StopMotion();
                 _window = null;
                 RaiseNetworkEvent(new IntimacyRequest(window.Revision, IntimacyCommand.End));
             };
