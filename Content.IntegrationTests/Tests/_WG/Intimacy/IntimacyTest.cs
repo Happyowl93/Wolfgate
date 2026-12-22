@@ -219,9 +219,9 @@ public sealed class IntimacyTest
                 cfg.SetCVar(WolfgateCVars.ClimaxEnabled, true);
                 cfg.SetCVar(WolfgateCVars.KnottingEnabled, true);
                 cfg.SetCVar(WolfgateCVars.KnottingSeconds, ending == "timeout" ? 1 : 30);
-                cfg.SetCVar(WolfgateCVars.IntimacyPositions, holds || ending is "combat" or "continuity");
+                cfg.SetCVar(WolfgateCVars.IntimacyPositions, holds || ending is "combat" or "continuity" or "timeout" or "opt-out");
                 cfg.SetCVar(WolfgateCVars.IntimacyContinuity, automatic || holds || ending == "continuity");
-                cfg.SetCVar(WolfgateCVars.IntimacyPairing, holds || ending == "continuity");
+                cfg.SetCVar(WolfgateCVars.IntimacyPairing, holds || ending is "continuity" or "timeout" or "opt-out");
                 cfg.SetCVar(WolfgateCVars.IntimacyReactions, ending == "continuity");
                 cfg.SetCVar(WolfgateCVars.IntimacyPhysiology, ending == "combat");
                 cfg.SetCVar(WolfgateCVars.IntimacyEquipment, ending == "partner-key");
@@ -818,6 +818,13 @@ public sealed class IntimacyTest
                 await pair.RunTicksSync(165);
                 await Command(true, IntimacyCommand.Propose, "WGVaginalContact");
             }
+            if (ending is "timeout" or "opt-out")
+            {
+                var old = panel.Revision;
+                await server.WaitPost(() => sessions.Handle(dummy, new IntimacyRequest(old,
+                    IntimacyCommand.Arrange, stance: PairPose.Facing, embrace: true)));
+                await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > old, "stance before climax");
+            }
             if (ending == "skip")
                 await Command(true, IntimacyCommand.ToggleKnot);
             if (ending == "tune")
@@ -857,6 +864,13 @@ public sealed class IntimacyTest
                 await pair.RunTicksSync(4);
                 Assert.That(panel.Revision, Is.EqualTo(active));
             }
+            int PrivateLines() => pair.Client.ResolveDependency<IUserInterfaceManager>().GetUIController<ChatUIController>()
+                .History.Count(entry => entry.Msg.Channel == Content.Shared.Chat.ChatChannel.Emotes
+                    && entry.Msg.MessageColorOverride == Color.FromHex("#D4A6FF"));
+            var beforeFinish = 0;
+            if (ending is "timeout" or "opt-out")
+                await pair.Client.WaitPost(() => beforeFinish = PrivateLines());
+
             await Command(true, ending switch
             {
                 "external" => IntimacyCommand.RequestExternal,
@@ -868,17 +882,17 @@ public sealed class IntimacyTest
                 var effects = pair.Client.ResolveDependency<Robust.Client.Graphics.IOverlayManager>()
                     .GetOverlay<Content.Client._WG.Intimacy.InteractionOverlay>();
                 var pours = effects.Cues.Where(c => c.Cue.Effect == InteractionEffect.Pour).ToArray();
-                if (ending is "roles" or "no-fluid")
-                    Assert.That(pours, Is.Empty);
+                var drips = effects.Cues.Where(c => c.Cue.Effect == InteractionEffect.Dribble).ToArray();
+                var external = ending is "face" or "external";
+                Assert.That(pours, Has.Length.EqualTo(external ? 1 : 0));
+                if (external || ending is "roles" or "no-fluid")
+                    Assert.That(drips, Is.Empty);
                 else
                 {
-                    Assert.That(pours, Has.Length.EqualTo(1));
-                    Assert.That(pours[0].Cue.Sound, Is.EqualTo(ending switch
-                    {
-                        "oral" => InteractionSound.OralFinish,
-                        "face" or "external" => InteractionSound.Default,
-                        _ => InteractionSound.InternalFinish,
-                    }));
+                    Assert.That(drips, Has.Length.EqualTo(1));
+                    Assert.That(drips[0].Cue.Route, Is.EqualTo(route == ConceptionRoute.None ? ConceptionRoute.Vaginal : route));
+                    Assert.That(drips[0].Cue.Sound, Is.EqualTo(ending == "oral"
+                        ? InteractionSound.OralFinish : InteractionSound.InternalFinish));
                 }
             });
             await server.WaitAssertion(() =>
@@ -927,8 +941,51 @@ public sealed class IntimacyTest
             }
             if (ending is "release" or "no-fluid" or "anal" or "oral" or "roles" or "continuity")
                 await Command(false, IntimacyCommand.Stop);
-            if (ending == "timeout")
-                await GenitalConsentTestHelpers.WaitFor(pair, () => !Joined(), "timed release");
+            if (ending is "timeout" or "opt-out")
+            {
+                var ui = pair.Client.ResolveDependency<IUserInterfaceManager>();
+                var client = pair.Client.EntMan;
+                var first = client.GetEntity(em.GetNetEntity(source));
+                var second = client.GetEntity(em.GetNetEntity(target));
+                int Depth(EntityUid entity) => client.GetComponent<SpriteComponent>(entity).DrawDepth;
+                var initial = 0;
+                await pair.RunTicksSync(3);
+                await pair.Client.WaitAssertion(() =>
+                {
+                    Assert.That(Find<Button>(ui, "ReleaseStance").VisibleInTree, Is.True);
+                    initial = Depth(first);
+                });
+                async Task Layer(InteractionLayer layer)
+                {
+                    var revision = panel.Revision;
+                    await server.WaitPost(() => sessions.Handle(dummy,
+                        new IntimacyRequest(revision, IntimacyCommand.SetLayer, layer: layer)));
+                    await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > revision, "change sprite order");
+                    await pair.RunTicksSync(3);
+                }
+
+                await Layer(InteractionLayer.Self);
+                await pair.Client.WaitAssertion(() =>
+                {
+                    Assert.That(Find<OptionButton>(ui, "SpriteOrder").SelectedId, Is.EqualTo((int) InteractionLayer.Partner));
+                    Assert.That(Depth(first), Is.GreaterThan(Depth(second)));
+                });
+                await Layer(InteractionLayer.Partner);
+                await pair.Client.WaitAssertion(() => Assert.That(Depth(second), Is.GreaterThan(Depth(first))));
+                await Layer(InteractionLayer.Automatic);
+                if (ending == "timeout")
+                    await GenitalConsentTestHelpers.WaitFor(pair, () => !Joined(), "timed release");
+                await pair.RunTicksSync(4);
+                await pair.Client.WaitAssertion(() =>
+                {
+                    Assert.That(Depth(first), Is.EqualTo(initial));
+                    Assert.That(PrivateLines() - beforeFinish, Is.EqualTo(ending == "timeout" ? 1 : 0),
+                        "One knot message on attachment, none for opt-out or subsequent layer changes.");
+                    WGButtonTestInput.Click(Find<Button>(ui, "ReleaseStance"));
+                });
+                await pair.RunTicksSync(8);
+                await pair.Client.WaitAssertion(() => Assert.That(Find<Button>(ui, "ReleaseStance").VisibleInTree, Is.False));
+            }
             if (ending == "disable")
                 await server.WaitPost(() => cfg.SetCVar(WolfgateCVars.NsfwEnabled, false));
 
@@ -1223,7 +1280,7 @@ public sealed class IntimacyTest
             {
                 Assert.That(panel.Revision, Is.EqualTo(idle));
                 Assert.That(Find<RichTextLabel>(ui, "ActionDescription").GetMessage(),
-                    Does.Contain("intimate contact").And.Contain("[bold]"));
+                    Does.Contain(loc.GetString("wg-intimacy-own")).And.Contain("[bold]"));
                 var list = Find<ScrollContainer>(ui, "ActionList");
                 var details = Find<ScrollContainer>(ui, "ActionDetails");
                 Assert.That(details.GlobalPosition.X, Is.GreaterThanOrEqualTo(list.GlobalPosition.X + list.Width));

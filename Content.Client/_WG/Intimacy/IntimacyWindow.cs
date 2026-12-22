@@ -38,7 +38,11 @@ internal sealed partial class IntimacyWindow : DefaultWindow
     private readonly Label _reserve = new() { Modulate = Mint };
     private readonly BoxContainer _postureRow = Row(8);
     private readonly BoxContainer _holds = Row(6);
-    private readonly Label _posture = new() { HorizontalExpand = true, VerticalAlignment = VAlignment.Center };
+    private readonly OptionButton _layer = new() { Name = "SpriteOrder", MinWidth = 144 };
+    private readonly Button _releaseStance = new() { Name = "ReleaseStance", Text = Loc.GetString("wg-intimacy-release-stance") };
+
+    internal bool IsAttached => _view?.Phase == IntimacyPhase.Attached;
+    private readonly Label _posture = new() { HorizontalExpand = true, ClipText = true, VerticalAlignment = VAlignment.Center };
     private readonly OptionButton _positions = new() { Name = "Position", MinWidth = 160 };
     private readonly RichTextLabel _notice = new() { Modulate = Mint };
     private readonly ProgressBar _arousalBar = Meter(Lilac);
@@ -109,6 +113,17 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         _status.AddChild(_climaxTimer);
         _postureRow.AddChild(_posture);
         _postureRow.AddChild(_positions);
+        _postureRow.AddChild(_releaseStance);
+        _releaseStance.OnPressed += _ => _send(new IntimacyRequest(Revision, IntimacyCommand.ReleaseStance));
+        _postureRow.AddChild(_layer);
+        _layer.ToolTip = Loc.GetString("wg-intimacy-layer-hint");
+        foreach (var layer in Enum.GetValues<InteractionLayer>())
+            _layer.AddItem(Loc.GetString($"wg-intimacy-layer-{layer}"), (int) layer);
+        _layer.OnItemSelected += args =>
+        {
+            if (_view?.Layer != null)
+                _send(new IntimacyRequest(Revision, IntimacyCommand.SetLayer, layer: (InteractionLayer) args.Id));
+        };
         _positions.OnItemSelected += args =>
         {
             if (_view?.Phase == IntimacyPhase.Idle && args.Id >= 0)
@@ -256,11 +271,18 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         _reserve.Visible = view.Capacity >= 0;
         _reserve.Text = Loc.GetString("wg-intimacy-reserve", ("value", view.Reserve), ("max", view.Capacity));
         _postureRow.Visible = view.Posture != null;
+        _layer.Visible = view.Layer != null;
+        if (view.Layer is { } layer)
+            _layer.SelectId((int) layer);
+        _releaseStance.Visible = view.Phase != IntimacyPhase.Active && view.Posed;
+        if (_releaseStance.Visible)
+            _releaseStance.ToolTip = PoseLabel(view.Stance);
         if (view.Posture is { } posture)
         {
             var self = Loc.GetString($"wg-intimacy-posture-{posture}");
             _posture.Text = view.Solo ? self : Loc.GetString("wg-intimacy-positions",
                 ("self", self), ("partner", Loc.GetString($"wg-intimacy-posture-{view.PartnerPosture}")));
+            _posture.ToolTip = _posture.Text;
             _positions.Visible = view.Positions.Length > 0;
             if (_positions.Visible && (old == null || !old.Positions.SequenceEqual(view.Positions)))
             {
@@ -274,7 +296,8 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         if (old == null || old.Hold != view.Hold || old.StartedHold != view.StartedHold
             || !old.Holds.SequenceEqual(view.Holds))
             HoldControls(view);
-        var holdChanged = old != null && old.Hold != view.Hold && old.Phase == view.Phase && old.Action == view.Action;
+        var holdChanged = old != null && (old.Hold != view.Hold || old.Layer != view.Layer)
+            && old.Phase == view.Phase && old.Action == view.Action;
         if (old?.Revision != view.Revision && _changing && !holdChanged)
         {
             _changing = false;

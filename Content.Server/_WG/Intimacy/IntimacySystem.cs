@@ -104,6 +104,8 @@ public sealed partial class IntimacySystem : EntitySystem
         public bool Discreet => First.Discreet || Second.Discreet;
         public bool Paused => First.Paused || Second.Paused;
         public PairPose Stance;
+        public bool Posed => Stance != PairPose.Free || Embrace;
+        public Participant? Front;
         public HeldPosition? Hold;
         public TimeSpan NextHold;
         public bool HoldingHands;
@@ -470,7 +472,7 @@ public sealed partial class IntimacySystem : EntitySystem
 
         // A timeout can return the session to idle with a pose or sharing still enabled.
         if (Expired(s) && (s.Phase == IntimacyPhase.Closed || ev.Command is not
-            (IntimacyCommand.Stop or IntimacyCommand.ReleaseHold or IntimacyCommand.UnshareNearby)))
+            (IntimacyCommand.Stop or IntimacyCommand.ReleaseHold or IntimacyCommand.ReleaseStance or IntimacyCommand.UnshareNearby)))
             return;
 
         // Withdrawal must still work when the partner has just changed the panel revision.
@@ -481,6 +483,17 @@ public sealed partial class IntimacySystem : EntitySystem
                 who.ShareNearby = false;
                 if (s.Hold is { Shared: true } held)
                     s.Hold = held with { Shared = false };
+                Refresh(s);
+            }
+            return;
+        }
+
+        if (ev.Command == IntimacyCommand.ReleaseStance)
+        {
+            if (s.Phase != IntimacyPhase.Active && s.Posed)
+            {
+                s.Stance = PairPose.Free;
+                s.Embrace = false;
                 Refresh(s);
             }
             return;
@@ -500,7 +513,7 @@ public sealed partial class IntimacySystem : EntitySystem
 
         if (ev.Command == IntimacyCommand.Stop)
         {
-            if (s.Phase != IntimacyPhase.Idle || s.Hold != null)
+            if (s.Phase != IntimacyPhase.Idle || s.Hold != null || s.Posed)
             {
                 if (!s.Solo)
                 {
@@ -512,6 +525,9 @@ public sealed partial class IntimacySystem : EntitySystem
                 if (s.Hold is { } stopped)
                     ShareRelease(s, stopped);
                 s.Hold = null;
+                s.Front = null;
+                s.Stance = PairPose.Free;
+                s.Embrace = false;
                 SetPhase(s, IntimacyPhase.Idle, who, s.Solo ? null : "wg-intimacy-stopped", "wg-intimacy-stopped");
             }
             return;
@@ -527,7 +543,7 @@ public sealed partial class IntimacySystem : EntitySystem
         }
 
         if (s.Paused && ev.Command is not (IntimacyCommand.Pause or IntimacyCommand.Resume
-            or IntimacyCommand.Discreet or IntimacyCommand.ShareNearby))
+            or IntimacyCommand.Discreet or IntimacyCommand.ShareNearby or IntimacyCommand.SetLayer))
             return;
 
         switch (ev.Command)
@@ -538,6 +554,15 @@ public sealed partial class IntimacySystem : EntitySystem
                     who.Paused = !who.Paused;
                     InterruptRhythm(s);
                 }
+                break;
+            case IntimacyCommand.SetLayer when Pairing && !s.Solo && !s.Discreet && Enum.IsDefined(ev.Layer):
+                s.Front = ev.Layer switch
+                {
+                    InteractionLayer.Self => who,
+                    InteractionLayer.Partner => s.Other(who),
+                    _ => null,
+                };
+                Refresh(s);
                 break;
             case IntimacyCommand.Arrange
                 when Pairing && s.Phase == IntimacyPhase.Active:
@@ -555,6 +580,7 @@ public sealed partial class IntimacySystem : EntitySystem
                 who.Discreet = !who.Discreet;
                 if (s.Discreet)
                 {
+                    s.Front = null;
                     s.First.ShareNearby = s.Second.ShareNearby = false;
                     if (s.Hold is { Shared: true } activeHold)
                         s.Hold = activeHold with { Shared = false };
@@ -611,8 +637,11 @@ public sealed partial class IntimacySystem : EntitySystem
                     return;
 
                 s.NextInput = _time.CurTime + TimeSpan.FromSeconds(2);
-                s.Embrace = action.Stance == PairPose.Embrace;
-                s.Stance = action.Stance;
+                if (action.Stance != PairPose.Free || !Fits(body, s.Other(who).Body, s.Stance))
+                {
+                    s.Embrace = action.Stance == PairPose.Embrace;
+                    s.Stance = action.Stance;
+                }
                 s.First.SkipKnot = s.Second.SkipKnot = false;
                 s.Action = action;
                 s.Focus = focus;
@@ -786,7 +815,8 @@ public sealed partial class IntimacySystem : EntitySystem
         SetPhase(s, IntimacyPhase.Closed);
     }
 
-    private void SetPhase(Session s, IntimacyPhase phase, Participant? actor = null, string? notice = null, string? other = null)
+    private void SetPhase(Session s, IntimacyPhase phase, Participant? actor = null, string? notice = null,
+        string? other = null, bool keepStance = false)
     {
         s.First.Paused = s.Second.Paused = false;
         s.First.ClimaxAt = s.Second.ClimaxAt = null;
@@ -805,8 +835,11 @@ public sealed partial class IntimacySystem : EntitySystem
 
             Detach(s);
             s.Action = null;
-            s.Stance = PairPose.Free;
-            s.Embrace = false;
+            if (phase == IntimacyPhase.Closed || s.Phase == IntimacyPhase.Active && !keepStance)
+            {
+                s.Stance = PairPose.Free;
+                s.Embrace = false;
+            }
             s.Pace = InteractionPace.Steady;
             s.Intensity = InteractionIntensity.Normal;
             s.KnotSeconds = 0;
@@ -822,6 +855,7 @@ public sealed partial class IntimacySystem : EntitySystem
         {
             s.Started = _time.CurTime;
             Cue(s, s.First.Body, s.Second.Body, InteractionEffect.Tie);
+            ShareLine(s, s.Finisher == s.First.Body ? s.First : s.Second, "wg-intimacy-knot-chat");
         }
         if (phase == IntimacyPhase.Active)
         {
@@ -878,6 +912,7 @@ public sealed partial class IntimacySystem : EntitySystem
         if (s.Phase != IntimacyPhase.Closed)
         {
             view.NoticeFromPartner = fromPartner;
+            view.KnotSource = s.Phase == IntimacyPhase.Attached && s.Finisher == who.Body;
             view.Viewer = Identity.Name(who.Body, EntityManager, who.Body);
             view.Partner = Identity.Name(s.Other(who).Body, EntityManager, who.Body);
             view.Solo = s.Solo;

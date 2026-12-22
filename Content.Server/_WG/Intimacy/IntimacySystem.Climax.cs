@@ -101,7 +101,9 @@ public sealed partial class IntimacySystem
         var destination = vessel ?? (partner ? target : body);
         if (transferred == 0 && ejaculated && (!partner || CanDeposit(s, who)))
             transferred = _fluids.DepositUnits(body, destination, inside, route, s.Face, s.Discreet);
-        Cue(s, body, destination, transferred > 0 ? InteractionEffect.Pour : InteractionEffect.Finish, transferred, route, floor);
+        var effect = transferred <= 0 ? InteractionEffect.Finish
+            : inside ? InteractionEffect.Dribble : InteractionEffect.Pour;
+        Cue(s, body, destination, effect, transferred, route, floor);
 
         if (inside && WantsKnot(s, who))
         {
@@ -115,6 +117,6 @@ public sealed partial class IntimacySystem
 
         SetPhase(s, s.Joint == null ? IntimacyPhase.Idle : IntimacyPhase.Attached,
             who, floor ? "wg-intimacy-floor-finished" : vessel != null ? "wg-intimacy-vessel-filled" :
-                ejaculated ? "wg-intimacy-ejaculation" : "wg-intimacy-finished", outcome);
+                ejaculated ? "wg-intimacy-ejaculation" : "wg-intimacy-finished", outcome, keepStance: true);
     }
 }

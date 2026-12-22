@@ -50,12 +50,15 @@ public sealed partial class IntimacySystem
         if (session.Phase == IntimacyPhase.Idle)
             view.Positions = Options(who.Body).Keys.OrderBy(p => p).ToArray();
         DescribeHold(session, who, view);
-        if (session.Hold == null && session.Phase is not (IntimacyPhase.Active or IntimacyPhase.Attached))
+        view.Self = GetNetEntity(who.Body);
+        view.PartnerBody = GetNetEntity(partner);
+        if (Pairing && !session.Solo && !session.Discreet)
+            view.Layer = session.Front == null ? InteractionLayer.Automatic
+                : session.Front == who ? InteractionLayer.Self : InteractionLayer.Partner;
+        if (session.Hold == null && !session.Posed && session.Phase is not (IntimacyPhase.Active or IntimacyPhase.Attached))
             return;
 
         view.Started = session.Started;
-        view.Self = GetNetEntity(who.Body);
-        view.PartnerBody = GetNetEntity(partner);
         var lead = session.Initiator.Body;
         var other = session.Other(session.Initiator).Body;
         var seat = CompOrNull<BuckleComponent>(lead)?.BuckledTo ?? CompOrNull<BuckleComponent>(other)?.BuckledTo;

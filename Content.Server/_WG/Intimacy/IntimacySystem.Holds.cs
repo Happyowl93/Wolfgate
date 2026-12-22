@@ -46,7 +46,8 @@ public sealed partial class IntimacySystem
     /// <summary>Resolve the environment on the server. An existing slam stays bound to its original wall.</summary>
     private bool FitsHold(Session s, Participant actor, PartnerHold kind, ref EntityUid? wall)
     {
-        if (!Pairing || s.Solo || s.Phase is not (IntimacyPhase.Idle or IntimacyPhase.Active))
+        if (!Pairing || s.Solo || s.Phase == IntimacyPhase.Closed
+            || s.Phase == IntimacyPhase.Attached && s.Hold?.Kind != kind)
             return false;
 
         var other = s.Other(actor);
@@ -104,11 +105,19 @@ public sealed partial class IntimacySystem
     /// <summary>Dropping an invalid hold never ends the underlying action.</summary>
     private bool ValidateHold(Session s)
     {
+        var valid = true;
+        if (s.Posed && (!Pairing || !Fits(s.Initiator.Body, s.Other(s.Initiator).Body, s.Stance)
+            || s.Embrace && !CanHold(s, s.Stance)))
+        {
+            s.Stance = PairPose.Free;
+            s.Embrace = false;
+            valid = false;
+        }
         if (s.Hold is not { } held)
-            return true;
+            return valid;
         var wall = held.Wall;
         if (FitsHold(s, held.Actor, held.Kind, ref wall))
-            return true;
+            return valid;
         s.Hold = null;
         return false;
     }

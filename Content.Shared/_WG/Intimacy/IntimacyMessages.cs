@@ -215,7 +215,14 @@ public enum IntimacyCommand : byte
     RequestInternal, RequestExternal, Wipe, ReleaseFluid, Position = 13, FillVessel,
     Tune, Discreet = 18, ToggleKnot, RequestFace, Craft, Lock, Unlock, UnlockPartner, SafetyRelease,
     AttachedTouch, AttachedRest, SelfFace, Pause, Resume, Arrange, FinishOnFloor = 34, Block, SetHold, ReleaseHold,
-    ShareNearby, UnshareNearby,
+    ShareNearby, UnshareNearby, SetLayer, ReleaseStance,
+}
+
+/// <summary>Which participant draws in front on both clients, relative to the viewer.</summary>
+[Serializable, NetSerializable]
+public enum InteractionLayer : byte
+{
+    Automatic, Self, Partner,
 }
 
 /// <summary>Persistent positioning independent of the current action and its leader.</summary>
@@ -247,7 +254,7 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
     PositionChange position = PositionChange.Stand, GenitalSlotFlags focus = GenitalSlotFlags.None,
     GenitalSlotFlags partnerFocus = GenitalSlotFlags.None, NetEntity vessel = default,
     InteractionGear gear = InteractionGear.None, PairPose stance = PairPose.Free, bool embrace = false,
-    PartnerHold hold = PartnerHold.None) : EntityEventArgs
+    PartnerHold hold = PartnerHold.None, InteractionLayer layer = InteractionLayer.Automatic) : EntityEventArgs
 {
     public readonly int Revision = revision;
     public readonly IntimacyCommand Command = command;
@@ -263,6 +270,7 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
     public readonly PairPose Stance = stance;
     public readonly bool Embrace = embrace;
     public readonly PartnerHold Hold = hold;
+    public readonly InteractionLayer Layer = layer;
 }
 
 /// <summary>Phases of a private session as seen by one participant.</summary>
@@ -333,6 +341,9 @@ public sealed class IntimacyView : EntityEventArgs
     public bool MyPause;
     public bool Embrace;
     public PairPose Stance;
+    public bool Posed => Stance != PairPose.Free || Embrace;
+    public InteractionLayer? Layer;
+    public bool KnotSource;
     public PartnerHold Hold;
     public PartnerHold[] Holds = Array.Empty<PartnerHold>();
     public bool StartedHold;
@@ -373,7 +384,7 @@ public readonly record struct InteractionVessel(NetEntity Id, string Name, int U
 [Serializable, NetSerializable]
 public enum InteractionEffect : byte
 {
-    Start, Beat, Finish, Pour, Release, Spill, Stop, Tie, Untie,
+    Start, Beat, Finish, Pour, Release, Spill, Stop, Tie, Untie, Dribble,
 }
 
 /// <summary>Sound family for one cue. No action IDs, names or stored settings are broadcast.</summary>
@@ -409,7 +420,8 @@ public sealed class InteractionCue(NetEntity from, NetEntity to, InteractionEffe
     InteractionStyle style = InteractionStyle.Hold, InteractionIntensity intensity = InteractionIntensity.Normal,
     int voice = 0, InteractionSurface surface = InteractionSurface.None, bool bell = false, int bursts = 1, bool face = false,
     bool clear = false, InteractionSound sound = InteractionSound.Default,
-    SpeciesReaction species = SpeciesReaction.None, bool water = false, bool stream = false) : EntityEventArgs
+    SpeciesReaction species = SpeciesReaction.None, bool water = false, bool stream = false,
+    ConceptionRoute route = ConceptionRoute.None) : EntityEventArgs
 {
     public readonly NetEntity From = from;
     public readonly NetEntity To = to;
@@ -422,6 +434,7 @@ public sealed class InteractionCue(NetEntity from, NetEntity to, InteractionEffe
     public readonly SpeciesReaction Species = species;
     public readonly bool Water = water;
     public readonly bool Stream = stream;
+    public readonly ConceptionRoute Route = route;
     public readonly bool Bell = bell;
     public readonly int Bursts = bursts;
     public readonly bool Face = face;

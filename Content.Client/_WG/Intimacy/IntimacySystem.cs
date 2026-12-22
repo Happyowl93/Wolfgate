@@ -98,6 +98,7 @@ public sealed partial class IntimacySystem : EntitySystem
     private void Close()
     {
         _vision.Clear();
+        ClearLayer();
         _motion = null;
         _releasedAt = null;
         var window = _window;
@@ -115,15 +116,19 @@ public sealed partial class IntimacySystem : EntitySystem
         }
 
         _vision.Apply(view);
+        _layerView = view.Layer is InteractionLayer.Self or InteractionLayer.Partner ? view : null;
+        if (_layerView == null)
+            ClearLayer();
         if (view.Discreet || view.Hold != PartnerHold.None || view.Phase == IntimacyPhase.Attached)
             _releasedAt = null;
-        else if (_motion is { Hold: not PartnerHold.None } old && view.Posture != null)
+        else if (_motion is { } old && (old.Hold != PartnerHold.None || old.Posed && !view.Posed)
+            && view.Posture != null)
         {
             BeginRelease(old);
             Play("Effects/rustle2", -20f, 0.9f);
         }
 
-        if ((view.Hold != PartnerHold.None || view.Phase == IntimacyPhase.Active
+        if ((view.Posed || view.Hold != PartnerHold.None || view.Phase == IntimacyPhase.Active
              || view.Phase == IntimacyPhase.Attached && view.MutualTouch)
             && view.Posture != null && !view.Discreet && _cfg.GetCVar(WolfgateCVars.IntimacyPositions))
         {
@@ -134,7 +139,7 @@ public sealed partial class IntimacySystem : EntitySystem
         else
             _motion = null;
 
-        if (view.Phase == IntimacyPhase.Attached && _window?.Revision != view.Revision)
+        if (view.Phase == IntimacyPhase.Attached && _window?.IsAttached != true)
             _popup.PopupCursor(Loc.GetString("wg-intimacy-attached", ("seconds", view.KnotSeconds)));
 
         if (_window == null)
@@ -146,6 +151,7 @@ public sealed partial class IntimacySystem : EntitySystem
                 if (_window != window)
                     return;
 
+                ClearLayer();
                 _motion = null;
                 _releasedAt = null;
                 _window = null;

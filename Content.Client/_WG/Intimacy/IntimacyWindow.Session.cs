@@ -134,6 +134,14 @@ internal sealed partial class IntimacyWindow
 
     private void UpdateHistory(IntimacyView view)
     {
+        if (view.Phase == IntimacyPhase.Attached && !IsAttached)
+        {
+            var knot = Describe(view, "wg-intimacy-knot-chat", !view.KnotSource);
+            var shared = !view.Discreet && view.MineShareNearby && view.PartnerShareNearby;
+            ChatLine(UserInterfaceManager, knot, shared ? "wg-intimacy-share-active" : "wg-intimacy-chat-private",
+                view.Intensity);
+        }
+
         if (view.Notice == null && view.PartnerEmote == null)
         {
             if (_view?.Revision != view.Revision)

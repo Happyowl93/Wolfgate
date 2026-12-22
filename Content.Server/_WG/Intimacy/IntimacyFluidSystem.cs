@@ -188,6 +188,8 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
             var empty = fluid.Internal.Volume == 0;
             fluid.Internal.AddReagent(id, amount);
             fluid.Routes |= route;
+            fluid.LastRoute = route;
+            fluid.LastClear = id == "WGClearFluid";
             // Keep a mixture private if any part was received discreetly or without leak consent.
             fluid.PrivateInside = !empty && fluid.PrivateInside || discreet || !MayLeak(body);
             fluid.NextLeak = _time.CurTime + TimeSpan.FromSeconds(12);
@@ -365,6 +367,8 @@ public sealed partial class PrivateFluidComponent : Component
 {
     internal const int Capacity = 50;
     internal ConceptionRoute Routes;
+    internal ConceptionRoute LastRoute;
+    internal bool LastClear;
     internal CosmeticStain? FaceStain;
     internal CosmeticStain? BodyStain;
     internal bool Stained => BodyStain != null || FaceStain != null;

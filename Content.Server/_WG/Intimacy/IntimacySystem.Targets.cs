@@ -181,7 +181,10 @@ public sealed partial class IntimacySystem
             return;
 
         var net = GetNetEntity(body);
-        var drop = new InteractionCue(net, net, InteractionEffect.Spill);
+        var retained = leak ? CompOrNull<PrivateFluidComponent>(body) : null;
+        var drop = new InteractionCue(net, net, InteractionEffect.Spill, clear: retained?.LastClear == true);
+        var ownDrop = new InteractionCue(net, net, InteractionEffect.Spill, clear: drop.Clear,
+            route: retained?.LastRoute ?? ConceptionRoute.None);
         void SendTo(ICommonSession viewer, bool owner)
         {
             var skin = torso?.Appearance(_time.CurTime, owner);
@@ -189,7 +192,7 @@ public sealed partial class IntimacySystem
             if (skin != null || face != null)
                 RaiseNetworkEvent(new InteractionResidue(net, skin, face), Filter.SinglePlayer(viewer), recordReplay: false);
             if (leak)
-                RaiseNetworkEvent(drop, Filter.SinglePlayer(viewer), recordReplay: false);
+                RaiseNetworkEvent(owner ? ownDrop : drop, Filter.SinglePlayer(viewer), recordReplay: false);
         }
 
         SendTo(Comp<ActorComponent>(body).PlayerSession, true);
@@ -258,28 +261,29 @@ public sealed partial class IntimacySystem
         {
             InteractionEffect.Start or InteractionEffect.Beat when s.Phase == IntimacyPhase.Active
                 => s.Action!.Sound,
-            InteractionEffect.Pour when destination == ConceptionRoute.Oral => InteractionSound.OralFinish,
-            InteractionEffect.Pour when destination != ConceptionRoute.None => InteractionSound.InternalFinish,
+            InteractionEffect.Dribble when destination == ConceptionRoute.Oral => InteractionSound.OralFinish,
+            InteractionEffect.Dribble => InteractionSound.InternalFinish,
             _ => InteractionSound.Default,
         };
         var bell = beat && (_gear.Bell(from) || _gear.Bell(to));
         var style = s.Phase == IntimacyPhase.Attached ? InteractionStyle.Hold : s.Action?.Style ?? InteractionStyle.Hold;
-        var production = effect == InteractionEffect.Pour
+        var production = effect is InteractionEffect.Pour or InteractionEffect.Dribble
             ? IntimacyFluidSystem.Production(Comp<GenitalsComponent>(from)) : default;
+        var released = effect == InteractionEffect.Release ? CompOrNull<PrivateFluidComponent>(from) : null;
         var cue = new InteractionCue(GetNetEntity(from), GetNetEntity(to), effect, style, s.Intensity,
-            voice, surface, bell, Math.Clamp(1 + units / 3, 1, 3), s.Face, production.Id == "WGClearFluid", sound,
-            voice == 0 ? SpeciesReaction.None : SpeciesFor(speaker.Body), beat && Reactions && (Wet(from) || Wet(to)));
-        // The selected internal route is private even for viewers who can see the pour.
-        var nearby = sound is InteractionSound.OralFinish or InteractionSound.InternalFinish
-            ? new InteractionCue(cue.From, cue.To, effect, style, s.Intensity,
-                bursts: cue.Bursts, face: cue.Face, clear: cue.Clear)
-            : cue;
+            voice, surface, bell, Math.Clamp(1 + units / 3, 1, 3), s.Face, released?.LastClear ?? (production.Id == "WGClearFluid"), sound,
+            voice == 0 ? SpeciesReaction.None : SpeciesFor(speaker.Body), beat && Reactions && (Wet(from) || Wet(to)),
+            route: effect == InteractionEffect.Dribble ? destination : released?.LastRoute ?? ConceptionRoute.None);
+        // Observers see the finish without learning the selected internal route.
+        var nearby = effect == InteractionEffect.Dribble
+            ? new InteractionCue(cue.From, cue.To, InteractionEffect.Finish, style, s.Intensity)
+            : effect == InteractionEffect.Release ? new InteractionCue(cue.From, cue.To, effect, clear: cue.Clear) : cue;
         void SendCue(EntityUid viewer, ICommonSession player, InteractionCue message)
         {
-            if (effect is InteractionEffect.Pour or InteractionEffect.Release or InteractionEffect.Spill
+            if (effect is InteractionEffect.Pour or InteractionEffect.Dribble or InteractionEffect.Release or InteractionEffect.Spill
                 && !_fluids.Allowed(viewer))
             {
-                if (effect == InteractionEffect.Pour)
+                if (effect is InteractionEffect.Pour or InteractionEffect.Dribble)
                     RaiseNetworkEvent(new InteractionCue(cue.From, cue.From, InteractionEffect.Finish),
                         Filter.SinglePlayer(player), recordReplay: false);
                 return;

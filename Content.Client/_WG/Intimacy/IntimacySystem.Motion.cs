@@ -14,6 +14,52 @@ public sealed partial class IntimacySystem
     [Dependency] private IGameTiming _timing = default!;
 
     private IntimacyView? _motion;
+    private IntimacyView? _layerView;
+    private EntityUid? _raised;
+    private int _baseDepth;
+    private int _appliedDepth;
+
+    /// <summary>Override only the front sprite and respect later depth changes from other systems.</summary>
+    private void UpdateLayer()
+    {
+        if (_layerView is not { } view || !IsOpen
+            || !TryGetEntity(view.Self, out var self) || !TryGetEntity(view.PartnerBody, out var other))
+        {
+            RestoreDepth();
+            return;
+        }
+
+        var front = view.Layer == InteractionLayer.Self ? self.Value : other.Value;
+        var back = front == self.Value ? other.Value : self.Value;
+        if (_raised != front)
+            RestoreDepth();
+        if (!TryComp<SpriteComponent>(front, out var sprite) || !TryComp<SpriteComponent>(back, out var behind))
+        {
+            RestoreDepth();
+            return;
+        }
+
+        if (_raised == null || sprite.DrawDepth != _appliedDepth)
+            _baseDepth = sprite.DrawDepth;
+        _raised = front;
+        _appliedDepth = Math.Max(_baseDepth, behind.DrawDepth + 1);
+        if (sprite.DrawDepth != _appliedDepth)
+            _sprites.SetDrawDepth((front, sprite), _appliedDepth);
+    }
+
+    private void RestoreDepth()
+    {
+        if (_raised is { } uid && TryComp<SpriteComponent>(uid, out var sprite)
+            && sprite.DrawDepth == _appliedDepth && _baseDepth != _appliedDepth)
+            _sprites.SetDrawDepth((uid, sprite), _baseDepth);
+        _raised = null;
+    }
+
+    private void ClearLayer()
+    {
+        _layerView = null;
+        RestoreDepth();
+    }
     private TimeSpan? _releasedAt;
     private const float ReleaseSeconds = 0.48f;
     private readonly Lean _self = new();
@@ -61,6 +107,7 @@ public sealed partial class IntimacySystem
     {
         base.FrameUpdate(frameTime);
         ExpireStains();
+        UpdateLayer();
         _vision.Advance(frameTime);
         if (_releasedAt is { } start && (!IsOpen || (_timing.CurTime - start).TotalSeconds >= ReleaseSeconds))
             _releasedAt = null;
@@ -135,7 +182,7 @@ public sealed partial class IntimacySystem
         var response = -axis * reach * (0.25f + recoil * 0.5f)
             + lift * (MathF.Sin(lag) * (style == InteractionStyle.Rock ? 0.62f : 0.23f))
             + side * (amount * MathF.Sin(lag) * (style == InteractionStyle.Glide ? 0.7f : 0.14f));
-        var stance = attached ? PairPose.Free : view.Stance;
+        var stance = view.Stance;
         var close = axis * Math.Min(distance * 0.31f, 0.24f);
         var anchor = stance switch
         {
@@ -151,7 +198,7 @@ public sealed partial class IntimacySystem
             PairPose.AllFours => close * 0.35f - Vector2.UnitY * 0.045f,
             _ => Vector2.Zero,
         };
-        if (attached || view.Embrace)
+        if (attached && !view.Posed || view.Embrace)
             anchor += close * 0.32f;
         var held = HoldOffsets(view, a, b);
         void Animate(Lean lean, EntityUid uid, InteractionPosture? posture, bool follow, MotionState state)

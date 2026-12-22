@@ -213,7 +213,8 @@ Enable Can knot on the penetrating character and Can be knotted on the recipient
 Both start off. Compatible actions allow skipping attachment before finishing. The server and both
 character limits apply. An attempt can attach even if conception fails. While attached, either participant
 can start or stop holding hands if both allow Affection. Release now, closing the panel, combat, separation,
-consent withdrawal or disabling the feature ends the tether.
+consent withdrawal or disabling the feature ends the tether. The knot produces one purple chat
+line and one popup for each participant. Nearby chat follows the same sharing rules as other poses.
 
 ### Reactions, positions and aftercare
 
@@ -241,6 +242,10 @@ resting characters can nestle together regardless of size.
 
 `IntimacySystem.Holds` keeps the roles and wall independent of action changes and timing. Poses move
 whole sprites for participants only. They cause no injury, stun, restraint or movement changes.
+Climax ends the action but keeps a valid stance and partner pose, including through a knot and its
+timer. Either participant can use Release stance or Release pose independently. A new action with a
+required position replaces the previous stance. Me in front and Partner in front set the draw order
+for both participants, even while idle. Auto layering, Discreet and closing restore normal depth.
 Release pose keeps the action going and gives the releasing player two minutes to start a new pose first.
 Stop clears both. Changing size, standing up from a lap pose or losing the wall drops the pose.
 Release blends back into the current action over 0.48 seconds. Discreet mode suppresses the motion and sound.
@@ -299,8 +304,11 @@ coatings and never enter public coating state. Discreet marks remain private to 
 to 50 units internally across all routes. The panel omits quantities and retained routes.
 Release under Personal clears internal fluid and leaves a body stain.
 
-The client renders a pour as up to three short bursts. Drops follow gravity relative to the camera
-and stay with the grid as it moves. The server transfers the reagent once regardless of burst count.
+The client renders external pours as up to three short bursts. Drops follow gravity relative to the
+camera and stay with the grid as it moves. An internal deposit plays its finish sound and then drips
+from the chosen site on the recipient. Observers get a generic finish cue. Later leaks use the most
+recent route for the recipient and a neutral origin for others. The drips are cosmetic. The server
+transfers the reagent once regardless of burst count.
 
 With `wg.intimacy_leaks` and Gradual leakage enabled, one retained unit transfers to the floor
 every 12 seconds. Failed spills conserve the stored solution. Discreet or nonconsenting deposits

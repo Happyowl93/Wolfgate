@@ -2,6 +2,8 @@ using System.Numerics;
 using Content.Client._WG.Genitals;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Intimacy;
+using Content.Shared._WG.Genitals;
+using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
@@ -83,7 +85,7 @@ public sealed partial class IntimacySystem
             || !TryGetEntity(cue.From, out var from) || !TryGetEntity(cue.To, out var to))
             return;
 
-        if (cue.Effect is InteractionEffect.Pour or InteractionEffect.Spill or InteractionEffect.Release
+        if (cue.Effect is InteractionEffect.Pour or InteractionEffect.Dribble or InteractionEffect.Spill or InteractionEffect.Release
             && !_consent.CanNameFluids())
             return;
 
@@ -109,8 +111,8 @@ public sealed partial class IntimacySystem
             InteractionEffect.Start when cue.Sound == InteractionSound.Inner => Take("insert", 2),
             InteractionEffect.Start when cue.Sound == InteractionSound.Outer => Bank + "segso",
             InteractionEffect.Start or InteractionEffect.Beat => ActionSound(cue),
-            InteractionEffect.Pour when cue.Sound == InteractionSound.OralFinish => Take("mouthend", 2),
-            InteractionEffect.Pour when cue.Sound == InteractionSound.InternalFinish => Bank + "endin",
+            InteractionEffect.Dribble when cue.Sound == InteractionSound.OralFinish => Take("mouthend", 2),
+            InteractionEffect.Dribble => Bank + "endin",
             InteractionEffect.Pour => Bank + "endout",
             InteractionEffect.Spill => "Effects/Fluids/splat",
             InteractionEffect.Release => "Effects/Fluids/glug",
@@ -210,7 +212,7 @@ public sealed partial class InteractionOverlay : Overlay
         if (_cues.Count >= 48)
             _cues.Dequeue();
         Launch? spray = null;
-        if (cue.Effect is InteractionEffect.Pour or InteractionEffect.Release or InteractionEffect.Spill)
+        if (cue.Effect == InteractionEffect.Pour || cue.Stream)
         {
             if (!_entities.TryGetComponent<TransformComponent>(from, out var a)
                 || !_entities.TryGetComponent<TransformComponent>(to, out var b) || a.MapID != b.MapID)
@@ -245,11 +247,18 @@ public sealed partial class InteractionOverlay : Overlay
         foreach (var (from, to, cue, born, spray) in _cues)
         {
             var effect = cue.Effect;
-            if (!_entities.TryGetComponent<TransformComponent>(from, out var a) || a.MapID != args.MapId
-                || !_entities.TryGetComponent<TransformComponent>(to, out var b) || b.MapID != args.MapId)
+            if (!_entities.TryGetComponent<TransformComponent>(to, out var b) || b.MapID != args.MapId)
                 continue;
 
             var age = (float) (now - born).TotalSeconds;
+            if (!cue.Stream && effect is InteractionEffect.Dribble or InteractionEffect.Release or InteractionEffect.Spill)
+            {
+                DrawDribble(handle, to, b, cue, age, up, right, args.Viewport.Eye?.Rotation ?? Angle.Zero);
+                continue;
+            }
+
+            if (!_entities.TryGetComponent<TransformComponent>(from, out var a) || a.MapID != args.MapId)
+                continue;
             if (spray is { } launch)
             {
                 var matrix = Matrix3x2.Identity;
@@ -298,6 +307,50 @@ public sealed partial class InteractionOverlay : Overlay
                 var offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius;
                 handle.DrawCircle(center + offset, 0.045f * (1 - t), tint);
             }
+        }
+    }
+
+    /// <summary>Keep the outlet on the recipient's sprite while drops fall straight down in camera space.</summary>
+    private void DrawDribble(DrawingHandleWorld handle, EntityUid uid, TransformComponent transform, InteractionCue cue,
+        float age, Vector2 up, Vector2 right, Angle eye)
+    {
+        if (!_entities.TryGetComponent<SpriteComponent>(uid, out var sprite) || !sprite.Visible)
+            return;
+
+        var angle = _transform.GetWorldRotation(uid) + eye;
+        var facing = sprite.EnableDirectionOverride ? sprite.DirectionOverride : angle.GetCardinalDir();
+        var side = facing == Direction.East ? 1f : facing == Direction.West ? -1f : 0f;
+        var local = cue.Route switch
+        {
+            ConceptionRoute.Oral => new Vector2(side * 0.11f, 0.24f),
+            ConceptionRoute.Anal => new Vector2(-side * 0.10f, -0.11f),
+            ConceptionRoute.Vaginal => new Vector2(side * 0.07f, -0.15f),
+            _ => new Vector2(0, -0.19f),
+        };
+        var outlet = Vector2.Transform(local, sprite.LocalMatrix);
+        if (!sprite.NoRotation)
+            outlet = (sprite.SnapCardinals ? angle - angle.RoundToCardinalAngle() : angle).RotateVec(outlet);
+        var center = _transform.GetWorldPosition(transform);
+        var origin = center + right * outlet.X + up * outlet.Y;
+        var tint = cue.Clear ? ClearFluid : Pearl;
+        var delay = cue.Effect == InteractionEffect.Dribble ? 0.28f : 0f;
+        var drops = cue.Effect == InteractionEffect.Spill ? 1 : Math.Clamp(cue.Bursts + 1, 2, 4);
+        var height = Math.Max(0.10f, 0.45f * Math.Abs(sprite.Scale.Y) + outlet.Y);
+        for (var i = 0; i < drops; i++)
+        {
+            var t = age - delay - i * 0.39f;
+            if (t < 0f || t > 0.74f)
+                continue;
+            var bead = Math.Min(1f, t / 0.24f);
+            var fall = Math.Max(0f, t - 0.24f);
+            var distance = 0.065f * bead * bead + 4.905f * fall * fall;
+            if (distance > height)
+                continue;
+            var tip = origin + right * (0.012f * MathF.Sin(i * 4f)) - up * distance;
+            var tail = Math.Min(distance, 0.095f) * Math.Max(0f, 1f - fall * 3f);
+            var color = tint.WithAlpha(0.82f * bead);
+            handle.DrawLine(tip + up * tail, tip, color);
+            handle.DrawCircle(tip, (i % 2 == 0 ? 0.026f : 0.019f) * bead, color);
         }
     }
 
