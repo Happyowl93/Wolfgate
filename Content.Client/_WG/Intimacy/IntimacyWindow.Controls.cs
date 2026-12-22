@@ -66,8 +66,9 @@ internal sealed partial class IntimacyWindow
         };
         apply.OnPressed += _ => _send(new IntimacyRequest(view.Revision, IntimacyCommand.Tune,
             pace: (InteractionPace) pace.SelectedId, intensity: (InteractionIntensity) intensity.SelectedId));
-        row.AddChild(pace);
-        row.AddChild(intensity);
+        row.AddChild(Field("wg-intimacy-pace", pace));
+        row.AddChild(Field("wg-intimacy-intensity", intensity));
+        apply.VerticalAlignment = VAlignment.Bottom;
         row.AddChild(apply);
         _body.AddChild(Plate(row));
     }

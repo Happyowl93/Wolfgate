@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Shared._WG.Intimacy;
 using Robust.Client.UserInterface.Controls;
 
@@ -10,7 +11,7 @@ internal sealed partial class IntimacyWindow
 
     private static string PoseLabel(PairPose pose) => Loc.GetString($"wg-intimacy-pair-{pose}");
 
-    private void SwitchBrowser(IntimacyView view, bool open)
+    private void SwitchBrowser(bool open)
     {
         _changing = open;
         _selected = null;
@@ -19,9 +20,11 @@ internal sealed partial class IntimacyWindow
         _destination = null;
         if (open)
         {
+            ClearFilters();
             Browse(true);
             return;
         }
+        _scroll.SetScrollValue(System.Numerics.Vector2.Zero);
         RenderSession(_view!);
     }
 
@@ -49,22 +52,43 @@ internal sealed partial class IntimacyWindow
     {
         if (_history.Count == 0 || _page != Page.Recent)
             return;
-        var text = new RichTextLabel { Modulate = Muted, Name = "SessionHistory" };
-        text.SetMessage(string.Join("\n", _history));
-        _body.AddChild(Plate(text));
+        var entries = Column(6);
+        var title = Heading();
+        title.Text = Loc.GetString("wg-intimacy-session-history");
+        entries.AddChild(title);
+        var latest = true;
+        foreach (var line in _history.Reverse())
+        {
+            var entry = new RichTextLabel { Modulate = latest ? Mint : Muted };
+            entry.SetMessage(line);
+            latest = false;
+            entries.AddChild(entry);
+        }
+        entries.Name = "SessionHistory";
+        _preview.AddChild(Plate(entries));
+    }
+
+    private void PauseControl(IntimacyView view)
+    {
+        if (!view.Continuity)
+            return;
+        var command = view.MyPause ? IntimacyCommand.Resume : IntimacyCommand.Pause;
+        var button = new Button
+        {
+            Name = $"Control{command}",
+            Text = Loc.GetString(view.MyPause ? "wg-intimacy-resume" : "wg-intimacy-pause"),
+            MinHeight = 34, Modulate = view.MyPause ? Mint : Color.White,
+        };
+        button.OnPressed += _ => _send(new IntimacyRequest(view.Revision, command));
+        _footer.AddChild(button);
     }
 
     private void SessionControls(IntimacyView view)
     {
-        if (view.Continuity)
+        if (view.Paused)
         {
-            ControlButton(view.MyPause ? "wg-intimacy-resume" : "wg-intimacy-pause",
-                view.MyPause ? IntimacyCommand.Resume : IntimacyCommand.Pause);
-            if (view.Paused)
-            {
-                Note(view.MyPause ? "wg-intimacy-my-pause" : "wg-intimacy-other-pause");
-                return;
-            }
+            Note(view.MyPause ? "wg-intimacy-my-pause" : "wg-intimacy-other-pause");
+            return;
         }
         if (view.Stance != PairPose.Free || view.Embrace)
             Note(view.Embrace ? "wg-intimacy-held-position" : "wg-intimacy-position-now", ("pose", PoseLabel(view.Stance)));
@@ -103,7 +127,9 @@ internal sealed partial class IntimacyWindow
             offer.OnPressed += _ => _send(new IntimacyRequest(view.Revision, IntimacyCommand.Arrange,
                 stance: (PairPose) menu.SelectedId, embrace: hold.Pressed));
             Refresh();
-            row.AddChild(menu);
+            row.AddChild(Field("wg-intimacy-pose", menu));
+            hold.VerticalAlignment = VAlignment.Bottom;
+            offer.VerticalAlignment = VAlignment.Bottom;
             row.AddChild(hold);
             row.AddChild(offer);
             _body.AddChild(row);
@@ -111,7 +137,7 @@ internal sealed partial class IntimacyWindow
         if (view.Choices.Length == 0 || !view.Continuity)
             return;
         var change = new Button { Name = "SwitchAction", Text = Loc.GetString("wg-intimacy-change-action") };
-        change.OnPressed += _ => SwitchBrowser(view, true);
-        _body.AddChild(change);
+        change.OnPressed += _ => SwitchBrowser(true);
+        _footer.AddChild(change);
     }
 }

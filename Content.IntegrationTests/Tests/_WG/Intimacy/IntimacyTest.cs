@@ -328,6 +328,21 @@ public sealed class IntimacyTest
                     WGButtonTestInput.Click(Find<Button>(ui, "SwitchAction"));
                     Assert.That(Find<Button>(ui, "DecisionStop").VisibleInTree, Is.True);
                 });
+                await pair.RunTicksSync(3);
+                await pair.Client.WaitAssertion(() =>
+                {
+                    Assert.That(Find<ContainerButton>(ui, "TabFavorites").VisibleInTree, Is.True);
+                    Assert.That(Find<ContainerButton>(ui, "TabBoundaries").VisibleInTree, Is.False);
+                    Assert.That(Find<Button>(ui, "ControlPause").GlobalPosition.Y,
+                        Is.EqualTo(Find<Button>(ui, "DecisionStop").GlobalPosition.Y).Within(2));
+                    WGButtonTestInput.Click(Find<Button>(ui, "BackToAction"));
+                });
+                await pair.RunTicksSync(3);
+                await pair.Client.WaitAssertion(() =>
+                {
+                    Assert.That(Find<OptionButton>(ui, "PairPosition").SelectedId, Is.EqualTo((int) PairPose.Facing));
+                    Assert.That(Find<Button>(ui, "ControlPause").VisibleInTree, Is.True);
+                });
                 await Command(true, IntimacyCommand.Propose, "WGSettle");
                 await pair.RunTicksSync(4);
                 await pair.Client.WaitAssertion(() => Assert.That(Find<Button>(ui, "DecisionAccept").VisibleInTree, Is.True));
@@ -674,16 +689,49 @@ public sealed class IntimacyTest
                     Is.EqualTo(StandingState.Standing)));
             }
             var idle = panel.Revision;
+            if (custom)
+            {
+                await client.WaitPost(() =>
+                {
+                    var window = ui.WindowRoot.Children.Single(c => c.Name == "PrivateInteraction");
+                    window.SetSize = window.MinSize;
+                });
+                await pair.RunTicksSync(3);
+            }
+            await client.WaitAssertion(() =>
+            {
+                Assert.That(Find<Button>(ui, "ResetFilters").Disabled, Is.True);
+                WGButtonTestInput.Click(Find<ContainerButton>(ui, "GroupIntimate"));
+            });
+            await pair.RunTicksSync(3);
+            await client.WaitAssertion(() =>
+            {
+                Assert.That(Find<OptionButton>(ui, "ActionGroup").SelectedId, Is.EqualTo((int) IntimacyGroup.Intimate + 1));
+                Find<LineEdit>(ui, "ActionSearch").SetText("unmatched-query", true);
+                Assert.That(Find<Label>(ui, "MatchCount").Text, Does.StartWith("0 /"));
+                Assert.That(Find<Button>(ui, "ResetFilters").Disabled, Is.False);
+                WGButtonTestInput.Click(Find<Button>(ui, "ResetFilters"));
+            });
+            await pair.RunTicksSync(3);
+            await client.WaitAssertion(() =>
+            {
+                Assert.That(Find<OptionButton>(ui, "ActionGroup").SelectedId, Is.Zero);
+                Assert.That(Find<LineEdit>(ui, "ActionSearch").Text, Is.Empty);
+                Assert.That(Find<Button>(ui, "ResetFilters").Disabled, Is.True);
+            });
             await Select("TargetRegion", "wg-intimacy-region-Groin");
             await Select("ActionGroup", "wg-intimacy-group-Intimate");
             await client.WaitAssertion(() => Find<LineEdit>(ui, "ActionSearch")
-                .SetText(loc.GetString("wg-intimacy-contact"), true));
+                .SetText(loc.GetString("wg-intimacy-region-Groin") + " " + loc.GetString("wg-intimacy-contact"), true));
             await pair.RunTicksSync(3);
             await client.WaitAssertion(() =>
             {
                 var window = ui.WindowRoot.Children.Single(c => c.Name == "PrivateInteraction");
                 Assert.That(Descendants(window).Any(c => c.Name is "WGManualContact" or "WGMassage"), Is.False);
-                WGButtonTestInput.Click(Find<ContainerButton>(ui, "WGIntimateContact"));
+                if (custom)
+                    Find<LineEdit>(ui, "ActionSearch").ForceSubmitText();
+                else
+                    WGButtonTestInput.Click(Find<ContainerButton>(ui, "WGIntimateContact"));
             });
             await pair.RunTicksSync(3);
             await client.WaitAssertion(() => Assert.That(Find<OptionButton>(ui, "Intensity").SelectedId,
@@ -695,6 +743,15 @@ public sealed class IntimacyTest
             await client.WaitAssertion(() =>
             {
                 Assert.That(panel.Revision, Is.EqualTo(idle));
+                var list = Find<ScrollContainer>(ui, "ActionList");
+                var details = Find<ScrollContainer>(ui, "ActionDetails");
+                Assert.That(details.GlobalPosition.X, Is.GreaterThanOrEqualTo(list.GlobalPosition.X + list.Width));
+                Assert.That(Find<Button>(ui, "OfferAction").GlobalPosition.Y,
+                    Is.GreaterThanOrEqualTo(details.GlobalPosition.Y + details.Height - 1));
+                Assert.That(list.Height, Is.GreaterThan(100));
+                var right = details.GlobalPosition.X + details.Width;
+                Assert.That(Find<OptionButton>(ui, "Intensity").GlobalRect.Right, Is.LessThanOrEqualTo(right + 1));
+                Assert.That(Find<Button>(ui, "ResetFilters").GlobalRect.Right, Is.LessThanOrEqualTo(right + 1));
                 if (custom)
                     Assert.That(Find<OptionButton>(ui, "MyFocus").SelectedId, Is.EqualTo((int) GenitalSlotFlags.Vagina));
                 Assert.That(Find<OptionButton>(ui, "Pace").SelectedId, Is.EqualTo((int) InteractionPace.Quick));

@@ -41,7 +41,10 @@ internal sealed partial class IntimacyWindow : DefaultWindow
     private readonly ProgressBar _beat = Meter(Mint, 5);
     private readonly BoxContainer _vitals = Row(14);
     private readonly BoxContainer _body = Column(7);
-    private readonly ScrollContainer _scroll = new() { VerticalExpand = true, HScrollEnabled = false };
+    private readonly ScrollContainer _scroll = Pane("ActionList");
+    private readonly ScrollContainer _details = Pane("ActionDetails");
+    private readonly BoxContainer _side = Column(6);
+    private readonly BoxContainer _submit = Column(0);
     private readonly BoxContainer _footer = Row(8);
     private readonly BoxContainer _preview = Column(6);
     private readonly BoxContainer _status = Column(3);
@@ -61,15 +64,16 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         _send = send;
         Name = "PrivateInteraction";
         Title = Loc.GetString("wg-intimacy-title");
-        MinSize = new Vector2(560, 430);
-        SetSize = new Vector2(634, 590);
+        MinSize = new Vector2(600, 440);
+        SetSize = new Vector2(748, 590);
 
-        var page = Column(8);
+        var page = Column(6);
         page.Margin = new Thickness(10);
         Contents.AddChild(page);
         var header = Row(9);
         header.AddChild(Icon("lock", Muted));
         header.AddChild(_partner);
+        header.AddChild(_discreet);
         header.AddChild(_phase);
         header.AddChild(Icon("clock", Muted));
         header.AddChild(_clock);
@@ -78,10 +82,12 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         _vitals.AddChild(Vital(_heart, _arousal, _arousalBar));
         _vitals.AddChild(Vital(Icon("bolt", Mint, 15), _stamina, _staminaBar));
         _status.AddChild(_vitals);
-        _status.AddChild(_recovery);
+        var reserves = Row(14);
+        reserves.AddChild(_reserve);
+        reserves.AddChild(_recovery);
+        _status.AddChild(reserves);
         _status.AddChild(_stage);
         _status.AddChild(_fluid);
-        _status.AddChild(_reserve);
         _postureRow.AddChild(_posture);
         _postureRow.AddChild(_positions);
         _positions.OnItemSelected += args =>
@@ -96,8 +102,14 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         page.AddChild(_tabs);
         page.AddChild(_filters);
         _scroll.AddChild(_body);
-        page.AddChild(_scroll);
-        page.AddChild(_preview);
+        _details.AddChild(_preview);
+        _side.AddChild(_details);
+        _side.AddChild(_submit);
+        var panes = Row(10);
+        panes.VerticalExpand = true;
+        panes.AddChild(_scroll);
+        panes.AddChild(_side);
+        page.AddChild(panes);
 
         var bottom = Row(8);
         _footer.HorizontalExpand = true;
@@ -105,10 +117,14 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         _exit.Text = Loc.GetString("wg-intimacy-end");
         _exit.OnPressed += _ => Close();
         _discreet.OnPressed += _ => _send(new IntimacyRequest(Revision, IntimacyCommand.Discreet));
-        bottom.AddChild(_discreet);
         bottom.AddChild(_exit);
         page.AddChild(bottom);
     }
+
+    private static ScrollContainer Pane(string name) => new()
+    {
+        Name = name, VerticalExpand = true, HorizontalExpand = true, HScrollEnabled = false,
+    };
 
     private static BoxContainer Row(int gap) => new() { SeparationOverride = gap };
 
@@ -142,13 +158,13 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         ForegroundStyleBoxOverride = new StyleBoxFlat { BackgroundColor = color },
     };
 
-    private static PanelContainer Plate(Control content)
+    private static PanelContainer Plate(Control content, Color? accent = null)
     {
         var box = new StyleBoxFlat
         {
             BackgroundColor = Color.FromHex("#241F2A"),
-            BorderColor = Color.FromHex("#534151"),
-            BorderThickness = new Thickness(1),
+            BorderColor = accent ?? Color.FromHex("#534151"),
+            BorderThickness = accent == null ? new Thickness(1) : new Thickness(3, 0, 0, 0),
         };
         box.SetContentMarginOverride(StyleBox.Margin.All, 9);
         var plate = new PanelContainer { PanelOverride = box, HorizontalExpand = true };
@@ -158,13 +174,13 @@ internal sealed partial class IntimacyWindow : DefaultWindow
 
     private static BoxContainer Vital(Label icon, Label title, ProgressBar bar)
     {
-        var column = Column(4);
         var row = Row(7);
+        row.HorizontalExpand = true;
+        bar.VerticalAlignment = VAlignment.Center;
         row.AddChild(icon);
         row.AddChild(title);
-        column.AddChild(row);
-        column.AddChild(bar);
-        return column;
+        row.AddChild(bar);
+        return row;
     }
 
     /// <summary>Animate locally between authoritative snapshots. Countdown expiry never commits an action.</summary>
@@ -222,8 +238,12 @@ internal sealed partial class IntimacyWindow : DefaultWindow
                     _positions.AddItem(Loc.GetString($"wg-intimacy-position-{change}"), (int) change);
             }
         }
-        if (old?.Revision != view.Revision)
+        if (old?.Revision != view.Revision && _changing)
+        {
             _changing = false;
+            _selected = null;
+            _page = Page.Actions;
+        }
         UpdateHistory(view);
         _view = view;
         _discreet.Visible = view.Phase is IntimacyPhase.Idle or IntimacyPhase.Active or IntimacyPhase.Attached;
@@ -233,8 +253,10 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         _delay = view.OfferDelay;
         if (_offer != null)
             _offer.Disabled = _delay > 0;
-        _partner.Text = view.Partner;
-        _phase.Text = view.Reactions && view.Phase == IntimacyPhase.Active && !view.Paused
+        _partner.Text = _partner.ToolTip = view.Partner;
+        _phase.Modulate = view.Paused ? Muted : Rose;
+        _phase.Text = view.Paused ? Loc.GetString("wg-intimacy-phase-paused")
+            : view.Reactions && view.Phase == IntimacyPhase.Active
             ? Loc.GetString($"wg-intimacy-rhythm-{view.Motion.Stage}")
             : Loc.GetString($"wg-intimacy-phase-{view.Phase}");
         _arousal.Text = Loc.GetString("wg-intimacy-arousal", ("value", view.Arousal));
@@ -293,7 +315,10 @@ internal sealed partial class IntimacyWindow : DefaultWindow
     {
         _tabs.Visible = view.Phase == IntimacyPhase.Idle;
         _filters.Visible = false;
-        _preview.Visible = false;
+        _beat.Orphan();
+        _side.Visible = false;
+        _submit.RemoveAllChildren();
+        _preview.RemoveAllChildren();
         _body.RemoveAllChildren();
         _footer.RemoveAllChildren();
         _offer = null;
@@ -306,7 +331,10 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         if (view.Action != null)
         {
             var action = _proto.Index<IntimacyActionPrototype>(view.Action);
-            _body.AddChild(Plate(Summary(action, view.Pace, view.Intensity)));
+            var card = Summary(action, view.Pace, view.Intensity);
+            if (view.Phase == IntimacyPhase.Active && !view.Paused && action.Gain > 0)
+                card.AddChild(_beat);
+            _body.AddChild(Plate(card, Rose));
             if (view.Focus != GenitalSlotFlags.None)
                 Note("wg-intimacy-my-focus", ("site", SiteName(view.Focus)));
             if (view.PartnerFocus != GenitalSlotFlags.None)
@@ -345,15 +373,13 @@ internal sealed partial class IntimacyWindow : DefaultWindow
                 Decision("wg-intimacy-release", IntimacyCommand.Stop);
                 break;
             case IntimacyPhase.Active:
+                PauseControl(view);
                 SessionControls(view);
                 if (view.Paused)
                 {
                     Decision("wg-intimacy-stop", IntimacyCommand.Stop);
                     break;
                 }
-                if (view.Action != null && _proto.Index<IntimacyActionPrototype>(view.Action).Gain > 0)
-                    _body.AddChild(_beat);
-                Note("wg-intimacy-running");
                 if (view.CanClimax)
                     Destinations(view);
                 if (view.CanRequestPregnancy)

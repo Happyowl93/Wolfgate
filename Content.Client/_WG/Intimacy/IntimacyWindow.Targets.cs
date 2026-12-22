@@ -47,7 +47,7 @@ internal sealed partial class IntimacyWindow
                 _partnerFocus = (GenitalSlotFlags) args.Id;
             else
                 _focus = (GenitalSlotFlags) args.Id;
-            Browse();
+            RefreshPreview();
         };
         row.AddChild(picker);
         card.AddChild(row);

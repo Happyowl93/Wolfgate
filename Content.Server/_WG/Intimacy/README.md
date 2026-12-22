@@ -55,9 +55,12 @@ no routes start selected. Both profiles must be fertile. The recipient needs a w
 a vagina for vaginal conception and an unblocked mouth for oral conception. These are game rules.
 Only the recipient chooses the route and sees their percentage. The server rolls once on acceptance.
 
-The private window shows your own arousal, stamina, recovery and the phase countdown. Search the Actions
-tab or filter by category and target area. Select a card to preview it, then use Send proposal or Start action.
+The private window shows your own arousal, stamina, recovery and the phase countdown. Search by action,
+target area or pose. Combine words in any order. Reset clears the search and both filters. The category
+shortcuts show how many actions are available on the current tab. Select an action to preview it on the
+right, or press Enter in search when only one result remains. Use Send proposal or Start action to proceed.
 The star saves a favorite until this window closes. Recent holds your last six accepted actions this session.
+Change action keeps Favorites, Recent, Pause and Stop within reach while the current action continues.
 Personal holds cleanup and cancellation controls. Boundaries limits incoming offers by category for the
 current session. The server rechecks them on every proposal. Either participant can always stop or leave.
 
