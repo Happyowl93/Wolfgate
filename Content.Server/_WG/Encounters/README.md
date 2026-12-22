@@ -8,7 +8,8 @@ completed, one side left, nothing left) and removes its ships once no player is 
 
 `WGEncounterSchedulerSystem` is the storyteller: it works to a `wgEncounterPreset` (budget, pace, mix), places
 round-start encounters once the stations exist, then starts weighted encounters that fit, in open space, beside a
-station or on a circuit of several. It is off until `wg.encounters.enabled` is set. `WGEncounterVoteSystem` has the
+station or on a circuit of several. Open space leaves out the Coda, whose band sets `encounters: false`; an encounter with a
+`latticeBand` goes to its band all the same. It is off until `wg.encounters.enabled` is set. `WGEncounterVoteSystem` has the
 lobby vote for the preset. `WGEncounterZoneSystem` warns player ships of another company off a ship's warning zone
 and has its crew fire on them inside its attack zone, until they leave the warning zone unless they fired back; the hail and the call to arms are made once for a side, by
 whichever of its ships speaks first, however many hold the zone, and the radar draws one pair of rings round a side
@@ -105,6 +106,9 @@ deed), or within `wg.encounters.cleanup_grace` (300 s) of the last time either w
 fetch tools doesn't lose it. Otherwise it goes once no player has been within `wg.encounters.cleanup_range` (2500 m) for
 `wg.encounters.cleanup_delay` (300 s), or, however near players are, `wg.encounters.cleanup_linger` (1200 s) after the
 last visit to or fight with any ship of the encounter, so working through the wrecks one by one doesn't lose the rest.
+A beaten or derelict ship also stays while a player-owned ship, crewed or not, is within `wg.encounters.wreck_range`
+(500 m, 0 for never) of it, up to that same linger, even if its encounter is jumping out. One that can still fly leaves
+as usual.
 
 An encounter an admin starts, from the window or the command, is pinned unless told otherwise (the "Keep until ended"
 box, or `jump` on the command): it has no clock, takes no slot under the scheduler's cap, never jumps out, and its
@@ -299,6 +303,7 @@ stops. Extorters weigh the four nearest crewed ships and go for the richest hold
 - [`Content.Server/_WG/Encounters/Systems/WGEncounterSystem.Radar.cs`](Systems/WGEncounterSystem.Radar.cs)
 - [`Content.Server/_WG/Encounters/Systems/WGEncounterSystem.Simulation.cs`](Systems/WGEncounterSystem.Simulation.cs)
 - [`Content.Server/_WG/Encounters/Systems/WGEncounterSystem.Stranded.cs`](Systems/WGEncounterSystem.Stranded.cs)
+- [`Content.Server/_WG/Encounters/Systems/WGEncounterSystem.Wrecks.cs`](Systems/WGEncounterSystem.Wrecks.cs)
 - [`Content.Server/_WG/Encounters/Systems/WGEncounterTraderHailSystem.cs`](Systems/WGEncounterTraderHailSystem.cs)
 - [`Content.Server/_WG/Encounters/Systems/WGEncounterVoteSystem.cs`](Systems/WGEncounterVoteSystem.cs)
 - [`Content.Server/_WG/Encounters/Systems/WGEncounterZoneSystem.cs`](Systems/WGEncounterZoneSystem.cs)
@@ -334,6 +339,7 @@ stops. Extorters weigh the four nearest crewed ships and go for the richest hold
 
 ### Integration tests
 
+- [`Content.IntegrationTests/Tests/_WG/Encounters/WGEncounterCodaTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Encounters/WGEncounterCodaTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Encounters/WGEncounterTest.Abduct.cs`](../../../Content.IntegrationTests/Tests/_WG/Encounters/WGEncounterTest.Abduct.cs)
 - [`Content.IntegrationTests/Tests/_WG/Encounters/WGEncounterTest.AdminOrders.cs`](../../../Content.IntegrationTests/Tests/_WG/Encounters/WGEncounterTest.AdminOrders.cs)
 - [`Content.IntegrationTests/Tests/_WG/Encounters/WGEncounterTest.AuditLifecycle.cs`](../../../Content.IntegrationTests/Tests/_WG/Encounters/WGEncounterTest.AuditLifecycle.cs)

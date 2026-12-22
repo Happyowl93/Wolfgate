@@ -171,7 +171,9 @@ hands out no stripped boards, parts or guns.
 
 A faction's ship (its `CompanyComponent`, from the voucher or the buyer's ID) can't be broken by a member of that
 faction, at a chop shop or a mobile drydock, so a faction can't strip its own hulls for their plastitanium
-(`FactionBreakRefusal`). Other factions and factionless breakers can break it, as with any captured ship.
+(`FactionBreakRefusal`). Its navy, civilian arm and high command count as one faction (`WGCompanyFamily`). The player a
+voucher ship is registered to can't break it either, whatever their company. Other factions and factionless breakers can
+break it, as with any captured ship.
 
 Breaking lawful property puts a warrant (`warrantReward`, 15,000) on the breaker, posted on the bounty board's warrant
 list (`WGShipbreakerWarrantSystem`). Lawful property is a ship registered to another player (`ShipOwnershipComponent`; an unregistered deed goes by
@@ -212,6 +214,9 @@ repair quote, the salvage preview and each refit's cost) list one row per materi
 little.
 
 ### Hull breaking
+
+Over the salvage bill the console says whose ship it is (a player, a player company, a faction by name or nobody) and
+when a player was last aboard, noted every 5 seconds while someone is (`WGDrydockSystem.Visits.cs`).
 
 A mobile console also breaks up the ship in its berth for materials (`WGDrydockSystem.Break.cs`), behind a confirm on
 its Break hull key. Anything but a station can be broken: outposts and POIs (station members with no `ShuttleDeed` whose
@@ -314,6 +319,7 @@ keeps each ship's quote for 10 s while its damage stays the same. With no Anvilh
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Supplies.cs`](WGDrydockSystem.Supplies.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Terminal.cs`](WGDrydockSystem.Terminal.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Upgrades.cs`](WGDrydockSystem.Upgrades.cs)
+- [`Content.Server/_WG/Drydock/WGDrydockSystem.Visits.cs`](WGDrydockSystem.Visits.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Vouchers.cs`](WGDrydockSystem.Vouchers.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockUnbreakableComponent.cs`](WGDrydockUnbreakableComponent.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockWorkItem.cs`](WGDrydockWorkItem.cs)
@@ -326,6 +332,7 @@ keeps each ship's quote for 10 s while its damage stays the same. With no Anvilh
 - [`Content.Server/_WG/Drydock/WGShipbreakerWarrantSystem.cs`](WGShipbreakerWarrantSystem.cs)
 - [`Content.Server/_WG/Drydock/WGShipRefitsComponent.cs`](WGShipRefitsComponent.cs)
 - [`Content.Server/_WG/Drydock/WGShipRefitSystem.cs`](WGShipRefitSystem.cs)
+- [`Content.Server/_WG/Drydock/WGShipVisitedComponent.cs`](WGShipVisitedComponent.cs)
 - [`Content.Server/_WG/Drydock/WGVisitorDocksComponent.cs`](WGVisitorDocksComponent.cs)
 
 ### Shared

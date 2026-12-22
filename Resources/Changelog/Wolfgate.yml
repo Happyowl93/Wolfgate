@@ -13560,3 +13560,122 @@ Entries:
   id: 100828
   time: '2026-12-21T18:24:45.0000000+00:00'
   url: https://github.com/VanguardControl/Wolfgate/pull/1256
+- author: Happyowl93
+  changes:
+    - type: Fix
+      message: Melee creatures can reach the sides of large occupied vehicles.
+    - type: Tweak
+      message: >-
+        Xenonid acid eats through mech armour, vehicle frames and wheels.
+        Reinforced treads resist corrosion.
+    - type: Tweak
+      message: >-
+        Wild hives can spawn Boilers at level five. Boiler gas and Despoiler
+        barrages punish stationary armour. Sapper mines and Caustic Embrace can
+        stop a vehicle or slow a mech.
+    - type: Tweak
+      message: >-
+        Remade can slow, stall, corrode and board vehicles. Lock the doors and
+        keep moving.
+    - type: Tweak
+      message: Carcinoma predators and Heart defenders hit mechs and vehicles harder.
+  id: 100829
+  time: '2026-12-21T20:35:18.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1258
+- author: Happyowl93
+  changes:
+    - type: Fix
+      message: >-
+        Cardiac revivers no longer repeatedly revive hosts after a Xenonid chest
+        burst. The chest must be mended before a shock can work.
+  id: 100830
+  time: '2026-12-21T20:58:39.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1259
+- author: Happyowl93
+  changes:
+    - type: Tweak
+      message: >-
+        Regenerative mycelium heals six times faster and pauses while you are in
+        critical condition.
+    - type: Tweak
+      message: >-
+        Blood boil deals twice as much heat damage and recharges in 25 seconds
+        instead of 35.
+  id: 100831
+  time: '2026-12-21T23:15:54.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1260
+- author: ImogenOC
+  changes:
+    - type: Tweak
+      message: >-
+        NPCs cost the server less, and large ships no longer cause a short
+        freeze while NPCs learn their layout.
+  id: 100832
+  time: '2026-12-22T09:05:42.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1262
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: Characters can have allergies, picked in the trait editor.
+    - type: Add
+      message: >-
+        Emergency medical pods can be recalled to Central's medbay, and whoever
+        sends one in is paid.
+    - type: Add
+      message: Ghosts can open a full health scan of anybody.
+    - type: Add
+      message: >-
+        The crew monitor sorts by distance or condition and can mark a patient
+        on the ship's radars.
+    - type: Add
+      message: 'New traits: Neural Jack, Faint of Heart and Theobromine Tolerance.'
+    - type: Tweak
+      message: >-
+        Cryoxadone slowly closes bleeding wounds and cut arteries in a chilled
+        patient.
+  id: 100833
+  time: '2026-12-22T09:06:30.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1295
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: >-
+        Half of the ore and sheets sold at a faction station go into a stock
+        that pays for ship vouchers printed there. Examine the station's
+        material silo to see it.
+    - type: Tweak
+      message: >-
+        You can't break a ship you got with a voucher. A faction's civilians and
+        high command can't break its ships either.
+  id: 100834
+  time: '2026-12-22T09:06:46.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1298
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: The Character Studio can move the mirror line and merge layers.
+    - type: Add
+      message: Arrows step through your applied markings.
+    - type: Add
+      message: The contract board and app have a search box.
+    - type: Add
+      message: A company rank permission lets members buy hangar ships.
+    - type: Add
+      message: The ship breaking panel shows the owner and last visit.
+    - type: Add
+      message: The billiards wheel can set the shot power.
+    - type: Add
+      message: Fishing rods can be worn on your back.
+    - type: Tweak
+      message: Crafting favorites are saved between sessions.
+    - type: Tweak
+      message: Contracts say where their cargo is waiting.
+    - type: Tweak
+      message: The prep board window says how to use it.
+    - type: Fix
+      message: Navigation distances and bearings are measured from your ship.
+    - type: Fix
+      message: Judges can use Central's criminal records consoles.
+  id: 100835
+  time: '2026-12-22T09:22:29.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1287

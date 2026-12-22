@@ -16,7 +16,8 @@ public enum WGCompanyPermissions
     Launch = 1 << 6,
     Design = 1 << 7,
     EditDetails = 1 << 8,
-    All = Invite | Kick | SetRanks | EditRanks | Withdraw | FieldCrew | Launch | Design | EditDetails,
+    ManageHangar = 1 << 9,
+    All = Invite | Kick | SetRanks | EditRanks | Withdraw | FieldCrew | Launch | Design | EditDetails | ManageHangar,
 }
 
 /// <summary>Kinds of credit movement recorded in a company's ledger.</summary>
@@ -52,7 +53,10 @@ public static class WGCompanyPolicy
     /// <summary>A rank icon's raw RGBA size in bytes.</summary>
     public const int IconBytes = IconSize * IconSize * 4;
 
-    /// <summary>Members a company needs before it can buy or launch fleet licences.</summary>
+    /// <summary>How many characters one player may have in a company.</summary>
+    public const int MaximumCharactersPerPlayer = 3;
+
+    /// <summary>Players a company needs before it can buy or launch fleet licences, however many characters each has in it.</summary>
     public const int MinimumFleetMembers = 3;
 
     /// <summary>The longest message on an application to join.</summary>

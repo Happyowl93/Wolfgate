@@ -9,12 +9,12 @@
     <GuideEntityEmbed Entity="WGContractFlightRecorder"/>
   </Box>
 
-  The board opens on a chart of the sector: Kyphrus, its worlds, the Lattice bands and the stations, with each offer drawn where its work lies. The rail beside the chart filters offers by the kind of work, career, band, tier and contractor.
+  The board opens on a chart of the sector: Kyphrus, its worlds, the Lattice bands and the stations, with each offer drawn where its work lies. The rail beside the chart filters offers by the kind of work, career, band, tier and contractor. The search box finds contracts by title or contractor, here and in the PDA app.
 
   ## Signing a Contract
 
   1. Open a board, or the [color=#5fc3e4]Contracts[/color] app on your PDA, and pick an offer. Each offer says who you are working for, and on behalf of which faction or company. It shows the reward, any deposit, the time allowed and exactly what is asked: the stations, the counts and the goods.
-  2. Sign it. Any deposit comes out of your bank, and it is paid back with the reward. A contract signed from the PDA hands out its cargo at the nearest board that posts it. The cargo is left on the [color=#5fc3e4]contract pad[/color], the blue marking beside the board, or at the station named as the pickup. With no pad nearby, it goes on the nearest clear floor in front of the board.
+  2. Sign it. Any deposit comes out of your bank, and it is paid back with the reward. A contract signed from the PDA hands out its cargo at the nearest board that posts it. The cargo is left on the [color=#5fc3e4]contract pad[/color], the blue marking beside the board, or at the station named as the pickup. With no pad nearby, it goes on the nearest clear floor in front of the board. You get a message saying where it is, and the contract in your PDA shows which way to walk until you pick it up.
   3. Track it in the Contracts app, which shows the objectives, the time left, where to go and coordinates for anything out in space. Type the coordinates into your helm's waypoint panel to fly there.
   4. Finish before the clock runs out. The reward and the deposit go straight to your bank.
 
@@ -26,7 +26,7 @@
 
   When a public contract is done, the reward is split evenly between everyone in the crew who is playing this shift. A member's company takes its cut of their share, and the deposit goes back to whoever signed. Crewmates see each other's contracts in the Signed tab and in the Contracts app. Only the crewmate who signed a contract can abandon it.
 
-  At the Filthy Grail only the people who sign the ledger share a private job. It uses a separate slot. The Bench sometimes posts a competing assignment. Judges and the Overseer have 60 seconds to claim it in Dispatch. It opens to civilian crews immediately if no officer can take it. A response contract grants no police powers. Both jobs involve the same target, and only the first side to finish gets paid.
+  At the Filthy Grail one signature takes a private job for the whole crew: everyone on it shares the pay, the standing and the heat. It uses a separate slot. The Bench sometimes posts a competing assignment. Judges and the Overseer have 60 seconds to claim it in Dispatch. It opens to civilian crews immediately if no officer can take it. A response contract grants no police powers. Both jobs involve the same target, and only the first side to finish gets paid.
 
   Work a crew does together pays more as the crew grows. Mining contracts add up to 50% of their pay for each crewmate after the first. Bounties, salvage, escorts and surveys add 25% or more. The bonus counts up to four extra crewmates. Before you sign, the board shows what your crew would be paid in all and each member's share.
 

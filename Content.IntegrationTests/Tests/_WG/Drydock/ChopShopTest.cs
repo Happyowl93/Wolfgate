@@ -16,6 +16,7 @@ using Content.Shared.Materials;
 using Content.Shared.Stacks;
 using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
@@ -110,6 +111,8 @@ public sealed class ChopShopTest
                 Assert.That(state.Upgrades, Is.Empty, "A chop shop should offer no refits.");
                 Assert.That(state.BreakCash, Is.EqualTo(expected), "The preview should quote 80% of the shipyard price.");
                 Assert.That(state.BreakWarrant, Is.False, "An unregistered hull is anyone's.");
+                Assert.That(state.ShipOwner, Is.EqualTo(Loc.GetString("drydock-ui-owner-none")), "An unregistered hull is nobody's.");
+                Assert.That(state.MinutesEmpty, Is.Null, "No player has been aboard.");
             });
 
             var comp = em.GetComponent<WGDrydockConsoleComponent>(console);
@@ -298,6 +301,8 @@ public sealed class ChopShopTest
             Assert.Multiple(() =>
             {
                 Assert.That(drydock.FactionBreakRefusal(ship, own), Is.Not.Null, "Its own faction can't break a faction hull.");
+                Assert.That(drydock.FactionBreakRefusal(ship, Breaker("TSFCivilian")), Is.Not.Null, "Its faction's civilian arm can't either.");
+                Assert.That(drydock.FactionBreakRefusal(ship, Breaker("TSFHighComm")), Is.Not.Null, "Its faction's high command can't either.");
                 Assert.That(drydock.FactionBreakRefusal(ship, rival), Is.Null, "Another faction can break a faction hull.");
                 Assert.That(drydock.FactionBreakRefusal(ship, none), Is.Null, "A factionless breaker can break a faction hull.");
             });

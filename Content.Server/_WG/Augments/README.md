@@ -16,9 +16,11 @@ A character gets an augment three ways:
   buys and pays back. The tab takes its colors and fonts from the player's Wolfgate skin (`WGAugmentTheme`) and
   folds from three columns to two where it is narrow. A `price` is taken once from the character's bank
   when it is saved with the augment (`ServerPreferencesManager.SettleAugments`), and the character owns it
-  (`AugmentUnlocks`, one entry per copy); a copy it no longer picks is sold back for `WGAugmentRules.RefundPercent` (half) of its price
-  if it was paid for here. Only the server adds unlocks. Nothing is gated by
-  faction: any character can buy the faction hearts and implants here.
+  (`AugmentUnlocks`, one entry per copy). Taking an owned copy off in the tab puts it up for sale (`AugmentSales`), and the
+  next save sells it back for `WGAugmentRules.RefundPercent` (half) of its price if it was paid for here. Only that list
+  sells: a copy that comes off because a biotype, trait, species or limb no longer takes it stays owned. The loadout lists
+  it as not fitted, with a button that sells it, and picking it again costs nothing. Only the server adds unlocks.
+  Nothing is gated by faction: any character can buy the faction hearts and implants here.
 
   The value follows the bought hardware, so it can be stolen and sold (`WGAugmentSystem.Paid.cs`). A part a
   character spawns with and paid for carries a `WGAugmentPaidComponent` mark naming that character. Cut out of that
@@ -121,7 +123,8 @@ two bursts as charges and a spent one comes back every three minutes; the button
 the wait for the next charge when it is empty. `Tools/_WG/Augments/build_halo_sprites.py` draws the shield and orb.
 
 Three implants bring back the combat traits Monolith removed (#5023), paid for and losable: the adrenal booster
-gives Monolith's `Vigor` stamina bonus, the threat-sense sole its `TrapAvoider`, and the pain editor
+gives Monolith's `Vigor` stamina bonus, the threat-sense sole its `TrapAvoider` (not sold to Tajarans, Felinids and
+Harpies, whose `WGNaturalTrapAvoider` covers only the traps `WGNaturalTrapAvoiderSystem` lists), and the pain editor
 (`WGPainEditorSystem`) scales pain gain down in place of Tenacity, whose crit threshold Wolfmed doesn't read. The
 booster doesn't stack with the trait it overlaps: it holds its stamina bonus off a body with Lethargy, as Vigor was
 exclusive with it. The booster also gives a second wind
@@ -201,7 +204,8 @@ with and lost is gone along with its unlock, refunding nothing. A player who lef
 read and written instead (`SaveBodyOffline`); revokes and offline writes to one player's profiles run one at a time (`Queued`), so
 two that read it first don't lose each other's change. A slot or the implants changed in the creator
 mid-round keep the new pick. An implant put in a part it doesn't fit (a mantis blade in a flesh arm) works for the
-round but isn't kept.
+round but isn't kept. A paid-for one of the character's own that is still in its body when its pick is gone or no longer
+fits stays owned, not fitted.
 
 A character that doesn't make it through the round in its own body loses every augment and unlock (`Forfeit`), online
 or not: a player who uses `ghostrespawn` with no body in cryo (`ForfeitAugments`), one dead at the end of the round,
@@ -322,6 +326,8 @@ scratch, so an unpicked augment comes off it.
 - [`Content.Shared/_WG/Augments/WGHoloProjectorComponent.cs`](../../../Content.Shared/_WG/Augments/WGHoloProjectorComponent.cs)
 - [`Content.Shared/_WG/Augments/WGHudEyesComponent.cs`](../../../Content.Shared/_WG/Augments/WGHudEyesComponent.cs)
 - [`Content.Shared/_WG/Augments/WGIatricMonitorComponent.cs`](../../../Content.Shared/_WG/Augments/WGIatricMonitorComponent.cs)
+- [`Content.Shared/_WG/Augments/WGNaturalTrapAvoiderComponent.cs`](../../../Content.Shared/_WG/Augments/WGNaturalTrapAvoiderComponent.cs)
+- [`Content.Shared/_WG/Augments/WGNaturalTrapAvoiderSystem.cs`](../../../Content.Shared/_WG/Augments/WGNaturalTrapAvoiderSystem.cs)
 - [`Content.Shared/_WG/Augments/WGNutrimentPumpComponent.cs`](../../../Content.Shared/_WG/Augments/WGNutrimentPumpComponent.cs)
 - [`Content.Shared/_WG/Augments/WGOpticalCamoComponent.cs`](../../../Content.Shared/_WG/Augments/WGOpticalCamoComponent.cs)
 - [`Content.Shared/_WG/Augments/WGPainEditorComponent.cs`](../../../Content.Shared/_WG/Augments/WGPainEditorComponent.cs)
@@ -377,6 +383,7 @@ scratch, so an unpicked augment comes off it.
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentHoloProjectorTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentHoloProjectorTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentHudEyesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentHudEyesTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentImplantsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentImplantsTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Augments/AugmentKeepOwnedTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentKeepOwnedTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentPersistenceTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentPersistenceTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentPreviewTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentPreviewTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentPurchaseTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentPurchaseTest.cs)
@@ -390,6 +397,7 @@ scratch, so an unpicked augment comes off it.
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentTraitOverlapTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentTraitOverlapTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentVitalImplantsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentVitalImplantsTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AutosurgeonHostTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AutosurgeonHostTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Augments/NaturalTrapAvoiderTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/NaturalTrapAvoiderTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/ShadekinAugmentNightVisionTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/ShadekinAugmentNightVisionTest.cs)
 
 ### Unit tests
@@ -464,6 +472,7 @@ scratch, so an unpicked augment comes off it.
 - [`Content.Client/Humanoid/HumanoidAppearanceSystem.cs`](../../../Content.Client/Humanoid/HumanoidAppearanceSystem.cs)
   - the doll shows the picked augments, client-side only
   - an augment's layer takes no markings
+- [`Content.Client/Lobby/ClientPreferencesManager.cs`](../../../Content.Client/Lobby/ClientPreferencesManager.cs): a sale goes out once; a later save before the server answers must not repeat it
 - [`Content.Client/Lobby/UI/HumanoidProfileEditor.xaml`](../../../Content.Client/Lobby/UI/HumanoidProfileEditor.xaml)
   - the wga xmlns on the root tag below is for the augment editor.
   - augments tab (xmlns:wga), after anatomy so earlier tabs keep their indices
@@ -471,6 +480,7 @@ scratch, so an unpicked augment comes off it.
   - a trait with its own limbs claims those slots
   - a trait with its own limbs takes those slots
   - augments the new species can't take are dropped
+  - a random character came without the bought augments, which sold every one of them on saving
   - bought augments stay like the bank, or the import would sell them back
   - compare with the saved slot, as kept unsaved augment picks can equal the old profile
 - [`Content.Server.Database/Model.cs`](../../../Content.Server.Database/Model.cs): augments picked per slot (slot:augment[:style] entries) and priced ones paid for.
@@ -515,6 +525,7 @@ scratch, so an unpicked augment comes off it.
   - recheck the host on the part this completion actually upgrades; another kit may have taken the first
   - OnAdd isn't networked; mirror its keys for the client's surgery checks
   - an implant's damage buff joins the one a trait or a drug gave
+- [`Content.Shared/_Mono/Traits/Physical/TrapAvoiderSystem.cs`](../../../Content.Shared/_Mono/Traits/Physical/TrapAvoiderSystem.cs): some species avoid real traps by nature, but not every step trigger
 - [`Content.Shared/Body/Systems/SharedBodySystem.Parts.cs`](../../../Content.Shared/Body/Systems/SharedBodySystem.Parts.cs): a part cut loose for an augment isn't lost
 - [`Content.Shared/Damage/Systems/StaminaSystem.cs`](../../../Content.Shared/Damage/Systems/StaminaSystem.cs)
   - who dealt it and with what, for the hand shield
@@ -523,12 +534,18 @@ scratch, so an unpicked augment comes off it.
 - [`Content.Shared/MedicalScanner/HealthAnalyzerScannedUserMessage.cs`](../../../Content.Shared/MedicalScanner/HealthAnalyzerScannedUserMessage.cs): the cyberware in the body, for the organs tab
 - [`Content.Shared/Preferences/HumanoidCharacterProfile.cs`](../../../Content.Shared/Preferences/HumanoidCharacterProfile.cs): augments the species can't take are dropped
 - [`Content.Shared/Weapons/Ranged/Systems/SharedGunSystem.Revolver.cs`](../../../Content.Shared/Weapons/Ranged/Systems/SharedGunSystem.Revolver.cs): rounds left to fire; the smartlink's count included spent casings
+- [`Resources/Prototypes/_DV/Entities/Mobs/Species/harpy.yml`](../../../Resources/Prototypes/_DV/Entities/Mobs/Species/harpy.yml): light on its feet, so floor traps don't go off; the sole sensors aren't sold to it
 - [`Resources/Prototypes/_Goobstation/Body/Organs/misc.yml`](../../../Resources/Prototypes/_Goobstation/Body/Organs/misc.yml): states the blood each burst costs
+- [`Resources/Prototypes/_Goobstation/Entities/Mobs/Species/tajaran.yml`](../../../Resources/Prototypes/_Goobstation/Entities/Mobs/Species/tajaran.yml): light on its feet, so floor traps don't go off; the sole sensors aren't sold to it
 - [`Resources/Prototypes/_Goobstation/Entities/Objects/Weapons/Melee/mantis_blade.yml`](../../../Resources/Prototypes/_Goobstation/Entities/Objects/Weapons/Melee/mantis_blade.yml)
   - was 14; one blade stays under an energy sword's DPS, a pair beats it
   - was 7
 - [`Resources/Prototypes/_Mono/Body/Organs/cybernetics.yml`](../../../Resources/Prototypes/_Mono/Body/Organs/cybernetics.yml): states the blood each burst costs
 - [`Resources/Prototypes/_NF/Entities/World/Debris/wrecks.yml`](../../../Resources/Prototypes/_NF/Entities/World/Debris/wrecks.yml): scavenged cyberware, the dearer the rarer
 - [`Resources/Prototypes/_Shitmed/Body/Organs/cybernetic.yml`](../../../Resources/Prototypes/_Shitmed/Body/Organs/cybernetic.yml): the HUD can be switched off with an action
+- [`Resources/Prototypes/Nyanotrasen/Entities/Mobs/Species/felinid.yml`](../../../Resources/Prototypes/Nyanotrasen/Entities/Mobs/Species/felinid.yml): light on its feet, so floor traps don't go off; the sole sensors aren't sold to it
+- [`Resources/ServerInfo/Guidebook/Mobs/_DV/Felinid.md`](../../../Resources/ServerInfo/Guidebook/Mobs/_DV/Felinid.md): the species avoids floor traps by nature
+- [`Resources/ServerInfo/Guidebook/Mobs/_DV/Harpy.md`](../../../Resources/ServerInfo/Guidebook/Mobs/_DV/Harpy.md): the species avoids floor traps by nature
+- [`Resources/ServerInfo/Guidebook/Mobs/Tajaran.md`](../../../Resources/ServerInfo/Guidebook/Mobs/Tajaran.md): the species avoids floor traps by nature
 
 <!-- WOLFGATE-GENERATED END -->

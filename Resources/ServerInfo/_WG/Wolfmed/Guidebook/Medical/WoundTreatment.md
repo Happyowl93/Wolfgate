@@ -95,6 +95,8 @@ An arterial bleed is the one bleed a dressing will not fix. Gauze slows it, buyi
 
 On an arm, hand, leg or foot, put a tourniquet on first: that stops the flow outright while it is applied, and only then will sutures close the wound underneath. In the torso or the head there is nothing to tie around, so the patient goes straight to the table: the artery repair surgery clamps the vessel and then sutures it.
 
+Cryoxadone in a chilled patient closes an arterial bleed too, in about a minute. The patient goes on losing blood until it is done.
+
 ## Severed Tendons
 
 A severed tendon is mechanical damage, not an open wound, and no topical reaches it. Open the limb and run the tendon repair surgery.
@@ -156,7 +158,7 @@ A ladder of painkillers suppresses pain by increasing amounts: ibuprofen, ketoro
 
 Bones break from blunt force. A single solid hit can crack one, and repeated blows to the same limb break it far sooner than the first hit alone would have.
 
-A fracture is mended in two steps: a bonesetter reduces it, then bone gel mends it, both through an open incision. Osteogen knits a simple break without surgery, and stasizium knits any of them.
+A fracture is mended in two steps: a bonesetter reduces it, then bone gel mends it, both through an open incision. A **bone knitter**, printed after Advanced Treatment research, does both steps and skin grafts, half as fast again. Osteogen knits a simple break without surgery, and stasizium knits any of them.
 
 Away from a table, a **splint** does the first step on its own. Select the broken limb on the targeting doll and use the splint on the patient; on yourself it takes two and a half times as long. The break goes to **set**, which is a quarter of the movement and manipulation penalty, and the analyzer says so. It is not a cure: the bone is still broken, it still needs gel or a bone-knitting reagent, and a fresh hard blow to the same limb undoes the splint. Splints only go around arms, hands, legs and feet; a broken rib or skull is surgical.
 

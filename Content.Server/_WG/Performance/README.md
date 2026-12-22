@@ -43,6 +43,9 @@ Small fixes for hot spots found in live server profiles, kept as narrow hooks in
 - Radar requests share one walk of the blips every `wg.radar.rebuild_ticks` ticks (4) (`RadarBlipSystem.WGCache`),
   which sorts them into squares so a request skips the squares out of its reach. Between walks a request still
   re-checks each nearby blip and takes its position live, so stale squares can only make a blip late, never wrong.
+  Blips bolted to a grid, most of what a radar sees, are held by the client and sent again only when what the radar
+  sees of that grid changes (`RadarBlipSystem.WGBolted`, `RadarBlipsSystem.WGBolted`). Which blips a radar may see is
+  worked out for every request, so nothing is shared between players or consoles.
   Console nav states share one walk of the docks for up to half a
   second, or until something docks or undocks (`ShuttleConsoleSystem.WGDocks`). The server answers one player's blip
   requests at most `wg.radar.max_request_hz` times a second (10); lower it under load.
@@ -105,7 +108,7 @@ Small fixes for hot spots found in live server profiles, kept as narrow hooks in
   Radius heaters also look only for loose things to warm, not anchored or stored ones.
 - `IgnitionSourceSystem` walks only lit sources (`WGLit`), and a ship's shield follows it with one transform call.
 - More one-second jobs stop landing on one tick: Wolfmed body ticks are spread with `WGTickSpread`, and encounter
-  zones, ship status, crew ship status, cargo load and thermal signatures each start on their own part of the second.
+  zones, ship status, crew ship status and cargo load each start on their own part of the second.
 - AI ship steering works every other tick and holds its input between (`ShipSteeringSystem`), and `FlammableSystem`
   looks for what's due every third tick.
 - NPC ship crews cost less in a fleet fight. A gunner's costlier post checks and target re-checks run four times a second
@@ -118,7 +121,7 @@ Small fixes for hot spots found in live server profiles, kept as narrow hooks in
   reference, per send, on the PVS threads. A deleted reference goes out as invalid, and set entries are left out.
 - `WGStaleRefSweepSystem` clears deleted references from components that keep their generated state: step triggers,
   portal links and timeouts, vehicle riders, slime tamers and latch targets, and energy shield lockouts (which it also
-  removes once they end), once a second; action icons and holders every five seconds.
+  removes once they end), leap targets, parasite hosts and hand placeholders, once a second; action icons and holders every five seconds.
 - `WGGridDeleteWatchSystem` logs any grid that takes at least 50 ms to delete, by name and entity count.
 - The marked upstream edits skip idle-shuttle thruster work, avoid `Enum.GetValues` and nullable boxing on per-tick
   paths, stop `FlammableSystem` from crashing when igniting queues new fire events, and stop networking a thrown
@@ -162,9 +165,29 @@ None is over 5 ms a second alone; together they are estimated at 40 to 50.
   walk (`MoverController.WGRest`), which runs twice a tick. It is checked each time, so input or a push counts at once.
 - Needless sends: an `InputMover` for each change of direction, which its state doesn't hold, and the gas in each lung
   (`SolutionComponent.WGUnsent`), which no client reads.
-- Map-scoped grids are walked when a grid appears, goes or changes map, and otherwise every fifth tick.
+- Map-scoped grids are walked when a grid appears, goes or changes map, and otherwise every tenth tick.
 - Spikes: ship status goes out in five turns a second, new world chunks load over up to eight ticks, nearest first
   (`WorldControllerSystem.WGLoadSpread`), and gas exposure is spread over its second.
+
+### Client messages, ship sensors and our own counts (164 players, 2026-12-22)
+
+Figures are ms a second before the change.
+
+- Radar requests, 17 from 221 a second: the server no longer sends the blips bolted to a ship again while they are the
+  same (`RadarBlipSystem.WGBolted`).
+- Collision warnings, 7.7: a hull standing still is looked for only along the ship's own path, and the few hulls that
+  move are listed once a sweep.
+- The entity census, 7.7: takes its prototype counts from `WGPrototypeFlow` instead of naming every entity it walks.
+- Decals, 5.8: players are updated on the ticks decals are sent, every third, and at once when they change map, body or
+  camera.
+- Map-scoped grids, 5.2: players are matched to systems again only when a view point changes map or the grids were
+  walked.
+- Ship shields, 4.1: player positions are taken once for all shields, and a cold generator on a cold hull is skipped.
+- Dormant planet sites, 3.8: ticks with nothing to pause, wake or sweep do nothing, and loose mobs are listed once for
+  every square of open ground.
+- Thruster sound, 3.7: ships with no engine firing are skipped.
+- Helms, 2.6: only consoles with a window open are looked at, and pilots are checked for being able to act ten times a
+  second.
 
 ### Physics and atmos tick cuts (2026-11 profile)
 
@@ -241,7 +264,7 @@ client messages, and 23 were whole-process freezes with no readings at all. Thes
   aim when its target changes, it turns 2° or the holder moves 10 cm, at most 10 times a second, and every 0.25 s
   while it holds still (the server falls back to the holder's facing after 0.5 s). The server takes at most 20 a
   second per pointer, and a line that moved under 5 cm isn't sent again.
-- The ghost orbit list is built once per `wg.ghost.orbit_share_seconds` (2) for ordinary ghosts and once for admins,
+- The ghost orbit list is built once per `wg.ghost.orbit_share_seconds` (4) for ordinary ghosts and once for admins,
   and each asker gets it without themselves (`GhostOrbitSystem.SharedTargets`). Each build walks every mob in the
   world, and every open menu asks every 5 s. Tests run it at 0.
 - A fire-control console's state is rebuilt at most 4 times a second for fire messages, which the cursor sends 10
@@ -462,6 +485,47 @@ what they are.
     `ExplosionSystem` in a ship battle. A piece with no console is left unmapped (`WGDropCableMap`, `WGDropPipeMap`)
     until a console stands on it, which maps it whole.
 
+### One-second work spread over its second (22 Dec)
+
+On the live server at 164 players the main thread was full. Of 1,790 slow ticks since 20 December, Temperature was among
+the three slowest systems in 493 and the world controller in 424. These systems did a whole period of work in one tick,
+3.3 to 7.5 ms at the 99th percentile, and several landed on the same tick.
+
+- `WGTickBuckets` now gives each entity its own tick of the second in Pain, Barotrauma, thermal signatures, the gravity
+  well and the synthetic HUD (half a second there). `WGPassShare` is for a pass that keeps its own timer: shield and
+  fixture damage goes over half a second, and the ground cover scans and sends take a share of the players each tick.
+- Temperature damage waits in one set per tick of the second (`TemperatureSystem.WGDamageSpread`).
+- A grid's thermal total is added up over the second and published whole, so it is up to a second older than before but
+  never half counted.
+- The world controller's sweep, the cargo sweep and the crew lobby check run their parts on successive ticks. Lobby
+  snapshots also stop for the tick once they have taken 2 ms.
+- The power net solver needs every net at one moment, so it keeps its pass and starts on a different tick.
+- Bloodstreams and respirators come off a queue as they fall due (`WGDueQueue`), as metabolizers do. Consciousness polls
+  a list of the bodies being watched, health analyzers a list of the ones scanning somebody, and passive damage looks at
+  the rest of a body only when its second is up. Light sensitivity works a body's speed out again only when its light
+  level changed.
+
+### Stalls in the middle of a round (2026-12-22)
+
+From two days of slow-tick lines to 22 Dec and a live trace of round 536 at 157 players.
+
+- The longest stalls, up to 5.3 s and charged to `GCQueueSystem` and `SpaceCleanupSystem`, were the main thread waiting
+  to write a log line while the console held the log's lock. In the ten minutes traced, seven lines in ten were one per
+  grid that moved map or went (`system.map`) or one per piece of space junk deleted. `WGQuietLogSystem` holds
+  `system.map` to warnings, and space cleanup logs only its count unless `wg.cleanup.space_log` is on. A line that is
+  written can still wait: that needs a change in the engine's console handler.
+- A bluespace event loaded and moved all its grids on the tick it started, a median of 235 ms for the three scrap
+  hulls every 35 to 40 minutes. `BluespaceErrorRule.WGLoadGrids` reads each file on a worker, loads the hull on a map of
+  its own on one tick, moves and sets it up on the next, and only then starts the next grid. An event that ends first
+  drops the rest. It logs `Brought in 3 grids for ...: longest load ..., longest move ...`.
+- A point of interest arriving mid-shift takes its load, set-up and jump on a tick each (see the PoiArrivals README),
+  and the Coda sites are placed one a tick at round start (see the CodaSites README).
+- The performance page's heap figure came from `GC.GetTotalMemory`, which held one tick up for 173 ms. It is now what
+  the last collection noted.
+- Measured, not yet explained: pickup magnets have taken up to 211 ms of a tick. A slow tick in which they took 10 ms
+  or more now says how many looked, what they found and took, the time in each, and which was slowest. `Retired <hull>`
+  gives the steps of a copy that can't be split, and each cleanup pass says how long its walk of the world took.
+
 <!-- WOLFGATE-GENERATED START -->
 <!-- Generated by python Tools/_WG/Ci/modules.py --write. Don't edit by hand. -->
 
@@ -478,6 +542,8 @@ what they are.
 - [`Content.Server/_WG/Performance/AtmosphereSystem.WGIdle.cs`](AtmosphereSystem.WGIdle.cs)
 - [`Content.Server/_WG/Performance/AtmosphereSystem.WGMonstermosLimit.cs`](AtmosphereSystem.WGMonstermosLimit.cs)
 - [`Content.Server/_WG/Performance/AtmosphereSystem.WGWind.cs`](AtmosphereSystem.WGWind.cs)
+- [`Content.Server/_WG/Performance/BloodstreamSystem.WGDueQueue.cs`](BloodstreamSystem.WGDueQueue.cs)
+- [`Content.Server/_WG/Performance/BluespaceErrorRule.WGLoadGrids.cs`](BluespaceErrorRule.WGLoadGrids.cs)
 - [`Content.Server/_WG/Performance/CEZLevelsSystem.WGGroundSample.cs`](CEZLevelsSystem.WGGroundSample.cs)
 - [`Content.Server/_WG/Performance/CrewManifestSystem.WGTickCache.cs`](CrewManifestSystem.WGTickCache.cs)
 - [`Content.Server/_WG/Performance/DockingSystem.WGPlacement.cs`](DockingSystem.WGPlacement.cs)
@@ -498,10 +564,13 @@ what they are.
 - [`Content.Server/_WG/Performance/NPCRetaliationSystem.WGLapse.cs`](NPCRetaliationSystem.WGLapse.cs)
 - [`Content.Server/_WG/Performance/NPCUtilitySystem.WGEmptySearch.cs`](NPCUtilitySystem.WGEmptySearch.cs)
 - [`Content.Server/_WG/Performance/PathfindingSystem.WGBuild.cs`](PathfindingSystem.WGBuild.cs)
+- [`Content.Server/_WG/Performance/PathfindingSystem.WGSlice.cs`](PathfindingSystem.WGSlice.cs)
 - [`Content.Server/_WG/Performance/PowerMonitoringConsoleSystem.WGSplit.cs`](PowerMonitoringConsoleSystem.WGSplit.cs)
+- [`Content.Server/_WG/Performance/RadarBlipSystem.WGBolted.cs`](RadarBlipSystem.WGBolted.cs)
 - [`Content.Server/_WG/Performance/RadarBlipSystem.WGCache.cs`](RadarBlipSystem.WGCache.cs)
 - [`Content.Server/_WG/Performance/RadarBlipSystem.WGReport.cs`](RadarBlipSystem.WGReport.cs)
 - [`Content.Server/_WG/Performance/RadiationSystem.WGMaps.cs`](RadiationSystem.WGMaps.cs)
+- [`Content.Server/_WG/Performance/RespiratorSystem.WGDueQueue.cs`](RespiratorSystem.WGDueQueue.cs)
 - [`Content.Server/_WG/Performance/ShipSteererComponent.WGStagger.cs`](ShipSteererComponent.WGStagger.cs)
 - [`Content.Server/_WG/Performance/ShipyardSystem.WGAppraisal.cs`](ShipyardSystem.WGAppraisal.cs)
 - [`Content.Server/_WG/Performance/ShipyardSystem.WGAsyncPurchase.cs`](ShipyardSystem.WGAsyncPurchase.cs)
@@ -509,15 +578,18 @@ what they are.
 - [`Content.Server/_WG/Performance/SimpleFloorPlanPopulatorSystem.WGBudget.cs`](SimpleFloorPlanPopulatorSystem.WGBudget.cs)
 - [`Content.Server/_WG/Performance/SpawnItemsOnUseSystem.WGPriceCache.cs`](SpawnItemsOnUseSystem.WGPriceCache.cs)
 - [`Content.Server/_WG/Performance/StomachSystem.WGDueQueue.cs`](StomachSystem.WGDueQueue.cs)
+- [`Content.Server/_WG/Performance/TemperatureSystem.WGDamageSpread.cs`](TemperatureSystem.WGDamageSpread.cs)
 - [`Content.Server/_WG/Performance/ThrusterSystem.WGBurn.cs`](ThrusterSystem.WGBurn.cs)
 - [`Content.Server/_WG/Performance/WGAsteroidCullSystem.cs`](WGAsteroidCullSystem.cs)
 - [`Content.Server/_WG/Performance/WGAtmosFixMarkerSystem.cs`](WGAtmosFixMarkerSystem.cs)
 - [`Content.Server/_WG/Performance/WGAtmosGaugeSystem.cs`](WGAtmosGaugeSystem.cs)
 - [`Content.Server/_WG/Performance/WGBeltJamSystem.cs`](WGBeltJamSystem.cs)
+- [`Content.Server/_WG/Performance/WGBluespaceGridLoadComponent.cs`](WGBluespaceGridLoadComponent.cs)
 - [`Content.Server/_WG/Performance/WGBuildInfoSystem.cs`](WGBuildInfoSystem.cs)
 - [`Content.Server/_WG/Performance/WGCrewManifestInvalidationSystem.cs`](WGCrewManifestInvalidationSystem.cs)
 - [`Content.Server/_WG/Performance/WGDispatchClock.cs`](WGDispatchClock.cs)
 - [`Content.Server/_WG/Performance/WGDockIndexSystem.cs`](WGDockIndexSystem.cs)
+- [`Content.Server/_WG/Performance/WGDueQueue.cs`](WGDueQueue.cs)
 - [`Content.Server/_WG/Performance/WGFarItemSleepSystem.cs`](WGFarItemSleepSystem.cs)
 - [`Content.Server/_WG/Performance/WGGcClock.cs`](WGGcClock.cs)
 - [`Content.Server/_WG/Performance/WGGcWatchSystem.cs`](WGGcWatchSystem.cs)
@@ -530,18 +602,22 @@ what they are.
 - [`Content.Server/_WG/Performance/WGNetDispatchWatchSystem.cs`](WGNetDispatchWatchSystem.cs)
 - [`Content.Server/_WG/Performance/WGNpcSearchSystem.cs`](WGNpcSearchSystem.cs)
 - [`Content.Server/_WG/Performance/WGParkedMoverComponent.cs`](WGParkedMoverComponent.cs)
+- [`Content.Server/_WG/Performance/WGQuietLogSystem.cs`](WGQuietLogSystem.cs)
 - [`Content.Server/_WG/Performance/WGRequestCap.cs`](WGRequestCap.cs)
 - [`Content.Server/_WG/Performance/WGSerializerWarmupSystem.cs`](WGSerializerWarmupSystem.cs)
 - [`Content.Server/_WG/Performance/WorldControllerSystem.WGFreeChunks.cs`](WorldControllerSystem.WGFreeChunks.cs)
 - [`Content.Server/_WG/Performance/WorldControllerSystem.WGIdleHelms.cs`](WorldControllerSystem.WGIdleHelms.cs)
 - [`Content.Server/_WG/Performance/WorldControllerSystem.WGLoadSpread.cs`](WorldControllerSystem.WGLoadSpread.cs)
+- [`Content.Server/_WG/Performance/WorldControllerSystem.WGSweepParts.cs`](WorldControllerSystem.WGSweepParts.cs)
 - [`Content.Server/_WG/Performance/WorldControllerSystem.WGUnloadGrace.cs`](WorldControllerSystem.WGUnloadGrace.cs)
 
 ### Shared
 
 - [`Content.Shared/_WG/Performance/CESharedZLevelsSystem.WGRaised.cs`](../../../Content.Shared/_WG/Performance/CESharedZLevelsSystem.WGRaised.cs)
 - [`Content.Shared/_WG/Performance/CESharedZLevelsSystem.WGWallRegion.cs`](../../../Content.Shared/_WG/Performance/CESharedZLevelsSystem.WGWallRegion.cs)
+- [`Content.Shared/_WG/Performance/FixtureDamageDealerSystem.WGPassSpread.cs`](../../../Content.Shared/_WG/Performance/FixtureDamageDealerSystem.WGPassSpread.cs)
 - [`Content.Shared/_WG/Performance/NavMapComponent.WGDelta.cs`](../../../Content.Shared/_WG/Performance/NavMapComponent.WGDelta.cs)
+- [`Content.Shared/_WG/Performance/NpcFactionMemberComponent.WGIndex.cs`](../../../Content.Shared/_WG/Performance/NpcFactionMemberComponent.WGIndex.cs)
 - [`Content.Shared/_WG/Performance/NpcFactionSystem.WGIndex.cs`](../../../Content.Shared/_WG/Performance/NpcFactionSystem.WGIndex.cs)
 - [`Content.Shared/_WG/Performance/RoofComponent.WGDelta.cs`](../../../Content.Shared/_WG/Performance/RoofComponent.WGDelta.cs)
 - [`Content.Shared/_WG/Performance/SharedGravitySystem.WGRefresh.cs`](../../../Content.Shared/_WG/Performance/SharedGravitySystem.WGRefresh.cs)
@@ -558,6 +634,8 @@ what they are.
 - [`Content.Shared/_WG/Performance/WGContainerIdCache.cs`](../../../Content.Shared/_WG/Performance/WGContainerIdCache.cs)
 - [`Content.Shared/_WG/Performance/WGDeletedRefStateSystem.cs`](../../../Content.Shared/_WG/Performance/WGDeletedRefStateSystem.cs)
 - [`Content.Shared/_WG/Performance/WGLightSound.cs`](../../../Content.Shared/_WG/Performance/WGLightSound.cs)
+- [`Content.Shared/_WG/Performance/WGMagnetCost.cs`](../../../Content.Shared/_WG/Performance/WGMagnetCost.cs)
+- [`Content.Shared/_WG/Performance/WGPassShare.cs`](../../../Content.Shared/_WG/Performance/WGPassShare.cs)
 - [`Content.Shared/_WG/Performance/WGPerformanceCVars.cs`](../../../Content.Shared/_WG/Performance/WGPerformanceCVars.cs)
 - [`Content.Shared/_WG/Performance/WGRadarCVars.cs`](../../../Content.Shared/_WG/Performance/WGRadarCVars.cs)
 - [`Content.Shared/_WG/Performance/WGStaleRefSweepSystem.cs`](../../../Content.Shared/_WG/Performance/WGStaleRefSweepSystem.cs)
@@ -567,6 +645,7 @@ what they are.
 ### Client
 
 - [`Content.Client/_WG/Performance/LaserPointerSystem.WGAim.cs`](../../../Content.Client/_WG/Performance/LaserPointerSystem.WGAim.cs)
+- [`Content.Client/_WG/Performance/RadarBlipsSystem.WGBolted.cs`](../../../Content.Client/_WG/Performance/RadarBlipsSystem.WGBolted.cs)
 - [`Content.Client/_WG/Performance/RadarBlipsSystem.WGRemovalBatch.cs`](../../../Content.Client/_WG/Performance/RadarBlipsSystem.WGRemovalBatch.cs)
 - [`Content.Client/_WG/Performance/ShuttleNavControl.WGAsteroidFields.cs`](../../../Content.Client/_WG/Performance/ShuttleNavControl.WGAsteroidFields.cs)
 - [`Content.Client/_WG/Performance/WGAsteroidFieldSystem.cs`](../../../Content.Client/_WG/Performance/WGAsteroidFieldSystem.cs)
@@ -585,6 +664,8 @@ what they are.
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGAtmosIdleTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGAtmosIdleTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGAtmosWorkCutTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGAtmosWorkCutTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGBeltJamTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGBeltJamTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Performance/WGBluespaceGridSpreadTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGBluespaceGridSpreadTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Performance/WGBodyQueueTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGBodyQueueTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGBottomlessRegenTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGBottomlessRegenTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGChunkLoadSpreadTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGChunkLoadSpreadTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGCrewManifestBuildTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGCrewManifestBuildTest.cs)
@@ -610,8 +691,10 @@ what they are.
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGNetDispatchWatchTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGNetDispatchWatchTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGNpcSearchTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGNpcSearchTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGObstacleBoundsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGObstacleBoundsTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Performance/WGPlanCutTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGPlanCutTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGPlayerRestTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGPlayerRestTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGPreferencesRefreshTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGPreferencesRefreshTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Performance/WGRadarBoltedTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGRadarBoltedTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGRadarRebuildTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGRadarRebuildTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGRadarReportTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGRadarReportTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGRadarRequestTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGRadarRequestTest.cs)
@@ -621,6 +704,7 @@ what they are.
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGSharedWalkTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGSharedWalkTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGSpawnItemsPriceCacheTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGSpawnItemsPriceCacheTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGSplitConsoleMapTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGSplitConsoleMapTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Performance/WGSpreadTotalsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGSpreadTotalsTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGStaleRefSweepTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGStaleRefSweepTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGStomachQueueTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGStomachQueueTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGSuitSensorPaceTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGSuitSensorPaceTest.cs)
@@ -634,6 +718,7 @@ what they are.
 - [`Content.Tests/_WG/Performance/WGAimThrottleTest.cs`](../../../Content.Tests/_WG/Performance/WGAimThrottleTest.cs)
 - [`Content.Tests/_WG/Performance/WGDispatchClockTest.cs`](../../../Content.Tests/_WG/Performance/WGDispatchClockTest.cs)
 - [`Content.Tests/_WG/Performance/WGGcWatchTest.cs`](../../../Content.Tests/_WG/Performance/WGGcWatchTest.cs)
+- [`Content.Tests/_WG/Performance/WGPassShareTest.cs`](../../../Content.Tests/_WG/Performance/WGPassShareTest.cs)
 - [`Content.Tests/_WG/Performance/WGRadarLineTest.cs`](../../../Content.Tests/_WG/Performance/WGRadarLineTest.cs)
 - [`Content.Tests/_WG/Performance/WGRequestCapTest.cs`](../../../Content.Tests/_WG/Performance/WGRequestCapTest.cs)
 - [`Content.Tests/_WG/Performance/WGTickBucketsTest.cs`](../../../Content.Tests/_WG/Performance/WGTickBucketsTest.cs)
@@ -663,6 +748,8 @@ what they are.
   - blips arrived at 2 Hz, so a curving missile lurched between straight-line guesses.
   - lookups and colours for the missile lines, which are rebuilt on every draw frame
   - removals arrive one batch a tick
+  - bolted blips are held from earlier answers
+  - the server sends only what changed of the bolted blips held
   - the sent coord already names its grid, so only an off-grid blip needs the query
   - one dictionary lookup per missile, not a scan of every blip per missile.
 - [`Content.Client/Atmos/Consoles/AtmosMonitoringConsoleNavMapControl.cs`](../../../Content.Client/Atmos/Consoles/AtmosMonitoringConsoleNavMapControl.cs): wizden#38974, subnets carry a Color instead of a hex string
@@ -707,12 +794,13 @@ what they are.
 - [`Content.Server/_EinsteinEngines/Silicon/EmitBuzzOnCrit/EmitBuzzWhileDamagedSystem.cs`](../../_EinsteinEngines/Silicon/EmitBuzzOnCrit/EmitBuzzWhileDamagedSystem.cs)
   - time since the last walk, see Update
   - every fifth tick, with the time since the last
+- [`Content.Server/_HL/Traits/Physical/LightSensitivitySystem.cs`](../../_HL/Traits/Physical/LightSensitivitySystem.cs)
+  - the timer is checked before the shadekin lookup
+  - the slowdown depends on nothing else that changes
 - [`Content.Server/_Mono/Claws/ClawsSystem.cs`](../../_Mono/Claws/ClawsSystem.cs): GrowTimer is not networked and the stage did not change
 - [`Content.Server/_Mono/Detection/ThermalSignatureSystem.cs`](../../_Mono/Detection/ThermalSignatureSystem.cs)
-  - off the tick other one-second systems run on
-  - each pass refreshes one quarter of the signatures, by uid
-  - only this pass's slice is refreshed, over the time since it was last
-  - the other slices keep their stored heat and only add to the totals
+  - each signature has its own tick of the second, and is refreshed on every fourth turn
+  - the signatures are spread over the second instead of one pass over all of them
 - [`Content.Server/_Mono/Drone/EntitySystems/DeleteNearbyDronesSystem.cs`](../../_Mono/Drone/EntitySystems/DeleteNearbyDronesSystem.cs)
   - throttle for Update
   - drones read once per pass
@@ -753,6 +841,7 @@ what they are.
   - new blips join the cached squares before the next sort
   - removals go only to sessions that asked recently
   - the server caps how often it answers one player; the client's throttle is not enforced
+  - only the bolted blips this player doesn't hold yet
   - send removals only to recent radar users, none during round cleanup
   - missile arcs go only with blips this radar is sent
   - radars share one walk of the blips per tick and skip the squares out of reach
@@ -774,7 +863,10 @@ what they are.
   - a purchase that waited for its hull takes the one loaded for it the tick before
 - [`Content.Server/_NF/StationEvents/Events/BluespaceErrorRule.cs`](../../_NF/StationEvents/Events/BluespaceErrorRule.cs)
   - see Ended
+  - loading and moving every grid here stalled the tick; WGLoadGrids does one step a tick
+  - the rest of the loop above as its own method, since a loaded grid gets here ticks later
   - frontier#4800 extended, appraise at spawn only for the currency injection
+  - drops the grids still to come, and the hull waiting to move
   - frontier#4800, skip the end appraisal when nothing uses the value
   - a dungeon of 20,000 to 30,000 entities stalled the server for half a second, so it goes over several ticks
 - [`Content.Server/_NF/StationEvents/EventSystems/LinkedLifecycleGridSystem.cs`](../../_NF/StationEvents/EventSystems/LinkedLifecycleGridSystem.cs)
@@ -842,6 +934,10 @@ what they are.
   - a grid nobody is near runs its atmos slower
   - was AtmosTime
 - [`Content.Server/Atmos/EntitySystems/AutomaticAtmosSystem.cs`](../../Atmos/EntitySystems/AutomaticAtmosSystem.cs): unclaimed wrecks never need an atmosphere
+- [`Content.Server/Atmos/EntitySystems/BarotraumaSystem.cs`](../../Atmos/EntitySystems/BarotraumaSystem.cs)
+  - each body is checked on its own tick of the second
+  - bodies are spread over the ticks of the second instead of all falling on one
+  - was continue
 - [`Content.Server/Atmos/EntitySystems/GasTileOverlaySystem.cs`](../../Atmos/EntitySystems/GasTileOverlaySystem.cs): don't send empty chunk lists
 - [`Content.Server/Atmos/EntitySystems/HeatExchangerSystem.cs`](../../Atmos/EntitySystems/HeatExchangerSystem.cs): wizden#41390, was IsTileAirBlocked
 - [`Content.Server/Atmos/Piping/Unary/EntitySystems/GasVentPumpSystem.cs`](../../Atmos/Piping/Unary/EntitySystems/GasVentPumpSystem.cs)
@@ -852,6 +948,10 @@ what they are.
   - something still owes updates after the last walk
   - every third of a second does for timers that run in seconds
   - caught up a tick at a time
+- [`Content.Server/Body/Systems/BloodstreamSystem.cs`](../../Body/Systems/BloodstreamSystem.cs)
+  - updates come off a queue
+  - only the due ones are visited, their next update already moved on
+  - entities loaded already map-initialised get no MapInitEvent
 - [`Content.Server/Body/Systems/InternalsNoiseSystem.cs`](../../Body/Systems/InternalsNoiseSystem.cs)
   - replaced below
   - breathing makes no sound entity
@@ -860,6 +960,10 @@ what they are.
   - a paused metabolizer left the queue
   - only the due metabolizers come off the queue, instead of a walk of every organ
   - back in the queue at the new times
+- [`Content.Server/Body/Systems/RespiratorSystem.cs`](../../Body/Systems/RespiratorSystem.cs)
+  - entities loaded already map-initialised get no MapInitEvent
+  - updates come off a queue
+  - only the due ones are visited, their next update already moved on
 - [`Content.Server/Body/Systems/StomachSystem.cs`](../../Body/Systems/StomachSystem.cs)
   - queued by its next update
   - a paused stomach left the queue
@@ -906,7 +1010,11 @@ what they are.
 - [`Content.Server/Maps/MapMigrationSystem.cs`](../../Maps/MapMigrationSystem.cs)
   - a prototype reload reads the files again
   - the files are parsed once instead of on every grid load
-- [`Content.Server/Medical/HealthAnalyzerSystem.cs`](../../Medical/HealthAnalyzerSystem.cs): the report goes to whoever has the window open, so it isn't made for nobody
+- [`Content.Server/Mech/Systems/MechSystem.cs`](../../Mech/Systems/MechSystem.cs): searches go by the pilot's factions at once
+- [`Content.Server/Medical/HealthAnalyzerSystem.cs`](../../Medical/HealthAnalyzerSystem.cs)
+  - analyzers scanning somebody, found again by a walk every few ticks
+  - starting a scan sends its first report itself, so a new one can wait for the walk
+  - the report goes to whoever has the window open, so it isn't made for nobody
 - [`Content.Server/Medical/SuitSensors/SuitSensorSystem.cs`](../../Medical/SuitSensors/SuitSensorSystem.cs)
   - every sensor is looked over twice a second, and those due are spread over the ticks between
   - a walk files the sensors due before the next one, each under its own tick
@@ -920,9 +1028,19 @@ what they are.
   - walk only the entities that hold positions instead of every lag-compensated mob
   - now holds a position to cull
 - [`Content.Server/Movement/Systems/MobCollisionSystem.cs`](../../Movement/Systems/MobCollisionSystem.cs): a sleeping body is not moving or being moved, so it has nothing to push
-- [`Content.Server/NPC/HTN/HTNSystem.cs`](../../NPC/HTN/HTNSystem.cs): was 0.02; keeps one planning slice under the 0.004 queue budget
+- [`Content.Server/NPC/HTN/HTNPlanJob.cs`](../../NPC/HTN/HTNPlanJob.cs)
+  - planning stopped as no plan left to find could replace the running one
+  - every plan still to be found ranks lower too
+  - whether the branches taken so far rank below the running plan's
+- [`Content.Server/NPC/HTN/HTNSystem.cs`](../../NPC/HTN/HTNSystem.cs)
+  - the plan this job stopped short for has ended since, so plan again at once
+  - was 0.02; keeps one planning slice under the 0.004 queue budget
 - [`Content.Server/NPC/HTN/PrimitiveTasks/Operators/MoveToOperator.cs`](../../NPC/HTN/PrimitiveTasks/Operators/MoveToOperator.cs): a replan toward the coordinates steering already walks to keeps that path instead of running A* again
 - [`Content.Server/NPC/Pathfinding/GridPathfindingChunk.cs`](../../NPC/Pathfinding/GridPathfindingChunk.cs): a bit for each tile whose polygons the rebuild under way replaced
+- [`Content.Server/NPC/Pathfinding/PathfindingSystem.cs`](../../NPC/Pathfinding/PathfindingSystem.cs)
+  - how many chunks this tick may build
+  - requests waiting for a grid leave the tick's places to the others
+  - requests on a grid still being built wait for it
 - [`Content.Server/NPC/Pathfinding/PathfindingSystem.Grid.cs`](../../NPC/Pathfinding/PathfindingSystem.Grid.cs)
   - aggregate pre-reject in OnMoveEvent
   - how chunks are dirtied and built
@@ -1000,6 +1118,7 @@ what they are.
   - skip the ActiveUserInterfaceComponent slot
 - [`Content.Server/Power/EntitySystems/BatterySystem.cs`](../../Power/EntitySystems/BatterySystem.cs): was -= _updateAccumulator, which zeroed it
 - [`Content.Server/Power/EntitySystems/PowerMonitoringConsoleSystem.cs`](../../Power/EntitySystems/PowerMonitoringConsoleSystem.cs): every piece of a broken hull walked every cable on the server
+- [`Content.Server/Power/EntitySystems/PowerNetSystem.cs`](../../Power/EntitySystems/PowerNetSystem.cs): off the tick other one-second systems start on; the solver needs every net at once
 - [`Content.Server/Power/Generator/GeneratorSystem.cs`](../../Power/Generator/GeneratorSystem.cs)
   - time since the last walk, see Update
   - every fifth tick, burning the fuel of all five
@@ -1027,6 +1146,8 @@ what they are.
   - consoles should see a new dock at once
   - consoles should see an undock at once
   - every open console asks for this, so share one walk of the docks
+  - seconds since the pilots were last checked
+  - asking whether every pilot can still act, ten times a second is as good as every tick
 - [`Content.Server/Shuttles/Systems/ThrusterSystem.cs`](../../Shuttles/Systems/ThrusterSystem.cs)
   - the arrival hasn't been set yet
   - visits the thrusters with something in their flame, not every thruster
@@ -1053,6 +1174,11 @@ what they are.
 - [`Content.Server/Storage/EntitySystems/SpawnItemsOnUseSystem.cs`](../../Storage/EntitySystems/SpawnItemsOnUseSystem.cs)
   - reloaded prototypes clear the item prices
   - each item is priced once per prototype instead of spawned and deleted per pricing
+- [`Content.Server/Temperature/Systems/TemperatureSystem.cs`](../../Temperature/Systems/TemperatureSystem.cs)
+  - kept as one set for each tick of the interval, in TemperatureSystem.WGDamageSpread
+  - each entity takes its interval's damage on its own tick
+  - WGTakeDamageDue clears the ones it hands out
+  - was ShouldUpdateDamage.Add(temperature)
 - [`Content.Server/VendingMachines/VendingMachineSystem.cs`](../../VendingMachines/VendingMachineSystem.cs)
   - time since the last walk, see Update
   - every third tick, with the time since the last
@@ -1081,12 +1207,14 @@ what they are.
   - no longer a candidate for freeing
   - freed once it has been unloaded long enough
   - loads the next few chunks the last sweep asked for
-  - this sweep asks again for whatever is still wanted
+  - the sweep's four parts run on successive ticks
   - grids that have a player or pilot
   - parked, empty helms don't load worldgen
+  - the next part, run by WGContinueSweep a tick later
   - wait out the unload grace, so passing ships don't unload and respawn debris
   - delete chunks unloaded long ago
   - loaded-chunk counter
+  - the map can be deleted between the sweep's parts
   - new chunks load over the next few ticks
   - the nearest ones load now
 - [`Content.Shared/_CE/ZLevels/Core/Components/CEZPhysicsComponent.cs`](../../../Content.Shared/_CE/ZLevels/Core/Components/CEZPhysicsComponent.cs): raises AfterAutoHandleState so the client notes a height from the server
@@ -1131,16 +1259,26 @@ what they are.
 - [`Content.Shared/_Mono/CloakHeat/Systems/CloakHeatSystem.cs`](../../../Content.Shared/_Mono/CloakHeat/Systems/CloakHeatSystem.cs)
   - only dirty when the networked state changes
   - skip the dirty when nothing networked changed
-- [`Content.Shared/_Mono/Fixtures/FixtureDamageDealerSystem.cs`](../../../Content.Shared/_Mono/Fixtures/FixtureDamageDealerSystem.cs): off the tick other one-second systems start on
+- [`Content.Shared/_Mono/Fixtures/FixtureDamageDealerSystem.cs`](../../../Content.Shared/_Mono/Fixtures/FixtureDamageDealerSystem.cs)
+  - off the tick other one-second systems start on
+  - a pass's dealers are shared out over half a second instead of one tick
+  - done by WGDealersDue
 - [`Content.Shared/_Mono/ForceParent/ForceParentSystem.cs`](../../../Content.Shared/_Mono/ForceParent/ForceParentSystem.cs): the second call was outside the if and ran on every move
 - [`Content.Shared/_Mono/PersonalShield/SharedPersonalShieldSystem.cs`](../../../Content.Shared/_Mono/PersonalShield/SharedPersonalShieldSystem.cs): one switched off, down and whole has nothing to do, so its stats aren't asked for
+- [`Content.Shared/_Mono/Radar/RadarMessages.cs`](../../../Content.Shared/_Mono/Radar/RadarMessages.cs)
+  - blips bolted to a grid are sent only when what the radar sees of that grid changes
+  - whether the client holds no bolted blips and needs all of them
 - [`Content.Shared/_Mono/Shipyard/ShipGuestAccessComponent.cs`](../../../Content.Shared/_Mono/Shipyard/ShipGuestAccessComponent.cs)
   - was AutoGenerateComponentState; WGDeletedRefStateSystem sends the sets, whose entries can be deleted first
   - networked by WGDeletedRefStateSystem
 - [`Content.Shared/_Mono/VendingMachine/VendingMachinePurchaseComponent.cs`](../../../Content.Shared/_Mono/VendingMachine/VendingMachinePurchaseComponent.cs): not networked, the client never reads it and the grid can be deleted first
+- [`Content.Shared/_NF/Interaction/Components/HandPlaceholderRemoveableComponent.cs`](../../../Content.Shared/_NF/Interaction/Components/HandPlaceholderRemoveableComponent.cs): the sweep drops a deleted placeholder
 - [`Content.Shared/_NF/Shipyard/Components/ShuttleDeedComponent.cs`](../../../Content.Shared/_NF/Shipyard/Components/ShuttleDeedComponent.cs): WGDeletedRefStateSystem sends the state, since the ship can be deleted first
 - [`Content.Shared/_Onyx/Targeting/TargetingSnapshotComponent.cs`](../../../Content.Shared/_Onyx/Targeting/TargetingSnapshotComponent.cs): not networked; a thrown item outlives its thrower and sent a deleted entity every state
 - [`Content.Shared/_Onyx/Wounds/PainSystem.cs`](../../../Content.Shared/_Onyx/Wounds/PainSystem.cs)
+  - each body and part takes its second on its own tick
+  - one walk a second files everything that hurts; the three steps run in order per entity
+  - done in Update, one entity at a time
   - no pain reads zero whatever numbs or suppresses it
   - the same reading as GetPainBeforeAdrenaline(entity) since adrenaline stopped counting
 - [`Content.Shared/_White/Standing/SharedLayingDownSystem.cs`](../../../Content.Shared/_White/Standing/SharedLayingDownSystem.cs): only viewers of the body need it
@@ -1166,7 +1304,10 @@ what they are.
 - [`Content.Shared/Damage/Systems/DamageOnHighSpeedImpactSystem.cs`](../../../Content.Shared/Damage/Systems/DamageOnHighSpeedImpactSystem.cs)
   - tells whether a thud would be heard
   - a thud nobody could hear makes no sound entity
-- [`Content.Shared/Damage/Systems/PassiveDamageSystem.cs`](../../../Content.Shared/Damage/Systems/PassiveDamageSystem.cs): healing has nothing to do on an unhurt body, unless its wounds or parts carry the damage
+- [`Content.Shared/Damage/Systems/PassiveDamageSystem.cs`](../../../Content.Shared/Damage/Systems/PassiveDamageSystem.cs)
+  - the other components are looked up only once a second's turn comes
+  - most bodies' passive damage is emptied by Wolfmed and does nothing
+  - healing has nothing to do on an unhurt body, unless its wounds or parts carry the damage
 - [`Content.Shared/Fluids/Components/DrainComponent.cs`](../../../Content.Shared/Fluids/Components/DrainComponent.cs): when a dry auto-drain next searches for puddles
 - [`Content.Shared/Gravity/SharedGravitySystem.cs`](../../../Content.Shared/Gravity/SharedGravitySystem.cs)
   - batched weightlessness refresh
@@ -1190,6 +1331,7 @@ what they are.
 - [`Content.Shared/Movement/Systems/SharedMoverController.Input.cs`](../../../Content.Shared/Movement/Systems/SharedMoverController.Input.cs): Equals(object) boxed the nullable every call
 - [`Content.Shared/NPC/Systems/NpcFactionSystem.cs`](../../../Content.Shared/NPC/Systems/NpcFactionSystem.cs)
   - searches see a new or changed member before everyone is filed again
+  - searches keep what they read of a member's factions
   - allocation-free hostile search for the NPC utility query
   - from the filed members, and no search when no faction could match
 - [`Content.Shared/Nutrition/EntitySystems/HungerSystem.cs`](../../../Content.Shared/Nutrition/EntitySystems/HungerSystem.cs)
@@ -1222,7 +1364,9 @@ what they are.
 - [`Content.Shared/Storage/EntitySystems/MagnetPickupSystem.cs`](../../../Content.Shared/Storage/EntitySystems/MagnetPickupSystem.cs)
   - a magnet over a pile it can take nothing from looked at the whole pile every second
   - finding what's due walks every magnet; NextScan keeps the rate
+  - a scan has taken up to 211 ms of a live tick, so it notes what on
   - one set reused for every magnet, and a big pile it can take none of waits 5 s
+  - timed
   - a magnet that took something from a big pile keeps its one-second scan
 - [`Content.Shared/Storage/EntitySystems/MaterialStorageMagnetPickupSystem.cs`](../../../Content.Shared/Storage/EntitySystems/MaterialStorageMagnetPickupSystem.cs): finding what's due walks every magnet; NextScan keeps the rate
 - [`Content.Shared/Stunnable/SharedStunSystem.cs`](../../../Content.Shared/Stunnable/SharedStunSystem.cs): only viewers of the body need it

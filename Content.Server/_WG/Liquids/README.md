@@ -95,6 +95,7 @@ grid, the first solid face stops each ray and catches a quarter of its remaining
 Closed airlocks, including glass ones, stop sprays. Opening the door lets a spray through.
 Water from an extinguisher cools each fire it reaches, even on a cluttered floor. The
 deposited liquid still splits between targets. Large fires may need a second pass.
+Clean water rising over a deck puts out the tile fires on it, and no fire spreads to or lights on a flooded tile.
 A tile needs at least 5 units of fluorosulfuric acid or chlorine trifluoride in one
 dose to strip the floor. Smaller splashes can still injure a bystander.
 Liquid left after contact can clean tiles, enter a pool, mix
@@ -135,6 +136,8 @@ to two units. Wipe again for gloves and shoes after the exposed layer is clean.
 Wiping leaves wounds and forensic evidence to their own systems. Click a sink or recessed
 pool with stained gear in hand to rinse it in five units of pure water. Refillable vessels
 keep their usual transfer controls. Rain also cleans exposed dried blood on fixtures.
+Ten seconds of rain wakes a dehydrated carp or an animal cube left loose in the open. One in a hand, bag or crate, or
+under a roof, stays dry (`WGRainSoakSystem`).
 The server revisits up to 64 dried blood stains every two seconds in rotation.
 Washing or deleting a fixture removes it from the rotation immediately.
 
@@ -368,6 +371,7 @@ normal movement and breathing while still on the lower map.
 - `WGOceanSystem.Actions` grants a swimmer one reusable action when they reach deep water on
   Neris. The icon and tooltip change underwater. Leaving the water removes the action from the bar.
   A full inland pool costs stamina but never offers a dive.
+  Ghosts are left out of all of it: water doesn't slow them, they leave no wake and get no action.
   The action stays in the character's container for reuse. No swim hotkeys are registered.
 - `WGLiquidVisualsSystem` measures wading depth from the feet and uses the sprite's vertical
   scale for the floating waterline. The renderer follows cosmetic pixel shifts. Contact and
@@ -428,6 +432,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Server/_WG/Liquids/WGFloodSystem.Hulls.cs`](WGFloodSystem.Hulls.cs)
 - [`Content.Server/_WG/Liquids/WGLiquidCommand.cs`](WGLiquidCommand.cs)
 - [`Content.Server/_WG/Liquids/WGLiquidContactSystem.cs`](WGLiquidContactSystem.cs)
+- [`Content.Server/_WG/Liquids/WGLiquidContactSystem.Fires.cs`](WGLiquidContactSystem.Fires.cs)
 - [`Content.Server/_WG/Liquids/WGLiquidNetworkSystem.cs`](WGLiquidNetworkSystem.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Actions.cs`](WGOceanSystem.Actions.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.cs`](WGOceanSystem.cs)
@@ -435,6 +440,8 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Salvage.cs`](WGOceanSystem.Salvage.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Sinking.cs`](WGOceanSystem.Sinking.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Sites.cs`](WGOceanSystem.Sites.cs)
+- [`Content.Server/_WG/Liquids/WGRainSoakComponent.cs`](WGRainSoakComponent.cs)
+- [`Content.Server/_WG/Liquids/WGRainSoakSystem.cs`](WGRainSoakSystem.cs)
 - [`Content.Server/_WG/Liquids/WGSeabedViewSystem.cs`](WGSeabedViewSystem.cs)
 - [`Content.Server/_WG/Liquids/WGSeaSpillSystem.cs`](WGSeaSpillSystem.cs)
 - [`Content.Server/_WG/Liquids/WGSplashSystem.cs`](WGSplashSystem.cs)
@@ -478,6 +485,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.IntegrationTests/Tests/_WG/Liquids/LiquidReplicationTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/LiquidReplicationTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Liquids/LiquidTerrainTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/LiquidTerrainTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Liquids/OceanTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/OceanTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Liquids/RainSoakTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/RainSoakTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Liquids/SplashTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/SplashTest.cs)
 
 ### Unit tests
@@ -574,6 +582,9 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
   - coat the stored icon directly
   - coat only this item during its draw
   - use the normal sprite draw without a pooled post-shader target
+- [`Content.Server/_ES/TileFires/ESTileFireSystem.cs`](../../_ES/TileFires/ESTileFireSystem.cs)
+  - a fire lit in standing water goes straight out
+  - fire doesn't spread over floodwater
 - [`Content.Server/Body/Systems/RespiratorSystem.cs`](../../Body/Systems/RespiratorSystem.cs): submerged swimmers can spend stamina to hold their current breath
 - [`Content.Server/Chemistry/TileReactions/PryTileReaction.cs`](../../Chemistry/TileReactions/PryTileReaction.cs): require a full dose on this tile before dismantling it
 - [`Content.Server/Fluids/EntitySystems/DrainSystem.cs`](../../Fluids/EntitySystems/DrainSystem.cs): a floor drain fitted in a basin draws from its shared volume first

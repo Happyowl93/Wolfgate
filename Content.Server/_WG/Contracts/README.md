@@ -5,8 +5,8 @@ Central's plaza; any character, Vagrants included, takes one there, pays its dep
 deadline. Faction boards on the Halcyon (TSF), Camelot (USSP and the Viper Group), Helios (PDV), the Stellar
 Blessing (TSF civilians), the ASF Lantern Post and MMC Hokkaido post work for their own members, paid in faction
 credits on top.
-Vagrants sign private work in person at the [Filthy Grail](../Underground/README.md). Only signers share pay,
-standing, heat and PDA tracking. Rook uses the shared standing table and NPC bounty encounters. Private jobs have one slot per signer.
+Vagrants and Mercenaries sign private work in person at the [Filthy Grail](../Underground/README.md). One signature covers the crew, who share pay,
+standing, heat and PDA tracking. Rook uses the shared standing table and NPC bounty encounters. Each player has one private slot.
 The Bench keeps the existing `WGContractorCaelMarshals` standing. Responses use public crew slots and share
 targets with private jobs. Only one side can collect. `WGContractSystem.Dispatch` gives Judges and the Overseer
 60 seconds to claim a response. It opens immediately when no eligible officer remains. Civilian responders
@@ -19,8 +19,9 @@ in a pocket: every offer the viewer may take (faction boards only for members), 
 the clock, where to go and coordinates, history and standing, in two layers (a list page, then the picked contract's
 page with Accept or Abandon). An offer taken from the PDA hands its cargo out at a board that posts it: the nearest one
 on the station the taker stands on, else the one nearest the middle of its station (Central's plaza, not a dock arm).
-Accepting names the station the cargo was left at, and a courier's app page and waypoint point at it there. The
-board and app list planetside work under Planetary as well as its own category.
+Accepting names the station the cargo was left at, which way it lies and its coordinates; the app page and the waypoint
+point at it until it is picked up. The board and app list planetside work under Planetary as well as its own category. The search box finds
+contracts by title or contractor in both.
 
 Entry points: `WGContractSystem` (offers, accepting, payouts; partials for objectives, stations, crews, standing
 persistence, markers and UI), `WGContractPrototype`, `WGContractorPrototype` and `WGContractFactionPrototype`
@@ -47,7 +48,7 @@ clear of reality anchors; a crew member's death loses the no-deaths bonus as it 
 each paying its share as it is done (a stage with `sameArea` is worked in the circle the stage before it was, so a
 claim is held where its buoys went); everything that runs an objective reads `Objective(contract)`, the current stage's.
 
-The Filthy Grail's private ledger uses [Underground](../Underground/README.md). Only signers share its jobs. Its offers
+The Filthy Grail's private ledger uses [Underground](../Underground/README.md). The signer's crew shares its jobs. Its offers
 never appear on the PDA. The loader carries a sequence number and the server sends the matching page directly to
 the carrier. The client joins the two through `WGContractInbox`.
 
@@ -537,6 +538,10 @@ the carrier. The client joins the two through `WGContractInbox`.
 - [`Content.IntegrationTests/Tests/_WG/Contracts/ContractSignalsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Contracts/ContractSignalsTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Contracts/ContractStandingTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Contracts/ContractStandingTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Contracts/ContractStoryTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Contracts/ContractStoryTest.cs)
+
+### Unit tests
+
+- [`Content.Tests/_WG/Contracts/WGContractFiltersTest.cs`](../../../Content.Tests/_WG/Contracts/WGContractFiltersTest.cs)
 
 ### Prototypes
 

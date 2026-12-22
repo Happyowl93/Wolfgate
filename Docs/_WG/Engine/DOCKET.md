@@ -66,3 +66,33 @@ reaches players at the next engine bump.
   `MoyoLightSpeechTest.WrappedLanguagesDrawBubblesTest` builds a bubble for every language with a wrap of its own.
 - **Wanted:** clear the context and push the default font and colour again before the second pass, as `DrawPass`
   does. This is a client fix, so it goes upstream.
+
+## Server and client: upstream's security hotfixes 299.0.1 and 299.0.2
+
+- **Where:** the Toolshed parser (`Robust.Shared/Toolshed`), and the client sandbox (`Robust.Shared/ContentPack`).
+- **Evidence:** upstream's advisory of 2026-12-21 says players are crashing live servers with a nested Toolshed command,
+  and that any connected player can; v299.0.2 fixes it. v299.0.1 closes the sandbox escapes GHSA-7x66-4hp4-fp3v,
+  GHSA-x832-cr9w-6gfx and GHSA-8q9x-vq3m-3j6x, which let a malicious server run code on a player's PC. The launcher
+  manifest marks 299.0.0 insecure and sends those players to 299.0.1.
+- **Wanted:** merge v299.0.2 into `wolfgate/v299` (Lupine#25) and move the gitlink. The server then reports engine
+  299.0.2, a stock release, so launchers fetch that client.
+- **In content:** `InternetSoundSandboxTest` builds the sandbox checker by reflection, and its constructor lost the
+  resource manager argument. Client and Shared code now also fails the sandbox if it defines types outside the
+  `Content` namespaces, implements an engine interface marked `NotContentImplementable`, creates its own IoC container,
+  or uses a `RuntimeHelpers` member that `Sandbox.yml` doesn't list.
+
+## Server: a stuck console stops the game thread
+
+- **Where:** `Robust.Shared/Log/ConsoleLogHandler.cs` and `Robust.Server/Log/FileLogHandler.cs`, which write and flush on
+  the thread that logs, the first under a lock shared by all of them.
+- **Evidence:** a live trace of 2026-12-22 (round 536, 157 players) had the game thread waiting in `Sawmill.Log` for 5.3,
+  2.6 and 1.3 s while a pool thread was stuck in a console write.
+- **Done:** Lupine#27 writes both from one background thread. #1265 cut the lines that caused most of the writes.
+
+## Server and client: a replaced fixture proxy reaches the contact search
+
+- **Where:** `SharedBroadphaseSystem.FindGridContacts`.
+- **Evidence:** `EntityTest.SpawnAndDeleteAllEntitiesInTheSameSpot` failed in 4 of 150 CI runs up to 2026-12-22 with
+  `Exception in ParallelManager: DebugAssertException`. Asserts are off in release builds, and the live server has logged
+  none since v299.
+- **Done:** Lupine#28 on the server. Upstream master has the same loop, so the fix can go there too.

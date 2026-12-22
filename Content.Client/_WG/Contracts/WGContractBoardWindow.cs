@@ -30,7 +30,7 @@ public sealed partial class WGContractBoardWindow : FancyWindow
         Favours,
     }
 
-    public event Action<int, bool>? OnAccept;
+    public event Action<int>? OnAccept;
     public event Action<int>? OnAbandon;
 
     /// <summary>A favour spent: on a contract by id, or for a word from one contractor with another, by id.</summary>
@@ -49,8 +49,6 @@ public sealed partial class WGContractBoardWindow : FancyWindow
     private readonly WGContractTheme.ClipRow _chips;
     private readonly WGContractSwitch _view;
     private readonly BoxContainer _rail;
-    private readonly ScrollContainer _inviteScroll;
-    private readonly BoxContainer _invites;
     private readonly Control _listColumn;
     private readonly BoxContainer _list;
     private readonly WGContractDetails _details;
@@ -60,6 +58,7 @@ public sealed partial class WGContractBoardWindow : FancyWindow
     private readonly WGContractStoryList _stories;
     private readonly ScrollContainer _favoursScroll;
     private readonly WGContractFavourList _favours;
+    private readonly LineEdit _search;
     private readonly List<WGContractTableRow> _rows = new();
     private readonly WGContractMapControl _map;
     private readonly WGContractBackdrop _backdrop = new();
@@ -136,6 +135,17 @@ public sealed partial class WGContractBoardWindow : FancyWindow
         };
         _view.Pick(_mapView ? 0 : 1);
         tabs.AddChild(_view);
+        _search = new LineEdit
+        {
+            PlaceHolder = Loc.GetString("wg-contract-search"), Text = WGContractFilters.Search, MinWidth = 180,
+            Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VAlignment.Center,
+        };
+        _search.OnTextChanged += args =>
+        {
+            WGContractFilters.Search = args.Text;
+            Rebuild();
+        };
+        tabs.AddChild(_search);
         // The name and chips drop out, name first, rather than widen the window.
         _character = WGContractTheme.Text(string.Empty, WGContractTheme.White, WGContractTheme.Sans(12, true));
         _character.VerticalAlignment = VAlignment.Center;
@@ -160,10 +170,6 @@ public sealed partial class WGContractBoardWindow : FancyWindow
         body.AddChild(new PanelContainer { PanelOverride = WGContractTheme.Box(WGContractTheme.Line), MinWidth = 1 });
 
         var centre = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true };
-        _invites = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical };
-        _inviteScroll = new ScrollContainer { HScrollEnabled = false, MaxHeight = 120, Visible = false };
-        _inviteScroll.AddChild(_invites);
-        centre.AddChild(_inviteScroll);
         _map = new WGContractMapControl { HorizontalExpand = true, VerticalExpand = true };
         _map.OnSelect += Select;
         centre.AddChild(_map);
@@ -233,34 +239,10 @@ public sealed partial class WGContractBoardWindow : FancyWindow
             : string.Empty;
         _lattice.Color = state.Map is { } field && field.AnchorsStanding < field.Anchors ? WGContractTheme.Coda : WGContractTheme.Lattice;
         BuildChips(state);
-        BuildInvitations(state);
         _standing.Update(state.Standing);
         _stories.Update(state);
         _favours.Update(state);
         Rebuild();
-    }
-
-    /// <summary>Invitations have no chart marker. Keep them visible above both views, outside offer filters.</summary>
-    private void BuildInvitations(WGContractBoardState state)
-    {
-        _invites.RemoveAllChildren();
-        foreach (var invite in state.Invitations)
-        {
-            var row = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, Margin = new Thickness(14, 5) };
-            var title = WGContractTheme.Text(invite.Title, WGContractTheme.Amber, WGContractTheme.Sans(13), clip: true);
-            title.HorizontalExpand = true;
-            title.VerticalAlignment = VAlignment.Center;
-            title.ToolTip = invite.Title;
-            row.AddChild(title);
-            var review = new WGContractBigButton(false) { Title = Loc.GetString("wg-hollow-review"), MinWidth = 110 };
-            review.OnPressed += _ => Select(invite.Id);
-            row.AddChild(review);
-            _invites.AddChild(row);
-        }
-        foreach (var reason in state.CrewNotices)
-            _invites.AddChild(WGContractTheme.Wrapped(reason, WGContractTheme.LockText, 12, margin: new Thickness(14, 6)));
-
-        _inviteScroll.Visible = _tab == Tab.Offers && _invites.ChildCount > 0;
     }
 
     /// <summary>The viewer's name and chips by the tabs: their crew, best standing, the deepest band they are cleared to and any pay owed.</summary>
@@ -336,13 +318,13 @@ public sealed partial class WGContractBoardWindow : FancyWindow
     {
         var mappable = _tab is Tab.Offers or Tab.Accepted;
         _view.Visible = mappable;
-        _inviteScroll.Visible = _tab == Tab.Offers && _invites.ChildCount > 0;
         _standingScroll.Visible = _tab == Tab.Standing;
         _storiesScroll.Visible = _tab == Tab.Stories;
         _favoursScroll.Visible = _tab == Tab.Favours;
         _map.Visible = mappable && _mapView;
         _watermark.Visible = !_map.Visible;
         _listColumn.Visible = _tab == Tab.History || mappable && !_mapView;
+        _search.Visible = _tab == Tab.History || mappable;
     }
 
     private static WGContractGroup GroupOf(WGContractView contract)
@@ -415,10 +397,14 @@ public sealed partial class WGContractBoardWindow : FancyWindow
         BuildRail();
         _list.RemoveAllChildren();
         _rows.Clear();
-        var shown = Shown();
+        // The filters may have been cleared, or the search changed in the PDA app, since the box was typed in.
+        if (_search.Text != WGContractFilters.Search)
+            _search.Text = WGContractFilters.Search;
+
+        var shown = Shown().Where(WGContractFilters.Found).ToList();
         if (shown.Count == 0)
         {
-            _list.AddChild(WGContractTheme.Wrapped(Loc.GetString(_tab switch
+            _list.AddChild(WGContractTheme.Wrapped(Loc.GetString(WGContractFilters.Search.Length > 0 ? "wg-contract-empty-search" : _tab switch
             {
                 Tab.Offers => "wg-contract-empty-offers",
                 Tab.Accepted => "wg-contract-empty-accepted",
@@ -447,8 +433,7 @@ public sealed partial class WGContractBoardWindow : FancyWindow
         if (_state == null)
             return null;
 
-        return _state.Invitations.FirstOrDefault(c => c.Id == id)
-               ?? _state.Offers.FirstOrDefault(c => c.Id == id)
+        return _state.Offers.FirstOrDefault(c => c.Id == id)
                ?? _state.Active.FirstOrDefault(c => c.Id == id)
                ?? _state.History.FirstOrDefault(c => c.Id == id);
     }
@@ -697,7 +682,7 @@ public sealed partial class WGContractBoardWindow : FancyWindow
             return;
 
         SetTab(taken != null ? Tab.Accepted : Tab.Offers);
-        if (Shown().All(c => c.Id != contract.Id))
+        if (!Shown().Exists(c => c.Id == contract.Id && WGContractFilters.Found(c)))
         {
             WGContractFilters.ShowAll();
             Rebuild();
@@ -750,7 +735,7 @@ public sealed partial class WGContractBoardWindow : FancyWindow
     {
         if (contract.Status == WGContractStatus.Offered)
         {
-            OnAccept?.Invoke(contract.Id, contract.JoinCrew);
+            OnAccept?.Invoke(contract.Id);
             return;
         }
 

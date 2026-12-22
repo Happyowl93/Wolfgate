@@ -55,6 +55,12 @@ unmarked:
   - path: Resources/Maps/_Mono/POI/hokkaido.yml
     module: null
     reason: Loose cable coils are ordinary ones; the cyborg coils mapped there stay in the hand at zero.
+  - path: Resources/SharedMaps/_Mono/Shuttles/CivilianMed/medicus.yml
+    module: null
+    reason: A painted floor marking no longer washes off with a mop.
+  - path: Resources/SharedMaps/_Mono/Shuttles/CivilianMil/femur.yml
+    module: null
+    reason: Painted floor markings no longer wash off with a mop.
   - path: Resources/Maps/_Mono/POI/sevastopol.yml
     module: PoiArrivals
     reason: The vault's 30-minute timed seal is removed, as the station now arrives mid-shift.
@@ -482,6 +488,9 @@ unmarked:
     module: Species
     reason: Starlight species sprites, ported in #14 (Customisation Update).
   - path: Resources/Maps/_Mono/Outpost/caelestinus_central.yml
+    module: MedicalPods
+    reason: The landing pad for recalled medical pods, between the medbay's body retrieval units.
+  - path: Resources/Maps/_Mono/Outpost/caelestinus_central.yml
     module: Traders
     reason: NPC traders, ATMs, deposit consoles and vents placed on the Central Command map.
   - path: Resources/Maps/_Mono/Outpost/caelestinus_central.yml
@@ -525,7 +534,7 @@ unmarked:
     reason: The MMC operations board and its pickup pad at the central junction, in place of a drinks and a snacks machine, and a second pad by the east lounge's machines for errands.
   - path: Resources/Maps/_Mono/POI/underground.yml
     module: Underground
-    reason: Refit the southern cantina, private ledger and meeting rooms and remove faction spawns and locks.
+    reason: Refit the southern cantina, private ledger and meeting rooms, remove faction spawns and locks, and link a cargo order console to the telepad.
   - path: Resources/Maps/_Mono/POI/underground.yml
     module: TradeGoods
     reason: The fence chute and the smuggling-crate vendor in the cargo bay, beside the sell pallets.
@@ -2562,7 +2571,7 @@ unmarked:
     reason: VG shipyard shuttle map with restored job-specific crew spawns.
   - path: Resources/SharedMaps/_Mono/Shuttles/VG/leviathan.yml
     module: Shipyard
-    reason: VG shipyard shuttle map for its shipyard listing.
+    reason: VG shipyard shuttle map for its shipyard listing; a painted marking no longer washes off.
   - path: Resources/SharedMaps/_Mono/Shuttles/VG/venom.yml
     module: Shipyard
     reason: VG shipyard shuttle map with restored job-specific crew spawns.
