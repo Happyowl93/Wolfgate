@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.Client.UserInterface.Systems.Chat;
 using Content.IntegrationTests.Tests._WG.CombatConsole;
 using Content.IntegrationTests.Tests._WG.Genitals;
 using Content.Server._WG.Genitals;
@@ -163,6 +164,9 @@ public sealed class IntimacyTest
     [TestCase("holds")]
     [TestCase("lap-hold")]
     [TestCase("wall-hold")]
+    [TestCase("cradle-hold")]
+    [TestCase("back-hold")]
+    [TestCase("nestle-hold")]
     [TestCase("opt-out")]
     public async Task InternalContact(string ending)
     {
@@ -181,7 +185,7 @@ public sealed class IntimacyTest
         var dummy = await server.AddDummySession();
         EntityUid source = default;
 
-        var holds = ending is "holds" or "lap-hold" or "wall-hold";
+        var holds = ending is "holds" or "lap-hold" or "wall-hold" or "cradle-hold" or "back-hold" or "nestle-hold";
         bool Joined() => em.TryGetComponent<JointComponent>(source, out var joints)
             && joints.GetJoints.Values.Any(joint => joint.BodyBUid == target || joint.BodyAUid == target);
 
@@ -408,8 +412,16 @@ public sealed class IntimacyTest
             {
                 "wall-hold" => PartnerHold.WallSlam,
                 "lap-hold" => PartnerHold.Lap,
+                "cradle-hold" => PartnerHold.Cradle,
+                "back-hold" => PartnerHold.Piggyback,
+                "nestle-hold" => PartnerHold.Nestle,
                 _ => PartnerHold.NeckLift,
             };
+            int Lines() => ui.GetUIController<ChatUIController>().History.Count(entry =>
+                entry.Msg.Channel == Content.Shared.Chat.ChatChannel.Emotes
+                && entry.Msg.MessageColorOverride == Color.FromHex("#D4A6FF"));
+            var before = 0;
+            await pair.Client.WaitPost(() => before = Lines());
             var initial = panel.Revision;
             void Request() => sessions.Handle(dummy, new IntimacyRequest(panel.Revision,
                 IntimacyCommand.SetHold, hold: expected));
@@ -418,16 +430,31 @@ public sealed class IntimacyTest
                 Assert.That(IntimacySystem.CanLift(CharacterSizeMetrics.Standard, CharacterSizeMetrics.Standard), Is.False);
                 Assert.That(IntimacySystem.CanLift(large, CharacterSizeMetrics.Standard), Is.True);
                 Assert.That(IntimacySystem.CanLift(CharacterSizeMetrics.Standard, large), Is.False);
-                em.EnsureComponent<BodyRigShapeComponent>(source).Metrics = large;
+                em.EnsureComponent<BodyRigShapeComponent>(source).Metrics =
+                    ending == "cradle-hold" ? CharacterSizeMetrics.Standard : large;
                 Request();
             });
             await pair.RunTicksSync(5);
-            Assert.That(panel.Revision, Is.EqualTo(initial), "Missing consent or a seat must reject the request.");
+            Assert.That(panel.Revision, Is.EqualTo(initial), "Invalid size, posture or consent must reject the request.");
+            await pair.Client.WaitAssertion(() => Assert.That(Lines(), Is.EqualTo(before)));
 
             EntityUid wall = default;
             await server.WaitAssertion(() =>
             {
                 GrantConsent(em, source, "WGIntimacy", "WGIntimacyStrongHolds");
+                if (ending == "cradle-hold")
+                    em.EnsureComponent<BodyRigShapeComponent>(source).Metrics = large;
+                if (ending == "back-hold")
+                {
+                    em.EnsureComponent<BodyRigShapeComponent>(source).Metrics = CharacterSizeMetrics.Standard;
+                    em.EnsureComponent<BodyRigShapeComponent>(target).Metrics = large;
+                }
+                if (ending == "nestle-hold")
+                {
+                    var laying = em.System<Content.Shared._White.Standing.SharedLayingDownSystem>();
+                    Assert.That(laying.TryLieDown(source), Is.True);
+                    Assert.That(laying.TryLieDown(target), Is.True);
+                }
                 if (ending == "lap-hold")
                 {
                     em.EnsureComponent<BodyRigShapeComponent>(source).Metrics = CharacterSizeMetrics.Standard;
@@ -453,6 +480,7 @@ public sealed class IntimacyTest
             var active = panel.Revision;
             await pair.Client.WaitAssertion(() =>
             {
+                Assert.That(Lines(), Is.EqualTo(before + 2), "One private line per pose and action.");
                 Assert.That(Find<Label>(ui, "HoldStatus").Text, Is.EqualTo(loc.GetString($"wg-intimacy-hold-follow-{expected}")));
                 Assert.That(Find<Button>(ui, "ReleaseHold").VisibleInTree, Is.True);
                 Assert.That(Find<Button>(ui, "DecisionStop").VisibleInTree, Is.True);
@@ -481,8 +509,11 @@ public sealed class IntimacyTest
                 {
                     if (ending == "wall-hold")
                         em.DeleteEntity(wall);
+                    else if (ending == "nestle-hold")
+                        Assert.That(em.System<Content.Shared._White.Standing.SharedLayingDownSystem>().TryStandUp(source), Is.True);
                     else
-                        em.EnsureComponent<BodyRigShapeComponent>(source).Metrics = large;
+                        em.EnsureComponent<BodyRigShapeComponent>(source).Metrics =
+                            ending == "cradle-hold" ? CharacterSizeMetrics.Standard : large;
                 });
                 await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > active, "automatic hold release");
             }
@@ -491,6 +522,7 @@ public sealed class IntimacyTest
                 Assert.That(Find<Button>(ui, "DecisionStop").VisibleInTree, Is.True);
                 Assert.That(Descendants(ui.WindowRoot.Children.Single(c => c.Name == "PrivateInteraction"))
                     .Any(c => c.Name == "ReleaseHold"), Is.False);
+                Assert.That(Lines(), Is.EqualTo(before + (ending == "holds" ? 4 : 3)), "Release once, never on refresh.");
             });
             await Command(false, IntimacyCommand.Stop);
         }
@@ -1022,6 +1054,7 @@ public sealed class IntimacyTest
             await client.WaitAssertion(() =>
             {
                 Assert.That(panel.Revision, Is.EqualTo(idle));
+                Assert.That(Find<RichTextLabel>(ui, "ActionDescription").GetMessage(), Does.Contain("intimate contact"));
                 var list = Find<ScrollContainer>(ui, "ActionList");
                 var details = Find<ScrollContainer>(ui, "ActionDetails");
                 Assert.That(details.GlobalPosition.X, Is.GreaterThanOrEqualTo(list.GlobalPosition.X + list.Width));

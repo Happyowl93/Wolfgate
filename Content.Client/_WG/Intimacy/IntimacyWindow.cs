@@ -297,7 +297,6 @@ internal sealed partial class IntimacyWindow : DefaultWindow
             if (!holdChanged)
                 _duration = Math.Max(1, _remaining);
             _heart.Modulate = Rose;
-            _notice.Visible = view.Notice != null || view.PartnerEmote != null;
             if (view.Phase == IntimacyPhase.Active && view.Action is { } id && !view.PartnerInitiated)
                 Remember(id);
             if (old?.Phase != view.Phase)

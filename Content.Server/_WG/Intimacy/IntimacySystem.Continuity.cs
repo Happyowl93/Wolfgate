@@ -65,10 +65,14 @@ public sealed partial class IntimacySystem
             || !CanArrange(s, ev.Stance, hold))
             return;
 
+        var notice = s.Stance == ev.Stance
+            ? hold ? "wg-intimacy-stance-held" : "wg-intimacy-stance-open"
+            : $"wg-intimacy-stance-{ev.Stance}";
         s.Stance = ev.Stance;
         s.Embrace = hold;
         s.NextTune = _time.CurTime + TimeSpan.FromSeconds(1);
-        Refresh(s);
+        s.Revision = ++_revision;
+        Publish(s, s.Initiator, notice, notice);
     }
 
     private void CheckThreshold(Participant who, byte before)

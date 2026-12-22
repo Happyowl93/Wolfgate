@@ -77,6 +77,7 @@ public sealed partial class IntimacySystem : EntitySystem
     private void Close()
     {
         _motion = null;
+        _releasedAt = null;
         var window = _window;
         _window = null;
         window?.Close();
@@ -91,11 +92,19 @@ public sealed partial class IntimacySystem : EntitySystem
             return;
         }
 
+        if (view.Discreet || view.Hold != PartnerHold.None || view.Phase == IntimacyPhase.Attached)
+            _releasedAt = null;
+        else if (_motion is { Hold: not PartnerHold.None } old && view.Posture != null)
+        {
+            BeginRelease(old);
+            Play("Effects/rustle2", -20f, 0.9f);
+        }
+
         if ((view.Hold != PartnerHold.None || view.Phase == IntimacyPhase.Active
              || view.Phase == IntimacyPhase.Attached && view.MutualTouch)
             && view.Posture != null && !view.Discreet && _cfg.GetCVar(WolfgateCVars.IntimacyPositions))
         {
-            if (view.Hold != PartnerHold.None && view.Notice == $"wg-intimacy-hold-start-{view.Hold}")
+            if (view.Hold != PartnerHold.None && view.Notice == $"wg-intimacy-pose-{view.Hold}")
                 Play(view.Hold == PartnerHold.WallSlam ? "Effects/thudswoosh" : "Effects/rustle2", -15f, 1f);
             _motion = view;
         }
@@ -115,6 +124,7 @@ public sealed partial class IntimacySystem : EntitySystem
                     return;
 
                 _motion = null;
+                _releasedAt = null;
                 _window = null;
                 RaiseNetworkEvent(new IntimacyRequest(window.Revision, IntimacyCommand.End));
             };

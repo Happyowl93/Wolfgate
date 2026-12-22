@@ -340,9 +340,6 @@ wg-intimacy-reaction-Pulse = You feel the pressure build and ease.
 wg-intimacy-reaction-Buzz = You feel a low, steady vibration.
 wg-intimacy-reaction-Chime = The little bell swings with each step.
 
-wg-intimacy-start-solo = You begin · { $action }
-wg-intimacy-start-lead = You lead · { $action }
-wg-intimacy-start-follow = { $partner } leads · { $action }
 wg-intimacy-self-face = On my face
 
 wg-intimacy-reactions = Reactions
@@ -636,12 +633,6 @@ wg-intimacy-hold-lead-NeckLift = Holding them up by the neck
 wg-intimacy-hold-follow-NeckLift = Lifted by the neck
 wg-intimacy-hold-lead-Lap = Sitting on their lap
 wg-intimacy-hold-follow-Lap = Partner on your lap
-wg-intimacy-hold-start-WallSlam-lead = You slam { $partner } against the wall.
-wg-intimacy-hold-start-WallSlam-follow = { $partner } slams you against the wall.
-wg-intimacy-hold-start-NeckLift-lead = You lift { $partner } by the neck.
-wg-intimacy-hold-start-NeckLift-follow = { $partner } lifts you by the neck.
-wg-intimacy-hold-start-Lap-lead = You hop onto { $partner }'s lap.
-wg-intimacy-hold-start-Lap-follow = { $partner } hops onto your lap.
 wg-intimacy-hold-release = Release pose
 wg-intimacy-hold-release-hint = Keep the current action going. Your partner must wait two minutes to start another pose.
 wg-intimacy-hold-released = You ease out of the pose.

@@ -46,18 +46,26 @@ public sealed partial class IntimacySystem
     /// <summary>Resolve the environment on the server. An existing slam stays bound to its original wall.</summary>
     private bool FitsHold(Session s, Participant actor, PartnerHold kind, ref EntityUid? wall)
     {
-        if (!Pairing || s.Solo || s.Phase is not (IntimacyPhase.Idle or IntimacyPhase.Active)
-            || Posture(actor.Body) != InteractionPosture.Standing)
+        if (!Pairing || s.Solo || s.Phase is not (IntimacyPhase.Idle or IntimacyPhase.Active))
             return false;
 
         var other = s.Other(actor);
+        if (kind == PartnerHold.Nestle)
+            return CanHold(s, PairPose.Spooning) && Fits(actor.Body, other.Body, PairPose.Spooning);
+        if (Posture(actor.Body) != InteractionPosture.Standing)
+            return false;
+
         var a = _shape.Metrics(actor.Body);
         var b = _shape.Metrics(other.Body);
         if (kind == PartnerHold.Lap)
             return CanHold(s, PairPose.Lap) && Posture(other.Body) == InteractionPosture.Seated && a.Bulk <= b.Bulk;
 
+        if (Posture(other.Body) != InteractionPosture.Standing)
+            return false;
+        if (kind is PartnerHold.Cradle or PartnerHold.Piggyback)
+            return CanHold(s, PairPose.Embrace) && (kind == PartnerHold.Cradle ? CanLift(a, b) : CanLift(b, a));
+
         if (kind is not (PartnerHold.WallSlam or PartnerHold.NeckLift) || !CanLift(a, b)
-            || Posture(other.Body) != InteractionPosture.Standing
             || actor.Blocks(IntimacyGroup.Touch) || other.Blocks(IntimacyGroup.Touch)
             || !_consent.HasStrictConsent(actor.Body, "WGIntimacyStrongHolds")
             || !_consent.HasStrictConsent(other.Body, "WGIntimacyStrongHolds"))
@@ -112,7 +120,7 @@ public sealed partial class IntimacySystem
 
         s.Hold = new HeldPosition(kind, who, wall, _time.CurTime);
         s.NextHold = _time.CurTime + TimeSpan.FromSeconds(1);
-        HoldChanged(s, $"wg-intimacy-hold-start-{kind}");
+        HoldChanged(s, $"wg-intimacy-pose-{kind}");
     }
 
     private void HoldChanged(Session s, string notice)

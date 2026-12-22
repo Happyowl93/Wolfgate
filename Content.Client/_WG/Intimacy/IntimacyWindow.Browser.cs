@@ -317,6 +317,7 @@ internal sealed partial class IntimacyWindow
         var row = Row(2);
         row.HorizontalExpand = true;
         var choose = Key(action.ID, GroupIcon(action.Group), Loc.GetString(action.Name), Rose);
+        choose.ToolTip = Describe(_view!, $"wg-intimacy-describe-{action.ID}");
         choose.MinHeight = 34;
         if (_selected == action.ID)
             choose.StyleBoxOverride = Highlight();
@@ -366,6 +367,9 @@ internal sealed partial class IntimacyWindow
         title.AddChild(heading);
         heading.ToolTip = heading.Text;
         summary.AddChild(title);
+        var description = new RichTextLabel { Name = "ActionDescription", Modulate = Lilac };
+        description.SetMessage(Describe(_view!, $"wg-intimacy-describe-{action.ID}", receiving));
+        summary.AddChild(description);
         summary.AddChild(new Label
         {
             Text = Loc.GetString("wg-intimacy-target", ("group", GroupName(action.Group)),

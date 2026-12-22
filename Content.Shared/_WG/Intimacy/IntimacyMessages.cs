@@ -204,7 +204,7 @@ public enum IntimacyCommand : byte
 [Serializable, NetSerializable]
 public enum PartnerHold : byte
 {
-    None, WallSlam, NeckLift, Lap,
+    None, WallSlam, NeckLift, Lap, Cradle, Piggyback, Nestle,
 }
 
 /// <summary>Self-directed transitions. Furniture is selected and checked on the server.</summary>
@@ -260,7 +260,9 @@ public sealed class IntimacyView : EntityEventArgs
 {
     public int Revision;
     public IntimacyPhase Phase;
+    public string Viewer = string.Empty;
     public string Partner = string.Empty;
+    public bool NoticeFromPartner;
     public bool Solo;
     public bool PartnerInitiated;
     public string? Action;

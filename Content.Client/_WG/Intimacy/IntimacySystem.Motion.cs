@@ -14,6 +14,8 @@ public sealed partial class IntimacySystem
     [Dependency] private IGameTiming _timing = default!;
 
     private IntimacyView? _motion;
+    private TimeSpan? _releasedAt;
+    private const float ReleaseSeconds = 0.48f;
     private readonly Lean _self = new();
     private readonly Lean _partner = new();
     private readonly Lean _furniture = new();
@@ -28,14 +30,49 @@ public sealed partial class IntimacySystem
         public Angle BaseRotation;
         public Angle AppliedRotation;
         public float Tilt;
+        public Vector2 ReleaseFrom;
+        public float ReleaseTilt;
+        public float Arc;
+    }
+
+    /// <summary>Start from the displayed offsets even when the pose was released mid-lift.</summary>
+    private void BeginRelease(IntimacyView old)
+    {
+        _releasedAt = _timing.CurTime;
+        var actor = old.StartedHold ? _self : _partner;
+        foreach (var lean in new[] { _self, _partner })
+        {
+            lean.ReleaseFrom = lean.Smoothed;
+            lean.ReleaseTilt = lean.Tilt;
+            lean.Arc = old.Hold switch
+            {
+                PartnerHold.Lap when lean == actor => 0.09f,
+                PartnerHold.Piggyback when lean == actor => 0.06f,
+                PartnerHold.NeckLift when lean != actor => -0.035f,
+                PartnerHold.Cradle when lean != actor => 0.04f,
+                PartnerHold.WallSlam when lean != actor => 0.025f,
+                _ => 0f,
+            };
+        }
     }
 
     /// <summary>Both clients sample the same server clock. No transform or physics changes are predicted.</summary>
     public override void FrameUpdate(float frameTime)
     {
         base.FrameUpdate(frameTime);
+        if (_releasedAt is { } start && (!IsOpen || (_timing.CurTime - start).TotalSeconds >= ReleaseSeconds))
+            _releasedAt = null;
         if (_motion is not { } view)
         {
+            if (_releasedAt != null)
+            {
+                if (_self.Body is { } self)
+                    Apply(_self, self, null, Vector2.Zero, frameTime);
+                if (_partner.Body is { } partner)
+                    Apply(_partner, partner, null, Vector2.Zero, frameTime);
+                Restore(_furniture);
+                return;
+            }
             // Pixel shift and walking offsets have come off by this point in the frame.
             if (_self.Body != null || _partner.Body != null || _furniture.Body != null)
                 RestoreMotion();
@@ -165,6 +202,14 @@ public sealed partial class IntimacySystem
         var age = Math.Max(0f, (float) (_timing.CurTime - view.HeldSince).TotalSeconds);
         switch (view.Hold)
         {
+            case PartnerHold.Cradle:
+                var scoop = Math.Clamp(age / 0.42f, 0f, 1f);
+                return (close * 0.62f, -close + up * (0.18f * scoop + 0.06f * MathF.Sin(MathF.PI * scoop)));
+            case PartnerHold.Piggyback:
+                var climb = Math.Clamp(age / 0.5f, 0f, 1f);
+                return (axis * Math.Min(distance * 0.8f, 0.64f) + up * (0.29f * climb + 0.08f * MathF.Sin(MathF.PI * climb)), -close * 0.2f);
+            case PartnerHold.Nestle:
+                return (close * 1.4f, -close * 1.4f);
             case PartnerHold.Lap:
                 var hop = Math.Clamp(age / 0.45f, 0f, 1f);
                 return (axis * Math.Min(distance * 0.86f, 0.66f) + up * (0.09f + 0.4f * hop * (1f - hop)), -close * 0.15f);
@@ -195,15 +240,27 @@ public sealed partial class IntimacySystem
             InteractionPosture.Lying or InteractionPosture.Reclining => 0.3f,
             _ => 1f,
         };
-        lean.Strength += (strength - lean.Strength) * (1f - MathF.Exp(-12f * frameTime));
+        if (_releasedAt == null || posture != null)
+            lean.Strength += (strength - lean.Strength) * (1f - MathF.Exp(-12f * frameTime));
         if (lean.Body == null || !SameOffset(sprite.Offset, lean.Applied))
             lean.Baseline = sprite.Offset;
         if (lean.Body == null || !SameRotation(sprite.Rotation, lean.AppliedRotation))
             lean.BaseRotation = sprite.Rotation;
 
         var ease = 1f - MathF.Exp(-16f * frameTime);
-        lean.Smoothed = Vector2.Lerp(lean.Smoothed, world, ease);
-        lean.Tilt += (tiltDegrees - lean.Tilt) * ease;
+        if (_releasedAt is { } start && lean != _furniture)
+        {
+            var t = Math.Clamp((float) (_timing.CurTime - start).TotalSeconds / ReleaseSeconds, 0f, 1f);
+            var blend = t * t * (3f - 2f * t);
+            var up = (-_eye.CurrentEye.Rotation).RotateVec(Vector2.UnitY);
+            lean.Smoothed = Vector2.Lerp(lean.ReleaseFrom, world, blend) + up * (lean.Arc * MathF.Sin(MathF.PI * t));
+            lean.Tilt = lean.ReleaseTilt + (tiltDegrees - lean.ReleaseTilt) * blend;
+        }
+        else
+        {
+            lean.Smoothed = Vector2.Lerp(lean.Smoothed, world, ease);
+            lean.Tilt += (tiltDegrees - lean.Tilt) * ease;
+        }
         var rotation = _transform.GetWorldRotation(uid);
         if (sprite.SnapCardinals)
             rotation -= rotation.GetCardinalDir().ToAngle();
@@ -237,6 +294,7 @@ public sealed partial class IntimacySystem
 
     private void RestoreMotion()
     {
+        _releasedAt = null;
         Restore(_self);
         Restore(_partner);
         Restore(_furniture);

@@ -204,13 +204,21 @@ partner poses. A standing character can hop onto a seated partner's lap when the
 no greater than the partner's and both allow affection. Wall slams and neck lifts require two standing
 adults who both allow touch and enable Wall slams and neck lifts in Consent. The initiator must have
 at least 25% more height or 50% more physical bulk, with neither measurement smaller. A wall slam
-requires an anchored wall within one tile of the recipient.
+requires an anchored wall within one tile of the recipient. With affection allowed, the larger standing
+character can cradle the smaller one, or the smaller one can hop onto the larger one's back. Two
+resting characters can nestle together regardless of size.
 
 `IntimacySystem.Holds` keeps the roles and wall independent of action changes and timing. Poses move
 whole sprites for participants only. They cause no injury, stun, restraint or movement changes.
 Release pose keeps the action going and gives the releasing player two minutes to start a new pose first.
 Stop clears both. Changing size, standing up from a lap pose or losing the wall drops the pose.
-Discreet mode suppresses the motion and sound.
+Release blends back into the current action over 0.48 seconds. Discreet mode suppresses the motion and sound.
+
+Action previews, pose tooltips and private chat use the localized lines in `descriptions.ftl`.
+Each action needs a `wg-intimacy-describe-<prototype ID>` entry. The client adds one purple line
+to the Emotes channel for a confirmed action, posture change, pose or release. Only participants
+receive the session view. These lines remain in their local chat history, including in Discreet
+mode, with no speech bubble or public chat broadcast.
 
 Enable `wg.intimacy_pairing` with `wg.intimacy_positions` for ten paired positions. Choose Apply
 position during an action and optionally add an embrace.
@@ -376,6 +384,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 
 ### Localization
 
+- [`Resources/Locale/en-US/_WG/Intimacy/descriptions.ftl`](../../../Resources/Locale/en-US/_WG/Intimacy/descriptions.ftl)
 - [`Resources/Locale/en-US/_WG/Intimacy/intimacy.ftl`](../../../Resources/Locale/en-US/_WG/Intimacy/intimacy.ftl)
 
 ### Audio

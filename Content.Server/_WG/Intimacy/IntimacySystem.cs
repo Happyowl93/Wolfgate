@@ -556,7 +556,10 @@ public sealed partial class IntimacySystem : EntitySystem
                 if (ChangePosition(body, ev.Position))
                 {
                     if (Valid(s))
-                        SetPhase(s, IntimacyPhase.Idle);
+                    {
+                        var move = $"wg-intimacy-move-{ev.Position}";
+                        SetPhase(s, IntimacyPhase.Idle, who, move, move);
+                    }
                     else
                         End(s);
                 }
@@ -837,20 +840,23 @@ public sealed partial class IntimacySystem : EntitySystem
         s.Deadline = _time.CurTime + TimeSpan.FromSeconds(duration);
         s.NextEffect = _time.CurTime + s.Period;
         if (phase == IntimacyPhase.Active)
-            Publish(s, s.Initiator, s.Solo ? "wg-intimacy-start-solo" : "wg-intimacy-start-lead", "wg-intimacy-start-follow");
+        {
+            var description = $"wg-intimacy-describe-{s.Action!.ID}";
+            Publish(s, s.Initiator, description, description);
+        }
         else
             Publish(s, actor, notice, other);
     }
 
     private void Publish(Session s, Participant? actor = null, string? notice = null, string? other = null)
     {
-        Send(s, s.First, s.First == actor ? notice : other);
+        Send(s, s.First, s.First == actor ? notice : other, actor == s.Second && !s.Solo);
         if (!s.Solo)
-            Send(s, s.Second, s.Second == actor ? notice : other);
+            Send(s, s.Second, s.Second == actor ? notice : other, actor == s.First);
     }
 
     /// <summary>Send only the viewer's own physiology. Keep the panel out of replay events.</summary>
-    private void Send(Session s, Participant who, string? notice)
+    private void Send(Session s, Participant who, string? notice, bool fromPartner = false)
     {
         if (who.Player.Status != SessionStatus.InGame)
             return;
@@ -858,6 +864,8 @@ public sealed partial class IntimacySystem : EntitySystem
         var view = new IntimacyView { Revision = s.Revision, Phase = s.Phase };
         if (s.Phase != IntimacyPhase.Closed)
         {
+            view.NoticeFromPartner = fromPartner;
+            view.Viewer = Identity.Name(who.Body, EntityManager, who.Body);
             view.Partner = Identity.Name(s.Other(who).Body, EntityManager, who.Body);
             view.Solo = s.Solo;
             DescribeControls(s, who, view);

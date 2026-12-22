@@ -1,4 +1,8 @@
 using System.Linq;
+using Content.Client.UserInterface.Systems.Chat;
+using Content.Shared.Chat;
+using Robust.Client.UserInterface;
+using Robust.Shared.Utility;
 using Content.Shared._WG.Intimacy;
 using Robust.Client.UserInterface.Controls;
 
@@ -34,7 +38,7 @@ internal sealed partial class IntimacyWindow
             {
                 Name = $"Hold{hold}",
                 Text = Loc.GetString($"wg-intimacy-hold-action-{hold}"),
-                ToolTip = Loc.GetString("wg-intimacy-hold-hint"),
+                ToolTip = Describe(view, $"wg-intimacy-pose-{hold}") + "\n" + Loc.GetString("wg-intimacy-hold-hint"),
             };
             button.OnPressed += _ => _send(new IntimacyRequest(Revision, IntimacyCommand.SetHold, hold: hold));
             _holds.AddChild(button);
@@ -46,7 +50,8 @@ internal sealed partial class IntimacyWindow
         {
             Name = "ReleaseHold",
             Text = Loc.GetString("wg-intimacy-hold-release"),
-            ToolTip = Loc.GetString("wg-intimacy-hold-release-hint"),
+            ToolTip = Describe(view, $"wg-intimacy-release-{view.Hold}", !view.StartedHold)
+                + "\n" + Loc.GetString("wg-intimacy-hold-release-hint"),
             Modulate = Rose,
         };
         release.OnPressed += _ => _send(new IntimacyRequest(Revision, IntimacyCommand.ReleaseHold));
@@ -70,21 +75,65 @@ internal sealed partial class IntimacyWindow
         RenderSession(_view!);
     }
 
+    private static readonly Color Lilac = Color.FromHex("#D4A6FF");
+
+    /// <summary>Use the viewer's names for both the preview and the confirmed interaction.</summary>
+    private static string Describe(IntimacyView view, string key, bool partnerLeads = false)
+    {
+        var actor = partnerLeads ? view.Partner : view.Viewer;
+        var target = partnerLeads ? view.Viewer : view.Partner;
+        return Loc.GetString(key, ("actor", actor),
+            ("target", view.Solo ? Loc.GetString("wg-intimacy-self-target") : target),
+            ("whose", view.Solo ? Loc.GetString("wg-intimacy-own") : Loc.GetString("wg-intimacy-possessive", ("name", target))));
+    }
+
+    /// <summary>Only server-confirmed transitions have a notice. Periodic views never repeat the line.</summary>
+    private string? Narrative(IntimacyView view)
+    {
+        if (view.Notice is not { } key)
+            return null;
+        if (key.StartsWith("wg-intimacy-pose-", StringComparison.Ordinal))
+            return Describe(view, key, !view.StartedHold);
+        if (key.StartsWith("wg-intimacy-describe-", StringComparison.Ordinal)
+            || key.StartsWith("wg-intimacy-stance-", StringComparison.Ordinal)
+            || key.StartsWith("wg-intimacy-move-", StringComparison.Ordinal))
+            return Describe(view, key, view.NoticeFromPartner);
+        if (key is "wg-intimacy-hold-released" or "wg-intimacy-hold-lost" or "wg-intimacy-stopped"
+            && _view is { Hold: not PartnerHold.None } old && view.Hold == PartnerHold.None)
+            return Describe(view, $"wg-intimacy-release-{old.Hold}", !old.StartedHold);
+        return null;
+    }
+
+    /// <summary>Render locally from the private view. Keep the text out of chat packets and speech bubbles.</summary>
+    private void PrivateLine(string text)
+    {
+        var label = Loc.GetString("wg-intimacy-chat-private");
+        var line = Loc.GetString("wg-intimacy-chat-line", ("label", label), ("line", text));
+        var message = new ChatMessage(ChatChannel.Emotes, label, FormattedMessage.EscapeText(line),
+            NetEntity.Invalid, null, colorOverride: Lilac);
+        UserInterfaceManager.GetUIController<ChatUIController>().ProcessChatMessage(message, speechBubble: false);
+    }
+
     private void UpdateHistory(IntimacyView view)
     {
         if (view.Notice == null && view.PartnerEmote == null)
+        {
+            if (_view?.Revision != view.Revision)
+                _notice.Visible = false;
             return;
-        var line = view.Notice == null ? string.Empty
-            : view.Action != null && view.Notice.StartsWith("wg-intimacy-start-", StringComparison.Ordinal)
-                ? Loc.GetString(view.Notice, ("action", Loc.GetString(_proto.Index<IntimacyActionPrototype>(view.Action).Name)),
-                    ("partner", view.Partner))
-                : view.Notice.StartsWith("wg-intimacy-hold-start-", StringComparison.Ordinal)
-                    ? Loc.GetString($"{view.Notice}-{(view.StartedHold ? "lead" : "follow")}", ("partner", view.Partner))
-                    : Loc.GetString(view.Notice);
-        if (view.PartnerEmote != null)
-            line = (line + " " + Loc.GetString(view.PartnerEmote, ("partner", view.Partner))).Trim();
-        _notice.Visible = true;
-        _notice.SetMessage(line);
+        }
+        var narrative = Narrative(view);
+        if (narrative != null && _view?.Revision != view.Revision)
+            PrivateLine(narrative);
+        // Reserve the fixed banner for feedback that is not already in chat.
+        var banner = view.Notice != null && (narrative == null || view.Notice == "wg-intimacy-stopped")
+            ? Loc.GetString(view.Notice) : string.Empty;
+        var emote = view.PartnerEmote == null ? string.Empty
+            : Loc.GetString(view.PartnerEmote, ("partner", view.Partner));
+        _notice.Visible = banner.Length > 0 || emote.Length > 0;
+        if (_notice.Visible)
+            _notice.SetMessage((banner + " " + emote).Trim());
+        var line = ((narrative ?? banner) + " " + emote).Trim();
         if (!view.Continuity)
             return;
         _history.Enqueue(line);
@@ -152,6 +201,7 @@ internal sealed partial class IntimacyWindow
                     or PairPose.Leaning or PairPose.Embrace;
                 if (hold.Disabled)
                     hold.Pressed = pose == PairPose.Embrace;
+                menu.ToolTip = Describe(view, $"wg-intimacy-stance-{pose}", view.PartnerInitiated);
                 offer.Disabled = pose == view.Stance && hold.Pressed == view.Embrace;
             }
             menu.OnItemSelected += args =>

@@ -109,7 +109,16 @@ public sealed class InteractionFeaturesTest
                         Assert.That(action.Interval(InteractionPace.Slow), Is.GreaterThan(action.Interval(InteractionPace.Steady)), action.ID);
                         Assert.That(action.Interval(InteractionPace.Quick), Is.LessThan(action.Interval(InteractionPace.Steady)), action.ID);
                         Assert.That(loc.GetString(action.Name), Is.Not.Empty);
+                        var description = loc.GetString($"wg-intimacy-describe-{action.ID}",
+                            ("actor", "Alex"), ("target", "Taylor"), ("whose", "Taylor's"));
+                        Assert.That(description, Does.Contain("Alex"), action.ID);
                         Assert.That(loc.GetString($"wg-intimacy-reaction-{action.Style}"), Is.Not.Empty);
+                    }
+                    foreach (var pose in Enum.GetValues<PartnerHold>().Where(p => p != PartnerHold.None))
+                    {
+                        foreach (var verb in new[] { "pose", "release" })
+                            Assert.That(loc.GetString($"wg-intimacy-{verb}-{pose}", ("actor", "Alex"), ("target", "Taylor")),
+                                Does.Contain("Alex").And.Contain("Taylor"), pose.ToString());
                     }
                     foreach (var kind in Enum.GetValues<InteractionGear>())
                     {
