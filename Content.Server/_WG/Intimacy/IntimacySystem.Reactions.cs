@@ -51,10 +51,10 @@ public sealed partial class IntimacySystem
     private MotionState MotionFor(Session s, EntityUid uid, bool partner = false)
     {
         if (!Reactions)
-            return new MotionState(default, default, ReactionStage.Steady);
+            return new MotionState(default, ReactionStage.Steady);
         var options = Preferences(uid);
         var stage = partner && (s.Discreet || !options.Emotes) ? ReactionStage.Steady : Stage(s, uid);
-        return new MotionState(options.Motion, SpeciesFor(uid), stage);
+        return new MotionState(options.Motion, stage);
     }
 
     private bool Wet(EntityUid uid) => _liquids.Contact(uid).Depth > 0.02f;

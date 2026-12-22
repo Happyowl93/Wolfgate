@@ -47,4 +47,4 @@ public partial record struct ReactionOptions(
 
 /// <summary>Only the motion needed to animate an accepted interaction, without the character's vitals.</summary>
 [Serializable, NetSerializable]
-public readonly record struct MotionState(MotionLevel Level, SpeciesReaction Species, ReactionStage Stage);
+public readonly record struct MotionState(MotionLevel Level, ReactionStage Stage);

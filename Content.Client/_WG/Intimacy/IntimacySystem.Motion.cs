@@ -25,7 +25,9 @@ public sealed partial class IntimacySystem
         public Vector2 Applied;
         public float Strength;
         public Vector2 Smoothed;
-        public readonly Dictionary<SpriteComponent.Layer, Part> Parts = new();
+        public Angle BaseRotation;
+        public Angle AppliedRotation;
+        public float Tilt;
     }
 
     /// <summary>Both clients sample the same server clock. No transform or physics changes are predicted.</summary>
@@ -33,14 +35,20 @@ public sealed partial class IntimacySystem
     {
         base.FrameUpdate(frameTime);
         if (_motion is not { } view)
+        {
+            // Pixel shift and walking offsets have come off by this point in the frame.
+            if (_self.Body != null || _partner.Body != null || _furniture.Body != null)
+                RestoreMotion();
             return;
+        }
 
         var a = GetEntity(view.Self);
         var b = GetEntity(view.PartnerBody);
         var elapsed = (float) (_timing.CurTime - view.Started).TotalSeconds;
         if (!IsOpen || view.Phase == IntimacyPhase.Active && elapsed >= 60 || !Exists(a) || !Exists(b))
         {
-            StopMotion();
+            _motion = null;
+            RestoreMotion();
             return;
         }
 
@@ -51,13 +59,12 @@ public sealed partial class IntimacySystem
         var axis = distance > 0.01f ? delta / distance : Vector2.Zero;
         var attached = view.Phase == IntimacyPhase.Attached;
         var phase = MathF.Tau * elapsed * 1000 / (attached ? 2500 : view.IntervalMs);
-        phase += 0.1f * MathF.Sin(phase * 0.5f) * MathF.Sin(phase);
         var wave = 0.5f - 0.5f * MathF.Cos(phase);
         var amount = view.Intensity switch
         {
-            InteractionIntensity.Gentle => 0.04f,
-            InteractionIntensity.Strong => 0.09f,
-            _ => 0.065f,
+            InteractionIntensity.Gentle => 0.02f,
+            InteractionIntensity.Strong => 0.04f,
+            _ => 0.03f,
         };
         var action = _proto.Index<IntimacyActionPrototype>(view.Action!);
         var style = attached ? InteractionStyle.Hold : action.Style;
@@ -78,7 +85,7 @@ public sealed partial class IntimacySystem
             InteractionStyle.Glide => side * (amount * swing) + offset * 0.5f,
             InteractionStyle.Tap => offset + lift * (MathF.Abs(swing) * 0.36f),
             InteractionStyle.Pulse => offset + lift * (wave * wave * 0.8f),
-            InteractionStyle.Buzz => offset * 0.5f + side * (amount * MathF.Sin(phase * 5) * 0.2f),
+            InteractionStyle.Buzz => offset * 0.5f + side * (amount * swing * 0.2f),
             InteractionStyle.Chime => side * (swing * amount) + lift * (MathF.Abs(swing) * 0.8f),
             InteractionStyle.Rock => offset + lift * (wave * 0.9f),
             _ => offset + lift * (swing * 0.45f),
@@ -104,8 +111,7 @@ public sealed partial class IntimacySystem
             PairPose.AllFours => close * 0.35f - Vector2.UnitY * 0.045f,
             _ => Vector2.Zero,
         };
-        var hold = attached || view.Embrace;
-        if (hold)
+        if (attached || view.Embrace)
             anchor += close * 0.32f;
         void Animate(Lean lean, EntityUid uid, InteractionPosture? posture, bool follow, MotionState state)
         {
@@ -119,9 +125,15 @@ public sealed partial class IntimacySystem
                 _ => 1f,
             };
             var position = follow ? -anchor * (stance == PairPose.Lap ? 0.15f : 0.46f) : anchor;
-            Apply(lean, uid, posture, position + (follow ? response : movement) * strength, frameTime);
-            AnimateLayers(lean, uid, state, style, follow ? lag : phase, elapsed, strength,
-                follow ? PairPose.Free : stance, hold, view.Paused, frameTime);
+            var sway = (follow ? response : movement) * strength;
+            // Keep the rhythmic motion small without shrinking the chosen pose.
+            const float maxSway = 0.05f;
+            if (sway.LengthSquared() > maxSway * maxSway)
+                sway = Vector2.Normalize(sway) * maxSway;
+            var tilt = posture == InteractionPosture.Standing
+                ? MathF.Sin(follow ? lag : phase) * Math.Min(1f, 20f * amount * strength)
+                : 0f;
+            Apply(lean, uid, posture, position + sway, frameTime, tilt);
         }
         Animate(_self, a, view.Posture, view.PartnerInitiated, view.Motion);
         if (!view.Solo)
@@ -133,7 +145,8 @@ public sealed partial class IntimacySystem
     }
 
     /// <summary>Ease posture changes and preserve offsets written by other effects.</summary>
-    private void Apply(Lean lean, EntityUid uid, InteractionPosture? posture, Vector2 world, float frameTime)
+    private void Apply(Lean lean, EntityUid uid, InteractionPosture? posture, Vector2 world, float frameTime,
+        float tiltDegrees = 0f)
     {
         if (lean.Body != uid)
             Restore(lean);
@@ -147,32 +160,47 @@ public sealed partial class IntimacySystem
             _ => 1f,
         };
         lean.Strength += (strength - lean.Strength) * (1f - MathF.Exp(-12f * frameTime));
-        if (lean.Body == null || sprite.Offset != lean.Applied)
+        if (lean.Body == null || !SameOffset(sprite.Offset, lean.Applied))
             lean.Baseline = sprite.Offset;
+        if (lean.Body == null || !SameRotation(sprite.Rotation, lean.AppliedRotation))
+            lean.BaseRotation = sprite.Rotation;
 
-        lean.Smoothed = Vector2.Lerp(lean.Smoothed, world, 1f - MathF.Exp(-20f * frameTime));
+        var ease = 1f - MathF.Exp(-16f * frameTime);
+        lean.Smoothed = Vector2.Lerp(lean.Smoothed, world, ease);
+        lean.Tilt += (tiltDegrees - lean.Tilt) * ease;
         var rotation = _transform.GetWorldRotation(uid);
         if (sprite.SnapCardinals)
             rotation -= rotation.GetCardinalDir().ToAngle();
         var local = (sprite.NoRotation ? _eye.CurrentEye.Rotation : -rotation).RotateVec(lean.Smoothed);
         lean.Body = uid;
         lean.Applied = lean.Baseline + local * lean.Strength;
+        lean.AppliedRotation = lean.BaseRotation + Angle.FromDegrees(lean.Tilt);
         _sprites.SetOffset((uid, sprite), lean.Applied);
+        if (sprite.Rotation != lean.AppliedRotation)
+            _sprites.SetRotation((uid, sprite), lean.AppliedRotation);
     }
+
+    // Stacked visual effects can leave rounding error when subtracting their contribution.
+    private static bool SameOffset(Vector2 a, Vector2 b) => Vector2.DistanceSquared(a, b) < 1e-10f;
+    private static bool SameRotation(Angle a, Angle b) => Math.Abs(a.Theta - b.Theta) < 1e-5;
 
     private void Restore(Lean lean)
     {
-        if (lean.Body is { } uid && TryComp<SpriteComponent>(uid, out var sprite) && sprite.Offset == lean.Applied)
-            _sprites.SetOffset((uid, sprite), lean.Baseline);
-        RestoreLayers(lean);
+        if (lean.Body is { } uid && TryComp<SpriteComponent>(uid, out var sprite))
+        {
+            if (SameOffset(sprite.Offset, lean.Applied))
+                _sprites.SetOffset((uid, sprite), lean.Baseline);
+            if (SameRotation(sprite.Rotation, lean.AppliedRotation) && sprite.Rotation != lean.BaseRotation)
+                _sprites.SetRotation((uid, sprite), lean.BaseRotation);
+        }
+        lean.Tilt = 0;
         lean.Smoothed = Vector2.Zero;
         lean.Body = null;
         lean.Strength = 0;
     }
 
-    private void StopMotion()
+    private void RestoreMotion()
     {
-        _motion = null;
         Restore(_self);
         Restore(_partner);
         Restore(_furniture);

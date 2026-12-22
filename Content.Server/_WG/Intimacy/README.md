@@ -153,8 +153,10 @@ Discreet suppresses shared gestures and changes in partner motion based on your 
 
 With `wg.intimacy_species`, 33 actions check the features each participant has, including markings
 such as horns, antennae and fins. With reactions enabled, characters can also opt into species
-movements and sounds. The client animates existing sprite layers on the shared server clock.
-An unavailable layer is skipped. Motion has no effect on collision or physical position.
+reaction text and sounds. The client moves each character as a single sprite on the shared server clock.
+Standing characters can tilt up to one degree. Limbs, clothing and markings stay aligned with the body.
+The movement setting adjusts the sway independently of pose placement. Motion has no effect on collision
+or physical position.
 
 Enable `wg.intimacy_pairing` with `wg.intimacy_positions` for ten paired positions. Choose Suggest
 position during an action and optionally add an embrace. The partner must agree to a change.
@@ -279,7 +281,6 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Client/_WG/Intimacy/HumanoidProfileEditor.Nsfw.cs`](../../../Content.Client/_WG/Intimacy/HumanoidProfileEditor.Nsfw.cs)
 - [`Content.Client/_WG/Intimacy/InteractionOverlay.cs`](../../../Content.Client/_WG/Intimacy/InteractionOverlay.cs)
 - [`Content.Client/_WG/Intimacy/IntimacySystem.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.cs)
-- [`Content.Client/_WG/Intimacy/IntimacySystem.Layers.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.Layers.cs)
 - [`Content.Client/_WG/Intimacy/IntimacySystem.Motion.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.Motion.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Controls.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Controls.cs)

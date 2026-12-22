@@ -1,9 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using Content.IntegrationTests.Tests._WG.CombatConsole;
 using Content.IntegrationTests.Tests._WG.Genitals;
 using Content.Server._WG.Genitals;
 using Content.Server._WG.Intimacy;
+using Content.Server.Gravity;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Genitals.Components;
@@ -19,14 +21,17 @@ using Content.Shared.CombatMode;
 using Content.Shared.Standing;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
+using Content.Shared.Gravity;
 using Content.Shared.Humanoid;
 using Content.Shared.Verbs;
+using Robust.Client.GameObjects;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Physics;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Localization;
+using Robust.Shared.Maths;
 using static Content.IntegrationTests.Tests._WG.Genitals.GenitalTestHelpers;
 using ClientPanel = Content.Client._WG.Intimacy.IntimacySystem;
 
@@ -651,7 +656,12 @@ public sealed class IntimacyTest
                 server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, true);
                 server.CfgMan.SetCVar(WolfgateCVars.IntimacyPhysiology, custom);
                 server.CfgMan.SetCVar(WolfgateCVars.IntimacyPositions, custom);
+                var grid = player.Map.Grid.Owner;
+                em.System<GravitySystem>().EnableGravity(grid, em.EnsureComponent<GravityComponent>(grid));
+                em.System<SharedGravitySystem>().RefreshWeightless(player.Body);
             });
+            // Let the zero-gravity bob finish before measuring the interaction's sprite offset.
+            await pair.RunTicksSync(135);
             await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, "WGIntimacy");
             await server.WaitPost(() =>
             {
@@ -740,6 +750,9 @@ public sealed class IntimacyTest
                 await Select("MyFocus", "wg-intimacy-site-Vagina");
             await Select("Pace", "wg-intimacy-pace-Quick");
             await Select("Intensity", "wg-intimacy-intensity-Strong");
+            var clientBody = pair.ToClientUid(player.Body);
+            var position = Vector2.Zero;
+            var rotation = Angle.Zero;
             await client.WaitAssertion(() =>
             {
                 Assert.That(panel.Revision, Is.EqualTo(idle));
@@ -756,9 +769,33 @@ public sealed class IntimacyTest
                     Assert.That(Find<OptionButton>(ui, "MyFocus").SelectedId, Is.EqualTo((int) GenitalSlotFlags.Vagina));
                 Assert.That(Find<OptionButton>(ui, "Pace").SelectedId, Is.EqualTo((int) InteractionPace.Quick));
                 Assert.That(Find<OptionButton>(ui, "Intensity").SelectedId, Is.EqualTo((int) InteractionIntensity.Strong));
+                var sprite = client.EntMan.GetComponent<SpriteComponent>(clientBody);
+                position = sprite.Offset;
+                rotation = sprite.Rotation;
                 WGButtonTestInput.Click(Find<Button>(ui, "OfferAction"));
             });
             await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > idle, "the customized action");
+            await pair.RunTicksSync(5);
+            await client.WaitAssertion(() =>
+            {
+                var sprite = client.EntMan.GetComponent<SpriteComponent>(clientBody);
+                var layers = sprite.AllLayers.OfType<SpriteComponent.Layer>().ToArray();
+                var before = layers.Select(layer => (layer.Offset, layer.Rotation, layer.Color)).ToArray();
+                Assert.That(before, Is.Not.Empty);
+                panel.FrameUpdate(1f / 30f);
+                Assert.That(layers.Select(layer => (layer.Offset, layer.Rotation, layer.Color)), Is.EqualTo(before));
+                if (custom)
+                {
+                    Assert.That(Vector2.Distance(sprite.Offset, position), Is.InRange(0.00001f, 0.05001f));
+                    Assert.That(System.Math.Abs((sprite.Rotation - rotation).Theta),
+                        Is.InRange(0.00001, Angle.FromDegrees(1).Theta));
+                }
+                else
+                {
+                    Assert.That(sprite.Offset, Is.EqualTo(position));
+                    Assert.That(sprite.Rotation, Is.EqualTo(rotation));
+                }
+            });
             await GenitalConsentTestHelpers.WaitFor(pair,
                 () => em.GetComponent<GenitalsComponent>(player.Body).Arousal > 0, "the first action tick");
             await server.WaitAssertion(() =>
@@ -767,6 +804,13 @@ public sealed class IntimacyTest
             await client.WaitAssertion(() => WGButtonTestInput.Click(Find<Button>(ui, "DecisionStop")));
             await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > active, "stop");
             await pair.RunTicksSync(4);
+            await client.WaitAssertion(() =>
+            {
+                panel.FrameUpdate(1f / 30f);
+                var sprite = client.EntMan.GetComponent<SpriteComponent>(clientBody);
+                Assert.That(sprite.Offset, Is.EqualTo(position));
+                Assert.That(sprite.Rotation, Is.EqualTo(rotation));
+            });
             if (custom)
             {
                 await pair.RunTicksSync(65);

@@ -1,7 +1,9 @@
+using Content.Client._WG.PixelShift;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.GameTicking;
 using Content.Shared.Popups;
+using Robust.Client.GameObjects;
 using Robust.Shared.Configuration;
 using Robust.Shared.Prototypes;
 
@@ -25,6 +27,9 @@ public sealed partial class IntimacySystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        UpdatesAfter.Add(typeof(AnimationPlayerSystem));
+        UpdatesAfter.Add(typeof(AppearanceSystem));
+        UpdatesBefore.Add(typeof(WGPixelShiftVisualsSystem));
         SubscribeNetworkEvent<IntimacyView>(OnView);
         _overlays.AddOverlay(_effects = new InteractionOverlay(() => _window?.SelectedVessel));
         SubscribeNetworkEvent<InteractionCue>(OnCue);
@@ -59,13 +64,14 @@ public sealed partial class IntimacySystem : EntitySystem
     public override void Shutdown()
     {
         Close();
+        RestoreMotion();
         _overlays.RemoveOverlay<InteractionOverlay>();
         base.Shutdown();
     }
 
     private void Close()
     {
-        StopMotion();
+        _motion = null;
         var window = _window;
         _window = null;
         window?.Close();
@@ -84,7 +90,7 @@ public sealed partial class IntimacySystem : EntitySystem
             && view.Posture != null && !view.Discreet && _cfg.GetCVar(WolfgateCVars.IntimacyPositions))
             _motion = view;
         else
-            StopMotion();
+            _motion = null;
 
         if (view.Phase == IntimacyPhase.Attached && _window?.Revision != view.Revision)
             _popup.PopupCursor(Loc.GetString("wg-intimacy-attached", ("seconds", view.KnotSeconds)));
@@ -98,7 +104,7 @@ public sealed partial class IntimacySystem : EntitySystem
                 if (_window != window)
                     return;
 
-                StopMotion();
+                _motion = null;
                 _window = null;
                 RaiseNetworkEvent(new IntimacyRequest(window.Revision, IntimacyCommand.End));
             };
