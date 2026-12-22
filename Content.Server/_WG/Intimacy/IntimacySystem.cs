@@ -285,18 +285,16 @@ public sealed partial class IntimacySystem : EntitySystem
 
         var anatomy = Comp<GenitalsComponent>(body);
         var coverage = _coverage.GetCoverage((body, anatomy, null));
-        var region = site == ContactSite.Chest
-            ? _coverage.GetRegion((body, anatomy), GenitalSlot.Breasts) : GenitalRegion.Groin;
-        if (((coverage.Clothing | coverage.Undergarments) & region) != 0)
-            return false;
+        bool Exposed(GenitalSlot slot) => _coverage.GetExposure((body, anatomy), slot, coverage).Exposed;
 
         return site switch
         {
-            ContactSite.Chest => anatomy.HasExternalOrgan(GenitalSlot.Breasts),
-            ContactSite.Groin => anatomy.HasExternalOrgan(GenitalSlot.Penis) || anatomy.HasExternalOrgan(GenitalSlot.Vagina),
-            ContactSite.Penis => anatomy.HasExternalOrgan(GenitalSlot.Penis),
-            ContactSite.Vagina => anatomy.HasExternalOrgan(GenitalSlot.Vagina),
-            ContactSite.Rear => true,
+            ContactSite.Chest => Exposed(GenitalSlot.Breasts),
+            ContactSite.Groin => Exposed(GenitalSlot.Penis) || Exposed(GenitalSlot.Vagina),
+            ContactSite.Penis => Exposed(GenitalSlot.Penis),
+            ContactSite.Vagina => Exposed(GenitalSlot.Vagina),
+            // The rear has no organ visibility setting. Revealing a different slot cannot expose it.
+            ContactSite.Rear => ((coverage.Clothing | coverage.Undergarments) & GenitalRegion.Groin) == 0,
             _ => false,
         };
     }
@@ -334,7 +332,8 @@ public sealed partial class IntimacySystem : EntitySystem
 
     private ConceptionRoute Routes(Session s, Participant who)
     {
-        if (s.Solo || s.Other(who).Blocks(IntimacyGroup.Internal) || !CanClimax(s, who) || s.Action == null)
+        if (s.Solo || s.Other(who).Blocks(IntimacyGroup.Internal) || !CanClimax(s, who) || s.Action == null
+            || !Accessible(who.Body, ContactSite.Penis))
             return ConceptionRoute.None;
 
         var target = s.Other(who).Body;

@@ -193,7 +193,7 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
             fluid.NextLeak = _time.CurTime + TimeSpan.FromSeconds(12);
         }
         else
-            Stain(fluid, face, id == "WGClearFluid", discreet);
+            Stain(body, fluid, face, id == "WGClearFluid", discreet);
 
         if (reserve != null)
             reserve.Units -= amount;
@@ -247,52 +247,41 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
 
     internal void Describe(EntityUid body, IntimacyView view)
     {
-        if (!TryComp<PrivateFluidComponent>(body, out var fluid) || !Owned(body, fluid))
-            return;
-
-        view.CanReleaseFluid = fluid.Internal.Volume > 0;
-        view.CanWipe = fluid.Stained;
-    }
-
-    private void Stain(PrivateFluidComponent fluid, bool face, bool clear, bool discreet)
-    {
-        var stain = new CosmeticStain(clear, discreet, _time.CurTime + TimeSpan.FromMinutes(3));
-        if (face)
-            fluid.FaceStain = stain;
-        else
-            fluid.BodyStain = stain;
+        view.CanWipe = CanWipe(body);
+        view.CanReleaseFluid = TryComp<PrivateFluidComponent>(body, out var fluid)
+            && Owned(body, fluid) && fluid.Internal.Volume > 0;
     }
 
     /// <summary>Releasing retained fluid consumes the solution. A stain cannot be collected or spilled.</summary>
     internal bool Handle(EntityUid body, IntimacyCommand command)
     {
-        if (!TryComp<PrivateFluidComponent>(body, out var fluid) || !Owned(body, fluid))
+        if (command == IntimacyCommand.Wipe && CanWipe(body))
+        {
+            Wash(body);
+            return true;
+        }
+
+        if (command != IntimacyCommand.ReleaseFluid || !TryComp<PrivateFluidComponent>(body, out var fluid)
+            || !Owned(body, fluid) || fluid.Internal.Volume == 0)
             return false;
 
-        switch (command)
-        {
-            case IntimacyCommand.ReleaseFluid when fluid.Internal.Volume > 0:
-                Stain(fluid, false, fluid.Internal.GetTotalPrototypeQuantity("WGCum") == 0, fluid.PrivateInside);
-                fluid.Internal.RemoveAllSolution();
-                fluid.Routes = ConceptionRoute.None;
-                return true;
-            case IntimacyCommand.Wipe when fluid.Stained:
-                Wash(body);
-                return true;
-            default:
-                return false;
-        }
+        Stain(body, fluid, false, fluid.Internal.GetTotalPrototypeQuantity("WGCum") == 0, fluid.PrivateInside);
+        fluid.Internal.RemoveAllSolution();
+        fluid.Routes = ConceptionRoute.None;
+        return true;
     }
 
     /// <summary>Clean showers and wiping only remove exposed fluid.</summary>
     public void Wash(EntityUid body)
     {
         EntityManager.System<BladderSystem>().Wash(body);
-        if (!TryComp<PrivateFluidComponent>(body, out var fluid))
+        RemComp<PrivateGarmentStainComponent>(body);
+        if (!HasComp<GenitalsComponent>(body) && !HasComp<PrivateFluidComponent>(body))
             return;
 
-        fluid.BodyStain = fluid.FaceStain = null;
-        if (fluid.Internal.Volume == 0)
+        WashSurface(body, false);
+        WashSurface(body, true);
+        if (TryComp<PrivateFluidComponent>(body, out var fluid) && !fluid.Stained && fluid.Internal.Volume == 0)
             RemComp<PrivateFluidComponent>(body);
     }
 
@@ -326,21 +315,34 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
         Purge(false);
         PurgeReserves(false);
         var interactions = EntityManager.System<IntimacySystem>();
+        _stained.Clear();
+        RefreshGarments(interactions, _stained);
         var query = AllEntityQuery<PrivateFluidComponent>();
         while (query.MoveNext(out var uid, out var fluid))
         {
             if (!Owned(uid, fluid))
                 continue;
             var leak = Leak(uid, fluid);
-            if (leak || fluid.Stained)
-                interactions.Residue(uid, fluid, leak);
+            if (_stained.Remove(uid) || leak || fluid.Stained)
+                interactions.Residue(uid, leak);
             if (!fluid.Stained && fluid.Internal.Volume == 0)
                 RemComp<PrivateFluidComponent>(uid);
         }
+        foreach (var wearer in _stained)
+            interactions.Residue(wearer, false);
     }
+
+    private readonly HashSet<EntityUid> _stained = new();
 
     private void Purge(bool all)
     {
+        var garments = AllEntityQuery<PrivateGarmentStainComponent>();
+        while (garments.MoveNext(out var item, out var mark))
+        {
+            if (all || !Authorized(mark))
+                RemComp<PrivateGarmentStainComponent>(item);
+        }
+
         var query = AllEntityQuery<PrivateFluidComponent>();
         while (query.MoveNext(out var uid, out var fluid))
         {

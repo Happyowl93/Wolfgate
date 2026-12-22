@@ -12,7 +12,7 @@ namespace Content.Client._WG.Intimacy;
 
 internal sealed partial class IntimacyWindow
 {
-    private enum Page : byte { Actions, Favorites, Recent, Boundaries, Care }
+    private enum Page : byte { Actions, Favorites, Recent, Anatomy, Boundaries, Care }
     private enum Region : byte { All, Body, Face, Chest, Groin, Rear, Ears, Tail, Wings, Horns, Antennae, Fur, Scales, Feathers, Fins, Mandibles, Slime, Synthetic }
 
     private readonly BoxContainer _tabs = Row(4);
@@ -38,6 +38,7 @@ internal sealed partial class IntimacyWindow
         Tab(Page.Actions, "layer-group");
         Tab(Page.Favorites, "star");
         Tab(Page.Recent, "clock");
+        Tab(Page.Anatomy, "heart-pulse");
         Tab(Page.Boundaries, "shield-halved");
         Tab(Page.Care, "user");
         _search.PlaceHolder = Loc.GetString("wg-intimacy-search");
@@ -191,6 +192,11 @@ internal sealed partial class IntimacyWindow
             PauseControl(view);
             Decision("wg-intimacy-stop", IntimacyCommand.Stop);
             Note("wg-intimacy-changing");
+        }
+        if (_page == Page.Anatomy)
+        {
+            Anatomy();
+            return;
         }
         if (_page == Page.Boundaries)
         {

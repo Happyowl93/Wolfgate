@@ -76,6 +76,11 @@ Favorites, Recent, Pause and Stop within reach while the current action continue
 cleanup and cancellation controls. Boundaries saves incoming categories on this device. The client
 shares the blocked category mask with the server, which checks discovery and execution.
 
+Open Anatomy in the private panel to change your own reveal mode or visibility per organ. During an
+action, open Change action to reach the same tab. Show Through Clothing makes that organ available
+through covering layers. Always Hidden keeps it unavailable even when undressed. Gear locks, opt-ins
+and boundaries still apply. The rear remains subject to clothing and undergarment coverage.
+
 When an action supports either genital type, select the anatomy for each applicable participant in
 the preview. Both participants see the selection during the action. At full pleasure, Climax destination
 offers your own face or body, the floor at your feet, your partner's face or body, accessible partner
@@ -285,8 +290,11 @@ Physical fluids in Consent enables deposits. Partner deposits require both playe
 the recipient's corresponding boundary to allow the destination. The NSFW tab offers Cum and Clear secretion.
 Production with testicles ranges from 5 to 9 units by size. A vaginal source without testicles
 produces 3 units of clear secretion. With physiology enabled the reserve limits the actual transfer.
-Face and body stains keep their own color, privacy and drying time. They dry in three minutes
-and can be wiped or washed off. They hold no collectible fluid. `IntimacyFluidSystem` retains up
+A stain lands on exposed skin or the outermost garment covering the chest or mouth. A clean layer
+hides skin stains. Removing stained clothing leaves the mark on the item, including when dropped.
+Wiping or washing cleans the exposed surfaces. Each mark dries in three minutes and holds no collectible
+fluid. The client draws short-lived, viewer-specific hints on the sprite, following its motion and
+facing. Discreet marks remain private to the original recipient. `IntimacyFluidSystem` retains up
 to 50 units internally across all routes. The panel omits quantities and retained routes.
 Release under Personal clears internal fluid and leaves a body stain.
 
@@ -364,6 +372,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Server/_WG/Intimacy/InteractionDrinkSystem.cs`](InteractionDrinkSystem.cs)
 - [`Content.Server/_WG/Intimacy/InteractionGearSystem.cs`](InteractionGearSystem.cs)
 - [`Content.Server/_WG/Intimacy/IntimacyFluidSystem.cs`](IntimacyFluidSystem.cs)
+- [`Content.Server/_WG/Intimacy/IntimacyFluidSystem.Stains.cs`](IntimacyFluidSystem.Stains.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Actions.cs`](IntimacySystem.Actions.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Climax.cs`](IntimacySystem.Climax.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Continuity.cs`](IntimacySystem.Continuity.cs)
@@ -391,6 +400,8 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Client/_WG/Intimacy/InteractionOverlay.cs`](../../../Content.Client/_WG/Intimacy/InteractionOverlay.cs)
 - [`Content.Client/_WG/Intimacy/IntimacySystem.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.cs)
 - [`Content.Client/_WG/Intimacy/IntimacySystem.Motion.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.Motion.cs)
+- [`Content.Client/_WG/Intimacy/IntimacySystem.Stains.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.Stains.cs)
+- [`Content.Client/_WG/Intimacy/IntimacyWindow.Anatomy.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Anatomy.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Controls.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Controls.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.cs)
@@ -422,11 +433,16 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Resources/Prototypes/_WG/Intimacy/eggs.yml`](../../../Resources/Prototypes/_WG/Intimacy/eggs.yml)
 - [`Resources/Prototypes/_WG/Intimacy/equipment.yml`](../../../Resources/Prototypes/_WG/Intimacy/equipment.yml)
 - [`Resources/Prototypes/_WG/Intimacy/fluids.yml`](../../../Resources/Prototypes/_WG/Intimacy/fluids.yml)
+- [`Resources/Prototypes/_WG/Intimacy/stains.yml`](../../../Resources/Prototypes/_WG/Intimacy/stains.yml)
 
 ### Localization
 
 - [`Resources/Locale/en-US/_WG/Intimacy/descriptions.ftl`](../../../Resources/Locale/en-US/_WG/Intimacy/descriptions.ftl)
 - [`Resources/Locale/en-US/_WG/Intimacy/intimacy.ftl`](../../../Resources/Locale/en-US/_WG/Intimacy/intimacy.ftl)
+
+### Textures
+
+- [`Resources/Textures/_WG/Intimacy/stains.swsl`](../../../Resources/Textures/_WG/Intimacy/stains.swsl)
 
 ### Audio
 

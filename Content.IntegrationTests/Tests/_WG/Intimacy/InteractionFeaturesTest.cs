@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Content.IntegrationTests.Tests._WG.CombatConsole;
 using Content.IntegrationTests.Tests._WG.Genitals;
 using Content.Server._WG.Intimacy;
 using Content.Shared._WG.CCVar;
@@ -15,7 +16,10 @@ using Content.Shared.Humanoid;
 using Content.Shared.Humanoid.Markings;
 using Content.Shared.Inventory;
 using Content.Shared.Verbs;
+using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
 using InteractionOverlay = Content.Client._WG.Intimacy.InteractionOverlay;
 using Robust.Shared.Audio.Components;
 using Robust.Shared.GameObjects;
@@ -30,6 +34,8 @@ namespace Content.IntegrationTests.Tests._WG.Intimacy;
 [TestFixture]
 public sealed class InteractionFeaturesTest
 {
+    [TestCase("exposure")]
+    [TestCase("garment")]
     [TestCase("catalogue")]
     [TestCase("equipment")]
     [TestCase("fluids")]
@@ -86,6 +92,85 @@ public sealed class InteractionFeaturesTest
                     .Single(v => v.Text == loc.GetString("wg-intimacy-self")), body, body);
             });
             await GenitalConsentTestHelpers.WaitFor(pair, () => panel.IsOpen, "private panel");
+            if (scenario == "exposure")
+            {
+                var ui = pair.Client.ResolveDependency<IUserInterfaceManager>();
+                await server.WaitAssertion(() =>
+                {
+                    SetMirror(em, body, penis: new GenitalOrganState { Shape = PenisHuman, Step = 1 },
+                        vagina: new GenitalOrganState { Shape = VaginaHuman, Step = 1 });
+                    Assert.That(inventory.TryEquip(body, Spawn("ClothingUniformJumpsuitColorGrey"), "jumpsuit", silent: true), Is.True);
+                    Assert.That(sessions.Available(body, body, Action("WGManualShaft")), Is.False);
+                });
+                await pair.RunTicksSync(16);
+                await pair.Client.WaitAssertion(() =>
+                    WGButtonTestInput.Click(IntimacyTest.Find<ContainerButton>(ui, "TabAnatomy")));
+                await pair.RunTicksSync(2);
+                await pair.Client.WaitAssertion(() =>
+                {
+                    var row = IntimacyTest.Find<PanelContainer>(ui, "ExposurePenis");
+                    Assert.That(row.VisibleInTree, Is.True);
+                    WGButtonTestInput.Click(row.FindControl<Button>("ThroughButton"));
+                });
+                await GenitalConsentTestHelpers.WaitFor(pair,
+                    () => em.GetComponent<GenitalsComponent>(body).Visibility.Get(GenitalSlot.Penis) == GenitalVisibility.ShowThroughClothing,
+                    "exposed through clothing");
+                await server.WaitAssertion(() =>
+                    Assert.That(sessions.Available(body, body, Action("WGManualVulva")), Is.False));
+                await pair.RunTicksSync(72);
+                await pair.Client.WaitAssertion(() =>
+                    WGButtonTestInput.Click(IntimacyTest.Find<ContainerButton>(ui, "TabActions")));
+                await pair.RunTicksSync(2);
+                await pair.Client.WaitAssertion(() =>
+                {
+                    Assert.That(IntimacyTest.Find<ContainerButton>(ui, "WGManualShaft").VisibleInTree, Is.True);
+                    WGButtonTestInput.Click(IntimacyTest.Find<ContainerButton>(ui, "TabAnatomy"));
+                });
+                await pair.RunTicksSync(2);
+                await pair.Client.WaitAssertion(() =>
+                    WGButtonTestInput.Click(IntimacyTest.Find<PanelContainer>(ui, "ExposurePenis").FindControl<Button>("HiddenButton")));
+                await GenitalConsentTestHelpers.WaitFor(pair,
+                    () => em.GetComponent<GenitalsComponent>(body).Visibility.Get(GenitalSlot.Penis) == GenitalVisibility.AlwaysHidden,
+                    "hidden anatomy");
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(inventory.TryUnequip(body, "jumpsuit", silent: true), Is.True);
+                    Assert.That(sessions.Available(body, body, Action("WGManualShaft")), Is.False);
+                });
+            }
+
+            if (scenario == "garment")
+            {
+                await server.WaitAssertion(() =>
+                {
+                    var suit = Spawn("ClothingUniformJumpsuitColorGrey");
+                    Assert.That(fluids.Deposit(body, body, false, discreet: true), Is.True);
+                    Assert.That(fluids.VisibleStain(body, false)?.Discreet, Is.True);
+                    Assert.That(inventory.TryEquip(body, suit, "jumpsuit", silent: true), Is.True);
+                    Assert.That(fluids.VisibleStain(body, false), Is.Null);
+                    Assert.That(fluids.Deposit(body, body, false, discreet: false), Is.True);
+                    Assert.That(fluids.VisibleStain(body, false)?.Discreet, Is.False);
+                    Assert.That(inventory.TryUnequip(body, "jumpsuit", silent: true), Is.True);
+                    Assert.That(fluids.VisibleStain(body, false)?.Discreet, Is.True);
+                    fluids.Wash(body);
+                    Assert.That(fluids.VisibleStain(body, false), Is.Null);
+                    Assert.That(inventory.TryEquip(body, suit, "jumpsuit", silent: true), Is.True);
+                    Assert.That(fluids.VisibleStain(body, false)?.Discreet, Is.False);
+                    Assert.That(fluids.Handle(body, IntimacyCommand.Wipe), Is.True);
+                    Assert.That(fluids.VisibleStain(body, false), Is.Null);
+
+                    var mask = Spawn("ClothingMaskGas");
+                    Assert.That(inventory.TryEquip(body, mask, "mask", silent: true), Is.True);
+                    Assert.That(fluids.Deposit(body, body, false, face: true), Is.True);
+                    Assert.That(fluids.VisibleStain(body, true), Is.Not.Null);
+                    Assert.That(inventory.TryUnequip(body, "mask", silent: true), Is.True);
+                    Assert.That(fluids.VisibleStain(body, true), Is.Null);
+                    fluids.Wash(mask);
+                    Assert.That(inventory.TryEquip(body, mask, "mask", silent: true), Is.True);
+                    Assert.That(fluids.VisibleStain(body, true), Is.Null);
+                });
+            }
+
             if (scenario == "catalogue")
             {
                 await server.WaitAssertion(() =>
@@ -448,15 +533,17 @@ public sealed class InteractionFeaturesTest
                 await pair.RunTicksSync(76);
                 await pair.Client.WaitAssertion(() =>
                 {
-                    var effects = pair.Client.ResolveDependency<IOverlayManager>().GetOverlay<InteractionOverlay>();
-                    Assert.That(effects.HasResidue(pair.Client.EntMan.GetEntity(net)), Is.True);
+                    var client = pair.Client.EntMan;
+                    var sprite = client.GetComponent<SpriteComponent>(client.GetEntity(net));
+                    Assert.That(client.System<SpriteSystem>().HasPostShader(sprite, "WGInteractionStains"), Is.True);
                 });
                 await server.WaitPost(() => fluids.Wash(body));
                 await pair.RunTicksSync(95);
                 await pair.Client.WaitAssertion(() =>
                 {
-                    var effects = pair.Client.ResolveDependency<IOverlayManager>().GetOverlay<InteractionOverlay>();
-                    Assert.That(effects.HasResidue(pair.Client.EntMan.GetEntity(net)), Is.False);
+                    var client = pair.Client.EntMan;
+                    var sprite = client.GetComponent<SpriteComponent>(client.GetEntity(net));
+                    Assert.That(client.System<SpriteSystem>().HasPostShader(sprite, "WGInteractionStains"), Is.False);
                 });
             }
         }

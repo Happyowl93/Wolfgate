@@ -21,12 +21,6 @@ public sealed partial class IntimacySystem
     private readonly Queue<(NetEntity Source, TimeSpan Until)> _recentBeats = new();
     [Dependency] private IRobustRandom _random = default!;
 
-    private void OnResidue(InteractionResidue residue)
-    {
-        if (_consent.CanNameFluids() && TryGetEntity(residue.Body, out var body))
-            _effects.Mark(body.Value, residue);
-    }
-
     private void Play(string sound, float volume, float pitch)
     {
         _audio.PlayGlobal(new SoundPathSpecifier($"/Audio/{sound}.ogg"), Filter.Local(), false,
@@ -184,12 +178,6 @@ public sealed partial class InteractionOverlay : Overlay
     private static readonly Color Rose = Color.FromHex("#FF769F");
     private static readonly Color Pearl = Color.FromHex("#FFFAE3");
     private static readonly Color ClearFluid = Color.FromHex("#B3E3FF");
-    private readonly Dictionary<EntityUid, (InteractionResidue Mark, TimeSpan Until)> _marks = new();
-    private readonly List<EntityUid> _expired = new();
-
-    /// <summary>Renew only while the server is still authorizing this viewer.</summary>
-    public void Mark(EntityUid body, InteractionResidue residue) =>
-        _marks[body] = (residue, _time.CurTime + TimeSpan.FromSeconds(1.3));
 
     /// <summary>Short-lived cues authorized for this viewport.</summary>
     public IEnumerable<(EntityUid From, EntityUid To, InteractionCue Cue, TimeSpan Born)> Cues
@@ -200,9 +188,6 @@ public sealed partial class InteractionOverlay : Overlay
                 yield return (from, to, cue, born);
         }
     }
-
-    /// <summary>Whether a residue hint is fresh enough to render.</summary>
-    public bool HasResidue(EntityUid uid) => _marks.TryGetValue(uid, out var entry) && entry.Until > _time.CurTime;
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowFOV;
 
@@ -217,7 +202,6 @@ public sealed partial class InteractionOverlay : Overlay
     public void Clear()
     {
         _cues.Clear();
-        _marks.Clear();
     }
 
     /// <summary>Bound work even in a crowd.</summary>
@@ -258,25 +242,6 @@ public sealed partial class InteractionOverlay : Overlay
             handle.DrawCircle(position, markerRadius, Color.FromHex("#7DD8BF"), false);
         }
 
-        _expired.Clear();
-        foreach (var (uid, entry) in _marks)
-        {
-            if (now >= entry.Until || !_entities.TryGetComponent<TransformComponent>(uid, out var body))
-            {
-                _expired.Add(uid);
-                continue;
-            }
-            if (body.MapID != args.MapId)
-                continue;
-            var mark = entry.Mark;
-            var center = _transform.GetWorldPosition(body);
-            if (mark.Skin is { } skin)
-                DrawStain(handle, center - up * 0.1f, right, up, skin, 1f);
-            if (mark.Face is { } face)
-                DrawStain(handle, center + up * 0.26f, right, up, face, 0.62f);
-        }
-        foreach (var uid in _expired)
-            _marks.Remove(uid);
         foreach (var (from, to, cue, born, spray) in _cues)
         {
             var effect = cue.Effect;
@@ -342,30 +307,6 @@ public sealed partial class InteractionOverlay : Overlay
         const float gravity = 9.81f;
         var velocity = (end - start) / flight + up * (0.5f * gravity * flight);
         return start + velocity * age - up * (0.5f * gravity * age * age);
-    }
-
-    /// <summary>Keep a stable, uneven splash pattern as the surface dries.</summary>
-    private static void DrawStain(DrawingHandleWorld handle, Vector2 center, Vector2 right, Vector2 up,
-        InteractionStain stain, float scale)
-    {
-        var tint = (stain.Clear ? ClearFluid : Pearl).WithAlpha(stain.Dry ? 0.43f : stain.Clear ? 0.64f : 0.9f);
-        void Spot(float x, float y, float radius, float trail)
-        {
-            var point = center + (right * x + up * y) * scale;
-            handle.DrawCircle(point, radius * scale, tint);
-            if (trail <= 0)
-                return;
-            var tip = point - up * (trail * scale);
-            handle.DrawLine(point, tip, tint);
-            handle.DrawCircle(tip, radius * 0.48f * scale, tint);
-        }
-
-        Spot(-0.027f, 0.04f, 0.043f, 0.105f);
-        Spot(0.018f, 0.027f, 0.031f, 0f);
-        Spot(0.072f, -0.035f, 0.028f, 0.058f);
-        Spot(-0.103f, -0.007f, 0.017f, 0f);
-        Spot(0.105f, 0.065f, 0.013f, 0f);
-        Spot(-0.059f, -0.108f, 0.012f, 0f);
     }
 
     /// <summary>Separate short pulses into a thick leading strand and smaller, slower trailing drops.</summary>

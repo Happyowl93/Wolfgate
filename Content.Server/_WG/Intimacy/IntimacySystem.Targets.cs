@@ -151,18 +151,41 @@ public sealed partial class IntimacySystem
         }
     }
 
+    /// <summary>Only the item is identified when stained clothing lies on the ground.</summary>
+    internal void LooseStain(EntityUid item, EntityUid recipient, CosmeticStain stain)
+    {
+        if (_containers.IsEntityInContainer(item) || !Eligible(recipient))
+            return;
+
+        var discreet = stain.Discreet || _sessions.TryGetValue(recipient, out var s) && s.Discreet;
+        foreach (var (uid, actor) in _lookup.GetEntitiesInRange<ActorComponent>(Transform(item).Coordinates, 4f))
+        {
+            if (!_fluids.Allowed(uid) || (uid == recipient
+                ? !_interaction.InRangeUnobstructed(uid, item, 4f, popup: false)
+                : discreet || !NearbyViewer(uid, item, item)))
+                continue;
+            var hint = new InteractionResidue(GetNetEntity(item), stain.Appearance(_time.CurTime, uid == recipient), null);
+            RaiseNetworkEvent(hint, Filter.SinglePlayer(actor.PlayerSession), recordReplay: false);
+        }
+    }
+
     /// <summary>Brief hints expire locally if consent, sight or range is lost.</summary>
-    internal void Residue(EntityUid body, PrivateFluidComponent fluid, bool leak)
+    internal void Residue(EntityUid body, bool leak)
     {
         if (!Eligible(body) || !_fluids.Allowed(body))
+            return;
+
+        var torso = _fluids.VisibleStain(body, false);
+        var head = _fluids.VisibleStain(body, true);
+        if (!leak && torso == null && head == null)
             return;
 
         var net = GetNetEntity(body);
         var drop = new InteractionCue(net, net, InteractionEffect.Spill);
         void SendTo(ICommonSession viewer, bool owner)
         {
-            var skin = fluid.BodyStain?.Appearance(_time.CurTime, owner);
-            var face = fluid.FaceStain?.Appearance(_time.CurTime, owner);
+            var skin = torso?.Appearance(_time.CurTime, owner);
+            var face = head?.Appearance(_time.CurTime, owner);
             if (skin != null || face != null)
                 RaiseNetworkEvent(new InteractionResidue(net, skin, face), Filter.SinglePlayer(viewer), recordReplay: false);
             if (leak)

@@ -5,6 +5,7 @@ using Content.Client._WG.UserInterface.Controls;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Intimacy;
 using Robust.Client.Graphics;
+using Robust.Client.Player;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.CustomControls;
@@ -67,9 +68,11 @@ internal sealed partial class IntimacyWindow : DefaultWindow
 
     private readonly IConfigurationManager _config;
 
-    public IntimacyWindow(IPrototypeManager proto, IConfigurationManager config,
-        Action<IntimacyRequest> send)
+    public IntimacyWindow(IPrototypeManager proto, IConfigurationManager config, IEntityManager entities,
+        IPlayerManager player, Action<IntimacyRequest> send)
     {
+        _entities = entities;
+        _player = player;
         _proto = proto;
         _send = send;
         _config = config;
@@ -280,6 +283,8 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         }
         UpdateHistory(view);
         _view = view;
+        if (_page == Page.Anatomy && _tabs.Visible)
+            RefreshAnatomy();
         _block.Visible = !view.Solo;
         _discreet.Visible = view.Phase is IntimacyPhase.Idle or IntimacyPhase.Active or IntimacyPhase.Attached;
         _share.Pressed = view.MineShareNearby;

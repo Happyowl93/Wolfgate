@@ -48,6 +48,7 @@ public sealed partial class IntimacySystem : EntitySystem
         _overlays.AddOverlay(_effects = new InteractionOverlay(() => _window?.SelectedVessel));
         SubscribeNetworkEvent<InteractionCue>(OnCue);
         SubscribeNetworkEvent<InteractionResidue>(OnResidue);
+        SubscribeLocalEvent<SpriteComponent, BeforePostShaderRenderEvent>(OnStainDraw);
         Subs.CVar(_cfg, WolfgateCVars.UrinationEnabled, enabled =>
         {
             if (!enabled)
@@ -56,7 +57,10 @@ public sealed partial class IntimacySystem : EntitySystem
         Subs.CVar(_cfg, WolfgateCVars.IntimacyFluids, enabled =>
         {
             if (!enabled)
+            {
                 _effects.Clear();
+                ExpireStains(true);
+            }
         });
         Subs.CVar(_cfg, WolfgateCVars.ClimaxEnabled, OnFlag);
         SubscribeLocalEvent<RoundRestartCleanupEvent>(_ => OnFlag(false));
@@ -76,6 +80,7 @@ public sealed partial class IntimacySystem : EntitySystem
         if (!enabled)
         {
             _effects.Clear();
+            ExpireStains(true);
             _recentBeats.Clear();
             Close();
         }
@@ -85,6 +90,7 @@ public sealed partial class IntimacySystem : EntitySystem
     {
         Close();
         RestoreMotion();
+        ExpireStains(true);
         _worldEffects.Collect -= _vision.Collect;
         _overlays.RemoveOverlay<InteractionOverlay>();
         base.Shutdown();
@@ -134,7 +140,7 @@ public sealed partial class IntimacySystem : EntitySystem
 
         if (_window == null)
         {
-            var window = new IntimacyWindow(_proto, _cfg, request => RaiseNetworkEvent(request));
+            var window = new IntimacyWindow(_proto, _cfg, EntityManager, _player, request => RaiseNetworkEvent(request));
             _window = window;
             window.OnClose += () =>
             {
