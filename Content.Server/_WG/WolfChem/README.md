@@ -14,6 +14,10 @@ above threshold, sobering up brings a short stamina and movement hangover. Regul
 and dependence. The optional Alcohol dependence trait starts with beer or a neuroware equivalent.
 Normal alcohol is independent of adult features.
 
+A human clears 0.012 units of ethanol a second, so each unit keeps a body drunk for about 83 seconds: 8 minutes
+for a 50u bottle of beer and 17 for a 30u glass of vodka. Above 18 units it clears 0.032, which keeps spaced drinks from
+piling up. Vomiting starts at 26 units and poisoning at 30. Neuroware drinks fade at the same 0.012.
+
 ## Narcotics
 
 `WGIntoxicationSystem` selects the most advanced phase, then the greatest strength, within each
@@ -468,9 +472,14 @@ client partial of `WolfmedSyntheticHudOverlaySystem`. Sticks are in `Resources/P
   - held while it is in the blood instead of piling up each tick
   - held while it is being digested instead of piling up each tick
 - [`Resources/Prototypes/Reagents/Consumable/Drink/alcohol.yml`](../../../Resources/Prototypes/Reagents/Consumable/Drink/alcohol.yml)
-  - drunk lasts while ethanol does, so it clears at half speed to keep the old duration
+  - was 0.5, drunk lasts while ethanol does and a drink lasts about twice as long as upstream
   - track alcohol tolerance and hangovers alongside the drunk timer
-  - halved since ethanol now stays twice as long above the threshold
+  - a very drunk body clears faster, so spaced drinks don't pile up into poisoning
+  - was 15, raised since ethanol builds up further at the slower clearance
+  - was 1, scaled to the slower clearance
+  - was -1, scaled to the slower clearance
+  - was 0.04, scaled to the slower clearance
+  - was 12, raised since ethanol builds up further at the slower clearance
   - drunkenness follows the ethanol left in the blood
 - [`Resources/Prototypes/Reagents/medicine.yml`](../../../Resources/Prototypes/Reagents/medicine.yml)
   - drunkenness follows the units in the blood

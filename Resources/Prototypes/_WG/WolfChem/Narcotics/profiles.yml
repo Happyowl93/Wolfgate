@@ -628,7 +628,7 @@
   crash:
     after: 30
     duration: 35
-    perSecondAbove: 0.35
+    perSecondAbove: 0.17
     maxDuration: 120
     overlay: 0.24
     speed: 0.94
@@ -642,7 +642,7 @@
   id: WGAlcohol
   family: Alcohol
   legal: true
-  decay: 0.025
+  decay: 0.012
   drunkPerLevel: 20
   encodeFrom:
     Ethanol: 1
@@ -660,7 +660,7 @@
   id: WGAlcoholVintage
   family: Alcohol
   legal: true
-  decay: 0.025
+  decay: 0.012
   drunkPerLevel: 20
   tiers:
   - min: 1
@@ -675,7 +675,7 @@
   id: WGAlcoholReserve
   family: Alcohol
   legal: true
-  decay: 0.025
+  decay: 0.012
   drunkPerLevel: 20
   tiers:
   - min: 1
@@ -691,7 +691,7 @@
   id: WGAlcoholRotgut
   family: Alcohol
   legal: true
-  decay: 0.025
+  decay: 0.012
   drunkPerLevel: 20
   tiers:
   - min: 1
