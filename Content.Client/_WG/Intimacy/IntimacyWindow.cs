@@ -258,6 +258,8 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         }
         else if (old.Sensitivity == view.Sensitivity && old.CanClimax == view.CanClimax
             && old.CanRequestPregnancy == view.CanRequestPregnancy
+            && old.Focus == view.Focus && old.PartnerFocus == view.PartnerFocus
+            && old.FinishRoutes == view.FinishRoutes && old.Vessels.SequenceEqual(view.Vessels)
             && old.PregnancyStage == view.PregnancyStage && old.CanRequestInternal == view.CanRequestInternal
             && old.CanRequestExternal == view.CanRequestExternal && old.DepositsFluid == view.DepositsFluid
             && old.InternalUnits == view.InternalUnits && old.ExternalUnits == view.ExternalUnits
@@ -266,6 +268,8 @@ internal sealed partial class IntimacyWindow : DefaultWindow
             return;
 
         _tabs.Visible = view.Phase == IntimacyPhase.Idle;
+        if (view.Phase != IntimacyPhase.Active || !view.CanClimax || old?.Revision != view.Revision)
+            _destination = null;
         _filters.Visible = false;
         _preview.Visible = false;
         _body.RemoveAllChildren();
@@ -281,6 +285,12 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         {
             var action = _proto.Index<IntimacyActionPrototype>(view.Action);
             _body.AddChild(Plate(Summary(action, view.Pace, view.Intensity)));
+            if (view.Focus != GenitalSlotFlags.None)
+                Note("wg-intimacy-my-focus", ("site", SiteName(view.Focus)));
+            if (view.PartnerFocus != GenitalSlotFlags.None)
+                Note("wg-intimacy-other-focus", ("site", SiteName(view.PartnerFocus)));
+            if (view.OfferedRoute != ConceptionRoute.None)
+                Note("wg-intimacy-selected-route", ("route", RouteName(view.OfferedRoute)));
             if (view.PartnerInitiated)
                 Note("wg-intimacy-direction", ("name", view.Partner));
         }
@@ -289,8 +299,8 @@ internal sealed partial class IntimacyWindow : DefaultWindow
             Note(view.Phase == IntimacyPhase.Active ? "wg-intimacy-knot-preview" : "wg-intimacy-knot-offer",
                 ("seconds", view.KnotSeconds));
 
-        if (view.DepositsFluid && view.Phase != IntimacyPhase.Attached)
-            Note(view.Phase == IntimacyPhase.Active ? "wg-intimacy-self-deposit" : "wg-intimacy-deposit");
+        if (view.DepositsFluid && view.Phase is not (IntimacyPhase.Attached or IntimacyPhase.Active))
+            Note("wg-intimacy-deposit");
 
         Review(view);
     }
@@ -309,11 +319,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
                     _body.AddChild(_beat);
                 Note("wg-intimacy-running");
                 if (view.CanClimax)
-                    Warn("wg-intimacy-climax", "wg-intimacy-climax-warning", IntimacyCommand.Climax);
-                if (view.CanRequestExternal)
-                    Warn("wg-intimacy-external", "wg-intimacy-request-warning-contact", IntimacyCommand.RequestExternal);
-                if (view.CanRequestInternal)
-                    Warn("wg-intimacy-internal", "wg-intimacy-request-warning-contact", IntimacyCommand.RequestInternal);
+                    Destinations(view);
                 if (view.CanRequestPregnancy)
                     Warn("wg-intimacy-request", "wg-intimacy-request-warning", IntimacyCommand.RequestPregnancy);
                 Decision("wg-intimacy-stop", IntimacyCommand.Stop);

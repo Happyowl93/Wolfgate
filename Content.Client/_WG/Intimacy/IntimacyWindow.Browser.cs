@@ -229,7 +229,8 @@ internal sealed partial class IntimacyWindow
         effect.SetMessage(action.Gain == 0 ? Loc.GetString("wg-intimacy-neutral")
             : Loc.GetString("wg-intimacy-effect", ("pace", Loc.GetString($"wg-intimacy-pace-{pace}")),
                 ("strength", Loc.GetString($"wg-intimacy-intensity-{intensity}")),
-                ("amount", action.GainAt(intensity) * (_view?.Sensitivity ?? 100) / 100f), ("seconds", IntimacyActionPrototype.PeriodMs(pace) / 1000f)));
+                ("amount", (action.GainAt(intensity) * (_view?.Sensitivity ?? 100) / 100f).ToString("0.##")),
+                ("seconds", (IntimacyActionPrototype.PeriodMs(pace) / 1000f).ToString("0.##"))));
         summary.AddChild(effect);
         return summary;
     }
@@ -266,6 +267,10 @@ internal sealed partial class IntimacyWindow
             controls.AddChild(intensity);
             card.AddChild(controls);
         }
+        var focus = action.Source == ContactSite.Groin || view.Solo && action.Target == ContactSite.Groin
+            ? FocusPicker(card, view.Focus, false) : default;
+        var partnerFocus = !view.Solo && action.Target == ContactSite.Groin
+            ? FocusPicker(card, view.PartnerFocus, true) : default;
         _preview.AddChild(Plate(card));
         _offer = new Button
         {
@@ -277,7 +282,7 @@ internal sealed partial class IntimacyWindow
             Disabled = _delay > 0,
         };
         var request = new IntimacyRequest(view.Revision, IntimacyCommand.Propose, action.ID,
-            pace: _pace, intensity: _intensity);
+            pace: _pace, intensity: _intensity, focus: focus, partnerFocus: partnerFocus);
         _offer.OnPressed += _ => _send(request);
         _footer.AddChild(_offer);
     }
@@ -308,7 +313,14 @@ internal sealed partial class IntimacyWindow
         if (view.InternalUnits + view.ExternalUnits == 0 && view.PregnancyStage == 0)
             Note("wg-intimacy-no-care");
         if (view.InternalUnits > 0)
+        {
+            foreach (var route in Routes)
+            {
+                if ((view.RetainedRoutes & route) != 0)
+                    Note("wg-intimacy-retained", ("route", RouteName(route)));
+            }
             Warn("wg-intimacy-drain", "wg-intimacy-drain-warning", IntimacyCommand.ReleaseFluid);
+        }
         if (view.ExternalUnits > 0)
         {
             Warn("wg-intimacy-wipe", "wg-intimacy-wipe-warning", IntimacyCommand.Wipe);

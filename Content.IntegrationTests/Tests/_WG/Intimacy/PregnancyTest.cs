@@ -73,7 +73,7 @@ public sealed class PregnancyTest
         {
             var options = ui.WindowRoot.Children.OfType<OptionsMenu>().Single();
             var toggles = Children(options).OfType<ConsentToggleControl>().ToDictionary(t => t.ConsentToggleProtoId.Id);
-            foreach (var id in new[] { "WGIntimacy", "WGIntimacyFluids", "WGAphrodisiacs", "WGReproduction",
+            foreach (var id in new[] { "WGIntimacy", "WGIntimacyNearby", "WGIntimacyFluids", "WGAphrodisiacs", "WGReproduction",
                          "WGSharePregnancy", "WGPregnancySymptoms" })
             {
                 Assert.That(toggles[id].VisibleInTree, Is.True, id);

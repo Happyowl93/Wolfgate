@@ -11,6 +11,7 @@ using Content.Shared._WG.Genitals.Systems;
 using Content.Shared._WG.Genitals.Profile;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.Chemistry.Components;
+using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Climbing.Components;
@@ -134,6 +135,8 @@ public sealed class IntimacyTest
     [TestCase("withdraw")]
     [TestCase("no-fluid")]
     [TestCase("release")]
+    [TestCase("oral")]
+    [TestCase("anal")]
     [TestCase("timeout")]
     [TestCase("disable")]
     [TestCase("decline")]
@@ -158,10 +161,11 @@ public sealed class IntimacyTest
         bool Joined() => em.TryGetComponent<JointComponent>(source, out var joints)
             && joints.GetJoints.Values.Any(joint => joint.BodyBUid == target || joint.BodyAUid == target);
 
-        async Task Command(bool bySource, IntimacyCommand command, string action = null)
+        async Task Command(bool bySource, IntimacyCommand command, string action = null,
+            ConceptionRoute route = ConceptionRoute.None)
         {
             var revision = panel.Revision;
-            var request = new IntimacyRequest(revision, command, action);
+            var request = new IntimacyRequest(revision, command, action, route);
             if (bySource)
                 await server.WaitPost(() => sessions.Handle(dummy, request));
             else
@@ -191,6 +195,12 @@ public sealed class IntimacyTest
                 else
                     GrantConsent(em, source, "WGIntimacy", "WGIntimacyFluids");
                 GenitalConsentTestHelpers.SetSsd(em, source, false);
+                if (ending == "oral")
+                {
+                    Assert.That(sessions.NearbyViewer(source, target, target), Is.False);
+                    GrantConsent(em, source, "WGIntimacy", "WGIntimacyFluids", "WGIntimacyNearby");
+                    Assert.That(sessions.NearbyViewer(source, target, target), Is.True);
+                }
                 var a = SetMirror(em, source, penis: new GenitalOrganState { Shape = PenisHuman, Step = 1, LengthCm = 15 },
                     testicles: new GenitalOrganState());
                 var b = SetMirror(em, target, vagina: new GenitalOrganState { Shape = VaginaHuman, Step = 1 });
@@ -249,7 +259,22 @@ public sealed class IntimacyTest
             }
             await Command(true, IntimacyCommand.Propose, "WGVaginalContact");
             await Command(false, IntimacyCommand.Accept);
-            await Command(true, ending == "external" ? IntimacyCommand.RequestExternal : IntimacyCommand.RequestInternal);
+            var route = ending switch
+            {
+                "oral" => ConceptionRoute.Oral,
+                "anal" => ConceptionRoute.Anal,
+                _ => ConceptionRoute.None,
+            };
+            if (route != ConceptionRoute.None)
+            {
+                var active = panel.Revision;
+                await server.WaitPost(() => sessions.Handle(dummy, new IntimacyRequest(active,
+                    IntimacyCommand.RequestInternal, route: ConceptionRoute.All)));
+                await pair.RunTicksSync(4);
+                Assert.That(panel.Revision, Is.EqualTo(active));
+            }
+            await Command(true, ending == "external" ? IntimacyCommand.RequestExternal : IntimacyCommand.RequestInternal,
+                route: route);
             await server.WaitAssertion(() =>
             {
                 sessions.Handle(dummy, new IntimacyRequest(panel.Revision, IntimacyCommand.Accept));
@@ -292,7 +317,7 @@ public sealed class IntimacyTest
                 await GenitalConsentTestHelpers.WaitFor(pair, () => !panel.IsOpen && !em.HasComponent<PrivateFluidComponent>(target),
                     "consent withdrawal to clear the session and deposits");
             }
-            if (ending is "release" or "no-fluid")
+            if (ending is "release" or "no-fluid" or "anal" or "oral")
                 await Command(false, IntimacyCommand.Stop);
             if (ending == "timeout")
                 await GenitalConsentTestHelpers.WaitFor(pair, () => !Joined(), "timed release");
@@ -319,9 +344,11 @@ public sealed class IntimacyTest
 
                 fluids.Wash(target);
                 var fluid = em.GetComponent<PrivateFluidComponent>(target);
+                Assert.That(fluid.Routes, Is.EqualTo(route == ConceptionRoute.None ? ConceptionRoute.Vaginal : route));
                 Assert.That(fluid.Internal.Volume.Int(), Is.EqualTo(5));
                 Assert.That(fluid.Internal.GetTotalPrototypeQuantity("WGCum").Int(), Is.EqualTo(5));
                 Assert.That(fluids.Handle(target, IntimacyCommand.ReleaseFluid), Is.True);
+                Assert.That(fluid.Routes, Is.EqualTo(ConceptionRoute.None));
                 Assert.That(fluid.Surface.Volume.Int(), Is.EqualTo(5));
                 Assert.That(fluid.Surface.GetTotalPrototypeQuantity("WGCum").Int(), Is.EqualTo(5));
                 Assert.That(fluid.Internal.Volume.Int(), Is.Zero);
@@ -466,7 +493,8 @@ public sealed class IntimacyTest
             await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, "WGIntimacy");
             await server.WaitPost(() =>
             {
-                var anatomy = SetMirror(em, player.Body, penis: new GenitalOrganState { Shape = PenisHuman, Step = 1, LengthCm = 15 });
+                var anatomy = SetMirror(em, player.Body, penis: new GenitalOrganState { Shape = PenisHuman, Step = 1, LengthCm = 15 },
+                    vagina: custom ? new GenitalOrganState { Shape = VaginaHuman, Step = 1 } : null);
                 anatomy.SourceProfile = GenitalProfile.Empty.WithPhysiology(new InteractionPhysiology
                     { Sensitivity = 50, PreferredIntensity = InteractionIntensity.Gentle, DecayPerMinute = 60 });
                 if (custom)
@@ -513,11 +541,15 @@ public sealed class IntimacyTest
             await pair.RunTicksSync(3);
             await client.WaitAssertion(() => Assert.That(Find<OptionButton>(ui, "Intensity").SelectedId,
                 Is.EqualTo((int) (custom ? InteractionIntensity.Gentle : InteractionIntensity.Normal))));
+            if (custom)
+                await Select("MyFocus", "wg-intimacy-site-Vagina");
             await Select("Pace", "wg-intimacy-pace-Quick");
             await Select("Intensity", "wg-intimacy-intensity-Strong");
             await client.WaitAssertion(() =>
             {
                 Assert.That(panel.Revision, Is.EqualTo(idle));
+                if (custom)
+                    Assert.That(Find<OptionButton>(ui, "MyFocus").SelectedId, Is.EqualTo((int) GenitalSlotFlags.Vagina));
                 Assert.That(Find<OptionButton>(ui, "Pace").SelectedId, Is.EqualTo((int) InteractionPace.Quick));
                 Assert.That(Find<OptionButton>(ui, "Intensity").SelectedId, Is.EqualTo((int) InteractionIntensity.Strong));
                 WGButtonTestInput.Click(Find<Button>(ui, "OfferAction"));
@@ -547,6 +579,100 @@ public sealed class IntimacyTest
                 server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, false);
                 server.CfgMan.SetCVar(WolfgateCVars.IntimacyPositions, false);
                 server.CfgMan.SetCVar(WolfgateCVars.IntimacyPhysiology, false);
+            });
+        }
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task VesselRechecksCapacityAndSpendsOnlyTransferredUnits()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var em = server.EntMan;
+        var player = await GenitalConsentTestHelpers.AttachToNewBody(pair);
+        var body = player.Body;
+        var panel = pair.Client.EntMan.System<ClientPanel>();
+        var ui = pair.Client.ResolveDependency<IUserInterfaceManager>();
+        var verbs = em.System<SharedVerbSystem>();
+        var solutions = em.System<SharedSolutionContainerSystem>();
+        var sessions = em.System<IntimacySystem>();
+        var loc = server.ResolveDependency<ILocalizationManager>();
+        NetEntity vessel = default;
+        Solution glass = null;
+
+        async Task Send(IntimacyRequest request)
+        {
+            await pair.Client.WaitPost(() => pair.Client.EntMan.EntityNetManager!.SendSystemNetworkMessage(request));
+            await pair.RunTicksSync(5);
+        }
+
+        try
+        {
+            await server.WaitPost(() =>
+            {
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, true);
+                server.CfgMan.SetCVar(WolfgateCVars.ClimaxEnabled, true);
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyFluids, true);
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyPhysiology, true);
+            });
+            await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, "WGIntimacy", "WGIntimacyFluids");
+            await server.WaitAssertion(() =>
+            {
+                var anatomy = SetMirror(em, body, penis: new GenitalOrganState { Shape = PenisHuman, Step = 1, LengthCm = 15 },
+                    testicles: new GenitalOrganState(), vagina: new GenitalOrganState { Shape = VaginaHuman, Step = 1 });
+                anatomy.SourceProfile = GenitalProfile.Empty.WithPhysiology(new InteractionPhysiology
+                    { Capacity = 5, ProductionPerMinute = 0 });
+                Assert.That(em.System<SharedArousalSystem>().SetArousal((body, anatomy), 100), Is.True);
+                var item = em.SpawnAttachedTo("DrinkGlass", player.Map.GridCoords);
+                vessel = em.GetNetEntity(item);
+                Assert.That(sessions.ReachableVessel(body, item), Is.True);
+                Assert.That(solutions.TryGetRefillableSolution(item, out _, out glass), Is.True);
+                Assert.That(sessions.NearbyViewer(body, item, item), Is.False);
+                var verb = verbs.GetLocalVerbs(body, body, typeof(InteractionVerb))
+                    .Single(v => v.Text == loc.GetString("wg-intimacy-self"));
+                verbs.ExecuteVerb(verb, body, body);
+            });
+            await GenitalConsentTestHelpers.WaitFor(pair, () => panel.IsOpen, "private panel");
+            var idle = panel.Revision;
+            await Send(new IntimacyRequest(idle, IntimacyCommand.Propose, "WGIntimateContact"));
+            Assert.That(panel.Revision, Is.EqualTo(idle), "A dual anatomy requires a single focus.");
+            await Send(new IntimacyRequest(idle, IntimacyCommand.Propose, "WGIntimateContact", focus: GenitalSlotFlags.Vagina));
+            await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > idle, "chosen focus");
+            await pair.RunTicksSync(4);
+            var active = panel.Revision;
+            await pair.Client.WaitAssertion(() =>
+                Assert.That(Find<OptionButton>(ui, "ClimaxDestination").ItemCount, Is.EqualTo(2)));
+            await server.WaitPost(() => glass.AddReagent("Water", glass.AvailableVolume));
+            await Send(new IntimacyRequest(active, IntimacyCommand.FillVessel, vessel: vessel));
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(em.GetComponent<GenitalsComponent>(body).Arousal, Is.EqualTo(100));
+                Assert.That(em.GetComponent<PrivateReserveComponent>(body).Units, Is.EqualTo(5));
+                Assert.That(em.HasComponent<PrivateFluidComponent>(body), Is.False);
+                glass.RemoveReagent("Water", 2);
+            });
+            await Send(new IntimacyRequest(active, IntimacyCommand.FillVessel, vessel: vessel));
+            await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > active, "container transfer");
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(glass.GetTotalPrototypeQuantity("WGCum").Int(), Is.EqualTo(2));
+                Assert.That(em.GetComponent<PrivateReserveComponent>(body).Units, Is.EqualTo(3));
+                Assert.That(em.GetComponent<GenitalsComponent>(body).Arousal, Is.Zero);
+                Assert.That(em.HasComponent<PrivateFluidComponent>(body), Is.False);
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyFluids, false);
+                Assert.That(glass.GetTotalPrototypeQuantity("WGCum").Int(), Is.Zero);
+                Assert.That(glass.GetTotalPrototypeQuantity("Water").Int(), Is.EqualTo(28));
+            });
+        }
+        finally
+        {
+            await server.WaitPost(() =>
+            {
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyPhysiology, false);
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyFluids, false);
+                server.CfgMan.SetCVar(WolfgateCVars.ClimaxEnabled, false);
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, false);
             });
         }
         await pair.CleanReturnAsync();

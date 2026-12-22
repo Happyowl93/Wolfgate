@@ -15,7 +15,7 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Intimacy;
 
-/// <summary>Private deposits stay on the recipient. Only explicitly spilled chemistry enters the world.</summary>
+/// <summary>Private deposits stay on the recipient. Only explicitly spilled or collected chemistry enters the world.</summary>
 public sealed partial class IntimacyFluidSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _cfg = default!;
@@ -138,10 +138,10 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
     }
 
     /// <summary>Bound total volume so releasing internal fluid always fits on the surface.</summary>
-    internal void Deposit(EntityUid source, EntityUid body, bool inside)
+    internal bool Deposit(EntityUid source, EntityUid body, bool inside, ConceptionRoute route = ConceptionRoute.None)
     {
         if (!CanDeposit(source, body) || !TryComp<GenitalsComponent>(source, out var anatomy))
-            return;
+            return false;
 
         if (TryComp<PrivateFluidComponent>(body, out var previous) && !Owned(body, previous))
             RemComp<PrivateFluidComponent>(body);
@@ -160,8 +160,33 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
                 solution.AddReagent("WGCum", amount);
                 if (reserve != null)
                     reserve.Units -= amount;
-                break;
+                if (inside)
+                    fluid.Routes |= route;
+                return true;
+            default:
+                return false;
         }
+    }
+
+    /// <summary>Limit transfers by available production, refill limits and free space.</summary>
+    internal int TransferUnits(EntityUid source, EntityUid vessel, bool add)
+    {
+        if (!Allowed(source) || !TryComp<GenitalsComponent>(source, out var anatomy)
+            || (anatomy.SourceProfile?.Ejaculate ?? EjaculateType.Cum) != EjaculateType.Cum
+            || !TryComp<RefillableSolutionComponent>(vessel, out var refill)
+            || !_solutions.TryGetRefillableSolution((vessel, refill, null), out var soln, out var solution))
+            return 0;
+
+        var reserve = Reserve(source);
+        var amount = Math.Min(Math.Min(5, (int) (reserve?.Units ?? 5)),
+            Math.Min(refill.MaxRefill?.Int() ?? 5, solution.AvailableVolume.Int()));
+        if (!add || amount <= 0)
+            return amount;
+
+        _solutions.TryAddReagent(soln.Value, "WGCum", amount, out var accepted);
+        if (reserve != null)
+            reserve.Units -= accepted.Int();
+        return accepted.Int();
     }
 
     internal void Describe(EntityUid body, IntimacyView view)
@@ -170,6 +195,7 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
             return;
 
         view.InternalUnits = fluid.Internal.Volume.Int();
+        view.RetainedRoutes = fluid.Routes;
         view.ExternalUnits = fluid.Surface.Volume.Int();
     }
 
@@ -182,6 +208,7 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
         switch (command)
         {
             case IntimacyCommand.ReleaseFluid when fluid.Internal.Volume > 0:
+                fluid.Routes = ConceptionRoute.None;
                 fluid.Surface.AddSolution(fluid.Internal.SplitSolution(fluid.Internal.Volume), _proto);
                 return true;
             case IntimacyCommand.Spill when fluid.Surface.Volume > 0:
@@ -236,6 +263,7 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
 public sealed partial class PrivateFluidComponent : Component
 {
     internal const int Capacity = 50;
+    internal ConceptionRoute Routes;
     internal readonly Solution Surface = new() { MaxVolume = Capacity };
     internal readonly Solution Internal = new() { MaxVolume = Capacity };
     internal NetUserId Player;

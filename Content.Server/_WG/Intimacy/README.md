@@ -55,6 +55,19 @@ The star saves a favorite until this window closes. Recent holds your last six a
 Personal holds cleanup and cancellation controls. Boundaries limits incoming offers by category for the
 current session. The server rechecks them on every proposal. Either participant can always stop or leave.
 
+When an action supports either genital type, select the anatomy for each applicable participant in
+the preview. Both participants see the selection before accepting. At full arousal, Climax destination
+offers your own body, your partner's body, accessible partner routes and open refillable items in hand
+or within 1.5 tiles. A green ring marks the selected container. Body and container deposits require
+Physical fluids and available production.
+Partner requests need confirmation. The recipient's Internal boundary applies to internal destinations.
+Pregnancy requests remain separate. A failed container transfer leaves the action running.
+
+Participants see a world pulse and hear short local cues. Nearby interaction effects in Consent also
+allows adult viewers within four tiles and clear sight to receive them. A successful transfer, release
+or spill shows a brief stream to viewers with Physical fluids enabled. The cue omits the action,
+anatomy, route and amounts. Only actual spills and container transfers create public chemistry.
+
 With `wg.intimacy_positions`, choose Change posture while idle to lie down, stand up, use a nearby
 chair, couch or bed, unbuckle or climb a table. Only your own character moves. The server checks
 reach and uses normal buckling, climbing and standing rules. A posture change is visible to bystanders
@@ -108,7 +121,7 @@ of the existing stamina system. Neither meter shows a partner's values.
 The catalogue in `actions.yml` groups 17 actions by affection, touch, intimate contact and internal contact.
 Access requirements apply to the initiator and recipient separately. Selecting a specific internal action
 limits pregnancy requests to that direction and route. An internal climax without a pregnancy attempt
-has a separate confirmation. The ordinary climax button never attaches or deposits on a partner.
+has a separate confirmation. Choosing your own body never attaches or deposits on a partner.
 
 Enable Can knot on the initiator and Can be knotted on the recipient in the NSFW tab. Both start off.
 An accepted internal climax, including a confirmed pregnancy attempt regardless of the roll, then creates
@@ -169,6 +182,7 @@ The age check uses the character's age. Deploy only on a server with adult-only 
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Aphrodisiacs.cs`](IntimacySystem.Aphrodisiacs.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.cs`](IntimacySystem.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Positions.cs`](IntimacySystem.Positions.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.Targets.cs`](IntimacySystem.Targets.cs)
 - [`Content.Server/_WG/Intimacy/ReproductionSystem.cs`](ReproductionSystem.cs)
 
 ### Shared
@@ -182,10 +196,12 @@ The age check uses the character's age. Deploy only on a server with adult-only 
 
 - [`Content.Client/_WG/Intimacy/AphrodisiacSystem.cs`](../../../Content.Client/_WG/Intimacy/AphrodisiacSystem.cs)
 - [`Content.Client/_WG/Intimacy/HumanoidProfileEditor.Nsfw.cs`](../../../Content.Client/_WG/Intimacy/HumanoidProfileEditor.Nsfw.cs)
+- [`Content.Client/_WG/Intimacy/InteractionOverlay.cs`](../../../Content.Client/_WG/Intimacy/InteractionOverlay.cs)
 - [`Content.Client/_WG/Intimacy/IntimacySystem.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.cs)
 - [`Content.Client/_WG/Intimacy/IntimacySystem.Motion.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.Motion.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.cs)
+- [`Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs)
 
 ### Integration tests
 

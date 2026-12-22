@@ -99,7 +99,7 @@ public sealed partial class IntimacyActionPrototype : IPrototype
 public enum IntimacyCommand : byte
 {
     Accept, End, Propose, Stop, Climax, RequestPregnancy, ClearPregnancy,
-    RequestInternal, RequestExternal, Wipe, ReleaseFluid, Spill, ToggleBoundary, Position,
+    RequestInternal, RequestExternal, Wipe, ReleaseFluid, Spill, ToggleBoundary, Position, FillVessel,
 }
 
 /// <summary>Self-directed transitions. Furniture is selected and checked on the server.</summary>
@@ -121,7 +121,8 @@ public enum InteractionPosture : byte
 public sealed class IntimacyRequest(int revision, IntimacyCommand command, string? action = null,
     ConceptionRoute route = ConceptionRoute.None, InteractionPace pace = InteractionPace.Steady,
     InteractionIntensity intensity = InteractionIntensity.Normal, IntimacyGroup group = IntimacyGroup.Affection,
-    PositionChange position = PositionChange.Stand) : EntityEventArgs
+    PositionChange position = PositionChange.Stand, GenitalSlotFlags focus = GenitalSlotFlags.None,
+    GenitalSlotFlags partnerFocus = GenitalSlotFlags.None, NetEntity vessel = default) : EntityEventArgs
 {
     public readonly int Revision = revision;
     public readonly IntimacyCommand Command = command;
@@ -131,6 +132,9 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
     public readonly InteractionIntensity Intensity = intensity;
     public readonly IntimacyGroup Group = group;
     public readonly PositionChange Position = position;
+    public readonly GenitalSlotFlags Focus = focus;
+    public readonly GenitalSlotFlags PartnerFocus = partnerFocus;
+    public readonly NetEntity Vessel = vessel;
 }
 
 /// <summary>Phases of a private session as seen by one participant.</summary>
@@ -173,6 +177,12 @@ public sealed class IntimacyView : EntityEventArgs
     public bool CanClimax;
     public bool CanRequestPregnancy;
     public bool CanRequestInternal;
+    public GenitalSlotFlags Focus;
+    public GenitalSlotFlags PartnerFocus;
+    public ConceptionRoute FinishRoutes;
+    public ConceptionRoute OfferedRoute;
+    public ConceptionRoute RetainedRoutes;
+    public InteractionVessel[] Vessels = Array.Empty<InteractionVessel>();
     public bool CanRequestExternal;
     public bool DepositsFluid;
     public int KnotSeconds;
@@ -187,4 +197,24 @@ public sealed class IntimacyView : EntityEventArgs
     public int NextEggSeconds;
     public int PregnancyStage;
     public string? Notice;
+}
+
+/// <summary>One open, reachable refillable item.</summary>
+[Serializable, NetSerializable]
+public readonly record struct InteractionVessel(NetEntity Id, string Name, int Units);
+
+/// <summary>Short-lived world effects, without action or physiology details.</summary>
+[Serializable, NetSerializable]
+public enum InteractionEffect : byte
+{
+    Start, Beat, Finish, Pour, Release, Spill,
+}
+
+/// <summary>Sent only to eligible participants and nearby opted-in viewers.</summary>
+[Serializable, NetSerializable]
+public sealed class InteractionCue(NetEntity from, NetEntity to, InteractionEffect effect) : EntityEventArgs
+{
+    public readonly NetEntity From = from;
+    public readonly NetEntity To = to;
+    public readonly InteractionEffect Effect = effect;
 }

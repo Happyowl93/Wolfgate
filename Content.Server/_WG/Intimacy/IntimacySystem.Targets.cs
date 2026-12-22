@@ -1,0 +1,133 @@
+using System.Linq;
+using Content.Shared._WG.Genitals;
+using Content.Shared._WG.Intimacy;
+using Content.Shared.Chemistry.Components;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.IdentityManagement;
+using Content.Shared.Item;
+using Content.Shared.Mobs.Components;
+using Content.Shared.Nutrition.EntitySystems;
+using Robust.Shared.Containers;
+using Robust.Shared.Player;
+
+namespace Content.Server._WG.Intimacy;
+
+public sealed partial class IntimacySystem
+{
+    [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private SharedContainerSystem _containers = default!;
+    [Dependency] private OpenableSystem _openable = default!;
+
+    private GenitalSlotFlags FocusOptions(EntityUid body)
+    {
+        var options = GenitalSlotFlags.None;
+        if (Accessible(body, ContactSite.Penis))
+            options |= GenitalSlotFlags.Penis;
+        if (Accessible(body, ContactSite.Vagina))
+            options |= GenitalSlotFlags.Vagina;
+        return options;
+    }
+
+    private bool ValidFocus(EntityUid body, GenitalSlotFlags focus) => focus switch
+    {
+        GenitalSlotFlags.None => true,
+        GenitalSlotFlags.Penis => Accessible(body, ContactSite.Penis),
+        GenitalSlotFlags.Vagina => Accessible(body, ContactSite.Vagina),
+        _ => false,
+    };
+
+    /// <summary>Infer a single available site. Ambiguous offers require an explicit choice.</summary>
+    private bool ChooseFocus(EntityUid body, bool needed, GenitalSlotFlags requested, out GenitalSlotFlags focus)
+    {
+        focus = requested;
+        if (!needed)
+            return requested == GenitalSlotFlags.None;
+
+        if (focus == GenitalSlotFlags.None)
+            focus = FocusOptions(body);
+        return focus != GenitalSlotFlags.None && ValidFocus(body, focus);
+    }
+
+    /// <summary>Ordinary internal requests never opt the recipient into reproduction.</summary>
+    private ConceptionRoute FinishRoutes(Session s, Participant who)
+    {
+        var recipient = s.Other(who);
+        if (s.Solo || recipient.Blocked.Contains(IntimacyGroup.Internal) || !CanClimax(s, who))
+            return ConceptionRoute.None;
+
+        // Preserve the accepted contact's non-fluid outcome when physical deposits are unavailable.
+        if (!CanDeposit(s, who))
+            return who == s.Initiator ? s.Action!.Route : ConceptionRoute.None;
+
+        var routes = ConceptionRoute.None;
+        if (Accessible(recipient.Body, ContactSite.Vagina))
+            routes |= ConceptionRoute.Vaginal;
+        if (Accessible(recipient.Body, ContactSite.Rear))
+            routes |= ConceptionRoute.Anal;
+        if (Accessible(recipient.Body, ContactSite.Mouth))
+            routes |= ConceptionRoute.Oral;
+        return routes;
+    }
+
+    private bool CanFinishInside(Session s, Participant who, ConceptionRoute route)
+    {
+        return route is ConceptionRoute.Vaginal or ConceptionRoute.Anal or ConceptionRoute.Oral
+            && (FinishRoutes(s, who) & route) != 0;
+    }
+
+    /// <summary>Accept open items in the user's hands or within unobstructed reach outside inventories.</summary>
+    internal bool ReachableVessel(EntityUid user, EntityUid item)
+    {
+        return !TerminatingOrDeleted(item) && HasComp<ItemComponent>(item)
+            && HasComp<RefillableSolutionComponent>(item) && !HasComp<ActorComponent>(item)
+            && !HasComp<MobStateComponent>(item)
+            && !_openable.IsClosed(item) && _blocker.CanInteract(user, item)
+            && (_hands.IsHolding(user, item) || !_containers.IsEntityInContainer(item)
+                && _interaction.InRangeUnobstructed(user, item, 1.5f, popup: false));
+    }
+
+    private InteractionVessel[] Vessels(EntityUid user)
+    {
+        var nearby = _lookup.GetEntitiesInRange<RefillableSolutionComponent>(Transform(user).Coordinates, 1.5f);
+        return _hands.EnumerateHeld(user).Concat(nearby.Select(ent => ent.Owner)).Distinct()
+            .Where(item => ReachableVessel(user, item))
+            .Select(item => new InteractionVessel(GetNetEntity(item), Identity.Name(item, EntityManager, user),
+                _fluids.TransferUnits(user, item, false)))
+            .Where(item => item.Units > 0).OrderBy(item => item.Id).ToArray();
+    }
+
+    /// <summary>Only nearby adults with clear sight of both endpoints receive incidental cues.</summary>
+    internal bool NearbyViewer(EntityUid viewer, EntityUid from, EntityUid to)
+    {
+        return Eligible(viewer) && _consent.HasStrictConsent(viewer, "WGIntimacyNearby")
+            && _interaction.InRangeUnobstructed(viewer, from, 4f, popup: false)
+            && (from == to || _interaction.InRangeUnobstructed(viewer, to, 4f, popup: false));
+    }
+
+    private void Cue(Session s, EntityUid from, EntityUid to, InteractionEffect effect)
+    {
+        var cue = new InteractionCue(GetNetEntity(from), GetNetEntity(to), effect);
+        void SendCue(EntityUid viewer, ICommonSession player)
+        {
+            if (effect is InteractionEffect.Pour or InteractionEffect.Release or InteractionEffect.Spill
+                && !_fluids.Allowed(viewer))
+            {
+                if (effect == InteractionEffect.Pour)
+                    RaiseNetworkEvent(new InteractionCue(cue.From, cue.From, InteractionEffect.Finish),
+                        Filter.SinglePlayer(player), recordReplay: false);
+                return;
+            }
+
+            RaiseNetworkEvent(cue, Filter.SinglePlayer(player), recordReplay: false);
+        }
+
+        SendCue(s.First.Body, s.First.Player);
+        if (!s.Solo)
+            SendCue(s.Second.Body, s.Second.Player);
+        foreach (var (uid, actor) in _lookup.GetEntitiesInRange<ActorComponent>(Transform(from).Coordinates, 4f))
+        {
+            if (uid != s.First.Body && uid != s.Second.Body && NearbyViewer(uid, from, to))
+                SendCue(uid, actor.PlayerSession);
+        }
+    }
+}

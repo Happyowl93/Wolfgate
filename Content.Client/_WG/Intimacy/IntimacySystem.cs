@@ -26,7 +26,15 @@ public sealed partial class IntimacySystem : EntitySystem
     {
         base.Initialize();
         SubscribeNetworkEvent<IntimacyView>(OnView);
-        SubscribeLocalEvent<RoundRestartCleanupEvent>(_ => Close());
+        _overlays.AddOverlay(_effects = new InteractionOverlay(() => _window?.SelectedVessel));
+        SubscribeNetworkEvent<InteractionCue>(OnCue);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyFluids, enabled =>
+        {
+            if (!enabled)
+                _effects.Clear();
+        });
+        Subs.CVar(_cfg, WolfgateCVars.ClimaxEnabled, OnFlag);
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(_ => OnFlag(false));
         Subs.CVar(_cfg, WolfgateCVars.NsfwEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.AnatomyEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyEnabled, OnFlag);
@@ -37,12 +45,16 @@ public sealed partial class IntimacySystem : EntitySystem
     private void OnFlag(bool enabled)
     {
         if (!enabled)
+        {
+            _effects.Clear();
             Close();
+        }
     }
 
     public override void Shutdown()
     {
         Close();
+        _overlays.RemoveOverlay<InteractionOverlay>();
         base.Shutdown();
     }
 
@@ -86,7 +98,7 @@ public sealed partial class IntimacySystem : EntitySystem
                 RaiseNetworkEvent(new IntimacyRequest(window.Revision, IntimacyCommand.End));
             };
             window.UpdateView(view);
-            window.OpenCentered();
+            window.OpenToRight();
             return;
         }
 

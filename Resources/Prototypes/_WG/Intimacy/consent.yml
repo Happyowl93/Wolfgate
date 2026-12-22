@@ -39,3 +39,10 @@
   description: Allow optional aphrodisiac effects on your character.
   sortKey: 0-adult-8
   requires: WGIntimacy
+
+- type: consentToggle
+  id: WGIntimacyNearby
+  name: Nearby interaction effects
+  description: See and hear nearby interactions between adults.
+  sortKey: 0-adult-9
+  requires: WGIntimacy
