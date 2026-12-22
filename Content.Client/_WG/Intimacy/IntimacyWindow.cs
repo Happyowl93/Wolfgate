@@ -1,0 +1,352 @@
+using System.Linq;
+using System.Numerics;
+using Content.Client._WG.FontAwesome;
+using Content.Client._WG.UserInterface.Controls;
+using Content.Shared._WG.Genitals;
+using Content.Shared._WG.Intimacy;
+using Robust.Client.Graphics;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
+using Robust.Client.UserInterface.CustomControls;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
+
+namespace Content.Client._WG.Intimacy;
+
+/// <summary>Private status, proposal review and a fixed exit row shared by every phase.</summary>
+internal sealed partial class IntimacyWindow : DefaultWindow
+{
+    private static readonly Color Rose = Color.FromHex("#FFA4BF");
+    private static readonly Color Mint = Color.FromHex("#7DD8BF");
+    private static readonly Color Muted = Color.FromHex("#C3B9C9");
+    private readonly IPrototypeManager _proto;
+    private readonly Action<IntimacyRequest> _send;
+    private readonly Label _partner = Heading();
+    private readonly Label _phase = new() { Modulate = Rose };
+    private readonly Label _clock = new() { MinWidth = 56 };
+    private readonly Label _heart = Icon("heart-pulse", Rose, 16);
+    private readonly Label _arousal = new();
+    private readonly Label _stamina = new();
+    private readonly Label _recovery = new() { Modulate = Muted };
+    private readonly Label _stage = new();
+    private readonly Label _fluid = new();
+    private readonly RichTextLabel _notice = new() { Modulate = Mint };
+    private readonly ProgressBar _arousalBar = Meter(Rose);
+    private readonly ProgressBar _staminaBar = Meter(Mint);
+    private readonly ProgressBar _timeBar = Meter(Rose, 3);
+    private readonly ProgressBar _beat = Meter(Mint, 5);
+    private readonly BoxContainer _vitals = Row(14);
+    private readonly BoxContainer _body = Column(7);
+    private readonly ScrollContainer _scroll = new() { VerticalExpand = true, HScrollEnabled = false };
+    private readonly BoxContainer _footer = Row(8);
+    private readonly BoxContainer _preview = Column(6);
+    private readonly BoxContainer _status = Column(3);
+    private readonly Button _exit = new() { Name = "EndSession", MinHeight = 34 };
+    private IntimacyView? _view;
+    private float _remaining;
+    private float _duration;
+    private float _delay;
+    private int _lastSecond = -1;
+
+    public int Revision => _view?.Revision ?? 0;
+
+    public IntimacyWindow(IPrototypeManager proto, Action<IntimacyRequest> send)
+    {
+        _proto = proto;
+        _send = send;
+        Name = "PrivateInteraction";
+        Title = Loc.GetString("wg-intimacy-title");
+        MinSize = new Vector2(560, 430);
+        SetSize = new Vector2(634, 590);
+
+        var page = Column(8);
+        page.Margin = new Thickness(10);
+        Contents.AddChild(page);
+        var header = Row(9);
+        header.AddChild(Icon("lock", Muted));
+        header.AddChild(_partner);
+        header.AddChild(_phase);
+        header.AddChild(Icon("clock", Muted));
+        header.AddChild(_clock);
+        page.AddChild(header);
+        page.AddChild(_timeBar);
+        _vitals.AddChild(Vital(_heart, _arousal, _arousalBar));
+        _vitals.AddChild(Vital(Icon("bolt", Mint, 15), _stamina, _staminaBar));
+        _status.AddChild(_vitals);
+        _status.AddChild(_recovery);
+        _status.AddChild(_stage);
+        _status.AddChild(_fluid);
+        page.AddChild(Plate(_status));
+        page.AddChild(_notice);
+        BuildBrowser();
+        page.AddChild(_tabs);
+        page.AddChild(_filters);
+        _scroll.AddChild(_body);
+        page.AddChild(_scroll);
+        page.AddChild(_preview);
+
+        var bottom = Row(8);
+        _footer.HorizontalExpand = true;
+        bottom.AddChild(_footer);
+        _exit.Text = Loc.GetString("wg-intimacy-end");
+        _exit.OnPressed += _ => Close();
+        bottom.AddChild(_exit);
+        page.AddChild(bottom);
+    }
+
+    private static BoxContainer Row(int gap) => new() { SeparationOverride = gap };
+
+    private static BoxContainer Column(int gap) => new()
+    {
+        Orientation = BoxContainer.LayoutOrientation.Vertical,
+        SeparationOverride = gap,
+        HorizontalExpand = true,
+    };
+
+    private static Label Heading() => new()
+    {
+        ClipText = true,
+        HorizontalExpand = true,
+        StyleClasses = { "LabelHeading" },
+    };
+
+    private static Label Icon(string name, Color color, int size = 12)
+    {
+        var label = WGFontAwesome.Label(name, size);
+        label.Modulate = color;
+        label.VerticalAlignment = VAlignment.Center;
+        return label;
+    }
+
+    private static ProgressBar Meter(Color color, int height = 7) => new()
+    {
+        MinValue = 0, MaxValue = 100, MinHeight = height, MaxHeight = height,
+        HorizontalExpand = true,
+        BackgroundStyleBoxOverride = new StyleBoxFlat { BackgroundColor = Color.FromHex("#443847") },
+        ForegroundStyleBoxOverride = new StyleBoxFlat { BackgroundColor = color },
+    };
+
+    private static PanelContainer Plate(Control content)
+    {
+        var box = new StyleBoxFlat
+        {
+            BackgroundColor = Color.FromHex("#241F2A"),
+            BorderColor = Color.FromHex("#534151"),
+            BorderThickness = new Thickness(1),
+        };
+        box.SetContentMarginOverride(StyleBox.Margin.All, 9);
+        var plate = new PanelContainer { PanelOverride = box, HorizontalExpand = true };
+        plate.AddChild(content);
+        return plate;
+    }
+
+    private static BoxContainer Vital(Label icon, Label title, ProgressBar bar)
+    {
+        var column = Column(4);
+        var row = Row(7);
+        row.AddChild(icon);
+        row.AddChild(title);
+        column.AddChild(row);
+        column.AddChild(bar);
+        return column;
+    }
+
+    /// <summary>Animate locally between authoritative snapshots. Countdown expiry never commits an action.</summary>
+    protected override void FrameUpdate(FrameEventArgs args)
+    {
+        base.FrameUpdate(args);
+        if (_view == null)
+            return;
+
+        _remaining = Math.Max(0, _remaining - args.DeltaSeconds);
+        _timeBar.Value = Math.Clamp(100 * _remaining / _duration, 0, 100);
+        var second = (int) Math.Ceiling(_remaining);
+        if (second != _lastSecond)
+        {
+            _clock.Text = Loc.GetString("wg-intimacy-seconds", ("seconds", second));
+            _lastSecond = second;
+        }
+
+        if (_delay > 0)
+        {
+            _delay = Math.Max(0, _delay - args.DeltaSeconds);
+            if (_delay == 0 && _offer != null)
+                _offer.Disabled = false;
+        }
+
+        if (_view.Phase == IntimacyPhase.Active)
+        {
+            var beats = (_duration - _remaining) * 1000 / IntimacyActionPrototype.PeriodMs(_view.Pace);
+            _heart.Modulate = Rose.WithAlpha(0.65f + 0.35f * MathF.Cos(beats * MathF.Tau));
+            _beat.Value = (beats - MathF.Floor(beats)) * 100;
+        }
+    }
+
+    /// <summary>Keep search, scroll position and warning confirmations intact across status updates.</summary>
+    public void UpdateView(IntimacyView view)
+    {
+        var old = _view;
+        _view = view;
+        _remaining = view.SecondsLeft;
+        _delay = view.OfferDelay;
+        if (_offer != null)
+            _offer.Disabled = _delay > 0;
+        _partner.Text = view.Partner;
+        _phase.Text = Loc.GetString($"wg-intimacy-phase-{view.Phase}");
+        _arousal.Text = Loc.GetString("wg-intimacy-arousal", ("value", view.Arousal));
+        _arousalBar.Value = view.Arousal;
+        _vitals.GetChild(1).Visible = view.Stamina >= 0;
+        _stamina.Text = Loc.GetString("wg-intimacy-stamina", ("value", view.Stamina));
+        _staminaBar.Value = Math.Max(0, view.Stamina);
+        _recovery.Visible = view.RecoverySeconds > 0;
+        _recovery.Text = Loc.GetString("wg-intimacy-recovery", ("seconds", view.RecoverySeconds));
+        _stage.Visible = view.PregnancyStage > 0;
+        _stage.Text = view.EggsRemaining > 0
+            ? Loc.GetString("wg-intimacy-egg-status", ("count", view.EggsRemaining), ("seconds", view.NextEggSeconds))
+            : Loc.GetString("wg-intimacy-stage", ("stage", view.PregnancyStage));
+        _fluid.Visible = view.InternalUnits + view.ExternalUnits > 0;
+        _fluid.Text = Loc.GetString("wg-intimacy-fluid-status",
+            ("inside", view.InternalUnits), ("outside", view.ExternalUnits));
+
+        if (old?.Revision != view.Revision)
+        {
+            _duration = Math.Max(1, _remaining);
+            _heart.Modulate = Rose;
+            _notice.Visible = view.Notice != null;
+            if (view.Notice != null)
+                _notice.SetMessage(Loc.GetString(view.Notice));
+            if (view.Phase == IntimacyPhase.Active && view.Action is { } id && !view.PartnerInitiated)
+                Remember(id);
+            if (old?.Phase != view.Phase)
+                _scroll.SetScrollValue(Vector2.Zero);
+        }
+        else if (old.CanClimax == view.CanClimax && old.CanRequestPregnancy == view.CanRequestPregnancy
+            && old.PregnancyStage == view.PregnancyStage && old.CanRequestInternal == view.CanRequestInternal
+            && old.CanRequestExternal == view.CanRequestExternal && old.DepositsFluid == view.DepositsFluid
+            && old.InternalUnits == view.InternalUnits && old.ExternalUnits == view.ExternalUnits
+            && (view.Phase == IntimacyPhase.Attached || old.KnotSeconds == view.KnotSeconds)
+            && old.EggsRemaining == view.EggsRemaining && old.Choices.SequenceEqual(view.Choices))
+            return;
+
+        _tabs.Visible = view.Phase == IntimacyPhase.Idle;
+        _filters.Visible = false;
+        _preview.Visible = false;
+        _body.RemoveAllChildren();
+        _footer.RemoveAllChildren();
+        _offer = null;
+        if (view.Phase == IntimacyPhase.Idle)
+        {
+            Browse();
+            return;
+        }
+
+        if (view.Action != null)
+        {
+            var action = _proto.Index<IntimacyActionPrototype>(view.Action);
+            _body.AddChild(Plate(Summary(action, view.Pace, view.Intensity)));
+            if (view.PartnerInitiated)
+                Note("wg-intimacy-direction", ("name", view.Partner));
+        }
+
+        if (view.KnotSeconds > 0 && view.Phase != IntimacyPhase.Attached)
+            Note(view.Phase == IntimacyPhase.Active ? "wg-intimacy-knot-preview" : "wg-intimacy-knot-offer",
+                ("seconds", view.KnotSeconds));
+
+        if (view.DepositsFluid && view.Phase != IntimacyPhase.Attached)
+            Note(view.Phase == IntimacyPhase.Active ? "wg-intimacy-self-deposit" : "wg-intimacy-deposit");
+
+        Review(view);
+    }
+
+    /// <summary>Separate review and acceptance from stopping, which always stays outside the scroll area.</summary>
+    private void Review(IntimacyView view)
+    {
+        switch (view.Phase)
+        {
+            case IntimacyPhase.Attached:
+                Note("wg-intimacy-tethered");
+                Decision("wg-intimacy-release", IntimacyCommand.Stop);
+                break;
+            case IntimacyPhase.Active:
+                if (view.Action != null && _proto.Index<IntimacyActionPrototype>(view.Action).Gain > 0)
+                    _body.AddChild(_beat);
+                Note("wg-intimacy-running");
+                if (view.CanClimax)
+                    Warn("wg-intimacy-climax", "wg-intimacy-climax-warning", IntimacyCommand.Climax);
+                if (view.CanRequestExternal)
+                    Warn("wg-intimacy-external", "wg-intimacy-request-warning-contact", IntimacyCommand.RequestExternal);
+                if (view.CanRequestInternal)
+                    Warn("wg-intimacy-internal", "wg-intimacy-request-warning-contact", IntimacyCommand.RequestInternal);
+                if (view.CanRequestPregnancy)
+                    Warn("wg-intimacy-request", "wg-intimacy-request-warning", IntimacyCommand.RequestPregnancy);
+                Decision("wg-intimacy-stop", IntimacyCommand.Stop);
+                break;
+            default:
+                if (!view.CanAccept)
+                    Note("wg-intimacy-wait");
+                else if (view.Phase is IntimacyPhase.Internal or IntimacyPhase.External)
+                {
+                    Note(view.Phase == IntimacyPhase.Internal ? "wg-intimacy-internal-offer" : "wg-intimacy-external-offer");
+                    Warn("wg-intimacy-accept", "wg-intimacy-accept-warning-contact", IntimacyCommand.Accept);
+                }
+                else if (view.Phase == IntimacyPhase.Pregnancy)
+                {
+                    var warning = view.OfferedEggs > 0 ? "wg-intimacy-egg-confirm" : "wg-intimacy-confirm";
+                    if (view.OfferedEggs > 0)
+                        Note(view.OfferedEggs == 1 ? "wg-intimacy-egg-single" : "wg-intimacy-egg-offer",
+                            ("chance", view.Chance), ("count", view.OfferedEggs),
+                            ("minutes", view.EggDelayMinutes), ("interval", view.EggIntervalSeconds));
+                    else
+                        Note("wg-intimacy-pregnancy", ("chance", view.Chance));
+
+                    if ((view.Routes & ConceptionRoute.Vaginal) != 0)
+                        Warn("wg-intimacy-vaginal", warning, IntimacyCommand.Accept, ConceptionRoute.Vaginal);
+                    if ((view.Routes & ConceptionRoute.Anal) != 0)
+                        Warn("wg-intimacy-anal", warning, IntimacyCommand.Accept, ConceptionRoute.Anal);
+                    if ((view.Routes & ConceptionRoute.Oral) != 0)
+                        Warn("wg-intimacy-oral", warning, IntimacyCommand.Accept, ConceptionRoute.Oral);
+                }
+                else
+                {
+                    Note(view.Phase == IntimacyPhase.Invitation ? "wg-intimacy-invite" : "wg-intimacy-offer");
+                    if (view.Phase == IntimacyPhase.Invitation)
+                        Note("wg-intimacy-invite-hint");
+                    Decision("wg-intimacy-accept", IntimacyCommand.Accept);
+                }
+
+                Decision(view.CanAccept ? "wg-intimacy-decline" : "wg-intimacy-cancel",
+                    view.Phase == IntimacyPhase.Invitation ? IntimacyCommand.End : IntimacyCommand.Stop);
+                break;
+        }
+    }
+
+    private void Note(string key, params (string, object)[] args)
+    {
+        var label = new RichTextLabel();
+        label.SetMessage(Loc.GetString(key, args));
+        _body.AddChild(label);
+    }
+
+    private void Decision(string key, IntimacyCommand command)
+    {
+        var request = new IntimacyRequest(Revision, command);
+        var button = new Button
+        {
+            Name = $"Decision{command}",
+            Text = Loc.GetString(key),
+            HorizontalExpand = true,
+            MinHeight = 34,
+            Modulate = command == IntimacyCommand.Accept ? Mint : Rose,
+        };
+        button.OnPressed += _ => _send(request);
+        _footer.AddChild(button);
+    }
+
+    private void Warn(string key, string warning, IntimacyCommand command, ConceptionRoute route = ConceptionRoute.None)
+    {
+        var request = new IntimacyRequest(Revision, command, route: route);
+        var button = new WGWarnButton { Text = Loc.GetString(key), Warning = Loc.GetString(warning) };
+        button.OnConfirmed += _ => _send(request);
+        _body.AddChild(button);
+    }
+}

@@ -37,6 +37,17 @@ no routes start selected. Both profiles must be fertile. The recipient needs a w
 a vagina for vaginal conception and an unblocked mouth for oral conception. These are game rules.
 Only the recipient chooses the route and sees their percentage. The server rolls once on acceptance.
 
+The private window shows your own arousal, stamina, recovery and the phase countdown. Search the Actions
+tab or filter by category and target area. Select a card to preview it, then use Send proposal or Start action.
+The star saves a favorite until this window closes. Recent holds your last six accepted actions this session.
+Personal holds cleanup and cancellation controls. Boundaries limits incoming offers by category for the
+current session. The server rechecks them on every proposal. Either participant can always stop or leave.
+
+Pace and intensity are part of the proposal. Slow, steady and quick apply effects every 2, 1 or 0.8 seconds.
+Gentle subtracts one point per tick (minimum one), normal keeps the listed gain and strong adds one.
+Zero-gain actions stay neutral. The private beat animation follows the chosen pace. Stamina is a readout
+of the existing stamina system. Neither meter shows a partner's values.
+
 The catalogue in `actions.yml` groups 17 actions by affection, touch, intimate contact and internal contact.
 Access requirements apply to the initiator and recipient separately. Selecting a specific internal action
 limits pregnancy requests to that direction and route. An internal climax without a pregnancy attempt
@@ -108,6 +119,8 @@ The age check uses the character's age. Deploy only on a server with adult-only 
 
 - [`Content.Client/_WG/Intimacy/HumanoidProfileEditor.Nsfw.cs`](../../../Content.Client/_WG/Intimacy/HumanoidProfileEditor.Nsfw.cs)
 - [`Content.Client/_WG/Intimacy/IntimacySystem.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.cs)
+- [`Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs)
+- [`Content.Client/_WG/Intimacy/IntimacyWindow.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.cs)
 
 ### Integration tests
 

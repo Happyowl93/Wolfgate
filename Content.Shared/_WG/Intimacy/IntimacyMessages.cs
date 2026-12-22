@@ -6,9 +6,24 @@ using Robust.Shared.Utility;
 namespace Content.Shared._WG.Intimacy;
 
 /// <summary>Panel sections, in display order.</summary>
+[Serializable, NetSerializable]
 public enum IntimacyGroup : byte
 {
     Affection, Touch, Intimate, Internal,
+}
+
+/// <summary>Frequency of an accepted action's effects.</summary>
+[Serializable, NetSerializable]
+public enum InteractionPace : byte
+{
+    Steady, Slow, Quick,
+}
+
+/// <summary>Strength of each effect, independent of the action frequency.</summary>
+[Serializable, NetSerializable]
+public enum InteractionIntensity : byte
+{
+    Normal, Gentle, Strong,
 }
 
 /// <summary>Access required on one participant, relative to the action initiator.</summary>
@@ -55,6 +70,28 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     /// <summary>Whether to offer this action alone.</summary>
     [DataField]
     public bool Solo;
+
+    /// <summary>Shared by the preview and the server tick. Neutral actions stay neutral.</summary>
+    public int GainAt(InteractionIntensity intensity)
+    {
+        if (Gain == 0)
+            return 0;
+
+        return intensity switch
+        {
+            InteractionIntensity.Gentle => Math.Max(1, Gain - 1),
+            InteractionIntensity.Strong => Gain + 1,
+            _ => Gain,
+        };
+    }
+
+    /// <summary>Keep these periods aligned with the server's 200 ms interaction checks.</summary>
+    public static int PeriodMs(InteractionPace pace) => pace switch
+    {
+        InteractionPace.Slow => 2000,
+        InteractionPace.Quick => 800,
+        _ => 1000,
+    };
 }
 
 /// <summary>One command applies to the displayed server revision only.</summary>
@@ -62,18 +99,22 @@ public sealed partial class IntimacyActionPrototype : IPrototype
 public enum IntimacyCommand : byte
 {
     Accept, End, Propose, Stop, Climax, RequestPregnancy, ClearPregnancy,
-    RequestInternal, RequestExternal, Wipe, ReleaseFluid, Spill,
+    RequestInternal, RequestExternal, Wipe, ReleaseFluid, Spill, ToggleBoundary,
 }
 
 /// <summary>Only the server selects the participants and the pending proposal.</summary>
 [Serializable, NetSerializable]
 public sealed class IntimacyRequest(int revision, IntimacyCommand command, string? action = null,
-    ConceptionRoute route = ConceptionRoute.None) : EntityEventArgs
+    ConceptionRoute route = ConceptionRoute.None, InteractionPace pace = InteractionPace.Steady,
+    InteractionIntensity intensity = InteractionIntensity.Normal, IntimacyGroup group = IntimacyGroup.Affection) : EntityEventArgs
 {
     public readonly int Revision = revision;
     public readonly IntimacyCommand Command = command;
     public readonly string? Action = action;
     public readonly ConceptionRoute Route = route;
+    public readonly InteractionPace Pace = pace;
+    public readonly InteractionIntensity Intensity = intensity;
+    public readonly IntimacyGroup Group = group;
 }
 
 /// <summary>Phases of a private session as seen by one participant.</summary>
@@ -96,6 +137,13 @@ public sealed class IntimacyView : EntityEventArgs
     public string? Action;
     public string[] Choices = Array.Empty<string>();
     public byte Arousal;
+    public int Stamina = -1;
+    public int RecoverySeconds;
+    public float SecondsLeft;
+    public float OfferDelay;
+    public InteractionPace Pace;
+    public InteractionIntensity Intensity;
+    public IntimacyGroup[] Blocked = Array.Empty<IntimacyGroup>();
     public bool CanClimax;
     public bool CanRequestPregnancy;
     public bool CanRequestInternal;

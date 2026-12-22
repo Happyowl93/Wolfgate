@@ -7,6 +7,8 @@ using Content.Shared._WG.Genitals.Components;
 using Content.Shared._WG.Genitals.Systems;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.ActionBlocker;
+using Content.Shared.Damage.Components;
+using Content.Shared.Damage.Systems;
 using Content.Shared.GameTicking;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Interaction;
@@ -35,6 +37,7 @@ public sealed partial class IntimacySystem : EntitySystem
     [Dependency] private GenitalConsentSystem _consent = default!;
     [Dependency] private GenitalCoverageSystem _coverage = default!;
     [Dependency] private SharedArousalSystem _arousal = default!;
+    [Dependency] private StaminaSystem _stamina = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private ActionBlockerSystem _blocker = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
@@ -53,7 +56,10 @@ public sealed partial class IntimacySystem : EntitySystem
     private int _revision;
     private TimeSpan _nextCheck;
 
-    private sealed record Participant(EntityUid Body, ICommonSession Player);
+    private sealed record Participant(EntityUid Body, ICommonSession Player)
+    {
+        public readonly HashSet<IntimacyGroup> Blocked = new();
+    }
 
     /// <summary>Only the other participant may accept the current proposer's request.</summary>
     private sealed class Session(Participant first, Participant second)
@@ -70,6 +76,11 @@ public sealed partial class IntimacySystem : EntitySystem
         public int FirstRevision;
         public IntimacyPhase Phase;
         public IntimacyActionPrototype? Action;
+        public InteractionPace Pace;
+        public InteractionIntensity Intensity;
+        public TimeSpan Period => Phase == IntimacyPhase.Active
+            ? TimeSpan.FromMilliseconds(IntimacyActionPrototype.PeriodMs(Pace))
+            : TimeSpan.FromSeconds(1);
         public TimeSpan Deadline;
         public TimeSpan NextEffect;
         public TimeSpan NextInput;
@@ -194,6 +205,13 @@ public sealed partial class IntimacySystem : EntitySystem
     {
         return (source != target || action.Solo) && Accessible(source, action.Source)
             && Accessible(target, action.Target);
+    }
+
+    /// <summary>Apply the recipient's session boundaries to discovery and incoming requests.</summary>
+    private bool MayPropose(Session s, Participant who, IntimacyActionPrototype action)
+    {
+        var recipient = s.Other(who);
+        return !recipient.Blocked.Contains(action.Group) && Available(who.Body, recipient.Body, action);
     }
 
     private bool CanClimax(Session s, Participant who)
@@ -351,13 +369,22 @@ public sealed partial class IntimacySystem : EntitySystem
             case IntimacyCommand.Stop when s.Phase is not (IntimacyPhase.Invitation or IntimacyPhase.Idle):
                 SetPhase(s, IntimacyPhase.Idle);
                 break;
+            case IntimacyCommand.ToggleBoundary when !s.Solo && s.Phase == IntimacyPhase.Idle && Enum.IsDefined(ev.Group):
+                if (!who.Blocked.Add(ev.Group))
+                    who.Blocked.Remove(ev.Group);
+
+                SetPhase(s, IntimacyPhase.Idle);
+                break;
             case IntimacyCommand.Propose when s.Phase == IntimacyPhase.Idle:
                 if (_time.CurTime < s.NextInput || ev.Action is not { Length: > 0 and <= 64 } id
-                    || !_proto.TryIndex<IntimacyActionPrototype>(id, out var action) || !Available(body, s.Other(who).Body, action))
+                    || !Enum.IsDefined(ev.Pace) || !Enum.IsDefined(ev.Intensity)
+                    || !_proto.TryIndex<IntimacyActionPrototype>(id, out var action) || !MayPropose(s, who, action))
                     return;
 
                 s.NextInput = _time.CurTime + TimeSpan.FromSeconds(2);
                 s.Action = action;
+                s.Pace = action.Gain > 0 ? ev.Pace : InteractionPace.Steady;
+                s.Intensity = action.Gain > 0 ? ev.Intensity : InteractionIntensity.Normal;
                 s.Initiator = s.Proposer = who;
                 SetPhase(s, s.Solo ? IntimacyPhase.Active : IntimacyPhase.Proposal);
                 break;
@@ -441,12 +468,13 @@ public sealed partial class IntimacySystem : EntitySystem
             if (now < s.NextEffect)
                 continue;
 
-            s.NextEffect = now + TimeSpan.FromSeconds(1);
+            s.NextEffect = now + s.Period;
             if (s.Phase == IntimacyPhase.Active && s.Action is { Gain: > 0 } action)
             {
-                Gain(s.First, s.Second, action.Gain);
+                var gain = action.GainAt(s.Intensity);
+                Gain(s.First, s.Second, gain);
                 if (!s.Solo)
-                    Gain(s.Second, s.First, action.Gain);
+                    Gain(s.Second, s.First, gain);
             }
 
             if (s.Phase is IntimacyPhase.Idle or IntimacyPhase.Active or IntimacyPhase.Attached)
@@ -480,6 +508,8 @@ public sealed partial class IntimacySystem : EntitySystem
 
             Detach(s);
             s.Action = null;
+            s.Pace = InteractionPace.Steady;
+            s.Intensity = InteractionIntensity.Normal;
             s.KnotSeconds = 0;
             s.Deposit = false;
             s.Eggs = default;
@@ -495,7 +525,7 @@ public sealed partial class IntimacySystem : EntitySystem
             _ => 30,
         };
         s.Deadline = _time.CurTime + TimeSpan.FromSeconds(duration);
-        s.NextEffect = _time.CurTime + TimeSpan.FromSeconds(1);
+        s.NextEffect = _time.CurTime + s.Period;
         Publish(s, actor, notice, other);
     }
 
@@ -519,6 +549,15 @@ public sealed partial class IntimacySystem : EntitySystem
             view.Solo = s.Solo;
             view.CanAccept = who != s.Proposer;
             view.Arousal = Comp<GenitalsComponent>(who.Body).Arousal;
+            view.SecondsLeft = (float) (s.Deadline - _time.CurTime).TotalSeconds;
+            view.RecoverySeconds = Math.Max(0, (int) Math.Ceiling(
+                (_recoverUntil.GetValueOrDefault(who.Body) - _time.CurTime).TotalSeconds));
+            if (TryComp<StaminaComponent>(who.Body, out var stamina) && stamina.CritThreshold > 0)
+                view.Stamina = Math.Clamp((int) MathF.Round(100 * (1 - _stamina.GetStaminaDamage(who.Body, stamina)
+                    / stamina.CritThreshold)), 0, 100);
+
+            view.Pace = s.Pace;
+            view.Intensity = s.Intensity;
             view.Action = s.Action?.ID;
             view.Notice = notice;
             _reproduction.Describe(who.Body, view);
@@ -536,9 +575,13 @@ public sealed partial class IntimacySystem : EntitySystem
             view.DepositsFluid = s.Deposit;
             _fluids.Describe(who.Body, view);
             if (s.Phase == IntimacyPhase.Idle)
+            {
+                view.Blocked = who.Blocked.ToArray();
+                view.OfferDelay = Math.Max(0, (float) (s.NextInput - _time.CurTime).TotalSeconds);
                 view.Choices = _proto.EnumeratePrototypes<IntimacyActionPrototype>()
-                    .Where(a => Available(who.Body, s.Other(who).Body, a))
+                    .Where(a => MayPropose(s, who, a))
                     .OrderBy(a => a.Group).ThenBy(a => a.Gain).ThenBy(a => a.ID).Select(a => a.ID).ToArray();
+            }
             if (s.Phase == IntimacyPhase.Active)
             {
                 view.CanClimax = CanClimax(s, who);
