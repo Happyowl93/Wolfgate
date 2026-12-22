@@ -8,12 +8,13 @@ using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.CustomControls;
+using Robust.Shared.Configuration;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Client._WG.Intimacy;
 
-/// <summary>Private status, proposal review and a fixed exit row shared by every phase.</summary>
+/// <summary>Private status, action previews and a fixed exit row shared by every phase.</summary>
 internal sealed partial class IntimacyWindow : DefaultWindow
 {
     private static readonly Color Rose = Color.FromHex("#FFA4BF");
@@ -48,6 +49,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
     private readonly BoxContainer _footer = Row(8);
     private readonly BoxContainer _preview = Column(6);
     private readonly BoxContainer _status = Column(3);
+    private readonly Button _block = new() { Name = "BlockRound", MinHeight = 34, Modulate = Rose };
     private readonly Button _exit = new() { Name = "EndSession", MinHeight = 34 };
     private IntimacyView? _view;
     private readonly CheckBox _discreet = new() { Name = "Discreet", Text = Loc.GetString("wg-intimacy-discreet") };
@@ -58,10 +60,15 @@ internal sealed partial class IntimacyWindow : DefaultWindow
 
     public int Revision => _view?.Revision ?? 0;
 
-    public IntimacyWindow(IPrototypeManager proto, Action<IntimacyRequest> send)
+    private readonly IConfigurationManager _config;
+
+    public IntimacyWindow(IPrototypeManager proto, IConfigurationManager config,
+        Action<IntimacyRequest> send)
     {
         _proto = proto;
         _send = send;
+        _config = config;
+        _favorites.UnionWith(config.GetCVar(InteractionPreferences.Favorites).Split(',', StringSplitOptions.RemoveEmptyEntries));
         Name = "PrivateInteraction";
         Title = Loc.GetString("wg-intimacy-title");
         MinSize = new Vector2(600, 440);
@@ -117,6 +124,10 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         _exit.Text = Loc.GetString("wg-intimacy-end");
         _exit.OnPressed += _ => Close();
         _discreet.OnPressed += _ => _send(new IntimacyRequest(Revision, IntimacyCommand.Discreet));
+        _block.Text = Loc.GetString("wg-intimacy-block");
+        _block.ToolTip = Loc.GetString("wg-intimacy-block-hint");
+        _block.OnPressed += _ => _send(new IntimacyRequest(Revision, IntimacyCommand.Block));
+        bottom.AddChild(_block);
         bottom.AddChild(_exit);
         page.AddChild(bottom);
     }
@@ -246,6 +257,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         }
         UpdateHistory(view);
         _view = view;
+        _block.Visible = !view.Solo;
         _discreet.Visible = view.Phase is IntimacyPhase.Idle or IntimacyPhase.Active or IntimacyPhase.Attached;
         _discreet.Pressed = view.MineDiscreet;
         _discreet.ToolTip = Loc.GetString("wg-intimacy-discreet-hint");
@@ -286,7 +298,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         }
         else if (old.Stances.SequenceEqual(view.Stances) && old.NextFocus == view.NextFocus
             && old.NextPartnerFocus == view.NextPartnerFocus && old.Sensitivity == view.Sensitivity && old.CanClimax == view.CanClimax
-            && old.CanRequestPregnancy == view.CanRequestPregnancy
+            && old.Routes == view.Routes
             && old.HoldingKey == view.HoldingKey
             && old.HoldingMaterial == view.HoldingMaterial
             && old.CanUnlockPartner == view.CanUnlockPartner
@@ -339,37 +351,31 @@ internal sealed partial class IntimacyWindow : DefaultWindow
                 Note("wg-intimacy-my-focus", ("site", SiteName(view.Focus)));
             if (view.PartnerFocus != GenitalSlotFlags.None)
                 Note("wg-intimacy-other-focus", ("site", SiteName(view.PartnerFocus)));
-            if (view.OfferedRoute != ConceptionRoute.None)
-                Note("wg-intimacy-selected-route", ("route", RouteName(view.OfferedRoute)));
             if (view.PartnerInitiated)
                 Note("wg-intimacy-direction", ("name", view.Partner));
         }
 
         if (view.Discreet)
             Note("wg-intimacy-discreet-on");
-        if (view.Face)
-            Note("wg-intimacy-face-request");
-
-        if (view.KnotSeconds > 0 && view.Phase != IntimacyPhase.Attached)
-            Note(view.Phase == IntimacyPhase.Active ? "wg-intimacy-knot-preview" : "wg-intimacy-knot-offer",
-                ("seconds", view.KnotSeconds));
-
-        if (view.DepositsFluid && view.Phase is not (IntimacyPhase.Attached or IntimacyPhase.Active))
-            Note("wg-intimacy-deposit");
+        if (view.KnotSeconds > 0 && view.Phase == IntimacyPhase.Active)
+            Note("wg-intimacy-knot-preview", ("seconds", view.KnotSeconds));
 
         Review(view);
     }
 
-    /// <summary>Separate review and acceptance from stopping, which always stays outside the scroll area.</summary>
+    /// <summary>Keep Stop and Release outside the scroll area.</summary>
     private void Review(IntimacyView view)
     {
         switch (view.Phase)
         {
             case IntimacyPhase.Attached:
                 Note("wg-intimacy-tethered");
-                Note(view.MutualTouch ? "wg-intimacy-mutual" : "wg-intimacy-mutual-hint");
-                ControlButton(view.AttachedTouch ? "wg-intimacy-rest-hands" : "wg-intimacy-join-hands",
-                    view.AttachedTouch ? IntimacyCommand.AttachedRest : IntimacyCommand.AttachedTouch);
+                if (view.CanHoldHands)
+                {
+                    Note(view.MutualTouch ? "wg-intimacy-mutual" : "wg-intimacy-mutual-hint");
+                    ControlButton(view.MutualTouch ? "wg-intimacy-rest-hands" : "wg-intimacy-join-hands",
+                        view.MutualTouch ? IntimacyCommand.AttachedRest : IntimacyCommand.AttachedTouch);
+                }
                 Decision("wg-intimacy-release", IntimacyCommand.Stop);
                 break;
             case IntimacyPhase.Active:
@@ -382,47 +388,8 @@ internal sealed partial class IntimacyWindow : DefaultWindow
                 }
                 if (view.CanClimax)
                     Destinations(view);
-                if (view.CanRequestPregnancy)
-                    Warn("wg-intimacy-request", "wg-intimacy-request-warning", IntimacyCommand.RequestPregnancy);
-                if (view.ProposedStance == null)
-                    LiveControls(view);
+                LiveControls(view);
                 Decision("wg-intimacy-stop", IntimacyCommand.Stop);
-                break;
-            default:
-                if (!view.CanAccept)
-                    Note("wg-intimacy-wait");
-                else if (view.Phase is IntimacyPhase.Internal or IntimacyPhase.External)
-                {
-                    Note(view.Phase == IntimacyPhase.Internal ? "wg-intimacy-internal-offer" : "wg-intimacy-external-offer");
-                    Warn("wg-intimacy-accept", "wg-intimacy-accept-warning-contact", IntimacyCommand.Accept);
-                }
-                else if (view.Phase == IntimacyPhase.Pregnancy)
-                {
-                    var warning = view.OfferedEggs > 0 ? "wg-intimacy-egg-confirm" : "wg-intimacy-confirm";
-                    if (view.OfferedEggs > 0)
-                        Note(view.OfferedEggs == 1 ? "wg-intimacy-egg-single" : "wg-intimacy-egg-offer",
-                            ("chance", view.Chance), ("count", view.OfferedEggs),
-                            ("minutes", view.EggDelayMinutes), ("interval", view.EggIntervalSeconds));
-                    else
-                        Note("wg-intimacy-pregnancy", ("chance", view.Chance));
-
-                    if ((view.Routes & ConceptionRoute.Vaginal) != 0)
-                        Warn("wg-intimacy-vaginal", warning, IntimacyCommand.Accept, ConceptionRoute.Vaginal);
-                    if ((view.Routes & ConceptionRoute.Anal) != 0)
-                        Warn("wg-intimacy-anal", warning, IntimacyCommand.Accept, ConceptionRoute.Anal);
-                    if ((view.Routes & ConceptionRoute.Oral) != 0)
-                        Warn("wg-intimacy-oral", warning, IntimacyCommand.Accept, ConceptionRoute.Oral);
-                }
-                else
-                {
-                    Note(view.Phase == IntimacyPhase.Invitation ? "wg-intimacy-invite" : "wg-intimacy-offer");
-                    if (view.Phase == IntimacyPhase.Invitation)
-                        Note("wg-intimacy-invite-hint");
-                    Decision("wg-intimacy-accept", IntimacyCommand.Accept);
-                }
-
-                Decision(view.CanAccept ? "wg-intimacy-decline" : "wg-intimacy-cancel",
-                    view.Phase == IntimacyPhase.Invitation ? IntimacyCommand.End : IntimacyCommand.Stop);
                 break;
         }
     }
@@ -443,7 +410,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
             Text = Loc.GetString(key),
             HorizontalExpand = true,
             MinHeight = 34,
-            Modulate = command == IntimacyCommand.Accept ? Mint : Rose,
+            Modulate = Rose,
         };
         button.OnPressed += _ => _send(request);
         _footer.AddChild(button);

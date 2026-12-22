@@ -1,8 +1,16 @@
 # Intimacy
 
 Adults who enable Adult content and Private interactions in Consent can right-click themselves or another
-opted-in adult to interact. Invitations, actions and pregnancy require separate acceptance. Closing the
-panel ends the session. A solo session also lets the owner clear a pregnancy.
+opted-in adult to interact. Both players get the panel directly. Allowed actions, positions, pace changes
+and selected outcomes take effect without a partner prompt. Set incoming limits in Personal interactions
+> Boundaries before pairing. Either player can stop, close the panel or block the other player for the round.
+A solo session also lets the owner clear a pregnancy.
+
+Closing the panel prevents the other player reopening it for two minutes. Stop returns to the catalogue
+and gives the player who stopped two minutes to restart first. A round block follows the accounts across
+body changes and reconnects. Admin logs under `WGAnatomy` record paired starts, stops, blocks and ends
+with player names. They omit action, destination and character settings. Active actions return to the
+catalogue after three minutes. Idle panels close after ten minutes.
 
 The server-wide `wg.nsfw_enabled` switch defaults to true for existing anatomy servers. Set it to false
 to disable all adult mechanics, including the existing anatomy and adult examine content. The existing
@@ -53,25 +61,26 @@ including arousal, still follows Genitals visibility and replay rules. Keep repl
 The NSFW tab groups anatomy, adult description, headshot and pregnancy settings. Fertility starts off and
 no routes start selected. Both profiles must be fertile. The recipient needs a womb for every route,
 a vagina for vaginal conception and an unblocked mouth for oral conception. These are game rules.
-Only the recipient chooses the route and sees their percentage. The server rolls once on acceptance.
+The recipient enables routes in character settings and keeps their percentage private. The initiating
+player must select a separate pregnancy attempt on a permitted route. The server rolls once per attempt.
 
 The private window shows your own arousal, stamina, recovery and the phase countdown. Search by action,
 target area or pose. Combine words in any order. Reset clears the search and both filters. The category
 shortcuts show how many actions are available on the current tab. Select an action to preview it on the
-right, or press Enter in search when only one result remains. Use Send proposal or Start action to proceed.
-The star saves a favorite until this window closes. Recent holds your last six accepted actions this session.
-Change action keeps Favorites, Recent, Pause and Stop within reach while the current action continues.
-Personal holds cleanup and cancellation controls. Boundaries limits incoming offers by category for the
-current session. The server rechecks them on every proposal. Either participant can always stop or leave.
+right, or press Enter in search when only one result remains. Use Start action to proceed. The star
+saves favorites on this device. Recent holds your last six actions this session. Change action keeps
+Favorites, Recent, Pause and Stop within reach while the current action continues. Personal holds
+cleanup and cancellation controls. Boundaries saves incoming categories on this device. The client
+shares the blocked category mask with the server, which checks discovery and execution.
 
 When an action supports either genital type, select the anatomy for each applicable participant in
-the preview. Both participants see the selection before accepting. At full arousal, Climax destination
+the preview. Both participants see the selection during the action. At full arousal, Climax destination
 offers your own face or body, the floor at your feet, your partner's face or body, accessible partner
 routes and open refillable items in hand or within 1.5 tiles. A green ring marks the selected container.
 Deposits require Physical fluids and available production. The floor option shows the available amount
 on tiles that can hold a puddle. Confirming creates public, cleanable chemistry even in Discreet mode.
-Partner requests need confirmation. The recipient's Internal boundary applies to internal destinations.
-Pregnancy requests remain separate. A failed floor or container transfer leaves the action running.
+The recipient's Internal boundary applies to internal destinations and pregnancy attempts. Intimate covers
+external deposits. A failed floor or container transfer leaves the action running.
 
 Participants see world effects and hear local sound variations. Nearby interaction effects also lets
 adult viewers within four tiles and clear sight receive them. Vocal reactions lets a character sigh
@@ -83,13 +92,13 @@ With `wg.intimacy_positions`, choose Change posture while idle to lie down, stan
 chair, couch or bed, unbuckle or climb a table. Only your own character moves. The panel and normal
 drag-to-climb both use the same one-tile limit from your character to the center of the surface.
 The server checks reach again at completion. Seats and beds retain their 1.5-tile search range. A posture change is visible to bystanders
-and persists after closing the panel. On acceptance, free-standing partners turn toward each other.
+and persists after closing the panel. When an action starts, free-standing partners turn toward each other.
 Only participants see synchronized character and furniture motion. Either participant can disengage at any
 time. Combat mode, incoming hits, incapacitation or separation ends the session even during attachment.
 
 With `wg.intimacy_physiology`, the NSFW tab saves a preferred starting intensity and these settings.
 The preview shows your own average gain per tick. The server carries fractional gains across ticks.
-Decay pauses during proposals, actions and outcome confirmations. The shortest nonzero attachment
+Decay pauses during actions and attachment. The shortest nonzero attachment
 limit among the server and both characters applies. A zero character limit uses the server setting.
 
 | Setting | Range | Default |
@@ -112,7 +121,7 @@ ingredients when the feature is disabled. Existing drinks keep their ordinary ju
 | Roseglow | 2 berry juice, 1 cherry juice, 1 soda water | 4 arousal after five seconds, then every ten seconds, up to 24 |
 | Sunbright | 2 pineapple juice, 1 apple juice, 1 soda water | Multiply personal sensitivity by 1.5, capped at 200% |
 
-Enable Aphrodisiacs in Consent. A voluntary sip containing at least one unit of either drink gives
+`InteractionDrinkSystem` handles voluntary drinks separately. Enable Aphrodisiacs in Consent. A voluntary sip containing at least one unit of either drink gives
 the drinker a private choice for 20 seconds. Choose one effect or decline. Closing the window declines
 a pending choice or ends an active effect. Further sips do not stack or refresh it. After it ends,
 there is a ten-second pause before another offer. Forced drinks, ingestion through food, injection
@@ -129,21 +138,19 @@ The 109 actions in `actions.yml` include 45 solo options. Each sets a base durat
 a motion and sound family, and separate effort and gain for each role. The panel shows the viewer's
 own values. Slow doubles the duration. Quick shortens it to about 80%, rounded to a server tick.
 Gentle lowers positive gain by one and halves effort. Strong adds one and raises effort by 50%.
-Exhaustion pauses the action before either player spends stamina. Propose change lets either partner
-suggest a new rhythm without restarting the action. The existing values stay in effect until accepted.
-An unanswered change expires after 15 seconds. Solo changes take effect immediately.
+Exhaustion ends the action before either player spends stamina. Either partner can adjust the rhythm
+directly. Changing the rhythm resets the next tick and preserves the original deadline.
 
 The server checks posture, exposed anatomy, visible ear, wing and tail markings and any required gear
-at discovery, acceptance and throughout the action. Receiver-led variants reverse the required roles.
-A fixed internal action limits pregnancy attempts to that direction and route. Other internal outcomes
-require a separate confirmation and never start a pregnancy.
+at discovery, start and throughout the action. Receiver-led variants reverse the required roles.
+A fixed internal action limits pregnancy attempts to that direction and route. Ordinary internal
+destinations never start a pregnancy.
 
 Enable Can knot on the penetrating character and Can be knotted on the recipient in the NSFW tab.
-Both start off. Compatible actions allow skipping attachment before sending an internal request.
-The recipient sees the exact duration. The server and both character limits apply. A confirmed attempt
-can attach even if conception fails. While attached, either participant can offer a hand. Both must
-agree before the shared gestures start. Withdrawing a hand stops the gesture. Release now, closing the
-panel, combat, separation, consent withdrawal or disabling the feature ends the tether.
+Both start off. Compatible actions allow skipping attachment before finishing. The server and both
+character limits apply. An attempt can attach even if conception fails. While attached, either participant
+can start or stop holding hands if both allow Affection. Release now, closing the panel, combat, separation,
+consent withdrawal or disabling the feature ends the tether.
 
 ### Reactions, positions and aftercare
 
@@ -160,16 +167,15 @@ Standing characters can tilt up to one degree. Limbs, clothing and markings stay
 The movement setting adjusts the sway independently of pose placement. Motion has no effect on collision
 or physical position.
 
-Enable `wg.intimacy_pairing` with `wg.intimacy_positions` for ten paired positions. Choose Suggest
-position during an action and optionally add an embrace. The partner must agree to a change.
-The action leader takes the lead role even when the partner suggests a position. For lap positions
+Enable `wg.intimacy_pairing` with `wg.intimacy_positions` for ten paired positions. Choose Apply
+position during an action and optionally add an embrace.
+The action leader takes the lead role even when the partner changes position. For lap positions
 the other participant needs a seat. Spooning requires both participants to lie down. Leaning needs
 a wall or an elevated surface. The server rechecks the requirements as the action runs.
 
 With `wg.intimacy_continuity`, either participant can pause. Each must clear their own pause.
 The NSFW tab also offers an automatic pause when an action crosses a personal arousal threshold.
-Zero disables it. Change action opens the catalogue during an action. Paired changes need fresh
-acceptance. Choose Aftercare for six rest and check-in actions. Recent shows the last 16 notices
+Zero disables it. Change action opens the catalogue during an action. Choose Aftercare for six rest and check-in actions. Recent shows the last 16 notices
 and gestures in this window. Closing the window discards the history.
 
 ### Personal equipment
@@ -180,12 +186,13 @@ tool to reveal its actions. Partners must also opt in. Wear the collar in the ne
 dance and chimes. The existing Meridian bell collar also works. A belt only restricts access once
 its wearer chooses to lock it with a held key. The wearer can hand that exact key to a partner to
 unlock the belt from Personal. Safety release works without a key. Losing the key entity or consent
-releases the lock. The master and equipment switches remove the module's items when disabled.
+releases the lock. Combat and unconsciousness end the session but preserve the lock.
+`InteractionGearSystem` manages the equipment separately. The master and equipment switches remove the module's items when disabled.
 
 ### Physical fluids
 
 Physical fluids in Consent enables deposits. Partner deposits require both players to opt in and
-the recipient to accept the specific destination. The NSFW tab offers Cum and Clear secretion.
+the recipient's corresponding boundary to allow the destination. The NSFW tab offers Cum and Clear secretion.
 Production with testicles ranges from 5 to 9 units by size. A vaginal source without testicles
 produces 3 units of clear secretion. With physiology enabled the reserve limits the actual transfer.
 `IntimacyFluidSystem` stores up to 50 units total across the face, skin and internal deposits.
@@ -202,9 +209,8 @@ keep the current mixture private. Viewers need Physical fluids to see residue. T
 are neutral for other clients. Disabling fluids removes both reagents from managed solutions without
 discarding unrelated chemicals. No exposure alone can cause pregnancy or egg laying.
 
-The recipient can select Lay eggs instead of regular pregnancy in the NSFW tab. Request insemination at
-climax, then confirm a route. The same fertility, womb, consent and chance checks apply. The private
-prompt shows the clutch size and timing before acceptance. A disabled oviposition switch blocks a saved
+The recipient can select Lay eggs instead of regular pregnancy in the NSFW tab. Select Try for
+pregnancy at climax. The same fertility, womb, consent and chance checks apply. A disabled oviposition switch blocks a saved
 egg preference until the recipient changes it. The game never silently substitutes regular pregnancy.
 
 By default the first egg appears after five minutes, followed by two more at one-minute intervals.
@@ -261,12 +267,12 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 ### Server
 
 - [`Content.Server/_WG/Intimacy/HealthAnalyzerSystem.Pregnancy.cs`](HealthAnalyzerSystem.Pregnancy.cs)
+- [`Content.Server/_WG/Intimacy/InteractionDrinkSystem.cs`](InteractionDrinkSystem.cs)
+- [`Content.Server/_WG/Intimacy/InteractionGearSystem.cs`](InteractionGearSystem.cs)
 - [`Content.Server/_WG/Intimacy/IntimacyFluidSystem.cs`](IntimacyFluidSystem.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Actions.cs`](IntimacySystem.Actions.cs)
-- [`Content.Server/_WG/Intimacy/IntimacySystem.Aphrodisiacs.cs`](IntimacySystem.Aphrodisiacs.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Continuity.cs`](IntimacySystem.Continuity.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.cs`](IntimacySystem.cs)
-- [`Content.Server/_WG/Intimacy/IntimacySystem.Gear.cs`](IntimacySystem.Gear.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Positions.cs`](IntimacySystem.Positions.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Reactions.cs`](IntimacySystem.Reactions.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Targets.cs`](IntimacySystem.Targets.cs)

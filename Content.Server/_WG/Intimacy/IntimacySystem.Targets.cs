@@ -55,7 +55,7 @@ public sealed partial class IntimacySystem
     private ConceptionRoute FinishRoutes(Session s, Participant who)
     {
         var recipient = s.Other(who);
-        if (s.Solo || recipient.Blocked.Contains(IntimacyGroup.Internal) || !CanClimax(s, who))
+        if (s.Solo || recipient.Blocks(IntimacyGroup.Internal) || !CanClimax(s, who))
             return ConceptionRoute.None;
 
         // Preserve the accepted contact's non-fluid outcome when physical deposits are unavailable.
@@ -187,7 +187,7 @@ public sealed partial class IntimacySystem
             InteractionEffect.Pour when destination != ConceptionRoute.None => InteractionSound.InternalFinish,
             _ => InteractionSound.Default,
         };
-        var bell = beat && (Bell(from) || Bell(to));
+        var bell = beat && (_gear.Bell(from) || _gear.Bell(to));
         var style = s.Phase == IntimacyPhase.Attached ? InteractionStyle.Hold : s.Action?.Style ?? InteractionStyle.Hold;
         var production = effect == InteractionEffect.Pour
             ? IntimacyFluidSystem.Production(Comp<GenitalsComponent>(from)) : default;

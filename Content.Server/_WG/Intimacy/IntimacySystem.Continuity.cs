@@ -54,7 +54,7 @@ public sealed partial class IntimacySystem
     }
 
     private static bool CanHold(Session s, PairPose pose) => !s.Solo
-        && !s.First.Blocked.Contains(IntimacyGroup.Affection) && !s.Second.Blocked.Contains(IntimacyGroup.Affection)
+        && !s.First.Blocks(IntimacyGroup.Affection) && !s.Second.Blocks(IntimacyGroup.Affection)
         && pose is PairPose.Free or PairPose.Facing or PairPose.Behind or PairPose.Alongside
             or PairPose.Embrace or PairPose.Lap or PairPose.Reclining or PairPose.Spooning;
 
@@ -66,32 +66,16 @@ public sealed partial class IntimacySystem
             && (!hold && pose != PairPose.Embrace || CanHold(s, pose));
     }
 
-    private void Arrange(Session s, Participant who, IntimacyRequest ev)
+    private void Arrange(Session s, IntimacyRequest ev)
     {
-        if (ev.Command == IntimacyCommand.Arrange)
-        {
-            var hold = ev.Embrace || ev.Stance == PairPose.Embrace;
-            if (s.Arranging != null || s.Tuning != null || s.Paused || _time.CurTime < s.NextTune
-                || s.Stance == ev.Stance && s.Embrace == hold || !CanArrange(s, ev.Stance, hold))
-                return;
-            s.Arranging = who;
-            s.ProposedStance = ev.Stance;
-            s.ProposedEmbrace = hold;
-            s.TuneUntil = _time.CurTime + TimeSpan.FromSeconds(15);
-            s.NextTune = _time.CurTime + TimeSpan.FromSeconds(1);
-        }
-        else
-        {
-            if (s.Arranging == null || ev.Command == IntimacyCommand.AgreePose && s.Arranging == who)
-                return;
-            if (ev.Command == IntimacyCommand.AgreePose && _time.CurTime < s.TuneUntil
-                && CanArrange(s, s.ProposedStance, s.ProposedEmbrace))
-            {
-                s.Stance = s.ProposedStance;
-                s.Embrace = s.ProposedEmbrace;
-            }
-            s.Arranging = null;
-        }
+        var hold = ev.Embrace || ev.Stance == PairPose.Embrace;
+        if (s.Paused || _time.CurTime < s.NextTune || s.Stance == ev.Stance && s.Embrace == hold
+            || !CanArrange(s, ev.Stance, hold))
+            return;
+
+        s.Stance = ev.Stance;
+        s.Embrace = hold;
+        s.NextTune = _time.CurTime + TimeSpan.FromSeconds(1);
         Refresh(s);
     }
 
@@ -105,7 +89,6 @@ public sealed partial class IntimacySystem
     /// <summary>No accumulated gains on resume. A participant may clear only their own pause.</summary>
     private void InterruptRhythm(Session s)
     {
-        s.Tuning = s.Arranging = null;
         s.Started = _time.CurTime;
         s.NextEffect = s.Started + s.Period;
         s.NextCue = s.NextEffect;
@@ -125,18 +108,12 @@ public sealed partial class IntimacySystem
         if (s.Phase != IntimacyPhase.Active)
             return;
 
-        if (s.Arranging != null)
-        {
-            view.ProposedStance = s.ProposedStance;
-            view.ProposedEmbrace = s.ProposedEmbrace;
-            view.MyPose = s.Arranging == who;
-        }
-        else if (!s.Solo && Pairing && s.Tuning == null && !s.Paused)
+        if (!s.Solo && Pairing && !s.Paused)
         {
             view.Stances = Enum.GetValues<PairPose>().Where(p => CanArrange(s, p, false)).ToArray();
             view.AllowEmbrace = CanHold(s, PairPose.Free);
         }
-        if (!Continuity || s.Arranging != null || s.Tuning != null || s.Paused)
+        if (!Continuity || s.Paused)
             return;
         view.OfferDelay = MathF.Round(Math.Max(0, (float) (s.NextInput - _time.CurTime).TotalSeconds), 2);
         view.Choices = Choices(s, who).Where(id => id != s.Action?.ID).ToArray();
@@ -149,6 +126,6 @@ public sealed partial class IntimacySystem
 
     private IEnumerable<string> Choices(Session s, Participant who) =>
         _proto.EnumeratePrototypes<IntimacyActionPrototype>()
-            .Where(a => MayPropose(s, who, a))
+            .Where(a => MayStart(s, who, a))
             .OrderBy(a => a.Group).ThenBy(a => a.Gain).ThenBy(a => a.ID).Select(a => a.ID);
 }

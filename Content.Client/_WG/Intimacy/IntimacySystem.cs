@@ -21,7 +21,7 @@ public sealed partial class IntimacySystem : EntitySystem
     /// <summary>The current server revision, or zero when no panel is open.</summary>
     public int Revision => _window?.Revision ?? 0;
 
-    /// <summary>Whether the local player has an open invitation or session.</summary>
+    /// <summary>Whether the local player has an open session.</summary>
     public bool IsOpen => _window?.IsOpen == true;
 
     public override void Initialize()
@@ -97,7 +97,7 @@ public sealed partial class IntimacySystem : EntitySystem
 
         if (_window == null)
         {
-            var window = new IntimacyWindow(_proto, request => RaiseNetworkEvent(request));
+            var window = new IntimacyWindow(_proto, _cfg, request => RaiseNetworkEvent(request));
             _window = window;
             window.OnClose += () =>
             {

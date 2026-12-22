@@ -76,7 +76,7 @@ public sealed class AphrodisiacTest
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
         var server = pair.Server;
         var em = server.EntMan;
-        var system = em.System<IntimacySystem>();
+        var system = em.System<InteractionDrinkSystem>();
         var player = await GenitalConsentTestHelpers.AttachToNewBody(pair);
         var uid = player.Body;
         var ui = pair.Client.ResolveDependency<IUserInterfaceManager>();

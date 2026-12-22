@@ -1,14 +1,14 @@
 - type: consentToggle
   id: WGIntimacy
   name: Private interactions
-  description: Allow private invitations from nearby adults and arousal changes during accepted interactions.
+  description: Let opted-in adults start interactions directly within your saved boundaries. Stop, end or block for the round at any time.
   sortKey: 0-adult-3
   requires: GenitalMarkings
 
 - type: consentToggle
   id: WGReproduction
-  name: Pregnancy requests
-  description: Allow pregnancy requests during private interactions. Each pregnancy requires separate confirmation.
+  name: Pregnancy attempts
+  description: Allow direct pregnancy attempts on routes enabled in your character settings.
   sortKey: 0-adult-4
   requires: WGIntimacy
 

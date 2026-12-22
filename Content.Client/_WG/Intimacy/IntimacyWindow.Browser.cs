@@ -30,7 +30,7 @@ internal sealed partial class IntimacyWindow
     private InteractionIntensity _intensity;
     private Button? _offer;
 
-    /// <summary>The browser survives meter updates. Favorites and history expire when the panel closes.</summary>
+    /// <summary>The browser survives meter updates. Only the recent history expires when the panel closes.</summary>
     private void BuildBrowser()
     {
         Tab(Page.Actions, "layer-group");
@@ -176,7 +176,7 @@ internal sealed partial class IntimacyWindow
         _offer = null;
         _tabs.Visible = true;
         _filters.Visible = _side.Visible = _page is Page.Actions or Page.Favorites or Page.Recent;
-        _pages[Page.Boundaries].Visible = !view.Solo && !_changing;
+        _pages[Page.Boundaries].Visible = !_changing;
         _pages[Page.Care].Visible = !_changing;
         foreach (var (page, button) in _pages)
             button.StyleBoxOverride = page == _page ? Highlight() : null;
@@ -345,6 +345,8 @@ internal sealed partial class IntimacyWindow
         {
             if (!_favorites.Add(action.ID))
                 _favorites.Remove(action.ID);
+            _config.SetCVar(InteractionPreferences.Favorites, string.Join(",", _favorites.OrderBy(id => id)));
+            _config.SaveToFile();
             Browse();
         };
         row.AddChild(star);
@@ -443,7 +445,7 @@ internal sealed partial class IntimacyWindow
         _offer = new Button
         {
             Name = "OfferAction",
-            Text = Loc.GetString(view.Solo ? "wg-intimacy-start" : "wg-intimacy-propose"),
+            Text = Loc.GetString("wg-intimacy-start"),
             MinHeight = 34,
             HorizontalExpand = true,
             Modulate = Mint,
@@ -472,7 +474,10 @@ internal sealed partial class IntimacyWindow
             allowed.OnToggled += _ =>
             {
                 allowed.Disabled = true;
-                _send(new IntimacyRequest(view.Revision, IntimacyCommand.ToggleBoundary, group: group));
+                var mask = _config.GetCVar(InteractionPreferences.BlockedGroups);
+                var bit = 1 << (int) group;
+                _config.SetCVar(InteractionPreferences.BlockedGroups, allowed.Pressed ? mask & ~bit : mask | bit);
+                _config.SaveToFile();
             };
             _body.AddChild(allowed);
         }

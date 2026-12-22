@@ -79,7 +79,7 @@ public sealed partial class ReproductionSystem : EntitySystem
             && anatomy.Womb && (anatomy.Lost & GenitalSlotFlags.Womb) == 0;
     }
 
-    /// <summary>Every route requires a womb and both profiles' fertility. Only the recipient sees their choices.</summary>
+    /// <summary>Every route requires a womb and both profiles' fertility. The recipient's profile limits eligible routes.</summary>
     public ConceptionRoute AvailableRoutes(EntityUid source, EntityUid recipient)
     {
         if (source == recipient || !OptedIn(source) || !CanCarry(recipient)
@@ -103,7 +103,7 @@ public sealed partial class ReproductionSystem : EntitySystem
         return routes;
     }
 
-    /// <summary>Whether a pregnancy proposal is possible in the current interaction.</summary>
+    /// <summary>Whether a pregnancy attempt is possible in the current interaction.</summary>
     public bool CanConceive(EntityUid source, EntityUid recipient)
     {
         return AvailableRoutes(source, recipient) != ConceptionRoute.None;
@@ -116,7 +116,7 @@ public sealed partial class ReproductionSystem : EntitySystem
             && (AvailableRoutes(source, recipient) & route) != 0;
     }
 
-    /// <summary>Freeze the exact outcome offered to the recipient, including timing and clutch size.</summary>
+    /// <summary>Read the configured timing and clutch size for this character.</summary>
     internal EggPlan Plan(EntityUid recipient)
     {
         if (!_cfg.GetCVar(WolfgateCVars.OvipositionEnabled)
@@ -128,7 +128,7 @@ public sealed partial class ReproductionSystem : EntitySystem
             Math.Clamp(_cfg.GetCVar(WolfgateCVars.EggIntervalSeconds), 1, 3600));
     }
 
-    /// <summary>Roll once after the recipient accepts an eligible route.</summary>
+    /// <summary>Roll once after rechecking the selected route.</summary>
     internal bool Conceive(EntityUid source, EntityUid recipient, ConceptionRoute route)
     {
         if (!AllowsRoute(source, recipient, route) || !TryComp<ActorComponent>(recipient, out var actor)

@@ -1,4 +1,9 @@
 using Content.Shared._WG.CCVar;
+using Content.Shared._WG.Genitals.Systems;
+using Content.Shared.ActionBlocker;
+using Content.Shared.Hands.EntitySystems;
+using Robust.Shared.Configuration;
+using Robust.Shared.Timing;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.Inventory;
 using Content.Shared.Inventory.Events;
@@ -17,18 +22,25 @@ public sealed partial class WGInteractionGearComponent : Component
     internal ICommonSession? WearerSession;
 }
 
-public sealed partial class IntimacySystem
+/// <summary>Manage crafting, worn equipment and belt ownership independently of open panels.</summary>
+public sealed partial class InteractionGearSystem : EntitySystem
 {
+    [Dependency] private IGameTiming _time = default!;
+    [Dependency] private IConfigurationManager _cfg = default!;
+    [Dependency] private GenitalConsentSystem _consent = default!;
+    [Dependency] private SharedGenitalsSystem _genitals = default!;
+    [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private ActionBlockerSystem _blocker = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedStackSystem _stacks = default!;
     private TimeSpan _gearCheck;
 
-    private void InitializeGear()
+    public override void Initialize()
     {
+        base.Initialize();
         SubscribeLocalEvent<WGInteractionGearComponent, BeingEquippedAttemptEvent>(OnEquip);
         SubscribeLocalEvent<WGInteractionGearComponent, BeingUnequippedAttemptEvent>(OnRemove);
         SubscribeLocalEvent<WGInteractionGearComponent, GotUnequippedEvent>(OnRemoved);
-        Subs.CVar(_cfg, WolfgateCVars.IntimacyEquipment, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyEquipment, GearFlag);
         Subs.CVar(_cfg, WolfgateCVars.NsfwEnabled, GearFlag);
         Subs.CVar(_cfg, WolfgateCVars.AnatomyEnabled, GearFlag);
@@ -50,7 +62,7 @@ public sealed partial class IntimacySystem
     private bool GearEnabled() => _genitals.AnatomyEnabled && _cfg.GetCVar(WolfgateCVars.IntimacyEnabled)
         && _cfg.GetCVar(WolfgateCVars.IntimacyEquipment);
 
-    private bool UsesGear(EntityUid body) => GearEnabled() && Eligible(body)
+    private bool UsesGear(EntityUid body) => GearEnabled() && EntityManager.System<IntimacySystem>().Eligible(body)
         && _consent.HasStrictConsent(body, "WGIntimacyGear");
 
     private void OnEquip(Entity<WGInteractionGearComponent> item, ref BeingEquippedAttemptEvent args)
@@ -77,11 +89,14 @@ public sealed partial class IntimacySystem
 
     private bool Bound(WGInteractionGearComponent belt) =>
         belt.Key is { } key && !TerminatingOrDeleted(key) && belt.Wearer is { } wearer
-        && belt.WearerSession?.AttachedEntity == wearer && UsesGear(wearer) && Belt(wearer) == belt;
+        && belt.WearerSession?.AttachedEntity == wearer && !TerminatingOrDeleted(wearer)
+        && GearEnabled() && _consent.HasMaster(wearer) && _consent.HasStrictConsent(wearer, IntimacySystem.Toggle)
+        && _consent.HasStrictConsent(wearer, "WGIntimacyGear") && Belt(wearer) == belt;
 
     /// <summary>A lost key, changed body, or withdrawal of consent cannot trap a wearer.</summary>
-    private void UpdateGear()
+    public override void Update(float frameTime)
     {
+        base.Update(frameTime);
         if (_time.CurTime < _gearCheck)
             return;
         _gearCheck = _time.CurTime + TimeSpan.FromSeconds(1);
@@ -103,7 +118,7 @@ public sealed partial class IntimacySystem
 
     internal bool Locked(EntityUid body) => GearEnabled() && Belt(body) is { Key: not null } belt && Bound(belt);
 
-    private bool Bell(EntityUid body) => UsesGear(body) && _inventory.TryGetSlotEntity(body, "neck", out var item)
+    internal bool Bell(EntityUid body) => UsesGear(body) && _inventory.TryGetSlotEntity(body, "neck", out var item)
         && (TryComp<WGInteractionGearComponent>(item, out var gear) && gear.Kind == InteractionGear.Bell
             || MetaData(item.Value).EntityPrototype?.ID == "WGMeridianClothingNeckCollarBell");
 
@@ -127,7 +142,7 @@ public sealed partial class IntimacySystem
         return null;
     }
 
-    private bool GearMatches(EntityUid actor, EntityUid target, InteractionGear gear)
+    internal bool GearMatches(EntityUid actor, EntityUid target, InteractionGear gear)
     {
         if (gear == InteractionGear.None)
             return true;
@@ -135,9 +150,8 @@ public sealed partial class IntimacySystem
             && (gear == InteractionGear.Bell ? Bell(actor) : Held(actor, gear) != null);
     }
 
-    private void DescribeGear(Session s, Participant who, IntimacyView view)
+    internal void Describe(EntityUid body, EntityUid partner, IntimacyView view)
     {
-        var body = who.Body;
         if (!UsesGear(body))
             return;
 
@@ -146,43 +160,45 @@ public sealed partial class IntimacySystem
         view.LockedBelt = Locked(body);
         var key = Held(body, InteractionGear.Key);
         view.HoldingKey = key != null && (!view.LockedBelt || Belt(body)?.Key == key);
-        view.HoldingMaterial = s.Solo && Plastic(body) != null;
-        view.CanUnlockPartner = !s.Solo && Belt(s.Other(who).Body) is { Key: { } otherKey } other
+        view.HoldingMaterial = body == partner && Plastic(body) != null;
+        view.CanUnlockPartner = body != partner && Belt(partner) is { Key: { } otherKey } other
             && Bound(other) && _hands.IsHolding(body, otherKey);
     }
 
     /// <summary>Only the wearer locks a belt. They may hand the bound key to a partner or release it themselves.</summary>
-    private void GearCommand(Session s, Participant who, IntimacyRequest ev)
+    internal bool Handle(EntityUid body, EntityUid partner, ICommonSession player, IntimacyRequest ev)
     {
-        var body = who.Body;
         if (!UsesGear(body) || !_blocker.CanInteract(body, body))
-            return;
+            return false;
 
         if (ev.Command == IntimacyCommand.Craft)
         {
-            if (!s.Solo || !Enum.IsDefined(ev.Gear) || ev.Gear == InteractionGear.None
+            if (body != partner || !Enum.IsDefined(ev.Gear) || ev.Gear == InteractionGear.None
                 || Plastic(body) is not { } plastic || !_stacks.Use(plastic, 1))
-                return;
+                return false;
             var made = SpawnAtPosition($"WGInteraction{ev.Gear}", Transform(body).Coordinates);
             _hands.TryPickupAnyHand(body, made);
         }
         else
         {
-            var wearer = ev.Command == IntimacyCommand.UnlockPartner ? s.Other(who).Body : body;
+            if (ev.Command == IntimacyCommand.UnlockPartner && body == partner)
+                return false;
+
+            var wearer = ev.Command == IntimacyCommand.UnlockPartner ? partner : body;
             if (Belt(wearer) is not { } belt || !UsesGear(wearer))
-                return;
+                return false;
             if (ev.Command == IntimacyCommand.Lock && belt.Key == null && Held(body, InteractionGear.Key) is { } key)
             {
                 belt.Key = key;
                 belt.Wearer = body;
-                belt.WearerSession = who.Player;
+                belt.WearerSession = player;
             }
             else if (belt.Key is { } bound && (ev.Command == IntimacyCommand.SafetyRelease
                 || ev.Command is IntimacyCommand.Unlock or IntimacyCommand.UnlockPartner && _hands.IsHolding(body, bound)))
                 Unfasten(belt);
             else
-                return;
+                return false;
         }
-        Refresh(s);
+        return true;
     }
 }

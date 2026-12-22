@@ -1,18 +1,32 @@
 using Content.Shared._WG.Genitals;
+using Robust.Shared.Configuration;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 using Robust.Shared.Utility;
 
 namespace Content.Shared._WG.Intimacy;
 
-/// <summary>Panel sections, in display order.</summary>
+/// <summary>Only the incoming category mask is shared with the server.</summary>
+[CVarDefs]
+public sealed class InteractionPreferences
+{
+    /// <summary>One bit per blocked category, indexed by IntimacyGroup.</summary>
+    public static readonly CVarDef<int> BlockedGroups =
+        CVarDef.Create("wg.interaction_boundaries", 0, CVar.ARCHIVE | CVar.CLIENT | CVar.REPLICATED);
+
+    /// <summary>Local list of starred prototype IDs.</summary>
+    public static readonly CVarDef<string> Favorites =
+        CVarDef.Create("wg.interaction_favorites", string.Empty, CVar.ARCHIVE | CVar.CLIENTONLY);
+}
+
+/// <summary>Panel sections in display order. Keep saved boundary bit positions stable.</summary>
 [Serializable, NetSerializable]
 public enum IntimacyGroup : byte
 {
-    Affection, Touch, Intimate, Internal, Aftercare,
+    Affection = 0, Touch = 1, Intimate = 2, Internal = 3, Aftercare = 4,
 }
 
-/// <summary>Frequency of an accepted action's effects.</summary>
+/// <summary>Frequency of an action's effects.</summary>
 [Serializable, NetSerializable]
 public enum InteractionPace : byte
 {
@@ -40,7 +54,7 @@ public enum InteractionStyle : byte
     Hold, Kiss, Stroke, Massage, Rock, Glide, Tap, Pulse, Buzz, Chime,
 }
 
-/// <summary>Extra conditions checked on discovery, acceptance and each tick.</summary>
+/// <summary>Extra conditions checked on discovery, start and each tick.</summary>
 public enum InteractionPose : byte
 {
     Any, Seated, Resting, Standing, Elevated, SeatedPartner, RestingPartner,
@@ -60,7 +74,7 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     [IdDataField]
     public string ID { get; private set; } = default!;
 
-    /// <summary>Label for the action and its confirmation.</summary>
+    /// <summary>Label for the action and its preview.</summary>
     [DataField(required: true)]
     public LocId Name;
 
@@ -80,7 +94,7 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     [DataField]
     public ContactSite Target;
 
-    /// <summary>Restricts internal outcomes to the accepted route and direction.</summary>
+    /// <summary>Restricts internal outcomes to the current route and direction.</summary>
     [DataField]
     public ConceptionRoute Route;
 
@@ -107,10 +121,10 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     /// <summary>Family driving the movement, sounds and private reaction text.</summary>
     [DataField] public InteractionStyle Style;
 
-    /// <summary>Required posture relative to the proposer.</summary>
+    /// <summary>Required posture relative to the initiator.</summary>
     [DataField] public InteractionPose Pose;
 
-    /// <summary>A required paired stance, also shown before acceptance.</summary>
+    /// <summary>A required paired stance, also shown in the preview.</summary>
     [DataField] public PairPose Stance;
 
     /// <summary>Require the extended species interaction flag.</summary>
@@ -176,14 +190,14 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     };
 }
 
-/// <summary>One command applies to the displayed server revision only.</summary>
+/// <summary>Stop, End and Block can also use an earlier revision from the same session.</summary>
 [Serializable, NetSerializable]
 public enum IntimacyCommand : byte
 {
-    Accept, End, Propose, Stop, Climax, RequestPregnancy, ClearPregnancy,
-    RequestInternal, RequestExternal, Wipe, ReleaseFluid, Spill, ToggleBoundary, Position, FillVessel,
-    Tune, AcceptTune, RejectTune, Discreet, ToggleKnot, RequestFace, Craft, Lock, Unlock, UnlockPartner, SafetyRelease,
-    AttachedTouch, AttachedRest, SelfFace, Pause, Resume, Arrange, AgreePose, RejectPose, FinishOnFloor,
+    End = 1, Propose, Stop, Climax, RequestPregnancy, ClearPregnancy,
+    RequestInternal, RequestExternal, Wipe, ReleaseFluid, Spill, Position = 13, FillVessel,
+    Tune, Discreet = 18, ToggleKnot, RequestFace, Craft, Lock, Unlock, UnlockPartner, SafetyRelease,
+    AttachedTouch, AttachedRest, SelfFace, Pause, Resume, Arrange, FinishOnFloor = 34, Block,
 }
 
 /// <summary>Self-directed transitions. Furniture is selected and checked on the server.</summary>
@@ -193,18 +207,18 @@ public enum PositionChange : byte
     Stand, Lie, Sit, Bed, Table, Leave, Recline,
 }
 
-/// <summary>Visible posture during an accepted session.</summary>
+/// <summary>Visible posture during a session.</summary>
 [Serializable, NetSerializable]
 public enum InteractionPosture : byte
 {
     Standing, Lying, Seated, Reclining, Elevated,
 }
 
-/// <summary>Only the server selects the participants and the pending proposal.</summary>
+/// <summary>The server binds the revision to a private session.</summary>
 [Serializable, NetSerializable]
 public sealed class IntimacyRequest(int revision, IntimacyCommand command, string? action = null,
     ConceptionRoute route = ConceptionRoute.None, InteractionPace pace = InteractionPace.Steady,
-    InteractionIntensity intensity = InteractionIntensity.Normal, IntimacyGroup group = IntimacyGroup.Affection,
+    InteractionIntensity intensity = InteractionIntensity.Normal,
     PositionChange position = PositionChange.Stand, GenitalSlotFlags focus = GenitalSlotFlags.None,
     GenitalSlotFlags partnerFocus = GenitalSlotFlags.None, NetEntity vessel = default,
     InteractionGear gear = InteractionGear.None, PairPose stance = PairPose.Free, bool embrace = false) : EntityEventArgs
@@ -215,7 +229,6 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
     public readonly ConceptionRoute Route = route;
     public readonly InteractionPace Pace = pace;
     public readonly InteractionIntensity Intensity = intensity;
-    public readonly IntimacyGroup Group = group;
     public readonly PositionChange Position = position;
     public readonly GenitalSlotFlags Focus = focus;
     public readonly GenitalSlotFlags PartnerFocus = partnerFocus;
@@ -229,7 +242,7 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
 [Serializable, NetSerializable]
 public enum IntimacyPhase : byte
 {
-    Closed, Invitation, Idle, Proposal, Active, Pregnancy, Internal, External, Attached,
+    Closed, Idle, Active, Attached,
 }
 
 /// <summary>Private snapshot sent only to the participant whose controls it describes.</summary>
@@ -240,7 +253,6 @@ public sealed class IntimacyView : EntityEventArgs
     public IntimacyPhase Phase;
     public string Partner = string.Empty;
     public bool Solo;
-    public bool CanAccept;
     public bool PartnerInitiated;
     public string? Action;
     public string[] Choices = Array.Empty<string>();
@@ -266,15 +278,10 @@ public sealed class IntimacyView : EntityEventArgs
     public bool Discreet;
     public bool MineDiscreet;
     public bool CanTune;
-    public bool TuneOffered;
-    public bool MyTune;
-    public InteractionPace ProposedPace;
-    public InteractionIntensity ProposedIntensity;
     public bool CanSwitchKnot;
     public bool SkipKnot;
-    public bool AttachedTouch;
+    public bool CanHoldHands;
     public bool MutualTouch;
-    public bool Face;
     public int FaceUnits;
     public bool Dried;
     public bool Leaking;
@@ -291,21 +298,16 @@ public sealed class IntimacyView : EntityEventArgs
     public bool Embrace;
     public PairPose Stance;
     public PairPose[] Stances = Array.Empty<PairPose>();
-    public PairPose? ProposedStance;
-    public bool ProposedEmbrace;
-    public bool MyPose;
     public bool AllowEmbrace;
     public MotionState Motion;
     public MotionState PartnerMotion;
     public bool Reactions;
     public GenitalSlotFlags NextFocus;
     public GenitalSlotFlags NextPartnerFocus;
-    public bool CanRequestPregnancy;
     public bool CanRequestInternal;
     public GenitalSlotFlags Focus;
     public GenitalSlotFlags PartnerFocus;
     public ConceptionRoute FinishRoutes;
-    public ConceptionRoute OfferedRoute;
     public ConceptionRoute RetainedRoutes;
     public InteractionVessel[] Vessels = Array.Empty<InteractionVessel>();
     public bool CanRequestExternal;
@@ -318,10 +320,6 @@ public sealed class IntimacyView : EntityEventArgs
     public int ExternalUnits;
     public int InternalUnits;
     public ConceptionRoute Routes;
-    public int Chance;
-    public int OfferedEggs;
-    public int EggDelayMinutes;
-    public int EggIntervalSeconds;
     public int EggsRemaining;
     public int NextEggSeconds;
     public int PregnancyStage;

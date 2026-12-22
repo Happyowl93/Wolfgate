@@ -93,6 +93,10 @@ public sealed class InteractionFeaturesTest
                         Is.EqualTo(Enum.GetValues<PairPose>().Length - 1));
                     Assert.That(all.Count(a => a.Solo), Is.GreaterThanOrEqualTo(15));
                     Assert.That(all.Select(a => a.Style).Distinct().Count(), Is.EqualTo(Enum.GetValues<InteractionStyle>().Length));
+                    Assert.That(IntimacySystem.EarMarking("ScreenHeart"), Is.False);
+                    Assert.That(IntimacySystem.EarMarking("EarringsDropLeft"), Is.False);
+                    Assert.That(IntimacySystem.EarMarking("FelinidEarsBasic"), Is.True);
+                    Assert.That(IntimacySystem.EarMarking("EarsFox"), Is.True);
                     Assert.That(Action("WGKiss").Sound, Is.EqualTo(InteractionSound.Kiss));
                     Assert.That(Action("WGManualVulva").Sound, Is.EqualTo(InteractionSound.Manual));
                     Assert.That(Action("WGWandContact").Sound, Is.EqualTo(InteractionSound.Default));
@@ -210,7 +214,7 @@ public sealed class InteractionFeaturesTest
                     Assert.That(hands.TryPickupAnyHand(body, plastic), Is.True);
                     belt = Spawn("WGInteractionBelt");
                     Assert.That(inventory.TryEquip(body, belt, "belt", silent: true), Is.True);
-                    Assert.That(sessions.Locked(body), Is.False);
+                    Assert.That(em.System<InteractionGearSystem>().Locked(body), Is.False);
                 });
                 await Command(IntimacyCommand.Craft, gear: InteractionGear.Key);
                 await server.WaitAssertion(() =>
@@ -221,14 +225,14 @@ public sealed class InteractionFeaturesTest
                 await Command(IntimacyCommand.Lock);
                 await server.WaitAssertion(() =>
                 {
-                    Assert.That(sessions.Locked(body), Is.True);
+                    Assert.That(em.System<InteractionGearSystem>().Locked(body), Is.True);
                     Assert.That(inventory.TryUnequip(body, "belt", silent: true), Is.False);
                     Assert.That(sessions.Available(body, body, Action("WGManualShaft")), Is.False);
                     Assert.That(hands.TryDrop(body, key), Is.True);
                     var wrong = Spawn("WGInteractionKey");
                     Assert.That(hands.TryPickupAnyHand(body, wrong), Is.True);
                     sessions.Handle(player.Session, new IntimacyRequest(panel.Revision, IntimacyCommand.Unlock));
-                    Assert.That(sessions.Locked(body), Is.True);
+                    Assert.That(em.System<InteractionGearSystem>().Locked(body), Is.True);
                     Assert.That(hands.TryDrop(body, wrong), Is.True);
                     Assert.That(hands.TryPickupAnyHand(body, key), Is.True);
                 });
@@ -238,7 +242,7 @@ public sealed class InteractionFeaturesTest
                 await Command(IntimacyCommand.SafetyRelease);
                 await server.WaitAssertion(() =>
                 {
-                    Assert.That(sessions.Locked(body), Is.False);
+                    Assert.That(em.System<InteractionGearSystem>().Locked(body), Is.False);
                     Assert.That(inventory.TryUnequip(body, "belt", silent: true), Is.True);
                     cfg.SetCVar(WolfgateCVars.NsfwEnabled, false);
                 });

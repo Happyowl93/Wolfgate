@@ -14,6 +14,23 @@ public sealed partial class IntimacySystem
 {
     [Dependency] private IRobustRandom _random = default!;
 
+    /// <summary>Only ear marking families qualify. Screens, earrings and antennae are separate markings.</summary>
+    internal static bool EarMarking(string id)
+    {
+        if (id == "PointyEarsNone" || id.Contains("Antenna", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return id is "CatEars" or "FoxEar" or "VulpEar" or "MEarsFox" or "HumanLongEars" or "TwoProtogenEars"
+                or "LizardHornsFloppyKoboldEars" or "LizardHornsKoboldEars" or "WGMeridianMarkingEarsHead"
+            || EarFamilies.Any(prefix => id.StartsWith(prefix, StringComparison.Ordinal));
+    }
+
+    private static readonly string[] EarFamilies =
+    {
+        "Ears", "AvaliEars", "FelinidEars", "FeroxiEars", "GoblinEars", "HarpyEars", "KitsuneEars", "LongEars",
+        "PointyEars", "ProtogenEars", "ResomiEars", "ResomiUpperEars", "TajaranEars", "ThavenEars", "WGMeridianEars",
+    };
+
     private bool HasFeature(EntityUid body, ContactSite site)
     {
         if (!TryComp<HumanoidAppearanceComponent>(body, out var appearance))
@@ -36,14 +53,15 @@ public sealed partial class IntimacySystem
             };
             return !appearance.PermanentlyHidden.Contains(layer) && !appearance.HiddenLayers.ContainsKey(layer)
                 && appearance.MarkingSet.Markings.TryGetValue(category, out var parts)
-                && parts.Any(part => part.Visible && part.MarkingId.Contains(keyword, StringComparison.OrdinalIgnoreCase));
+                && parts.Any(part => part.Visible && (site == ContactSite.Ears
+                    ? EarMarking(part.MarkingId) : part.MarkingId.Contains(keyword, StringComparison.OrdinalIgnoreCase)));
         }
         bool Head(string key) => Has(MarkingCategories.HeadTop, key) || Has(MarkingCategories.HeadSide, key)
             || Has(MarkingCategories.Special, key) || Has(MarkingCategories.Head, key);
         var species = appearance.Species.Id;
         return site switch
         {
-            ContactSite.Ears => Head("ear"),
+            ContactSite.Ears => Head(""),
             ContactSite.Tail => Has(MarkingCategories.Tail, "tail"),
             ContactSite.Wings => Has(MarkingCategories.Wings, "") || Has(MarkingCategories.Tail, "wing"),
             ContactSite.Horns => Head("horn") || Head("antler"),
@@ -99,39 +117,17 @@ public sealed partial class IntimacySystem
         Publish(s);
     }
 
-    /// <summary>Retain the agreed pace until the other player confirms a specific change.</summary>
-    private void Tune(Session s, Participant who, IntimacyRequest ev)
+    /// <summary>Apply a live change without banking partial ticks or extending the action.</summary>
+    private void Tune(Session s, IntimacyRequest ev)
     {
         var now = _time.CurTime;
-        if (ev.Command == IntimacyCommand.Tune)
-        {
-            if (s.Tuning != null || now < s.NextTune || !Enum.IsDefined(ev.Pace) || !Enum.IsDefined(ev.Intensity)
-                || ev.Pace == s.Pace && ev.Intensity == s.Intensity)
-                return;
-
-            s.NextTune = now + TimeSpan.FromSeconds(1);
-            s.ProposedPace = ev.Pace;
-            s.ProposedIntensity = ev.Intensity;
-            if (!s.Solo)
-            {
-                s.Tuning = who;
-                s.TuneUntil = now + TimeSpan.FromSeconds(15);
-                Refresh(s);
-                return;
-            }
-        }
-        else if (s.Tuning == null || ev.Command == IntimacyCommand.AcceptTune && s.Tuning == who)
+        if (now < s.NextTune || !Enum.IsDefined(ev.Pace) || !Enum.IsDefined(ev.Intensity)
+            || ev.Pace == s.Pace && ev.Intensity == s.Intensity)
             return;
-        else if (ev.Command == IntimacyCommand.RejectTune || now >= s.TuneUntil)
-        {
-            s.Tuning = null;
-            Refresh(s);
-            return;
-        }
 
-        s.Tuning = null;
-        s.Pace = s.ProposedPace;
-        s.Intensity = s.ProposedIntensity;
+        s.NextTune = now + TimeSpan.FromSeconds(1);
+        s.Pace = ev.Pace;
+        s.Intensity = ev.Intensity;
         s.Started = now;
         s.NextEffect = now + s.Period;
         s.NextCue = s.NextEffect;
@@ -142,18 +138,13 @@ public sealed partial class IntimacySystem
     {
         view.Discreet = s.Discreet;
         view.MineDiscreet = who.Discreet;
-        view.Face = s.Face;
-        view.AttachedTouch = who.Touch;
-        view.MutualTouch = s.First.Touch && s.Second.Touch;
+        view.CanHoldHands = s.Phase == IntimacyPhase.Attached && CanHold(s, PairPose.Free);
+        view.MutualTouch = s.HoldingHands;
         if (s.Phase != IntimacyPhase.Active)
             return;
 
         view.IntervalMs = (int) s.Period.TotalMilliseconds;
         view.CanTune = s.Action is { Gain: > 0 } && _time.CurTime >= s.NextTune;
-        view.TuneOffered = s.Tuning != null;
-        view.MyTune = s.Tuning == who;
-        view.ProposedPace = s.ProposedPace;
-        view.ProposedIntensity = s.ProposedIntensity;
         view.CanSwitchKnot = CanSwitchKnot(s, who);
         view.SkipKnot = who.SkipKnot;
     }

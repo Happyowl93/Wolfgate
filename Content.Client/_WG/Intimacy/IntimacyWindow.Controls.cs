@@ -14,24 +14,13 @@ internal sealed partial class IntimacyWindow
         _body.AddChild(button);
     }
 
-    /// <summary>In a pair the old settings remain active while the proposed values are reviewed.</summary>
+    /// <summary>Apply changes to the current action.</summary>
     private void LiveControls(IntimacyView view)
     {
         if (view.CanSwitchKnot)
             ControlButton(view.SkipKnot ? "wg-intimacy-enable-knot" : "wg-intimacy-skip-knot",
                 IntimacyCommand.ToggleKnot);
 
-        if (view.TuneOffered)
-        {
-            Note("wg-intimacy-tune-request");
-            if (view.Action != null)
-                _body.AddChild(Plate(Summary(_proto.Index<IntimacyActionPrototype>(view.Action),
-                    view.ProposedPace, view.ProposedIntensity)));
-            if (!view.MyTune)
-                ControlButton("wg-intimacy-accept-tune", IntimacyCommand.AcceptTune);
-            ControlButton("wg-intimacy-reject-tune", IntimacyCommand.RejectTune);
-            return;
-        }
         if (view.Action == null || _proto.Index<IntimacyActionPrototype>(view.Action).Gain == 0)
             return;
 
@@ -47,7 +36,7 @@ internal sealed partial class IntimacyWindow
         var apply = new Button
         {
             Name = "LiveApply",
-            Text = Loc.GetString(view.Solo ? "wg-intimacy-tune" : "wg-intimacy-offer-tune"),
+            Text = Loc.GetString("wg-intimacy-tune"),
             Disabled = true,
             Modulate = Mint,
         };

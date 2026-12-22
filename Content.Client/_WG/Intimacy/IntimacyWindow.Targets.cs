@@ -86,6 +86,9 @@ internal sealed partial class IntimacyWindow
                 "wg-intimacy-external", "wg-intimacy-request-warning-contact");
         foreach (var route in Routes)
         {
+            if ((view.Routes & route) != 0)
+                Add(Loc.GetString("wg-intimacy-conceive-route", ("route", RouteName(route))),
+                    IntimacyCommand.RequestPregnancy, "wg-intimacy-request", "wg-intimacy-request-warning", route);
             if ((view.FinishRoutes & route) != 0)
                 Add(Loc.GetString("wg-intimacy-partner-route", ("route", RouteName(route))),
                     IntimacyCommand.RequestInternal, "wg-intimacy-internal", "wg-intimacy-request-warning-contact", route);

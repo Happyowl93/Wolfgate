@@ -7,6 +7,9 @@ using Content.Shared._WG.Genitals.Components;
 using Content.Shared._WG.Genitals.Systems;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.ActionBlocker;
+using Content.Shared.Administration.Logs;
+using Content.Shared.Database;
+using Robust.Shared.Network;
 using Content.Shared.CombatMode;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
@@ -29,10 +32,12 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Intimacy;
 
-/// <summary>Pairs consenting players and validates each invitation, action and timed effect on the server.</summary>
+/// <summary>Validates opt-ins, boundaries, actions and timed effects on the server.</summary>
 public sealed partial class IntimacySystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _cfg = default!;
+    [Dependency] private INetConfigurationManager _netConfig = default!;
+    [Dependency] private ISharedAdminLogManager _adminLog = default!;
     [Dependency] private IGameTiming _time = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private SharedGenitalsSystem _genitals = default!;
@@ -48,24 +53,28 @@ public sealed partial class IntimacySystem : EntitySystem
     [Dependency] private FoodSystem _food = default!;
     [Dependency] private SharedJointSystem _joints = default!;
     [Dependency] private IntimacyFluidSystem _fluids = default!;
+    [Dependency] private InteractionGearSystem _gear = default!;
+    [Dependency] private InteractionDrinkSystem _drinkEffects = default!;
     [Dependency] private SharedCombatModeSystem _combat = default!;
 
     /// <summary>Both players must opt in independently.</summary>
     public static readonly ProtoId<ConsentTogglePrototype> Toggle = "WGIntimacy";
 
     private readonly Dictionary<EntityUid, Session> _sessions = new();
-    private readonly Dictionary<EntityUid, TimeSpan> _inviteAfter = new();
+    private readonly Dictionary<NetUserId, TimeSpan> _openAfter = new();
+    private readonly Dictionary<(NetUserId From, NetUserId To), TimeSpan> _contactAfter = new();
+    private readonly HashSet<(NetUserId From, NetUserId To)> _blocked = new();
     private readonly Dictionary<EntityUid, TimeSpan> _recoverUntil = new();
     private int _revision;
     private TimeSpan _nextCheck;
 
     private sealed record Participant(EntityUid Body, ICommonSession Player)
     {
-        public readonly HashSet<IntimacyGroup> Blocked = new();
+        public int Boundaries;
+        public bool Blocks(IntimacyGroup group) => (Boundaries & (1 << (int) group)) != 0;
         public int GainRemainder;
         public bool Discreet;
         public bool SkipKnot;
-        public bool Touch;
         public TimeSpan NextVoice;
         public TimeSpan NextReaction;
         public bool OpeningReaction;
@@ -76,35 +85,26 @@ public sealed partial class IntimacySystem : EntitySystem
         public bool Paused;
     }
 
-    /// <summary>Only the other participant may accept the current proposer's request.</summary>
+    /// <summary>One private panel shared by two players or opened for personal settings.</summary>
     private sealed class Session(Participant first, Participant second)
     {
         public readonly Participant First = first;
         public readonly Participant Second = second;
-        public Participant Proposer = first;
         public Participant Initiator = first;
         public DistanceJoint? Joint;
         public int KnotSeconds;
-        public bool Deposit;
+        public EntityUid Finisher;
         public bool Face;
         public bool Discreet => First.Discreet || Second.Discreet;
         public bool Paused => First.Paused || Second.Paused;
         public PairPose Stance;
+        public bool HoldingHands;
         public bool Embrace;
-        public Participant? Arranging;
-        public PairPose ProposedStance;
-        public bool ProposedEmbrace;
-        public Participant? Tuning;
-        public InteractionPace ProposedPace;
-        public InteractionIntensity ProposedIntensity;
-        public TimeSpan TuneUntil;
         public TimeSpan NextTune;
         public TimeSpan NextReaction;
         public GenitalSlotFlags Focus;
         public GenitalSlotFlags PartnerFocus;
-        public ConceptionRoute OfferedRoute;
         public TimeSpan NextCue;
-        public EggPlan Eggs;
         public int Revision;
         public int FirstRevision;
         public IntimacyPhase Phase;
@@ -128,19 +128,17 @@ public sealed partial class IntimacySystem : EntitySystem
         base.Initialize();
         SubscribeLocalEvent<GenitalsComponent, GetVerbsEvent<InteractionVerb>>(OnVerbs);
         SubscribeNetworkEvent<IntimacyRequest>(OnRequest);
-        InitializeAphrodisiacs();
-        InitializeGear();
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyEquipment, OnFlag);
         SubscribeLocalEvent<GenitalsComponent, DamageChangedEvent>(OnDamage);
         SubscribeLocalEvent<RoundRestartCleanupEvent>(_ =>
         {
-            foreach (var session in _sessions.Values.Distinct())
-                Detach(session);
+            foreach (var session in _sessions.Values.Distinct().ToArray())
+                End(session);
 
-            _sessions.Clear();
-            _inviteAfter.Clear();
+            _openAfter.Clear();
+            _contactAfter.Clear();
+            _blocked.Clear();
             _recoverUntil.Clear();
-            _drinks.Clear();
-            _nextOffer.Clear();
         });
         Subs.CVar(_cfg, WolfgateCVars.NsfwEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.AnatomyEnabled, OnFlag);
@@ -164,8 +162,7 @@ public sealed partial class IntimacySystem : EntitySystem
 
         if (_sessions.TryGetValue(body.Owner, out var session))
             End(session);
-        if (_drinks.TryGetValue(body.Owner, out var drink))
-            StopDrink(body.Owner, drink);
+        _drinkEffects.Interrupt(body.Owner);
     }
 
     private void OnFlag(bool enabled)
@@ -198,32 +195,66 @@ public sealed partial class IntimacySystem : EntitySystem
         var user = args.User;
         var target = ent.Owner;
         if (!args.CanAccess || !args.CanInteract || !CanPair(user, target)
-            || !HasComp<ActorComponent>(user) || !HasComp<ActorComponent>(target))
+            || !TryComp<ActorComponent>(user, out var a) || !TryComp<ActorComponent>(target, out var b)
+            || user != target && !CanOpen(a.PlayerSession, b.PlayerSession))
             return;
 
         args.Verbs.Add(new InteractionVerb
         {
             Text = Loc.GetString(user == target ? "wg-intimacy-self" : "wg-intimacy-verb"),
-            Act = () => Invite(user, target),
+            Act = () => Open(user, target),
         });
     }
 
-    /// <summary>Bind the invitation to both bodies and both current connections.</summary>
-    private void Invite(EntityUid user, EntityUid target)
+    /// <summary>Keep blocks and cooldowns across reconnects and body changes for this round.</summary>
+    private bool CanOpen(ICommonSession from, ICommonSession to)
     {
-        var now = _time.CurTime;
+        var pair = (from.UserId, to.UserId);
+        return !_blocked.Contains(pair) && !_blocked.Contains((to.UserId, from.UserId))
+            && _time.CurTime >= _openAfter.GetValueOrDefault(from.UserId)
+            && _time.CurTime >= _contactAfter.GetValueOrDefault(pair);
+    }
+
+    private int Boundaries(ICommonSession player) => player.Channel is { } channel
+        ? _netConfig.GetClientCVar(channel, InteractionPreferences.BlockedGroups) : 0;
+
+    private void Open(EntityUid user, EntityUid target)
+    {
         if (_sessions.ContainsKey(user) || _sessions.ContainsKey(target)
-            || user != target && (_inviteAfter.GetValueOrDefault(user) > now || _inviteAfter.GetValueOrDefault(target) > now)
             || !CanPair(user, target) || !TryComp<ActorComponent>(user, out var a)
-            || !TryComp<ActorComponent>(target, out var b))
+            || !TryComp<ActorComponent>(target, out var b)
+            || user != target && !CanOpen(a.PlayerSession, b.PlayerSession))
             return;
 
         var session = new Session(new(user, a.PlayerSession), new(target, b.PlayerSession));
+        session.First.Boundaries = Boundaries(a.PlayerSession);
+        session.Second.Boundaries = Boundaries(b.PlayerSession);
         _sessions[user] = _sessions[target] = session;
         if (!session.Solo)
-            _inviteAfter[user] = _inviteAfter[target] = now + TimeSpan.FromSeconds(15);
+        {
+            _openAfter[a.PlayerSession.UserId] = _time.CurTime + TimeSpan.FromSeconds(15);
+            _adminLog.Add(LogType.WGAnatomy, LogImpact.Low,
+                $"{a.PlayerSession:actor} opened a private interaction with {b.PlayerSession:target}");
+        }
 
-        SetPhase(session, session.Solo ? IntimacyPhase.Idle : IntimacyPhase.Invitation);
+        SetPhase(session, IntimacyPhase.Idle);
+    }
+
+    /// <summary>Apply client settings before the next action, even if the last panel snapshot is stale.</summary>
+    private bool SyncBoundaries(Session s)
+    {
+        var first = Boundaries(s.First.Player);
+        var second = Boundaries(s.Second.Player);
+        if (first == s.First.Boundaries && second == s.Second.Boundaries)
+            return false;
+
+        s.First.Boundaries = first;
+        s.Second.Boundaries = second;
+        if (!s.Solo && s.Phase != IntimacyPhase.Idle)
+            SetPhase(s, IntimacyPhase.Idle);
+        else
+            Refresh(s);
+        return true;
     }
 
     private bool Valid(Session s)
@@ -240,7 +271,7 @@ public sealed partial class IntimacySystem : EntitySystem
             return !_food.IsMouthBlocked(body);
         if (site >= ContactSite.Ears)
             return HasFeature(body, site);
-        if (site != ContactSite.Chest && Locked(body))
+        if (site != ContactSite.Chest && _gear.Locked(body))
             return false;
 
         var anatomy = Comp<GenitalsComponent>(body);
@@ -268,22 +299,23 @@ public sealed partial class IntimacySystem : EntitySystem
             && (action.Group != IntimacyGroup.Aftercare || Continuity)
             && (!action.SpeciesAction || SpeciesEnabled)
             && Fits(source, target, action.Stance) && PoseMatches(source, target, action.Pose)
-            && GearMatches(source, target, action.Gear) && Accessible(source, action.Source)
+            && _gear.GearMatches(source, target, action.Gear) && Accessible(source, action.Source)
             && Accessible(target, action.Target);
     }
 
-    /// <summary>Apply the recipient's session boundaries to discovery and incoming requests.</summary>
-    private bool MayPropose(Session s, Participant who, IntimacyActionPrototype action)
+    /// <summary>Check incoming categories on both discovery and execution.</summary>
+    private bool MayStart(Session s, Participant who, IntimacyActionPrototype action)
     {
         var recipient = s.Other(who);
-        return (action.Stance != PairPose.Embrace || CanHold(s, action.Stance))
-            && !recipient.Blocked.Contains(action.Group) && Available(who.Body, recipient.Body, action);
+        return (s.Solo || _time.CurTime >= _contactAfter.GetValueOrDefault((who.Player.UserId, recipient.Player.UserId)))
+            && (action.Stance != PairPose.Embrace || CanHold(s, action.Stance))
+            && (s.Solo || !recipient.Blocks(action.Group)) && Available(who.Body, recipient.Body, action);
     }
 
     private bool CanClimax(Session s, Participant who)
     {
         return _cfg.GetCVar(WolfgateCVars.ClimaxEnabled) && s.Action is { Intimate: true }
-            && _recoverUntil.GetValueOrDefault(who.Body) <= _time.CurTime
+            && !Recovering(who.Body)
             && Accessible(who.Body, ContactSite.Groin)
             && Comp<GenitalsComponent>(who.Body).Arousal == SharedArousalSystem.MaxArousal;
     }
@@ -293,32 +325,28 @@ public sealed partial class IntimacySystem : EntitySystem
 
     private ConceptionRoute Routes(Session s, Participant who)
     {
-        if (s.Solo || s.Other(who).Blocked.Contains(IntimacyGroup.Internal) || !CanClimax(s, who) || s.Action == null)
+        if (s.Solo || s.Other(who).Blocks(IntimacyGroup.Internal) || !CanClimax(s, who) || s.Action == null)
             return ConceptionRoute.None;
 
-        var allowed = _reproduction.AvailableRoutes(who.Body, s.Other(who).Body);
+        var target = s.Other(who).Body;
+        var allowed = _reproduction.AvailableRoutes(who.Body, target);
+        if (!Accessible(target, ContactSite.Vagina))
+            allowed &= ~ConceptionRoute.Vaginal;
+        if (!Accessible(target, ContactSite.Rear))
+            allowed &= ~ConceptionRoute.Anal;
         if (s.Action.Route != ConceptionRoute.None && (s.Initiator == who) != s.Action.Reverse)
             return allowed & s.Action.Route;
 
-        // Preserve the original recipient-selected route for mutual intimate contact.
         return s.Action is { Source: ContactSite.Groin, Target: ContactSite.Groin }
             ? allowed : ConceptionRoute.None;
     }
 
+    private bool CanExternal(Session s, Participant who) =>
+        !s.Other(who).Blocks(IntimacyGroup.Intimate) && CanDeposit(s, who);
+
     private bool CanDeposit(Session s, Participant who)
     {
         return Ejaculates(who.Body) && _fluids.CanDeposit(who.Body, s.Other(who).Body);
-    }
-
-    /// <summary>The offer fixes the duration. Never add attachment or a deposit after the recipient saw the prompt.</summary>
-    private void Offer(Session s, Participant who, IntimacyPhase phase)
-    {
-        s.Proposer = who;
-        s.KnotSeconds = phase != IntimacyPhase.External && WantsKnot(s, who)
-            ? KnotDuration(who.Body, s.Other(who).Body) : 0;
-        s.Deposit = CanDeposit(s, who);
-        s.Eggs = phase == IntimacyPhase.Pregnancy ? _reproduction.Plan(s.Other(who).Body) : default;
-        SetPhase(s, phase);
     }
 
     private bool StillAvailable(Session s)
@@ -329,26 +357,13 @@ public sealed partial class IntimacySystem : EntitySystem
             || !ValidFocus(s.Initiator.Body, s.Focus) || !ValidFocus(s.Other(s.Initiator).Body, s.PartnerFocus)))
             return false;
 
-        var source = s.Proposer;
-        if (s.KnotSeconds > 0 && (!CanKnot(source.Body, s.Other(source).Body)
-            || s.KnotSeconds > KnotDuration(source.Body, s.Other(source).Body)))
-            return false;
-        if (s.Phase != IntimacyPhase.Attached && s.Deposit && !CanDeposit(s, source))
-            return false;
-
-        return s.Phase switch
-        {
-            IntimacyPhase.Internal => CanFinishInside(s, source, s.OfferedRoute),
-            IntimacyPhase.External => s.Deposit && CanClimax(s, source)
-                && (!s.Face || Accessible(s.Other(source).Body, ContactSite.Mouth)),
-            IntimacyPhase.Pregnancy => Routes(s, source) != ConceptionRoute.None
-                && s.Eggs == _reproduction.Plan(s.Other(source).Body),
-            IntimacyPhase.Attached => s.Joint != null && HasJoint(s.Joint),
-            _ => true,
-        };
+        return s.Phase != IntimacyPhase.Attached || s.Joint != null && HasJoint(s.Joint)
+            && CanKnot(s.Finisher, s.Finisher == s.First.Body ? s.Second.Body : s.First.Body);
     }
 
-    private InteractionPhysiology Settings(EntityUid uid) => _cfg.GetCVar(WolfgateCVars.IntimacyPhysiology)
+    internal bool Recovering(EntityUid body) => _recoverUntil.GetValueOrDefault(body) > _time.CurTime;
+
+    internal InteractionPhysiology Settings(EntityUid uid) => _cfg.GetCVar(WolfgateCVars.IntimacyPhysiology)
         ? Comp<GenitalsComponent>(uid).SourceProfile?.Physiology.Normalized() ?? new InteractionPhysiology()
         : new InteractionPhysiology();
 
@@ -397,7 +412,23 @@ public sealed partial class IntimacySystem : EntitySystem
 
     private void OnRequest(IntimacyRequest ev, EntitySessionEventArgs args) => Handle(args.SenderSession, ev);
 
-    /// <summary>Reject stale accepts even when the same players immediately start another action.</summary>
+    /// <summary>Use the same deadlines for incoming commands and periodic updates.</summary>
+    private bool Expired(Session s)
+    {
+        if (!Valid(s) || s.Phase == IntimacyPhase.Idle && _time.CurTime >= s.Deadline)
+        {
+            End(s);
+            return true;
+        }
+
+        if (_time.CurTime < s.Deadline)
+            return false;
+
+        SetPhase(s, IntimacyPhase.Idle, s.First, "wg-intimacy-timeout", "wg-intimacy-timeout");
+        return true;
+    }
+
+    /// <summary>Safety controls tolerate a refresh within this session. Other commands need the current view.</summary>
     internal void Handle(ICommonSession sender, IntimacyRequest ev)
     {
         if (sender.AttachedEntity is not { } body || !_sessions.TryGetValue(body, out var s))
@@ -410,13 +441,45 @@ public sealed partial class IntimacySystem : EntitySystem
         if (ev.Revision < s.FirstRevision || ev.Revision > s.Revision)
             return;
 
-        if (!Valid(s) || _time.CurTime >= s.Deadline || ev.Command == IntimacyCommand.End)
+        if (ev.Command is IntimacyCommand.End or IntimacyCommand.Block)
         {
-            End(s);
+            if (!s.Solo)
+            {
+                var other = s.Other(who).Player;
+                var pair = (other.UserId, sender.UserId);
+                if (ev.Command == IntimacyCommand.Block)
+                {
+                    _blocked.Add(pair);
+                    _adminLog.Add(LogType.WGAnatomy, LogImpact.Low,
+                        $"{sender:actor} blocked private interactions with {other:target} for this round");
+                }
+                else
+                    _contactAfter[pair] = _time.CurTime + TimeSpan.FromMinutes(2);
+            }
+            End(s, who);
             return;
         }
 
-        if (ev.Revision != s.Revision && ev.Command != IntimacyCommand.Stop)
+        if (Expired(s))
+            return;
+
+        if (ev.Command == IntimacyCommand.Stop)
+        {
+            if (s.Phase != IntimacyPhase.Idle)
+            {
+                if (!s.Solo)
+                {
+                    var other = s.Other(who);
+                    _adminLog.Add(LogType.WGAnatomy, LogImpact.Low,
+                        $"{sender:actor} stopped a private interaction with {other.Player:target}");
+                    _contactAfter[(other.Player.UserId, sender.UserId)] = _time.CurTime + TimeSpan.FromMinutes(2);
+                }
+                SetPhase(s, IntimacyPhase.Idle, who, s.Solo ? null : "wg-intimacy-stopped", "wg-intimacy-stopped");
+            }
+            return;
+        }
+
+        if (SyncBoundaries(s) || ev.Revision != s.Revision)
             return;
 
         if (!StillAvailable(s))
@@ -426,7 +489,7 @@ public sealed partial class IntimacySystem : EntitySystem
         }
 
         if (s.Paused && ev.Command is not (IntimacyCommand.Pause or IntimacyCommand.Resume
-            or IntimacyCommand.Stop or IntimacyCommand.Discreet))
+            or IntimacyCommand.Discreet))
             return;
 
         switch (ev.Command)
@@ -438,13 +501,13 @@ public sealed partial class IntimacySystem : EntitySystem
                     InterruptRhythm(s);
                 }
                 break;
-            case IntimacyCommand.Arrange or IntimacyCommand.AgreePose or IntimacyCommand.RejectPose
+            case IntimacyCommand.Arrange
                 when Pairing && s.Phase == IntimacyPhase.Active:
-                Arrange(s, who, ev);
+                Arrange(s, ev);
                 break;
-            case IntimacyCommand.Tune or IntimacyCommand.AcceptTune or IntimacyCommand.RejectTune
-                when s.Phase == IntimacyPhase.Active && s.Arranging == null && s.Action is { Gain: > 0 }:
-                Tune(s, who, ev);
+            case IntimacyCommand.Tune
+                when s.Phase == IntimacyPhase.Active && s.Action is { Gain: > 0 }:
+                Tune(s, ev);
                 break;
             case IntimacyCommand.Discreet when s.Phase is IntimacyPhase.Active or IntimacyPhase.Idle or IntimacyPhase.Attached:
                 who.Discreet = !who.Discreet;
@@ -455,36 +518,17 @@ public sealed partial class IntimacySystem : EntitySystem
                 Refresh(s);
                 break;
             case IntimacyCommand.AttachedTouch or IntimacyCommand.AttachedRest when s.Phase == IntimacyPhase.Attached:
-                if (!s.Other(who).Blocked.Contains(IntimacyGroup.Affection))
+                if (CanHold(s, PairPose.Free) && s.HoldingHands != (ev.Command == IntimacyCommand.AttachedTouch))
                 {
-                    who.Touch = ev.Command == IntimacyCommand.AttachedTouch;
+                    s.HoldingHands = !s.HoldingHands;
                     Refresh(s);
                 }
                 break;
             case IntimacyCommand.Craft or IntimacyCommand.Lock or IntimacyCommand.Unlock
                 or IntimacyCommand.UnlockPartner or IntimacyCommand.SafetyRelease
                 when s.Phase == IntimacyPhase.Idle:
-                GearCommand(s, who, ev);
-                break;
-            case IntimacyCommand.Accept when who != s.Proposer:
-                if (s.Phase == IntimacyPhase.Invitation)
-                    SetPhase(s, IntimacyPhase.Idle);
-                else if (s.Phase == IntimacyPhase.Proposal)
-                    SetPhase(s, IntimacyPhase.Active);
-                else if (s.Phase is IntimacyPhase.Internal or IntimacyPhase.External)
-                    Finish(s, s.Proposer);
-                else if (s.Phase == IntimacyPhase.Pregnancy && (Routes(s, s.Proposer) & ev.Route) == ev.Route
-                         && _reproduction.AllowsRoute(s.Proposer.Body, who.Body, ev.Route))
-                    Finish(s, s.Proposer, ev.Route);
-                break;
-            case IntimacyCommand.Stop when s.Phase is not (IntimacyPhase.Invitation or IntimacyPhase.Idle):
-                SetPhase(s, IntimacyPhase.Idle);
-                break;
-            case IntimacyCommand.ToggleBoundary when !s.Solo && s.Phase == IntimacyPhase.Idle && Enum.IsDefined(ev.Group):
-                if (!who.Blocked.Add(ev.Group))
-                    who.Blocked.Remove(ev.Group);
-
-                SetPhase(s, IntimacyPhase.Idle);
+                if (_gear.Handle(body, s.Other(who).Body, sender, ev))
+                    Refresh(s);
                 break;
             case IntimacyCommand.Position when s.Phase == IntimacyPhase.Idle
                 && _cfg.GetCVar(WolfgateCVars.IntimacyPositions) && _time.CurTime >= s.NextPosition:
@@ -500,11 +544,11 @@ public sealed partial class IntimacySystem : EntitySystem
                     Send(s, who, "wg-intimacy-position-failed");
                 break;
             case IntimacyCommand.Propose when s.Phase == IntimacyPhase.Idle
-                || Continuity && s.Phase == IntimacyPhase.Active && s.Arranging == null && s.Tuning == null
+                || Continuity && s.Phase == IntimacyPhase.Active
                 && ev.Action != s.Action?.ID:
                 if (_time.CurTime < s.NextInput || ev.Action is not { Length: > 0 and <= 64 } id
                     || !Enum.IsDefined(ev.Pace) || !Enum.IsDefined(ev.Intensity)
-                    || !_proto.TryIndex<IntimacyActionPrototype>(id, out var action) || !MayPropose(s, who, action)
+                    || !_proto.TryIndex<IntimacyActionPrototype>(id, out var action) || !MayStart(s, who, action)
                     || !ChooseFocus(body, action.Source == ContactSite.Groin || s.Solo && action.Target == ContactSite.Groin,
                         ev.Focus, out var focus)
                     || !ChooseFocus(s.Other(who).Body, !s.Solo && action.Target == ContactSite.Groin,
@@ -520,8 +564,10 @@ public sealed partial class IntimacySystem : EntitySystem
                 s.PartnerFocus = partnerFocus;
                 s.Pace = action.Gain > 0 ? ev.Pace : InteractionPace.Steady;
                 s.Intensity = action.Gain > 0 ? ev.Intensity : InteractionIntensity.Normal;
-                s.Initiator = s.Proposer = who;
-                SetPhase(s, s.Solo ? IntimacyPhase.Active : IntimacyPhase.Proposal);
+                s.Initiator = who;
+                if (!s.Solo)
+                    _contactAfter.Remove((s.Other(who).Player.UserId, who.Player.UserId));
+                SetPhase(s, IntimacyPhase.Active);
                 break;
             case IntimacyCommand.Climax when s.Phase == IntimacyPhase.Active && CanClimax(s, who):
                 Finish(s, who);
@@ -550,17 +596,17 @@ public sealed partial class IntimacySystem : EntitySystem
                 if (!CanFinishInside(s, who, requested))
                     return;
 
-                s.OfferedRoute = requested;
-                Offer(s, who, IntimacyPhase.Internal);
+                Finish(s, who, partner: true, route: requested);
                 break;
             case IntimacyCommand.RequestExternal or IntimacyCommand.RequestFace
-                when s.Phase == IntimacyPhase.Active && !s.Solo && CanClimax(s, who) && CanDeposit(s, who)
+                when s.Phase == IntimacyPhase.Active && !s.Solo && CanClimax(s, who) && CanExternal(s, who)
                     && (ev.Command != IntimacyCommand.RequestFace || Accessible(s.Other(who).Body, ContactSite.Mouth)):
                 s.Face = ev.Command == IntimacyCommand.RequestFace;
-                Offer(s, who, IntimacyPhase.External);
+                Finish(s, who, partner: true);
                 break;
-            case IntimacyCommand.RequestPregnancy when s.Phase == IntimacyPhase.Active && Routes(s, who) != ConceptionRoute.None:
-                Offer(s, who, IntimacyPhase.Pregnancy);
+            case IntimacyCommand.RequestPregnancy when s.Phase == IntimacyPhase.Active
+                && (Routes(s, who) & ev.Route) != 0 && _reproduction.AllowsRoute(body, s.Other(who).Body, ev.Route):
+                Finish(s, who, ev.Route, partner: true, conceive: true);
                 break;
             case IntimacyCommand.Wipe or IntimacyCommand.ReleaseFluid or IntimacyCommand.Spill when s.Phase == IntimacyPhase.Idle:
                 if (_fluids.Handle(body, ev.Command))
@@ -580,32 +626,35 @@ public sealed partial class IntimacySystem : EntitySystem
 
     /// <summary>Resolve once, after a fresh check of the actor and any requested outcome.</summary>
     private void Finish(Session s, Participant who, ConceptionRoute route = ConceptionRoute.None,
-        EntityUid? vessel = null, int transferred = 0, bool floor = false)
+        EntityUid? vessel = null, int transferred = 0, bool floor = false, bool partner = false, bool conceive = false)
     {
         var body = who.Body;
         var anatomy = Comp<GenitalsComponent>(body);
         var ejaculated = Ejaculates(body);
         var target = s.Other(who).Body;
-        var inside = s.Phase is IntimacyPhase.Internal or IntimacyPhase.Pregnancy;
+        var inside = route != ConceptionRoute.None;
         if (!_arousal.SetArousal((body, anatomy), 0))
             return;
 
         _recoverUntil[body] = _time.CurTime + TimeSpan.FromSeconds(Settings(body).RecoverySeconds);
         who.GainRemainder = 0;
         var outcome = "wg-intimacy-complete";
-        if (route != ConceptionRoute.None && ejaculated)
-            outcome = _reproduction.Conceive(body, s.Other(who).Body, route)
-                ? s.Eggs.Count > 0 ? "wg-intimacy-egg-started" : "wg-intimacy-conceived"
+        if (conceive && ejaculated)
+            outcome = _reproduction.Conceive(body, target, route)
+                ? _reproduction.Plan(target).Count > 0 ? "wg-intimacy-egg-started" : "wg-intimacy-conceived"
                 : "wg-intimacy-missed";
 
-        var destination = vessel ?? (s.Deposit ? target : body);
-        var site = inside && route == ConceptionRoute.None ? s.OfferedRoute : route;
-        if (transferred == 0 && (s.Deposit || s.Phase == IntimacyPhase.Active && ejaculated))
-            transferred = _fluids.DepositUnits(body, destination, inside, site, s.Face, s.Discreet);
-        Cue(s, body, destination, transferred > 0 ? InteractionEffect.Pour : InteractionEffect.Finish, transferred, site, floor);
+        var destination = vessel ?? (partner ? target : body);
+        if (transferred == 0 && ejaculated && (!partner || CanDeposit(s, who)))
+            transferred = _fluids.DepositUnits(body, destination, inside, route, s.Face, s.Discreet);
+        Cue(s, body, destination, transferred > 0 ? InteractionEffect.Pour : InteractionEffect.Finish, transferred, route, floor);
 
-        if (inside && s.KnotSeconds > 0)
+        if (inside && WantsKnot(s, who))
+        {
+            s.Finisher = body;
+            s.KnotSeconds = KnotDuration(body, target);
             s.Joint = Attach(body, target);
+        }
 
         SetPhase(s, s.Joint == null ? IntimacyPhase.Idle : IntimacyPhase.Attached,
             who, floor ? "wg-intimacy-floor-finished" : vessel != null ? "wg-intimacy-vessel-filled" :
@@ -615,8 +664,6 @@ public sealed partial class IntimacySystem : EntitySystem
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
-        UpdateGear();
-        UpdateDrinks();
         UpdateDecay();
         var now = _time.CurTime;
         if (_sessions.Count == 0 || now < _nextCheck)
@@ -625,24 +672,15 @@ public sealed partial class IntimacySystem : EntitySystem
         _nextCheck = now + TimeSpan.FromSeconds(0.2);
         foreach (var s in _sessions.Values.Distinct().ToArray())
         {
-            if (!Valid(s) || now >= s.Deadline && s.Phase != IntimacyPhase.Attached
-                && !(Continuity && s.Phase is IntimacyPhase.Active or IntimacyPhase.Proposal))
-            {
-                End(s);
+            if (Expired(s) || SyncBoundaries(s))
                 continue;
-            }
 
-            if (now >= s.Deadline || !StillAvailable(s))
+            if (!StillAvailable(s))
             {
                 SetPhase(s, IntimacyPhase.Idle);
                 continue;
             }
 
-            if ((s.Tuning != null || s.Arranging != null) && now >= s.TuneUntil)
-            {
-                s.Tuning = s.Arranging = null;
-                Refresh(s);
-            }
             if (now < s.NextEffect)
                 continue;
 
@@ -654,7 +692,7 @@ public sealed partial class IntimacySystem : EntitySystem
                     continue;
             }
 
-            if (s.Phase == IntimacyPhase.Attached && s.First.Touch && s.Second.Touch && now >= s.NextCue)
+            if (s.Phase == IntimacyPhase.Attached && s.HoldingHands && now >= s.NextCue)
             {
                 Cue(s, s.First.Body, s.Second.Body, InteractionEffect.Beat);
                 s.NextCue = now + TimeSpan.FromSeconds(3);
@@ -667,10 +705,10 @@ public sealed partial class IntimacySystem : EntitySystem
 
     private void Gain(Participant who, Participant source, int gain)
     {
-        if (_recoverUntil.GetValueOrDefault(who.Body) > _time.CurTime)
+        if (Recovering(who.Body))
             return;
 
-        var scaled = who.GainRemainder + gain * Sensitivity(who.Body);
+        var scaled = who.GainRemainder + gain * _drinkEffects.Sensitivity(who.Body);
         who.GainRemainder = scaled % 100;
         if (scaled >= 100)
             _arousal.TryAdjustArousal((who.Body, null), scaled / 100, Toggle, source.Body);
@@ -692,7 +730,7 @@ public sealed partial class IntimacySystem : EntitySystem
         while (query.MoveNext(out var uid, out var anatomy, out _))
         {
             if (anatomy.Arousal == 0 || anatomy.SourceProfile == null
-                || _sessions.TryGetValue(uid, out var session) && session.Phase is not (IntimacyPhase.Idle or IntimacyPhase.Invitation))
+                || _sessions.TryGetValue(uid, out var session) && session.Phase != IntimacyPhase.Idle)
                 continue;
 
             var rate = anatomy.SourceProfile.Physiology.Normalized().DecayPerMinute;
@@ -701,8 +739,14 @@ public sealed partial class IntimacySystem : EntitySystem
         }
     }
 
-    private void End(Session s)
+    private void End(Session s, Participant? actor = null)
     {
+        if (!s.Solo)
+        {
+            var first = actor ?? s.First;
+            _adminLog.Add(LogType.WGAnatomy, LogImpact.Low,
+                $"{first.Player:actor} and {s.Other(first).Player:target} ended a private interaction session");
+        }
         _sessions.Remove(s.First.Body);
         _sessions.Remove(s.Second.Body);
         SetPhase(s, IntimacyPhase.Closed);
@@ -710,9 +754,9 @@ public sealed partial class IntimacySystem : EntitySystem
 
     private void SetPhase(Session s, IntimacyPhase phase, Participant? actor = null, string? notice = null, string? other = null)
     {
-        s.Tuning = s.Arranging = null;
         s.First.Paused = s.Second.Paused = false;
-        if (phase == IntimacyPhase.Idle && (s.Phase == IntimacyPhase.Attached || s.Phase == IntimacyPhase.Active && notice == null))
+        if (phase == IntimacyPhase.Idle && (s.Phase == IntimacyPhase.Attached
+            || s.Phase == IntimacyPhase.Active && notice is null or "wg-intimacy-stopped" or "wg-intimacy-timeout"))
             Cue(s, s.First.Body, s.Second.Body, s.Phase == IntimacyPhase.Attached
                 ? InteractionEffect.Untie : InteractionEffect.Stop);
         s.Revision = ++_revision;
@@ -731,13 +775,10 @@ public sealed partial class IntimacySystem : EntitySystem
             s.Pace = InteractionPace.Steady;
             s.Intensity = InteractionIntensity.Normal;
             s.KnotSeconds = 0;
-            s.Deposit = false;
             s.Face = false;
-            s.First.Touch = s.Second.Touch = false;
+            s.HoldingHands = false;
             s.First.SkipKnot = s.Second.SkipKnot = false;
             s.Focus = s.PartnerFocus = GenitalSlotFlags.None;
-            s.OfferedRoute = ConceptionRoute.None;
-            s.Eggs = default;
         }
 
         s.Phase = phase;
@@ -764,10 +805,10 @@ public sealed partial class IntimacySystem : EntitySystem
 
         var duration = phase switch
         {
-            IntimacyPhase.Idle => 120,
-            IntimacyPhase.Active => 60,
+            IntimacyPhase.Idle => 600,
+            IntimacyPhase.Active => 180,
             IntimacyPhase.Attached => s.KnotSeconds,
-            _ => 30,
+            _ => 0,
         };
         s.Deadline = _time.CurTime + TimeSpan.FromSeconds(duration);
         s.NextEffect = _time.CurTime + s.Period;
@@ -798,13 +839,12 @@ public sealed partial class IntimacySystem : EntitySystem
             DescribeControls(s, who, view);
             DescribeSession(s, who, view);
             if (s.Phase == IntimacyPhase.Idle)
-                DescribeGear(s, who, view);
+                _gear.Describe(who.Body, s.Other(who).Body, view);
             var settings = Settings(who.Body);
             view.PreferredIntensity = settings.PreferredIntensity;
-            view.Sensitivity = Sensitivity(who.Body);
-            if (s.Phase != IntimacyPhase.Invitation && _cfg.GetCVar(WolfgateCVars.IntimacyPositions))
+            view.Sensitivity = _drinkEffects.Sensitivity(who.Body);
+            if (_cfg.GetCVar(WolfgateCVars.IntimacyPositions))
                 DescribePosition(s, who, view);
-            view.CanAccept = who != s.Proposer;
             view.Arousal = Comp<GenitalsComponent>(who.Body).Arousal;
             view.SecondsLeft = MathF.Round((float) (s.Deadline - _time.CurTime).TotalSeconds, 2);
             view.RecoverySeconds = Math.Max(0, (int) Math.Ceiling(
@@ -826,27 +866,17 @@ public sealed partial class IntimacySystem : EntitySystem
                     view.PartnerMotion = MotionFor(s, s.Other(who).Body, partner: true);
             }
             _reproduction.Describe(who.Body, view);
-            if (s.Phase == IntimacyPhase.Pregnancy && view.CanAccept)
-            {
-                view.Routes = Routes(s, s.Proposer);
-                view.OfferedEggs = s.Eggs.Count;
-                view.EggDelayMinutes = s.Eggs.DelayMinutes;
-                view.EggIntervalSeconds = s.Eggs.IntervalSeconds;
-                view.Chance = Comp<GenitalsComponent>(who.Body).SourceProfile?.PregnancyChance ?? 0;
-            }
             view.PartnerInitiated = !s.Solo && who != s.Initiator;
             view.Focus = view.PartnerInitiated ? s.PartnerFocus : s.Focus;
             view.PartnerFocus = view.PartnerInitiated ? s.Focus : s.PartnerFocus;
-            view.OfferedRoute = s.OfferedRoute;
             view.KnotSeconds = s.Phase == IntimacyPhase.Attached
                 ? Math.Max(0, (int) Math.Ceiling((s.Deadline - _time.CurTime).TotalSeconds)) : s.KnotSeconds;
-            view.DepositsFluid = s.Deposit;
             _fluids.Describe(who.Body, view);
             if (Ejaculates(who.Body))
                 _fluids.DescribeReserve(who.Body, view);
             if (s.Phase == IntimacyPhase.Idle)
             {
-                view.Blocked = who.Blocked.ToArray();
+                view.Blocked = Enum.GetValues<IntimacyGroup>().Where(who.Blocks).ToArray();
                 view.OfferDelay = MathF.Round(Math.Max(0, (float) (s.NextInput - _time.CurTime).TotalSeconds), 2);
                 view.Choices = Choices(s, who).ToArray();
                 if (view.Choices.Any(id => _proto.Index<IntimacyActionPrototype>(id).Source == ContactSite.Groin
@@ -858,7 +888,7 @@ public sealed partial class IntimacySystem : EntitySystem
             if (s.Phase == IntimacyPhase.Active && !s.Paused)
             {
                 view.CanClimax = CanClimax(s, who);
-                view.CanRequestPregnancy = Routes(s, who) != ConceptionRoute.None;
+                view.Routes = Routes(s, who);
                 view.FinishRoutes = FinishRoutes(s, who);
                 view.CanRequestInternal = view.FinishRoutes != ConceptionRoute.None;
                 if (view.CanClimax && Ejaculates(who.Body) && _fluids.Allowed(who.Body))
@@ -866,11 +896,11 @@ public sealed partial class IntimacySystem : EntitySystem
                     view.FloorUnits = _fluids.FloorUnits(who.Body, spill: false);
                     view.Vessels = Vessels(who.Body);
                 }
-                view.CanRequestExternal = !s.Solo && view.CanClimax && CanDeposit(s, who);
+                view.CanRequestExternal = !s.Solo && view.CanClimax && CanExternal(s, who);
                 view.CanRequestFace = view.CanRequestExternal && Accessible(s.Other(who).Body, ContactSite.Mouth);
                 view.DepositsFluid = view.CanClimax && Ejaculates(who.Body) && _fluids.CanDeposit(who.Body, who.Body);
                 view.CanSelfFace = view.DepositsFluid && Accessible(who.Body, ContactSite.Mouth);
-                if ((view.CanRequestInternal || view.CanRequestPregnancy) && WantsKnot(s, who))
+                if ((view.CanRequestInternal || view.Routes != ConceptionRoute.None) && WantsKnot(s, who))
                     view.KnotSeconds = KnotDuration(who.Body, s.Other(who).Body);
             }
         }

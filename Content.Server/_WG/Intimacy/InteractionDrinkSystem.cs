@@ -2,6 +2,10 @@ using System.Linq;
 using Content.Shared._Common.Consent;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals.Components;
+using Content.Shared._WG.Genitals.Systems;
+using Content.Shared.GameTicking;
+using Robust.Shared.Configuration;
+using Robust.Shared.Timing;
 using Content.Shared._WG.Intimacy;
 using Content.Shared._WG.MeridianTraits.Hemophage;
 using Robust.Shared.Enums;
@@ -10,8 +14,15 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.Intimacy;
 
-public sealed partial class IntimacySystem
+/// <summary>Handle voluntary sips, private drink decisions and cancellable timed effects.</summary>
+public sealed partial class InteractionDrinkSystem : EntitySystem
 {
+    [Dependency] private IGameTiming _time = default!;
+    [Dependency] private IConfigurationManager _cfg = default!;
+    [Dependency] private GenitalConsentSystem _consent = default!;
+    [Dependency] private SharedArousalSystem _arousal = default!;
+    private IntimacySystem _sessions = default!;
+
     private static readonly ProtoId<ConsentTogglePrototype> DrinkConsent = "WGAphrodisiacs";
     private readonly Dictionary<EntityUid, DrinkOffer> _drinks = new();
     private readonly Dictionary<EntityUid, TimeSpan> _nextOffer = new();
@@ -28,8 +39,15 @@ public sealed partial class IntimacySystem
         public TimeSpan NextGain;
     }
 
-    private void InitializeAphrodisiacs()
+    public override void Initialize()
     {
+        base.Initialize();
+        _sessions = EntityManager.System<IntimacySystem>();
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(_ =>
+        {
+            _drinks.Clear();
+            _nextOffer.Clear();
+        });
         SubscribeLocalEvent<GenitalsComponent, WGDrankEvent>(OnDrank);
         SubscribeNetworkEvent<AphrodisiacReply>(OnDrinkReply);
         Subs.CVar(_cfg, WolfgateCVars.AphrodisiacsEnabled, OnDrinkFlag);
@@ -51,7 +69,7 @@ public sealed partial class IntimacySystem
     private bool CanUseDrink(EntityUid uid, ICommonSession player)
     {
         return WolfgateCVars.AllowsAphrodisiacs(_cfg) && player.Status == SessionStatus.InGame
-            && player.AttachedEntity == uid && Eligible(uid) && _consent.HasStrictConsent(uid, DrinkConsent)
+            && player.AttachedEntity == uid && _sessions.Eligible(uid) && _consent.HasStrictConsent(uid, DrinkConsent)
             && _arousal.CanBeAroused((uid, null)) && TryComp<ActorComponent>(uid, out var actor)
             && actor.PlayerSession == player;
     }
@@ -109,6 +127,12 @@ public sealed partial class IntimacySystem
                 Filter.SinglePlayer(offer.Player), recordReplay: false);
     }
 
+    internal void Interrupt(EntityUid body)
+    {
+        if (_drinks.TryGetValue(body, out var drink))
+            StopDrink(body, drink);
+    }
+
     private void StopDrink(EntityUid uid, DrinkOffer offer)
     {
         _drinks.Remove(uid);
@@ -120,7 +144,7 @@ public sealed partial class IntimacySystem
     /// <summary>Boost only the owner's accepted interactions. Preserve zero sensitivity and the profile cap.</summary>
     internal int Sensitivity(EntityUid uid)
     {
-        var value = Settings(uid).Sensitivity;
+        var value = _sessions.Settings(uid).Sensitivity;
         if (_drinks.TryGetValue(uid, out var drink) && drink.Active && drink.Choices == Aphrodisiac.Sunbright
             && _time.CurTime < drink.Deadline && CanUseDrink(uid, drink.Player))
             return Math.Min(200, value * 3 / 2);
@@ -128,8 +152,9 @@ public sealed partial class IntimacySystem
     }
 
     /// <summary>End on loss of consent, control or eligibility. Recovery skips pulses without banking them.</summary>
-    private void UpdateDrinks()
+    public override void Update(float frameTime)
     {
+        base.Update(frameTime);
         var now = _time.CurTime;
         if (_drinks.Count == 0 || now < _drinkCheck)
             return;
@@ -147,7 +172,7 @@ public sealed partial class IntimacySystem
                 continue;
 
             drink.NextGain += TimeSpan.FromSeconds(10);
-            if (_recoverUntil.GetValueOrDefault(uid) <= now)
+            if (!_sessions.Recovering(uid))
                 _arousal.TryAdjustArousal((uid, null), 4, DrinkConsent);
         }
     }

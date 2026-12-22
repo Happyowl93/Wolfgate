@@ -152,7 +152,11 @@ public sealed class IntimacyTest
     [TestCase("anal")]
     [TestCase("timeout")]
     [TestCase("disable")]
-    [TestCase("decline")]
+    [TestCase("stale-stop")]
+    [TestCase("block")]
+    [TestCase("pregnancy")]
+    [TestCase("duration")]
+    [TestCase("partner-key")]
     [TestCase("opt-out")]
     public async Task InternalContact(string ending)
     {
@@ -199,17 +203,24 @@ public sealed class IntimacyTest
                 cfg.SetCVar(WolfgateCVars.IntimacyPairing, ending == "continuity");
                 cfg.SetCVar(WolfgateCVars.IntimacyReactions, ending == "continuity");
                 cfg.SetCVar(WolfgateCVars.IntimacyPhysiology, ending == "combat");
+                cfg.SetCVar(WolfgateCVars.IntimacyEquipment, ending == "partner-key");
+                cfg.SetCVar(WolfgateCVars.ReproductionEnabled, ending == "pregnancy");
                 cfg.SetCVar(WolfgateCVars.IntimacyFluids, true);
                 source = GenitalConsentTestHelpers.SpawnPresentAdult(em, player.Map.GridCoords);
                 server.PlayerMan.SetAttachedEntity(dummy, source);
             });
-            await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, "WGIntimacy", "WGIntimacyFluids");
+            if (ending == "pregnancy")
+                await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, "WGIntimacy", "WGReproduction");
+            else
+                await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, "WGIntimacy", "WGIntimacyFluids", "WGIntimacyGear");
             await server.WaitAssertion(() =>
             {
-                if (ending == "no-fluid")
+                if (ending == "pregnancy")
+                    GrantConsent(em, source, "WGIntimacy", "WGReproduction");
+                else if (ending == "no-fluid")
                     GrantConsent(em, source, "WGIntimacy");
                 else
-                    GrantConsent(em, source, "WGIntimacy", "WGIntimacyFluids");
+                    GrantConsent(em, source, "WGIntimacy", "WGIntimacyFluids", "WGIntimacyGear");
                 GenitalConsentTestHelpers.SetSsd(em, source, false);
                 if (ending == "oral")
                 {
@@ -219,9 +230,15 @@ public sealed class IntimacyTest
                 }
                 var a = SetMirror(em, source, penis: new GenitalOrganState { Shape = PenisHuman, Step = 1, LengthCm = 15 },
                     testicles: new GenitalOrganState());
-                var b = SetMirror(em, target, vagina: new GenitalOrganState { Shape = VaginaHuman, Step = 1 });
+                var b = SetMirror(em, target, vagina: new GenitalOrganState { Shape = VaginaHuman, Step = 1 },
+                    womb: ending == "pregnancy");
                 a.SourceProfile = GenitalProfile.Empty.WithKnotting(true, false);
                 b.SourceProfile = GenitalProfile.Empty.WithKnotting(false, ending != "opt-out");
+                if (ending == "pregnancy")
+                {
+                    a.SourceProfile = GenitalProfile.Empty.WithFertility(true, 100, ConceptionRoute.None);
+                    b.SourceProfile = GenitalProfile.Empty.WithFertility(true, 100, ConceptionRoute.Vaginal);
+                }
                 if (ending == "continuity")
                     b.SourceProfile = b.SourceProfile.WithPhysiology(new InteractionPhysiology
                         { Reactions = new ReactionOptions { PauseAt = 5, Emotes = true } });
@@ -242,13 +259,137 @@ public sealed class IntimacyTest
                     .Single(v => v.Text == loc.GetString("wg-intimacy-verb"));
                 verbs.ExecuteVerb(invite, source, target);
             });
-            await GenitalConsentTestHelpers.WaitFor(pair, () => panel.IsOpen, "invitation");
+            await GenitalConsentTestHelpers.WaitFor(pair, () => panel.IsOpen, "direct session");
             await pair.Client.WaitAssertion(() =>
             {
                 ProtoId<ReagentPrototype> id = "WGCum";
-                Assert.That(pair.Client.ResolveDependency<IPrototypeManager>().Index(id).LocalizedName, Is.EqualTo("Cum"));
+                Assert.That(pair.Client.ResolveDependency<IPrototypeManager>().Index(id).LocalizedName,
+                    Is.EqualTo(ending == "pregnancy" ? "organic fluid" : "Cum"));
             });
-            await Command(false, IntimacyCommand.Accept);
+            if (ending == "partner-key")
+            {
+                var gear = em.System<InteractionGearSystem>();
+                var hands = em.System<Content.Shared.Hands.EntitySystems.SharedHandsSystem>();
+                var inventory = em.System<Content.Shared.Inventory.InventorySystem>();
+                EntityUid key = default;
+                await server.WaitAssertion(() =>
+                {
+                    key = em.SpawnAttachedTo("WGInteractionKey", player.Map.GridCoords);
+                    var belt = em.SpawnAttachedTo("WGInteractionBelt", player.Map.GridCoords);
+                    Assert.That(inventory.TryEquip(target, belt, "belt", silent: true), Is.True);
+                    Assert.That(hands.TryPickupAnyHand(target, key), Is.True);
+                });
+                await Command(false, IntimacyCommand.Lock);
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(hands.TryDrop(target, key), Is.True);
+                    var wrong = em.SpawnAttachedTo("WGInteractionKey", player.Map.GridCoords);
+                    Assert.That(hands.TryPickupAnyHand(source, wrong), Is.True);
+                    sessions.Handle(dummy, new IntimacyRequest(panel.Revision, IntimacyCommand.UnlockPartner));
+                    Assert.That(gear.Locked(target), Is.True);
+                    Assert.That(hands.TryDrop(source, wrong), Is.True);
+                    Assert.That(hands.TryPickupAnyHand(source, key), Is.True);
+                });
+                await Command(true, IntimacyCommand.UnlockPartner);
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(gear.Locked(target), Is.False);
+                    Assert.That(hands.TryDrop(source, key), Is.True);
+                    Assert.That(hands.TryPickupAnyHand(target, key), Is.True);
+                });
+                await Command(false, IntimacyCommand.Lock);
+                await server.WaitPost(() => em.System<SharedCombatModeSystem>().SetInCombatMode(target, true));
+                await pair.RunTicksSync(server.Timing.TickRate * 2);
+                Assert.That(panel.IsOpen, Is.False);
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(gear.Locked(target), Is.True);
+                    Assert.That(inventory.TryUnequip(target, "belt", silent: true), Is.False);
+                    em.System<SharedCombatModeSystem>().SetInCombatMode(target, false);
+                    Assert.That(gear.Locked(target), Is.True);
+                    em.DeleteEntity(key);
+                });
+                await pair.RunTicksSync(server.Timing.TickRate * 2);
+                await server.WaitAssertion(() => Assert.That(gear.Locked(target), Is.False));
+            }
+            else if (ending == "block")
+            {
+                var ui = pair.Client.ResolveDependency<IUserInterfaceManager>();
+                await pair.RunTicksSync(3);
+                await pair.Client.WaitAssertion(() => WGButtonTestInput.Click(Find<Button>(ui, "BlockRound")));
+                await GenitalConsentTestHelpers.WaitFor(pair, () => !panel.IsOpen, "round block");
+                await pair.RunTicksSync(server.Timing.TickRate * 16);
+                await server.WaitAssertion(() => Assert.That(verbs.GetLocalVerbs(target, source, typeof(InteractionVerb))
+                    .Any(v => v.Text == loc.GetString("wg-intimacy-verb")), Is.False));
+            }
+            else if (ending == "pregnancy")
+            {
+                await Command(true, IntimacyCommand.Propose, "WGVaginalContact");
+                var active = panel.Revision;
+                await server.WaitAssertion(() =>
+                {
+                    sessions.Handle(dummy, new IntimacyRequest(active, IntimacyCommand.RequestPregnancy,
+                        route: ConceptionRoute.Anal));
+                    Assert.That(em.HasComponent<PrivatePregnancyComponent>(target), Is.False);
+                });
+                await Command(true, IntimacyCommand.RequestPregnancy, route: ConceptionRoute.Vaginal);
+                await server.WaitAssertion(() => Assert.That(em.HasComponent<PrivatePregnancyComponent>(target), Is.True));
+            }
+            else if (ending == "duration")
+            {
+                // Keep both bodies alive on the unpressurized test grid.
+                await server.WaitPost(() =>
+                {
+                    foreach (var body in new[] { source, target })
+                    {
+                        em.EnsureComponent<Content.Shared._Shitmed.Body.Components.BreathingImmunityComponent>(body);
+                        em.EnsureComponent<Content.Server.Atmos.Components.PressureImmunityComponent>(body);
+                        em.EnsureComponent<Content.Shared.Temperature.Components.TemperatureImmunityComponent>(body);
+                    }
+                });
+                await Command(true, IntimacyCommand.Propose, "WGEmbrace");
+                var started = panel.Revision;
+                await pair.RunTicksSync(server.Timing.TickRate * 62);
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(em.System<Content.Shared.Mobs.Systems.MobStateSystem>().IsAlive(target), Is.True);
+                    Assert.That(em.System<Content.Shared.ActionBlocker.ActionBlockerSystem>().CanConsciouslyPerformAction(target), Is.True);
+                    Assert.That(em.System<GenitalConsentSystem>().TargetConsents(target), Is.True);
+                    Assert.That(sessions.Eligible(target), Is.True, "Target lost eligibility before timeout.");
+                    Assert.That(sessions.Eligible(source), Is.True, "Source lost eligibility before timeout.");
+                });
+                Assert.That(panel.Revision, Is.EqualTo(started));
+                await pair.RunTicksSync(server.Timing.TickRate * 120);
+                Assert.That(panel.Revision, Is.GreaterThan(started), "Timeout should return both players to idle.");
+                await Command(true, IntimacyCommand.Propose, "WGEmbrace");
+            }
+            else
+                await ExerciseContact();
+        }
+        finally
+        {
+            await server.WaitPost(() =>
+            {
+                cfg.SetCVar(WolfgateCVars.IntimacyEquipment, false);
+                cfg.SetCVar(WolfgateCVars.ReproductionEnabled, false);
+                cfg.SetCVar(WolfgateCVars.KnottingEnabled, false);
+                cfg.SetCVar(WolfgateCVars.KnottingSeconds, 30);
+                cfg.SetCVar(WolfgateCVars.IntimacyContinuity, false);
+                cfg.SetCVar(WolfgateCVars.IntimacyPairing, false);
+                cfg.SetCVar(WolfgateCVars.IntimacyReactions, false);
+                cfg.SetCVar(WolfgateCVars.IntimacyPositions, false);
+                cfg.SetCVar(WolfgateCVars.IntimacyPhysiology, false);
+                cfg.SetCVar(WolfgateCVars.IntimacyFluids, false);
+                cfg.SetCVar(WolfgateCVars.ClimaxEnabled, false);
+                cfg.SetCVar(WolfgateCVars.IntimacyEnabled, false);
+                cfg.SetCVar(WolfgateCVars.NsfwEnabled, true);
+            });
+            await server.RemoveDummySession(dummy);
+        }
+        await pair.CleanReturnAsync();
+
+        async Task ExerciseContact()
+        {
             if (ending == "release")
             {
                 var ui = pair.Client.ResolveDependency<IUserInterfaceManager>();
@@ -283,7 +424,27 @@ public sealed class IntimacyTest
                     Assert.That(em.System<SharedArousalSystem>().SetArousal((source, em.GetComponent<GenitalsComponent>(source)), 0), Is.True));
             }
             await Command(true, IntimacyCommand.Propose, "WGVaginalContact");
-            await Command(false, IntimacyCommand.Accept);
+            if (ending == "stale-stop")
+            {
+                var active = panel.Revision;
+                await Command(true, IntimacyCommand.Discreet);
+                var refreshed = panel.Revision;
+                await server.WaitPost(() => sessions.Handle(player.Session, new IntimacyRequest(active, IntimacyCommand.Stop)));
+                await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > refreshed, "stale Stop");
+                var stopped = panel.Revision;
+                await pair.RunTicksSync(server.Timing.TickRate * 3);
+                await server.WaitPost(() => sessions.Handle(dummy, new IntimacyRequest(stopped, IntimacyCommand.Propose,
+                    "WGVaginalContact")));
+                await pair.RunTicksSync(6);
+                Assert.That(panel.Revision, Is.EqualTo(stopped), "The stopped partner cannot immediately restart.");
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(Joined(), Is.False);
+                    Assert.That(em.HasComponent<PrivateFluidComponent>(target), Is.False);
+                    Assert.That(em.GetComponent<GenitalsComponent>(target).Arousal, Is.Zero);
+                });
+                return;
+            }
             if (ending == "roles")
             {
                 await GenitalConsentTestHelpers.WaitFor(pair,
@@ -323,12 +484,7 @@ public sealed class IntimacyTest
                 Assert.That(panel.Revision, Is.EqualTo(resumed), "A lap needs a seated partner.");
                 await server.WaitPost(() => sessions.Handle(dummy, new IntimacyRequest(resumed, IntimacyCommand.Arrange,
                     stance: PairPose.Facing, embrace: true)));
-                await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > resumed, "pose offer");
-                var pending = panel.Revision;
-                await server.WaitPost(() => sessions.Handle(dummy, new IntimacyRequest(pending, IntimacyCommand.AgreePose)));
-                await pair.RunTicksSync(4);
-                Assert.That(panel.Revision, Is.EqualTo(pending), "The proposer cannot accept their own pose.");
-                await Command(false, IntimacyCommand.AgreePose);
+                await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > resumed, "direct pose change");
                 await pair.RunTicksSync(5);
                 await pair.Client.WaitAssertion(() =>
                 {
@@ -353,11 +509,9 @@ public sealed class IntimacyTest
                 });
                 await Command(true, IntimacyCommand.Propose, "WGSettle");
                 await pair.RunTicksSync(4);
-                await pair.Client.WaitAssertion(() => Assert.That(Find<Button>(ui, "DecisionAccept").VisibleInTree, Is.True));
-                await Command(false, IntimacyCommand.Accept);
+                await pair.Client.WaitAssertion(() => Assert.That(Find<Button>(ui, "DecisionStop").VisibleInTree, Is.True));
                 await pair.RunTicksSync(165);
                 await Command(true, IntimacyCommand.Propose, "WGVaginalContact");
-                await Command(false, IntimacyCommand.Accept);
             }
             if (ending == "skip")
                 await Command(true, IntimacyCommand.ToggleKnot);
@@ -367,11 +521,6 @@ public sealed class IntimacyTest
                 await server.WaitPost(() => sessions.Handle(dummy, new IntimacyRequest(old,
                     IntimacyCommand.Tune, pace: InteractionPace.Quick, intensity: InteractionIntensity.Strong)));
                 await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > old, "live adjustment");
-                var offer = panel.Revision;
-                await server.WaitPost(() => sessions.Handle(dummy, new IntimacyRequest(offer, IntimacyCommand.AcceptTune)));
-                await pair.RunTicksSync(3);
-                Assert.That(panel.Revision, Is.EqualTo(offer), "Proposers cannot approve their own change.");
-                await Command(false, IntimacyCommand.AcceptTune);
                 await pair.RunTicksSync(3);
                 var ui = pair.Client.ResolveDependency<IUserInterfaceManager>();
                 await pair.Client.WaitAssertion(() =>
@@ -408,19 +557,12 @@ public sealed class IntimacyTest
                 "face" => IntimacyCommand.RequestFace,
                 _ => IntimacyCommand.RequestInternal,
             }, route: route);
-            await server.WaitAssertion(() =>
-            {
-                sessions.Handle(dummy, new IntimacyRequest(panel.Revision, IntimacyCommand.Accept));
-                Assert.That(Joined(), Is.False, "The proposer cannot confirm their own request.");
-                Assert.That(em.HasComponent<PrivateFluidComponent>(target), Is.False);
-            });
-            await Command(false, ending == "decline" ? IntimacyCommand.Stop : IntimacyCommand.Accept);
             await pair.Client.WaitAssertion(() =>
             {
                 var effects = pair.Client.ResolveDependency<Robust.Client.Graphics.IOverlayManager>()
                     .GetOverlay<Content.Client._WG.Intimacy.InteractionOverlay>();
                 var pours = effects.Cues.Where(c => c.Cue.Effect == InteractionEffect.Pour).ToArray();
-                if (ending is "roles" or "decline" or "no-fluid")
+                if (ending is "roles" or "no-fluid")
                     Assert.That(pours, Is.Empty);
                 else
                 {
@@ -435,9 +577,9 @@ public sealed class IntimacyTest
             });
             await server.WaitAssertion(() =>
             {
-                Assert.That(Joined(), Is.EqualTo(ending is not ("decline" or "opt-out" or "external" or "face" or "skip")));
+                Assert.That(Joined(), Is.EqualTo(ending is not ("opt-out" or "external" or "face" or "skip")));
                 Assert.That(em.HasComponent<PrivatePregnancyComponent>(target), Is.False);
-                Assert.That(em.HasComponent<PrivateFluidComponent>(target), Is.EqualTo(ending is not ("decline" or "no-fluid")));
+                Assert.That(em.HasComponent<PrivateFluidComponent>(target), Is.EqualTo(ending != "no-fluid"));
                 Assert.That(em.HasComponent<PrivateFluidComponent>(source), Is.False);
             });
             if (ending == "combat")
@@ -471,7 +613,9 @@ public sealed class IntimacyTest
             if (ending == "tune")
             {
                 await Command(false, IntimacyCommand.AttachedTouch);
-                await Command(true, IntimacyCommand.AttachedTouch);
+                await pair.RunTicksSync(3);
+                var ui = pair.Client.ResolveDependency<IUserInterfaceManager>();
+                await pair.Client.WaitAssertion(() => Assert.That(Find<Button>(ui, "ControlAttachedRest").VisibleInTree, Is.True));
                 await Command(true, IntimacyCommand.AttachedRest);
                 await Command(false, IntimacyCommand.Stop);
             }
@@ -503,7 +647,7 @@ public sealed class IntimacyTest
                     Assert.That(em.HasComponent<PrivateFluidComponent>(target), Is.False);
                     return;
                 }
-                if (ending is "decline" or "disable" or "withdraw" or "no-fluid")
+                if (ending is "disable" or "withdraw" or "no-fluid")
                 {
                     Assert.That(em.HasComponent<PrivateFluidComponent>(target), Is.False);
                     return;
@@ -543,25 +687,6 @@ public sealed class IntimacyTest
                 Assert.That(spill.GetTotalPrototypeQuantity("Water").Int(), Is.EqualTo(1));
             });
         }
-        finally
-        {
-            await server.WaitPost(() =>
-            {
-                cfg.SetCVar(WolfgateCVars.KnottingEnabled, false);
-                cfg.SetCVar(WolfgateCVars.KnottingSeconds, 30);
-                cfg.SetCVar(WolfgateCVars.IntimacyContinuity, false);
-                cfg.SetCVar(WolfgateCVars.IntimacyPairing, false);
-                cfg.SetCVar(WolfgateCVars.IntimacyReactions, false);
-                cfg.SetCVar(WolfgateCVars.IntimacyPositions, false);
-                cfg.SetCVar(WolfgateCVars.IntimacyPhysiology, false);
-                cfg.SetCVar(WolfgateCVars.IntimacyFluids, false);
-                cfg.SetCVar(WolfgateCVars.ClimaxEnabled, false);
-                cfg.SetCVar(WolfgateCVars.IntimacyEnabled, false);
-                cfg.SetCVar(WolfgateCVars.NsfwEnabled, true);
-            });
-            await server.RemoveDummySession(dummy);
-        }
-        await pair.CleanReturnAsync();
     }
 
     [TestCase("ADTSofaBlackMiddle", PositionChange.Recline)]
@@ -1026,7 +1151,7 @@ public sealed class IntimacyTest
             await pair.RunTicksSync(3);
             await pair.Client.WaitAssertion(() =>
             {
-                Assert.That(Find<ContainerButton>(ui, "TabBoundaries").VisibleInTree, Is.False);
+                Assert.That(Find<ContainerButton>(ui, "TabBoundaries").VisibleInTree, Is.True);
                 Assert.That(Find<ContainerButton>(ui, "WGIntimateContact").Width, Is.GreaterThan(120));
                 WGButtonTestInput.Click(Find<ContainerButton>(ui, "StarWGIntimateContact"));
             });
@@ -1076,6 +1201,35 @@ public sealed class IntimacyTest
             await pair.RunTicksSync(2);
             await pair.Client.WaitAssertion(() =>
                 Assert.That(Find<ContainerButton>(ui, "WGIntimateContact").VisibleInTree, Is.True));
+            await pair.Client.WaitAssertion(() => WGButtonTestInput.Click(Find<ContainerButton>(ui, "TabBoundaries")));
+            await pair.RunTicksSync(2);
+            var idle = panel.Revision;
+            await pair.Client.WaitAssertion(() => WGButtonTestInput.Click(Find<CheckBox>(ui, "AllowInternal")));
+            await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > idle, "save boundary");
+            await pair.Client.WaitAssertion(() => WGButtonTestInput.Click(Find<Button>(ui, "EndSession")));
+            await pair.RunTicksSync(6);
+            await server.WaitPost(() =>
+            {
+                var open = verbs.GetLocalVerbs(player.Body, player.Body, typeof(InteractionVerb))
+                    .Single(v => v.Text == loc.GetString("wg-intimacy-self"));
+                verbs.ExecuteVerb(open, player.Body, player.Body);
+            });
+            await GenitalConsentTestHelpers.WaitFor(pair, () => panel.IsOpen, "reopen settings");
+            await pair.RunTicksSync(3);
+            await pair.Client.WaitAssertion(() => WGButtonTestInput.Click(Find<ContainerButton>(ui, "TabFavorites")));
+            await pair.RunTicksSync(2);
+            await pair.Client.WaitAssertion(() =>
+            {
+                Assert.That(Find<ContainerButton>(ui, "WGIntimateContact").VisibleInTree, Is.True);
+                WGButtonTestInput.Click(Find<ContainerButton>(ui, "TabBoundaries"));
+            });
+            await pair.RunTicksSync(2);
+            await pair.Client.WaitAssertion(() =>
+            {
+                Assert.That(Find<CheckBox>(ui, "AllowInternal").Pressed, Is.False);
+                pair.Client.CfgMan.SetCVar(InteractionPreferences.BlockedGroups, 0);
+                pair.Client.CfgMan.SetCVar(InteractionPreferences.Favorites, string.Empty);
+            });
             await server.WaitPost(() => server.CfgMan.SetCVar(WolfgateCVars.NsfwEnabled, false));
             await GenitalConsentTestHelpers.WaitFor(pair, () => !panel.IsOpen, "master switch to close panel");
         }

@@ -73,13 +73,13 @@ public sealed partial class IntimacySystem
         if (TryComp<StaminaComponent>(uid, out var stamina)
             && _stamina.GetStaminaDamage(uid, stamina) > stamina.CritThreshold * 0.6f)
             pool.Add("winded");
-        if (Sensitivity(uid) >= 130 && action.Gain > 0)
+        if (_drinkEffects.Sensitivity(uid) >= 130 && action.Gain > 0)
             pool.Add("sensitive");
         if (Wet(uid))
             pool.Add("water");
         if (_cfg.GetCVar(WolfgateCVars.IntimacyPositions))
             pool.Add($"shift-{Posture(uid)}");
-        if (Bell(uid))
+        if (_gear.Bell(uid))
             pool.Add("chime");
         var species = SpeciesFor(uid);
         if (species != SpeciesReaction.None)

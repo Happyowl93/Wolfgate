@@ -92,14 +92,6 @@ internal sealed partial class IntimacyWindow
         }
         if (view.Stance != PairPose.Free || view.Embrace)
             Note(view.Embrace ? "wg-intimacy-held-position" : "wg-intimacy-position-now", ("pose", PoseLabel(view.Stance)));
-        if (view.ProposedStance is { } offered)
-        {
-            Note(view.ProposedEmbrace ? "wg-intimacy-offer-held" : "wg-intimacy-offer-position", ("pose", PoseLabel(offered)));
-            if (!view.MyPose)
-                ControlButton("wg-intimacy-agree-position", IntimacyCommand.AgreePose);
-            ControlButton("wg-intimacy-reject-position", IntimacyCommand.RejectPose);
-            return;
-        }
         if (view.Stances.Length > 0)
         {
             var row = Row(6);
