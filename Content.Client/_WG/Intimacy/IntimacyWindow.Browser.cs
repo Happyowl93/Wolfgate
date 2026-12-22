@@ -1,10 +1,12 @@
 using System.Linq;
 using System.Numerics;
+using Content.Client._WG.ChatFont;
 using Content.Client._WG.FontAwesome;
 using Content.Shared._WG.Intimacy;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Utility;
 
 namespace Content.Client._WG.Intimacy;
 
@@ -368,7 +370,9 @@ internal sealed partial class IntimacyWindow
         heading.ToolTip = heading.Text;
         summary.AddChild(title);
         var description = new RichTextLabel { Name = "ActionDescription", Modulate = Lilac };
-        description.SetMessage(Describe(_view!, $"wg-intimacy-describe-{action.ID}", receiving));
+        var text = Describe(_view!, $"wg-intimacy-describe-{action.ID}", receiving);
+        var markup = IntensityMarkup(text, action.Gain > 0 ? intensity : InteractionIntensity.Normal);
+        description.SetMessage(FormattedMessage.FromMarkupOrThrow(markup), WGChatFontTags.Allowed);
         summary.AddChild(description);
         summary.AddChild(new Label
         {

@@ -146,7 +146,7 @@ public sealed partial class IntimacySystem
                 continue;
 
             var line = new NearbyInteractionLine(key, Identity.Name(actor.Body, EntityManager, uid),
-                Identity.Name(other.Body, EntityManager, uid), s.Solo);
+                Identity.Name(other.Body, EntityManager, uid), s.Solo, s.Intensity);
             RaiseNetworkEvent(line, Filter.SinglePlayer(observer.PlayerSession), recordReplay: false);
         }
     }

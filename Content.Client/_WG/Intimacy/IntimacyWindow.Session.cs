@@ -107,15 +107,27 @@ internal sealed partial class IntimacyWindow
         return null;
     }
 
+    /// <summary>Chat scales these sizes with the reader's settings. Names and descriptions stay plain text.</summary>
+    private static string IntensityMarkup(string text, InteractionIntensity intensity)
+    {
+        var escaped = FormattedMessage.EscapeText(text);
+        return intensity switch
+        {
+            InteractionIntensity.Gentle => $"[font size=10]{escaped}[/font]",
+            InteractionIntensity.Strong => $"[font size=14][bold]{escaped}[/bold][/font]",
+            _ => escaped,
+        };
+    }
+
     /// <summary>Observers only receive a line and never open the interaction window.</summary>
     internal static void NearbyLine(IUserInterfaceManager ui, NearbyInteractionLine line) =>
-        ChatLine(ui, Describe(line.Key, line.Actor, line.Target, line.Solo), "wg-intimacy-chat-nearby");
+        ChatLine(ui, Describe(line.Key, line.Actor, line.Target, line.Solo), "wg-intimacy-chat-nearby", line.Intensity);
 
-    private static void ChatLine(IUserInterfaceManager ui, string text, string labelKey)
+    private static void ChatLine(IUserInterfaceManager ui, string text, string labelKey, InteractionIntensity intensity)
     {
         var label = Loc.GetString(labelKey);
         var line = Loc.GetString("wg-intimacy-chat-line", ("label", label), ("line", text));
-        var message = new ChatMessage(ChatChannel.Emotes, label, FormattedMessage.EscapeText(line),
+        var message = new ChatMessage(ChatChannel.Emotes, label, IntensityMarkup(line, intensity),
             NetEntity.Invalid, null, colorOverride: Lilac);
         ui.GetUIController<ChatUIController>().ProcessChatMessage(message, speechBubble: false);
     }
@@ -132,7 +144,10 @@ internal sealed partial class IntimacyWindow
         if (narrative != null && _view?.Revision != view.Revision)
         {
             var sharing = !view.Discreet && view.MineShareNearby && (view.Solo || view.PartnerShareNearby);
-            ChatLine(UserInterfaceManager, narrative, sharing ? "wg-intimacy-share-active" : "wg-intimacy-chat-private");
+            // Stop resets the session's intensity before the release reaches the participants.
+            var intensity = view.Notice == "wg-intimacy-stopped" && _view != null ? _view.Intensity : view.Intensity;
+            ChatLine(UserInterfaceManager, narrative, sharing ? "wg-intimacy-share-active" : "wg-intimacy-chat-private",
+                intensity);
         }
         // Reserve the fixed banner for feedback that is not already in chat.
         var banner = view.Notice != null && (narrative == null || view.Notice == "wg-intimacy-stopped")

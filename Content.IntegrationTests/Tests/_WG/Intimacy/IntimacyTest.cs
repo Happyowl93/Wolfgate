@@ -452,8 +452,9 @@ public sealed class IntimacyTest
                 await pair.Client.WaitAssertion(() =>
                 {
                     var history = ui.GetUIController<ChatUIController>().History;
-                    Assert.That(history.Last(entry => entry.Msg.MessageColorOverride == Color.FromHex("#D4A6FF")).Msg.Message,
-                        Is.EqualTo(loc.GetString("wg-intimacy-share-active")));
+                    var normal = history.Last(entry => entry.Msg.MessageColorOverride == Color.FromHex("#D4A6FF")).Msg;
+                    Assert.That(normal.Message, Is.EqualTo(loc.GetString("wg-intimacy-share-active")));
+                    Assert.That(normal.WrappedMessage, Does.Not.Contain("[font").And.Not.Contain("[bold]"));
                 });
                 var active = panel.Revision;
                 await server.WaitPost(() => sessions.Handle(dummy, new IntimacyRequest(stale, IntimacyCommand.UnshareNearby)));
@@ -467,6 +468,19 @@ public sealed class IntimacyTest
                 await Command(false, IntimacyCommand.Discreet);
                 await server.WaitAssertion(() => Assert.That(Reads(), Is.False, "Leaving Discreet must not resume sharing."));
                 await Command(false, IntimacyCommand.Stop);
+
+                // Exercise the receiving client's wire format with a name that looks like markup.
+                await server.WaitPost(() => em.EntityNetManager!.SendSystemNetworkMessage(
+                    new NearbyInteractionLine("wg-intimacy-describe-WGEmbrace", "[bold]Alex", "Sam", false,
+                        InteractionIntensity.Gentle), pair.Player!.Channel));
+                await pair.RunTicksSync(4);
+                await pair.Client.WaitAssertion(() =>
+                {
+                    var history = ui.GetUIController<ChatUIController>().History;
+                    var gentle = history.Last(entry => entry.Msg.Message == loc.GetString("wg-intimacy-chat-nearby")).Msg;
+                    Assert.That(gentle.WrappedMessage, Does.StartWith("[font size=10]").And.EndWith("[/font]"));
+                    Assert.That(gentle.WrappedMessage, Does.Contain(@"\[bold]Alex"));
+                });
             }
             finally
             {
@@ -736,6 +750,7 @@ public sealed class IntimacyTest
                 {
                     Assert.That(Find<OptionButton>(ui, "LivePace").SelectedId, Is.EqualTo((int) InteractionPace.Quick));
                     Assert.That(Find<OptionButton>(ui, "LiveIntensity").SelectedId, Is.EqualTo((int) InteractionIntensity.Strong));
+                    Assert.That(Find<RichTextLabel>(ui, "ActionDescription").GetMessage(), Does.Contain("[bold]"));
                 });
                 await Command(false, IntimacyCommand.Discreet);
                 await Command(false, IntimacyCommand.Discreet);
@@ -1124,7 +1139,8 @@ public sealed class IntimacyTest
             await client.WaitAssertion(() =>
             {
                 Assert.That(panel.Revision, Is.EqualTo(idle));
-                Assert.That(Find<RichTextLabel>(ui, "ActionDescription").GetMessage(), Does.Contain("intimate contact"));
+                Assert.That(Find<RichTextLabel>(ui, "ActionDescription").GetMessage(),
+                    Does.Contain("intimate contact").And.Contain("[bold]"));
                 var list = Find<ScrollContainer>(ui, "ActionList");
                 var details = Find<ScrollContainer>(ui, "ActionDetails");
                 Assert.That(details.GlobalPosition.X, Is.GreaterThanOrEqualTo(list.GlobalPosition.X + list.Width));
@@ -1147,6 +1163,9 @@ public sealed class IntimacyTest
             await pair.RunTicksSync(5);
             await client.WaitAssertion(() =>
             {
+                var chat = ui.GetUIController<ChatUIController>().History;
+                var strong = chat.Last(entry => entry.Msg.MessageColorOverride == Color.FromHex("#D4A6FF")).Msg;
+                Assert.That(strong.WrappedMessage, Does.StartWith("[font size=14][bold]").And.EndWith("[/bold][/font]"));
                 var sprite = client.EntMan.GetComponent<SpriteComponent>(clientBody);
                 var layers = sprite.AllLayers.OfType<SpriteComponent.Layer>().ToArray();
                 var before = layers.Select(layer => (layer.Offset, layer.Rotation, layer.Color)).ToArray();

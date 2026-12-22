@@ -222,6 +222,8 @@ mode, with no speech bubble or public chat broadcast.
 
 Share nearby starts off each session. Both participants must check it (just the player for solo).
 The chat prefix changes to Sharing nearby while enabled and observers see Nearby.
+The preview and purple lines reflect intensity. Gentle is smaller, Normal uses the usual size,
+and Strong is larger and bold. Chat respects each reader's text size setting.
 Either can withdraw immediately. Discreet clears both choices. To read Nearby lines, enable
 Nearby interaction messages under Wolfgate > Consent. Nearby interaction effects is independent.
 The server checks adult eligibility, round blocks, clear sight to both participants and one tile

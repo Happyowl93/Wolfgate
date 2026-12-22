@@ -373,12 +373,14 @@ public enum InteractionSurface : byte
 
 /// <summary>A single visible interaction, with identities resolved for this observer.</summary>
 [Serializable, NetSerializable]
-public sealed class NearbyInteractionLine(string key, string actor, string target, bool solo) : EntityEventArgs
+public sealed class NearbyInteractionLine(string key, string actor, string target, bool solo,
+    InteractionIntensity intensity) : EntityEventArgs
 {
     public readonly string Key = key;
     public readonly string Actor = actor;
     public readonly string Target = target;
     public readonly bool Solo = solo;
+    public readonly InteractionIntensity Intensity = intensity;
 }
 
 /// <summary>Sent only to eligible participants and nearby opted-in viewers.</summary>
