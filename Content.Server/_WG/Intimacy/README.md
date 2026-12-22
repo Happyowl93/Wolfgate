@@ -44,6 +44,7 @@ urination_enabled = true
 intimacy_leaks = true
 aphrodisiacs_enabled = true
 climax_enabled = true
+automatic_climax_seconds = 10
 reproduction_enabled = true
 oviposition_enabled = true
 egg_delay_minutes = 5
@@ -63,8 +64,8 @@ including arousal, still follows Genitals visibility and replay rules. Keep repl
 The NSFW tab groups anatomy, adult description, headshot and pregnancy settings. Fertility starts off and
 no routes start selected. Both profiles must be fertile. The recipient needs a womb for every route,
 a vagina for vaginal conception and an unblocked mouth for oral conception. These are game rules.
-The recipient enables routes in character settings and keeps their percentage private. The initiating
-player must select a separate pregnancy attempt on a permitted route. The server rolls once per attempt.
+The recipient enables routes in character settings and keeps their percentage private. A manual pregnancy
+attempt is a separate choice from an ordinary internal destination. The server rolls once per attempt.
 
 The private window shows your own arousal, stamina, recovery and the phase countdown. Search by action,
 target area or pose. Combine words in any order. Reset clears the search and both filters. The category
@@ -83,6 +84,16 @@ Deposits require Physical fluids and available production. The floor option show
 on tiles that can hold a puddle. Confirming creates public, cleanable chemistry even in Discreet mode.
 The recipient's Internal boundary applies to internal destinations and pregnancy attempts. Intimate covers
 external deposits. A failed floor or container transfer leaves the action running.
+
+During an eligible action, each player at 100% arousal has 10 seconds to choose a destination.
+The private countdown previews the automatic destination and warns of a possible pregnancy roll.
+Pause, Stop, changing action or dropping below 100% clears the timer. Set `wg.automatic_climax_seconds`
+to change the grace period or use zero for manual control only.
+
+At expiry, the penetrating participant uses the current permitted route, including in receiver-led
+actions. The server rechecks consent, fertility, anatomy and route settings before rolling for pregnancy.
+Direct external genital contact can target the partner's body if allowed. Other cases default to
+the player's own body. Floor and container destinations always require a manual choice.
 
 Participants see world effects and hear local sound variations. Nearby interaction effects also lets
 adult viewers within four tiles and clear sight receive them. Vocal reactions lets a character sigh
@@ -157,7 +168,7 @@ Roseglow adds 4, 6 or 8 per pulse. Sunbright adds 50%, 75% or 100% within the sa
 the drinker a private choice for 20 seconds. Choose one effect or decline. Closing the window declines
 a pending choice or ends an active effect. Further sips do not stack or refresh it. After it ends,
 there is a ten-second pause before another offer. Forced drinks, ingestion through food, injection
-and spills cannot trigger a prompt. There is no automatic action, invitation or climax.
+and spills cannot trigger a prompt. Drinks alone never start an action or trigger a climax.
 
 Roseglow skips pulses during recovery. Stopping leaves any gains already applied. Sunbright affects
 only the drinker's own gain during accepted actions and preserves zero sensitivity. It uses the normal
@@ -175,8 +186,8 @@ directly. Changing the rhythm resets the next tick and preserves the original de
 
 The server checks posture, exposed anatomy, visible ear, wing and tail markings and any required gear
 at discovery, start and throughout the action. Receiver-led variants reverse the required roles.
-A fixed internal action limits pregnancy attempts to that direction and route. Ordinary internal
-destinations never start a pregnancy.
+A fixed internal action limits pregnancy attempts to that direction and route. Manually choosing an
+internal destination without a pregnancy attempt never starts a pregnancy.
 
 Enable Can knot on the penetrating character and Can be knotted on the recipient in the NSFW tab.
 Both start off. Compatible actions allow skipping attachment before finishing. The server and both
@@ -259,10 +270,10 @@ Physical fluids in Consent enables deposits. Partner deposits require both playe
 the recipient's corresponding boundary to allow the destination. The NSFW tab offers Cum and Clear secretion.
 Production with testicles ranges from 5 to 9 units by size. A vaginal source without testicles
 produces 3 units of clear secretion. With physiology enabled the reserve limits the actual transfer.
-`IntimacyFluidSystem` stores up to 50 units total across the face, skin and internal deposits.
-The owner sees private quantities and retained routes. Exposed residue dries in three minutes.
-Wipe or shower to remove it. Only wet residue can be spilled. Personal also allows releasing
-internal fluid onto the skin.
+Face and body stains keep their own color, privacy and drying time. They dry in three minutes
+and can be wiped or washed off. They hold no collectible fluid. `IntimacyFluidSystem` retains up
+to 50 units internally across all routes. The panel omits quantities and retained routes.
+Release under Personal clears internal fluid and leaves a body stain.
 
 The client renders a pour as up to three short bursts. Drops follow gravity relative to the camera
 and stay with the grid as it moves. The server transfers the reagent once regardless of burst count.
@@ -339,6 +350,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Server/_WG/Intimacy/InteractionGearSystem.cs`](InteractionGearSystem.cs)
 - [`Content.Server/_WG/Intimacy/IntimacyFluidSystem.cs`](IntimacyFluidSystem.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Actions.cs`](IntimacySystem.Actions.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.Climax.cs`](IntimacySystem.Climax.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Continuity.cs`](IntimacySystem.Continuity.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.cs`](IntimacySystem.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Holds.cs`](IntimacySystem.Holds.cs)

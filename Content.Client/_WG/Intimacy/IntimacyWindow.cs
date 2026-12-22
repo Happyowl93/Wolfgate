@@ -30,7 +30,8 @@ internal sealed partial class IntimacyWindow : DefaultWindow
     private readonly Label _stamina = new();
     private readonly Label _recovery = new() { Modulate = Muted };
     private readonly Label _stage = new();
-    private readonly Label _fluid = new();
+    private readonly Label _climaxTimer = new() { Name = "ClimaxCountdown", Modulate = Rose };
+    private float _climaxRemaining;
     private readonly Label _reserve = new() { Modulate = Mint };
     private readonly BoxContainer _postureRow = Row(8);
     private readonly BoxContainer _holds = Row(6);
@@ -97,7 +98,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         reserves.AddChild(_recovery);
         _status.AddChild(reserves);
         _status.AddChild(_stage);
-        _status.AddChild(_fluid);
+        _status.AddChild(_climaxTimer);
         _postureRow.AddChild(_posture);
         _postureRow.AddChild(_positions);
         _positions.OnItemSelected += args =>
@@ -207,6 +208,13 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         if (_view == null)
             return;
 
+        if (_climaxTimer.Visible)
+        {
+            var next = Math.Max(0, _climaxRemaining - args.DeltaSeconds);
+            if (Math.Ceiling(next) != Math.Ceiling(_climaxRemaining))
+                ShowCountdown(_view, next);
+            _climaxRemaining = next;
+        }
         _remaining = Math.Max(0, _remaining - args.DeltaSeconds);
         _timeBar.Value = Math.Clamp(100 * _remaining / _duration, 0, 100);
         var second = (int) Math.Ceiling(_remaining);
@@ -278,6 +286,10 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         _discreet.Pressed = view.MineDiscreet;
         _discreet.ToolTip = Loc.GetString("wg-intimacy-discreet-hint");
         _remaining = view.SecondsLeft;
+        _climaxRemaining = view.ClimaxIn;
+        _climaxTimer.Visible = _climaxRemaining > 0 && _climaxRemaining < _remaining;
+        if (_climaxTimer.Visible)
+            ShowCountdown(view, _climaxRemaining);
         _delay = view.OfferDelay;
         if (_offer != null)
             _offer.Disabled = _delay > 0;
@@ -298,10 +310,6 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         _stage.Text = view.EggsRemaining > 0
             ? Loc.GetString("wg-intimacy-egg-status", ("count", view.EggsRemaining), ("seconds", view.NextEggSeconds))
             : Loc.GetString("wg-intimacy-stage", ("stage", view.PregnancyStage));
-        _fluid.Visible = view.InternalUnits + view.ExternalUnits + view.FaceUnits > 0;
-        _fluid.Text = Loc.GetString("wg-intimacy-fluid-status",
-            ("inside", view.InternalUnits), ("outside", view.ExternalUnits), ("face", view.FaceUnits));
-
         if (old?.Revision != view.Revision)
         {
             if (!holdChanged)
@@ -321,15 +329,14 @@ internal sealed partial class IntimacyWindow : DefaultWindow
             && old.WornBelt == view.WornBelt
             && old.LockedBelt == view.LockedBelt
             && old.Equipment == view.Equipment
-            && old.FaceUnits == view.FaceUnits && old.CanRequestFace == view.CanRequestFace
+            && old.CanRequestFace == view.CanRequestFace
             && old.CanSelfFace == view.CanSelfFace && old.FloorUnits == view.FloorUnits
-            && old.Dried == view.Dried && old.Leaking == view.Leaking && old.CanTune == view.CanTune
+            && old.CanWipe == view.CanWipe && old.CanReleaseFluid == view.CanReleaseFluid && old.CanTune == view.CanTune
             && old.CanSwitchKnot == view.CanSwitchKnot
             && old.Focus == view.Focus && old.PartnerFocus == view.PartnerFocus
             && old.FinishRoutes == view.FinishRoutes && old.Vessels.SequenceEqual(view.Vessels)
             && old.PregnancyStage == view.PregnancyStage && old.CanRequestInternal == view.CanRequestInternal
             && old.CanRequestExternal == view.CanRequestExternal && old.DepositsFluid == view.DepositsFluid
-            && old.InternalUnits == view.InternalUnits && old.ExternalUnits == view.ExternalUnits
             && (view.Phase == IntimacyPhase.Attached || old.KnotSeconds == view.KnotSeconds)
             && old.EggsRemaining == view.EggsRemaining && old.Choices.SequenceEqual(view.Choices))
             return;

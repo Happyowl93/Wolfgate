@@ -4,6 +4,7 @@ using Content.Shared._Common.Consent;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Genitals.Components;
+using Content.Shared._WG.Genitals.Events;
 using Content.Shared._WG.Genitals.Systems;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.ActionBlocker;
@@ -73,6 +74,7 @@ public sealed partial class IntimacySystem : EntitySystem
         public int Boundaries;
         public bool Blocks(IntimacyGroup group) => (Boundaries & (1 << (int) group)) != 0;
         public int GainRemainder;
+        public TimeSpan? ClimaxAt;
         public bool Discreet;
         public bool ShareNearby;
         public bool SkipKnot;
@@ -135,6 +137,7 @@ public sealed partial class IntimacySystem : EntitySystem
         SubscribeNetworkEvent<IntimacyRequest>(OnRequest);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyEquipment, OnFlag);
         SubscribeLocalEvent<GenitalsComponent, DamageChangedEvent>(OnDamage);
+        SubscribeLocalEvent<GenitalsComponent, ArousalChangedEvent>(OnArousalChanged);
         SubscribeLocalEvent<RoundRestartCleanupEvent>(_ =>
         {
             foreach (var session in _sessions.Values.Distinct().ToArray())
@@ -321,9 +324,9 @@ public sealed partial class IntimacySystem : EntitySystem
     private bool CanClimax(Session s, Participant who)
     {
         return _cfg.GetCVar(WolfgateCVars.ClimaxEnabled) && s.Action is { Intimate: true }
+            && Comp<GenitalsComponent>(who.Body).Arousal == SharedArousalSystem.MaxArousal
             && !Recovering(who.Body)
-            && Accessible(who.Body, ContactSite.Groin)
-            && Comp<GenitalsComponent>(who.Body).Arousal == SharedArousalSystem.MaxArousal;
+            && Accessible(who.Body, ContactSite.Groin);
     }
 
     private bool Ejaculates(EntityUid body) =>
@@ -661,11 +664,11 @@ public sealed partial class IntimacySystem : EntitySystem
                 && (Routes(s, who) & ev.Route) != 0 && _reproduction.AllowsRoute(body, s.Other(who).Body, ev.Route):
                 Finish(s, who, ev.Route, partner: true, conceive: true);
                 break;
-            case IntimacyCommand.Wipe or IntimacyCommand.ReleaseFluid or IntimacyCommand.Spill when s.Phase == IntimacyPhase.Idle:
+            case IntimacyCommand.Wipe or IntimacyCommand.ReleaseFluid when s.Phase == IntimacyPhase.Idle:
                 if (_fluids.Handle(body, ev.Command))
                 {
-                    if (ev.Command != IntimacyCommand.Wipe)
-                        Cue(s, body, body, ev.Command == IntimacyCommand.Spill ? InteractionEffect.Spill : InteractionEffect.Release);
+                    if (ev.Command == IntimacyCommand.ReleaseFluid)
+                        Cue(s, body, body, InteractionEffect.Release);
                     SetPhase(s, IntimacyPhase.Idle);
                 }
                 break;
@@ -675,43 +678,6 @@ public sealed partial class IntimacySystem : EntitySystem
                     SetPhase(s, IntimacyPhase.Idle, who, eggs ? "wg-intimacy-egg-cleared" : "wg-intimacy-cleared");
                 break;
         }
-    }
-
-    /// <summary>Resolve once, after a fresh check of the actor and any requested outcome.</summary>
-    private void Finish(Session s, Participant who, ConceptionRoute route = ConceptionRoute.None,
-        EntityUid? vessel = null, int transferred = 0, bool floor = false, bool partner = false, bool conceive = false)
-    {
-        var body = who.Body;
-        var anatomy = Comp<GenitalsComponent>(body);
-        var ejaculated = Ejaculates(body);
-        var target = s.Other(who).Body;
-        var inside = route != ConceptionRoute.None;
-        if (!_arousal.SetArousal((body, anatomy), 0))
-            return;
-
-        _recoverUntil[body] = _time.CurTime + TimeSpan.FromSeconds(Settings(body).RecoverySeconds);
-        who.GainRemainder = 0;
-        var outcome = "wg-intimacy-complete";
-        if (conceive && ejaculated)
-            outcome = _reproduction.Conceive(body, target, route)
-                ? _reproduction.Plan(target).Count > 0 ? "wg-intimacy-egg-started" : "wg-intimacy-conceived"
-                : "wg-intimacy-missed";
-
-        var destination = vessel ?? (partner ? target : body);
-        if (transferred == 0 && ejaculated && (!partner || CanDeposit(s, who)))
-            transferred = _fluids.DepositUnits(body, destination, inside, route, s.Face, s.Discreet);
-        Cue(s, body, destination, transferred > 0 ? InteractionEffect.Pour : InteractionEffect.Finish, transferred, route, floor);
-
-        if (inside && WantsKnot(s, who))
-        {
-            s.Finisher = body;
-            s.KnotSeconds = KnotDuration(body, target);
-            s.Joint = Attach(body, target);
-        }
-
-        SetPhase(s, s.Joint == null ? IntimacyPhase.Idle : IntimacyPhase.Attached,
-            who, floor ? "wg-intimacy-floor-finished" : vessel != null ? "wg-intimacy-vessel-filled" :
-                ejaculated ? "wg-intimacy-ejaculation" : "wg-intimacy-finished", outcome);
     }
 
     public override void Update(float frameTime)
@@ -737,7 +703,7 @@ public sealed partial class IntimacySystem : EntitySystem
             if (!ValidateHold(s))
                 HoldChanged(s, "wg-intimacy-hold-lost");
 
-            if (now < s.NextEffect)
+            if (TryAutomaticFinish(s, now) || now < s.NextEffect)
                 continue;
 
             s.NextEffect = now + s.Period;
@@ -811,6 +777,7 @@ public sealed partial class IntimacySystem : EntitySystem
     private void SetPhase(Session s, IntimacyPhase phase, Participant? actor = null, string? notice = null, string? other = null)
     {
         s.First.Paused = s.Second.Paused = false;
+        s.First.ClimaxAt = s.Second.ClimaxAt = null;
         if (phase == IntimacyPhase.Idle && (s.Phase == IntimacyPhase.Attached
             || s.Phase == IntimacyPhase.Active && notice is null or "wg-intimacy-stopped" or "wg-intimacy-timeout"))
             Cue(s, s.First.Body, s.Second.Body, s.Phase == IntimacyPhase.Attached
@@ -881,6 +848,9 @@ public sealed partial class IntimacySystem : EntitySystem
 
     private void Publish(Session s, Participant? actor = null, string? notice = null, string? other = null)
     {
+        UpdateDeadline(s, s.First);
+        if (!s.Solo)
+            UpdateDeadline(s, s.Second);
         Send(s, s.First, s.First == actor ? notice : other, actor == s.Second && !s.Solo);
         if (!s.Solo)
             Send(s, s.Second, s.Second == actor ? notice : other, actor == s.First);
@@ -951,6 +921,11 @@ public sealed partial class IntimacySystem : EntitySystem
             if (s.Phase == IntimacyPhase.Active && !s.Paused)
             {
                 view.CanClimax = CanClimax(s, who);
+                if (who.ClimaxAt is { } deadline)
+                {
+                    view.ClimaxIn = Math.Max(0, MathF.Round((float) (deadline - _time.CurTime).TotalSeconds, 2));
+                    (view.AutomaticPartner, view.AutomaticRoute) = AutomaticTarget(s, who);
+                }
                 view.Routes = Routes(s, who);
                 view.FinishRoutes = FinishRoutes(s, who);
                 view.CanRequestInternal = view.FinishRoutes != ConceptionRoute.None;

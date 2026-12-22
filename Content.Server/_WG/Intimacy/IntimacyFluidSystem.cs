@@ -23,7 +23,6 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
     [Dependency] private IGameTiming _time = default!;
     [Dependency] private GenitalConsentSystem _consent = default!;
     [Dependency] private SharedGenitalsSystem _genitals = default!;
-    [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private TurfSystem _turf = default!;
     [Dependency] private PuddleSystem _puddles = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
@@ -157,12 +156,10 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
     {
         return Allowed(source) && Allowed(target) && TryComp<GenitalsComponent>(source, out var anatomy)
             && Production(anatomy).Units > 0
-            && Reserve(source) is not { Units: < 1 }
-            && (!TryComp<PrivateFluidComponent>(target, out var fluid) || !Owned(target, fluid)
-                || fluid.Surface.Volume + fluid.Face.Volume + fluid.Internal.Volume < PrivateFluidComponent.Capacity);
+            && Reserve(source) is not { Units: < 1 };
     }
 
-    /// <summary>Bound total volume so releasing internal fluid always fits on the surface.</summary>
+    /// <summary>Exterior contact consumes production but leaves only a cosmetic stain.</summary>
     internal bool Deposit(EntityUid source, EntityUid body, bool inside, ConceptionRoute route = ConceptionRoute.None,
         bool face = false, bool discreet = false)
     {
@@ -181,26 +178,25 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
         var fluid = EnsureComp<PrivateFluidComponent>(body);
         fluid.Player = Comp<ActorComponent>(body).PlayerSession.UserId;
         var reserve = Reserve(source);
-        var space = PrivateFluidComponent.Capacity - (fluid.Surface.Volume + fluid.Face.Volume + fluid.Internal.Volume).Int();
         var (id, units) = Production(anatomy);
-        var amount = Math.Min(units, Math.Min(space, (int) (reserve?.Units ?? units)));
-        var solution = inside ? fluid.Internal : face ? fluid.Face : fluid.Surface;
-        var empty = solution.Volume == 0;
-        solution.AddReagent(id, amount);
-        if (reserve != null)
-            reserve.Units -= amount;
+        var amount = Math.Min(units, (int) (reserve?.Units ?? units));
         if (inside)
         {
+            amount = Math.Min(amount, fluid.Internal.AvailableVolume.Int());
+            if (amount <= 0)
+                return 0;
+            var empty = fluid.Internal.Volume == 0;
+            fluid.Internal.AddReagent(id, amount);
             fluid.Routes |= route;
-            // Keep a mixed deposit private once any part was received discreetly or without leak consent.
+            // Keep a mixture private if any part was received discreetly or without leak consent.
             fluid.PrivateInside = !empty && fluid.PrivateInside || discreet || !MayLeak(body);
             fluid.NextLeak = _time.CurTime + TimeSpan.FromSeconds(12);
         }
         else
-        {
-            fluid.PrivateOutside = fluid.PrivateOutside || discreet;
-            fluid.DryAt = _time.CurTime + TimeSpan.FromMinutes(3);
-        }
+            Stain(fluid, face, id == "WGClearFluid", discreet);
+
+        if (reserve != null)
+            reserve.Units -= amount;
         return amount;
     }
 
@@ -254,15 +250,20 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
         if (!TryComp<PrivateFluidComponent>(body, out var fluid) || !Owned(body, fluid))
             return;
 
-        view.InternalUnits = fluid.Internal.Volume.Int();
-        view.RetainedRoutes = fluid.Routes;
-        view.ExternalUnits = fluid.Surface.Volume.Int();
-        view.FaceUnits = fluid.Face.Volume.Int();
-        view.Dried = view.ExternalUnits + view.FaceUnits > 0 && _time.CurTime >= fluid.DryAt;
-        view.Leaking = view.InternalUnits > 0 && MayLeak(body) && !fluid.PrivateInside;
+        view.CanReleaseFluid = fluid.Internal.Volume > 0;
+        view.CanWipe = fluid.Stained;
     }
 
-    /// <summary>Only the owner can release or spill a deposit. A failed spill keeps the original solution.</summary>
+    private void Stain(PrivateFluidComponent fluid, bool face, bool clear, bool discreet)
+    {
+        var stain = new CosmeticStain(clear, discreet, _time.CurTime + TimeSpan.FromMinutes(3));
+        if (face)
+            fluid.FaceStain = stain;
+        else
+            fluid.BodyStain = stain;
+    }
+
+    /// <summary>Releasing retained fluid consumes the solution. A stain cannot be collected or spilled.</summary>
     internal bool Handle(EntityUid body, IntimacyCommand command)
     {
         if (!TryComp<PrivateFluidComponent>(body, out var fluid) || !Owned(body, fluid))
@@ -271,25 +272,16 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
         switch (command)
         {
             case IntimacyCommand.ReleaseFluid when fluid.Internal.Volume > 0:
+                Stain(fluid, false, fluid.Internal.GetTotalPrototypeQuantity("WGCum") == 0, fluid.PrivateInside);
+                fluid.Internal.RemoveAllSolution();
                 fluid.Routes = ConceptionRoute.None;
-                fluid.PrivateOutside |= fluid.PrivateInside;
-                fluid.DryAt = _time.CurTime + TimeSpan.FromMinutes(3);
-                fluid.Surface.AddSolution(fluid.Internal.SplitSolution(fluid.Internal.Volume), _proto);
                 return true;
-            case IntimacyCommand.Spill when fluid.Surface.Volume + fluid.Face.Volume > 0 && _time.CurTime < fluid.DryAt:
-                var spill = fluid.Surface.Clone();
-                spill.AddSolution(fluid.Face.Clone(), _proto);
-                if (!_puddles.TrySpillAt(body, spill, out _, sound: false))
-                    return false;
-                break;
-            case IntimacyCommand.Wipe when fluid.Surface.Volume + fluid.Face.Volume > 0:
-                break;
+            case IntimacyCommand.Wipe when fluid.Stained:
+                Wash(body);
+                return true;
             default:
                 return false;
         }
-
-        Wash(body);
-        return true;
     }
 
     /// <summary>Clean showers and wiping only remove exposed fluid.</summary>
@@ -299,9 +291,7 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
         if (!TryComp<PrivateFluidComponent>(body, out var fluid))
             return;
 
-        fluid.Surface.RemoveAllSolution();
-        fluid.Face.RemoveAllSolution();
-        fluid.PrivateOutside = false;
+        fluid.BodyStain = fluid.FaceStain = null;
         if (fluid.Internal.Volume == 0)
             RemComp<PrivateFluidComponent>(body);
     }
@@ -342,9 +332,9 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
             if (!Owned(uid, fluid))
                 continue;
             var leak = Leak(uid, fluid);
-            if (leak || fluid.Surface.Volume + fluid.Face.Volume > 0)
-                interactions.Residue(uid, fluid, _time.CurTime >= fluid.DryAt, leak);
-            if (fluid.Surface.Volume + fluid.Face.Volume + fluid.Internal.Volume == 0)
+            if (leak || fluid.Stained)
+                interactions.Residue(uid, fluid, leak);
+            if (!fluid.Stained && fluid.Internal.Volume == 0)
                 RemComp<PrivateFluidComponent>(uid);
         }
     }
@@ -360,18 +350,24 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
     }
 }
 
+/// <summary>A color and drying deadline for one region. No recoverable chemistry.</summary>
+internal readonly record struct CosmeticStain(bool Clear, bool Discreet, TimeSpan DryAt)
+{
+    internal InteractionStain? Appearance(TimeSpan now, bool owner) =>
+        Discreet && !owner ? null : new InteractionStain(Clear, now >= DryAt);
+}
+
 /// <summary>Server-only chemistry, outside the public solution scanner and replay state.</summary>
 [RegisterComponent]
 public sealed partial class PrivateFluidComponent : Component
 {
     internal const int Capacity = 50;
     internal ConceptionRoute Routes;
-    internal readonly Solution Face = new() { MaxVolume = Capacity };
+    internal CosmeticStain? FaceStain;
+    internal CosmeticStain? BodyStain;
+    internal bool Stained => BodyStain != null || FaceStain != null;
     internal bool PrivateInside;
-    internal bool PrivateOutside;
-    internal TimeSpan DryAt;
     internal TimeSpan NextLeak;
-    internal readonly Solution Surface = new() { MaxVolume = Capacity };
     internal readonly Solution Internal = new() { MaxVolume = Capacity };
     internal NetUserId Player;
 }

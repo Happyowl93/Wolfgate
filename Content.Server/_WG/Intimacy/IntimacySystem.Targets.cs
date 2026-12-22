@@ -152,18 +152,19 @@ public sealed partial class IntimacySystem
     }
 
     /// <summary>Brief hints expire locally if consent, sight or range is lost.</summary>
-    internal void Residue(EntityUid body, PrivateFluidComponent fluid, bool dry, bool leak)
+    internal void Residue(EntityUid body, PrivateFluidComponent fluid, bool leak)
     {
         if (!Eligible(body) || !_fluids.Allowed(body))
             return;
 
-        var mark = new InteractionResidue(GetNetEntity(body), fluid.Surface.Volume > 0, fluid.Face.Volume > 0, dry,
-            fluid.Surface.GetTotalPrototypeQuantity("WGClearFluid") + fluid.Face.GetTotalPrototypeQuantity("WGClearFluid") > 0);
-        var drop = new InteractionCue(mark.Body, mark.Body, InteractionEffect.Spill);
+        var net = GetNetEntity(body);
+        var drop = new InteractionCue(net, net, InteractionEffect.Spill);
         void SendTo(ICommonSession viewer, bool owner)
         {
-            if ((owner || !fluid.PrivateOutside) && (mark.Skin || mark.Face))
-                RaiseNetworkEvent(mark, Filter.SinglePlayer(viewer), recordReplay: false);
+            var skin = fluid.BodyStain?.Appearance(_time.CurTime, owner);
+            var face = fluid.FaceStain?.Appearance(_time.CurTime, owner);
+            if (skin != null || face != null)
+                RaiseNetworkEvent(new InteractionResidue(net, skin, face), Filter.SinglePlayer(viewer), recordReplay: false);
             if (leak)
                 RaiseNetworkEvent(drop, Filter.SinglePlayer(viewer), recordReplay: false);
         }

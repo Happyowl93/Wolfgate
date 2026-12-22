@@ -494,27 +494,12 @@ internal sealed partial class IntimacyWindow
     private void Care(IntimacyView view)
     {
         Equipment(view);
-        if (view.Leaking)
-            Note("wg-intimacy-leaking");
-        if (view.Dried)
-            Note("wg-intimacy-dry");
-        if (!view.Equipment && view.InternalUnits + view.ExternalUnits + view.FaceUnits == 0 && view.PregnancyStage == 0)
+        if (!view.Equipment && !view.CanWipe && !view.CanReleaseFluid && view.PregnancyStage == 0)
             Note("wg-intimacy-no-care");
-        if (view.InternalUnits > 0)
-        {
-            foreach (var route in Routes)
-            {
-                if ((view.RetainedRoutes & route) != 0)
-                    Note("wg-intimacy-retained", ("route", RouteName(route)));
-            }
+        if (view.CanReleaseFluid)
             Warn("wg-intimacy-drain", "wg-intimacy-drain-warning", IntimacyCommand.ReleaseFluid);
-        }
-        if (view.ExternalUnits + view.FaceUnits > 0)
-        {
+        if (view.CanWipe)
             Warn("wg-intimacy-wipe", "wg-intimacy-wipe-warning", IntimacyCommand.Wipe);
-            if (!view.Dried)
-                Warn("wg-intimacy-spill", "wg-intimacy-spill-warning", IntimacyCommand.Spill);
-        }
         if (view.PregnancyStage > 0 && !view.Solo)
             Note("wg-intimacy-solo-care");
         else if (view.EggsRemaining > 0)

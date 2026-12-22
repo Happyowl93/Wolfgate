@@ -35,6 +35,7 @@ public sealed class InteractionFeaturesTest
     [TestCase("fluids")]
     [TestCase("motion")]
     [TestCase("audio")]
+    [TestCase("automatic")]
     public async Task PersonalInteraction(string scenario)
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
@@ -193,6 +194,31 @@ public sealed class InteractionFeaturesTest
                     Assert.That(sessions.Available(body, body, Action("WGManualVulva")), Is.False);
                 });
             }
+            if (scenario == "automatic")
+            {
+                await server.WaitAssertion(() =>
+                    Assert.That(em.System<Content.Shared._WG.Genitals.Systems.SharedArousalSystem>()
+                        .SetArousal((body, em.GetComponent<GenitalsComponent>(body)), 100), Is.True));
+                await Command(IntimacyCommand.Propose, "WGManualShaft");
+                await pair.RunTicksSync(3);
+                await pair.Client.WaitAssertion(() =>
+                {
+                    var ui = pair.Client.ResolveDependency<Robust.Client.UserInterface.IUserInterfaceManager>();
+                    var label = IntimacyTest.Find<Robust.Client.UserInterface.Controls.Label>(ui, "ClimaxCountdown");
+                    Assert.That(label.VisibleInTree, Is.True);
+                    Assert.That(label.Text, Does.Contain("On my body"));
+                });
+                await pair.RunTicksSync(server.Timing.TickRate * 9);
+                await server.WaitAssertion(() => Assert.That(em.HasComponent<PrivateFluidComponent>(body), Is.False));
+                await pair.RunTicksSync(server.Timing.TickRate * 2);
+                await server.WaitAssertion(() =>
+                {
+                    var stain = em.GetComponent<PrivateFluidComponent>(body);
+                    Assert.That(stain.BodyStain is { Clear: false }, Is.True);
+                    Assert.That(stain.Internal.Volume.Int(), Is.Zero);
+                    Assert.That(em.GetComponent<GenitalsComponent>(body).Arousal, Is.Zero);
+                });
+            }
             if (scenario == "fluids")
             {
                 await server.WaitAssertion(() =>
@@ -208,16 +234,23 @@ public sealed class InteractionFeaturesTest
                     Assert.That(fluid.Internal.Volume.Int(), Is.EqualTo(7));
                     Assert.That(fluids.Leak(body, fluid), Is.False);
                     Assert.That(fluids.Handle(body, IntimacyCommand.ReleaseFluid), Is.True);
-                    fluid.DryAt = TimeSpan.Zero;
+                    anatomy.SourceProfile = GenitalProfile.Empty;
+                    for (var i = 0; i < 8; i++)
+                        Assert.That(fluids.Deposit(body, body, false, face: true, discreet: true), Is.True);
+                    Assert.That(fluid.FaceStain?.Appearance(TimeSpan.Zero, false), Is.Null);
+                    Assert.That(fluid.FaceStain?.Appearance(TimeSpan.Zero, true) is { Clear: false, Dry: false }, Is.True);
+                    Assert.That(fluid.BodyStain?.Appearance(TimeSpan.MaxValue, false) is { Clear: true, Dry: true }, Is.True);
+                    anatomy.SourceProfile = GenitalProfile.Empty.WithEjaculate(EjaculateType.Clear);
+                    Assert.That(fluid.Internal.Volume.Int(), Is.Zero);
                     var view = new IntimacyView();
                     fluids.Describe(body, view);
-                    Assert.That(view.Dried, Is.True);
-                    Assert.That(fluids.Handle(body, IntimacyCommand.Spill), Is.False);
+                    Assert.That(view.CanWipe, Is.True);
+                    Assert.That(view.CanReleaseFluid, Is.False);
                     Assert.That(fluids.Deposit(body, body, true, discreet: true), Is.True);
                     fluid.NextLeak = TimeSpan.Zero;
                     Assert.That(fluids.Leak(body, fluid), Is.False);
                     fluids.Wash(body);
-                    Assert.That(fluid.Surface.Volume.Int(), Is.Zero);
+                    Assert.That(fluid.Stained, Is.False);
                     Assert.That(fluid.Internal.Volume.Int(), Is.EqualTo(8));
                     var glass = Spawn("DrinkGlass");
                     Assert.That(fluids.TransferUnits(body, glass, true), Is.EqualTo(8));

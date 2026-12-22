@@ -112,6 +112,10 @@ public sealed class WolfgateCVars
     public static readonly CVarDef<bool> ClimaxEnabled =
         CVarDef.Create("wg.climax_enabled", false, CVar.SERVER | CVar.REPLICATED);
 
+    /// <summary>Seconds at maximum during active intimate contact before automatic climax. Zero disables it.</summary>
+    public static readonly CVarDef<int> AutomaticClimaxSeconds =
+        CVarDef.Create("wg.automatic_climax_seconds", 10, CVar.SERVERONLY);
+
     /// <summary>Allow consenting players to handle physical fluid deposits.</summary>
     public static readonly CVarDef<bool> IntimacyFluids =
         CVarDef.Create("wg.intimacy_fluids", false, CVar.SERVER | CVar.REPLICATED);

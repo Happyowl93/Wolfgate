@@ -208,7 +208,7 @@ public sealed partial class IntimacyActionPrototype : IPrototype
 public enum IntimacyCommand : byte
 {
     End = 1, Propose, Stop, Climax, RequestPregnancy, ClearPregnancy,
-    RequestInternal, RequestExternal, Wipe, ReleaseFluid, Spill, Position = 13, FillVessel,
+    RequestInternal, RequestExternal, Wipe, ReleaseFluid, Position = 13, FillVessel,
     Tune, Discreet = 18, ToggleKnot, RequestFace, Craft, Lock, Unlock, UnlockPartner, SafetyRelease,
     AttachedTouch, AttachedRest, SelfFace, Pause, Resume, Arrange, FinishOnFloor = 34, Block, SetHold, ReleaseHold,
     ShareNearby, UnshareNearby,
@@ -300,6 +300,9 @@ public sealed class IntimacyView : EntityEventArgs
     public InteractionIntensity Intensity;
     public IntimacyGroup[] Blocked = Array.Empty<IntimacyGroup>();
     public bool CanClimax;
+    public float ClimaxIn;
+    public bool AutomaticPartner;
+    public ConceptionRoute AutomaticRoute;
     public bool Discreet;
     public bool MineDiscreet;
     public bool MineShareNearby;
@@ -309,9 +312,8 @@ public sealed class IntimacyView : EntityEventArgs
     public bool SkipKnot;
     public bool CanHoldHands;
     public bool MutualTouch;
-    public int FaceUnits;
-    public bool Dried;
-    public bool Leaking;
+    public bool CanWipe;
+    public bool CanReleaseFluid;
     public bool Equipment;
     public bool WornBelt;
     public bool LockedBelt;
@@ -340,7 +342,6 @@ public sealed class IntimacyView : EntityEventArgs
     public GenitalSlotFlags Focus;
     public GenitalSlotFlags PartnerFocus;
     public ConceptionRoute FinishRoutes;
-    public ConceptionRoute RetainedRoutes;
     public InteractionVessel[] Vessels = Array.Empty<InteractionVessel>();
     public bool CanRequestExternal;
     public NetEntity Furniture;
@@ -349,8 +350,6 @@ public sealed class IntimacyView : EntityEventArgs
     public int FloorUnits;
     public bool DepositsFluid;
     public int KnotSeconds;
-    public int ExternalUnits;
-    public int InternalUnits;
     public ConceptionRoute Routes;
     public int EggsRemaining;
     public int NextEggSeconds;
@@ -422,13 +421,15 @@ public sealed class InteractionCue(NetEntity from, NetEntity to, InteractionEffe
     public readonly bool Clear = clear;
 }
 
-/// <summary>Short-lived residue rendering hint, with no volumes or private routes.</summary>
+/// <summary>Cosmetic appearance only, with no volume or reagent container.</summary>
 [Serializable, NetSerializable]
-public sealed class InteractionResidue(NetEntity body, bool skin, bool face, bool dry, bool clear) : EntityEventArgs
+public readonly record struct InteractionStain(bool Clear, bool Dry);
+
+/// <summary>Each exposed region can dry independently.</summary>
+[Serializable, NetSerializable]
+public sealed class InteractionResidue(NetEntity body, InteractionStain? skin, InteractionStain? face) : EntityEventArgs
 {
     public readonly NetEntity Body = body;
-    public readonly bool Skin = skin;
-    public readonly bool Face = face;
-    public readonly bool Dry = dry;
-    public readonly bool Clear = clear;
+    public readonly InteractionStain? Skin = skin;
+    public readonly InteractionStain? Face = face;
 }

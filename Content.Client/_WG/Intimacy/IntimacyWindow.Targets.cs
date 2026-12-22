@@ -26,6 +26,20 @@ internal sealed partial class IntimacyWindow
         _ => "wg-intimacy-oral",
     });
 
+    /// <summary>The countdown describes only this participant's fallback, independent of the picker.</summary>
+    private void ShowCountdown(IntimacyView view, float remaining)
+    {
+        var route = view.AutomaticRoute;
+        var destination = route != ConceptionRoute.None
+            ? Loc.GetString("wg-intimacy-partner-route", ("route", RouteName(route)))
+            : Loc.GetString(view.AutomaticPartner ? "wg-intimacy-partner-body"
+                : view.DepositsFluid ? "wg-intimacy-self-body" : "wg-intimacy-self-only");
+        _climaxTimer.Text = Loc.GetString((view.Routes & route) != 0
+            ? "wg-intimacy-countdown-pregnancy" : "wg-intimacy-countdown",
+            ("seconds", (int) Math.Ceiling(remaining)), ("destination", destination));
+        _climaxTimer.ToolTip = Loc.GetString("wg-intimacy-countdown-hint");
+    }
+
     /// <summary>One selector per participant, even for solo mutual contact.</summary>
     private GenitalSlotFlags FocusPicker(BoxContainer card, GenitalSlotFlags options, bool partner)
     {

@@ -270,15 +270,10 @@ public sealed partial class InteractionOverlay : Overlay
                 continue;
             var mark = entry.Mark;
             var center = _transform.GetWorldPosition(body);
-            var tint = (mark.Clear ? ClearFluid : Pearl).WithAlpha(mark.Dry ? 0.46f : 0.9f);
-            for (var i = 0; i < 5; i++)
-            {
-                var point = center + right * ((i - 2) * 0.046f) - up * (0.025f * (i % 3));
-                if (mark.Skin)
-                    handle.DrawCircle(point - up * 0.04f, 0.035f, tint);
-                if (mark.Face)
-                    handle.DrawCircle(point + up * 0.26f, 0.032f, tint);
-            }
+            if (mark.Skin is { } skin)
+                DrawStain(handle, center - up * 0.1f, right, up, skin, 1f);
+            if (mark.Face is { } face)
+                DrawStain(handle, center + up * 0.26f, right, up, face, 0.62f);
         }
         foreach (var uid in _expired)
             _marks.Remove(uid);
@@ -347,6 +342,30 @@ public sealed partial class InteractionOverlay : Overlay
         const float gravity = 9.81f;
         var velocity = (end - start) / flight + up * (0.5f * gravity * flight);
         return start + velocity * age - up * (0.5f * gravity * age * age);
+    }
+
+    /// <summary>Keep a stable, uneven splash pattern as the surface dries.</summary>
+    private static void DrawStain(DrawingHandleWorld handle, Vector2 center, Vector2 right, Vector2 up,
+        InteractionStain stain, float scale)
+    {
+        var tint = (stain.Clear ? ClearFluid : Pearl).WithAlpha(stain.Dry ? 0.43f : stain.Clear ? 0.64f : 0.9f);
+        void Spot(float x, float y, float radius, float trail)
+        {
+            var point = center + (right * x + up * y) * scale;
+            handle.DrawCircle(point, radius * scale, tint);
+            if (trail <= 0)
+                return;
+            var tip = point - up * (trail * scale);
+            handle.DrawLine(point, tip, tint);
+            handle.DrawCircle(tip, radius * 0.48f * scale, tint);
+        }
+
+        Spot(-0.027f, 0.04f, 0.043f, 0.105f);
+        Spot(0.018f, 0.027f, 0.031f, 0f);
+        Spot(0.072f, -0.035f, 0.028f, 0.058f);
+        Spot(-0.103f, -0.007f, 0.017f, 0f);
+        Spot(0.105f, 0.065f, 0.013f, 0f);
+        Spot(-0.059f, -0.108f, 0.012f, 0f);
     }
 
     /// <summary>Separate short pulses into a thick leading strand and smaller, slower trailing drops.</summary>
