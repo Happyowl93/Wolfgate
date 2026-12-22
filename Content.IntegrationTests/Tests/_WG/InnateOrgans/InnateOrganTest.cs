@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Content.Server._WG.InnateOrgans;
+using Content.Server.Atmos.EntitySystems;
 using Content.Server.Body.Systems;
 using Content.Server.Humanoid;
 using Content.Shared._CE.ZLevels.Flight;
@@ -12,6 +13,7 @@ using Content.Shared._Shitmed.Medical.Surgery;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.InnateOrgans;
 using Content.Shared._WG.Wolfmed.Body;
+using Content.Shared.Alert;
 using Content.Shared.Atmos;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Organ;
@@ -205,7 +207,6 @@ public sealed class InnateOrganTest
 
     /// <summary>The lungs breathe their gas and suffocate on another.</summary>
     [TestCase("WGNitrogenLungs", Gas.Nitrogen, Gas.Oxygen)]
-    [TestCase("WGAnaerobicLungs", Gas.Nitrogen, Gas.Oxygen)]
     [TestCase("WGVerdantLungs", Gas.CarbonDioxide, Gas.Nitrogen)]
     [TestCase("WGVerdantLungs", Gas.Oxygen, Gas.Nitrogen)]
     [TestCase("WGPlasmaLungs", Gas.Plasma, Gas.Oxygen)]
@@ -227,6 +228,47 @@ public sealed class InnateOrganTest
             air.SetMoles(gas, Atmospherics.MolesCellStandard);
             return air;
         }
+    }
+
+    /// <summary>Oxygen poisons nitrogen and plasma breathers, and what they lack is what their alert names.</summary>
+    [TestCase("Human", "WGNitrogenLungs", Gas.Nitrogen, Gas.Oxygen, "LowNitrogen")]
+    [TestCase("Human", "WGPlasmaLungs", Gas.Plasma, Gas.Oxygen, "WGLowPlasma")]
+    [TestCase("Vox", null, Gas.Nitrogen, Gas.Oxygen, "LowNitrogen")]
+    [TestCase("Human", null, Gas.Oxygen, Gas.Nitrogen, "WGWolfmedCantBreatheAir")]
+    public async Task WrongGasTest(string species, string? lungs, Gas breathes, Gas not, string alert)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        _server = pair.Server;
+        var map = await pair.CreateTestMap();
+        _at = map.GridCoords;
+        var poisoned = not == Gas.Oxygen;
+        EntityUid body = default;
+        await _server.WaitAssertion(() =>
+        {
+            body = lungs == null ? Spawn($"Mob{species}") : Spawn($"Mob{species}", Pick(lungs));
+            var mixed = new GasMixture(1000) { Temperature = Atmospherics.T20C };
+            mixed.SetMoles(breathes, 32);
+            mixed.SetMoles(Gas.Oxygen, mixed.GetMoles(Gas.Oxygen) + 9);
+            Assert.That(_server.System<RespiratorSystem>().CanMetabolizeGas(body, mixed), Is.EqualTo(!poisoned), "Their gas with oxygen in it.");
+
+            var air = new GasMixture(1000) { Temperature = Atmospherics.T20C };
+            air.SetMoles(not, 40);
+            _server.System<AtmosphereSystem>().SetMapAtmosphere(map.MapUid, false, air);
+        });
+        await pair.RunSeconds(25);
+        await _server.WaitAssertion(() =>
+        {
+            var shown = _server.System<AlertsSystem>().GetActiveAlerts(body)!.Values.Select(state => state.Type.Id).ToArray();
+            var poison = Ent.GetComponent<DamageableComponent>(body).Damage.DamageDict.GetValueOrDefault("Poison").Float();
+            Assert.Multiple(() =>
+            {
+                Assert.That(shown, Has.Member(alert));
+                Assert.That(shown.Contains("Toxins"), Is.EqualTo(poisoned));
+                Assert.That(poison, poisoned ? Is.GreaterThan(1) : Is.LessThan(1));
+            });
+            Ent.DeleteEntity(map.MapUid);
+        });
+        await pair.CleanReturnAsync();
     }
 
     /// <summary>The survival box follows the lungs, then the species.</summary>

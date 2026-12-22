@@ -120,6 +120,8 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
   - the tank for plasma lungs
 - [`Resources/Prototypes/Loadouts/Miscellaneous/survival.yml`](../../../Resources/Prototypes/Loadouts/Miscellaneous/survival.yml): by the lungs picked for the character first, then by its species
 - [`Resources/Prototypes/Reagents/gases.yml`](../../../Resources/Prototypes/Reagents/gases.yml)
+  - oxygen poisons plasma lungs, which don't use it up
+  - oxygen poisons plasma lungs as it does a Vox
   - plasma lungs breathe it, and breathe out CO2 so they don't fill a room with plasma
   - plasma doesn't poison the lungs that breathe it
   - nor does it raise an alert in them

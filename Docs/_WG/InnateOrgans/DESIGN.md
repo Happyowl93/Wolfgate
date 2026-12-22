@@ -10,6 +10,8 @@ proposal below it.
   spawning player also gets them earlier, in `StationSpawningSystem`, so the starting gear suits the new lungs.
 - **Plasma lungs** (asked for by the owner, 2026-12-22) have a metabolizer type of their own, `WGPlasma`, and breathe out CO2,
   so they don't fill a ship with plasma. The -2 points are an implementation choice.
+- **Nitrogen and plasma lungs are exclusive** (owner, 2026-12-22): oxygen poisons both, as it does a Vox. This made the proposed
+  milder nitrogen lungs the same as the anaerobic ones, so they are one option. Suffocating shows the alert of the gas they need.
 - **Starting tank:** `BreathingGearSystem` gives every organic nitrogen or plasma breather, Vox and slimes included, one double
   emergency tank at hand. It takes the one in the survival box if there is one, and turns internals on where the air
   can't be breathed. EVA tank dispensers hold 10 double plasma tanks: limited, because plasma burns and sells.
@@ -86,17 +88,16 @@ Costs are starting values for playtests.
 
 | Organ | Kind | Goes in | Points | What it does | Limit |
 |---|---|---|---|---|---|
-| Nitrogen lungs | Replaces lungs | Torso | 0 | Breathes nitrogen | Needs nitrogen tanks |
-| Anaerobic lungs | Replaces lungs | Torso | -1 | Breathes nitrogen, unharmed by CO2 | Oxygen is toxic, so station air needs a mask |
+| Nitrogen lungs | Replaces lungs | Torso | -1 | Breathes nitrogen, unharmed by CO2 | Oxygen is toxic, so station air needs a mask |
 | Verdant lungs | Replaces lungs | Torso | 1 | Breathes oxygen and CO2 | None beyond the cost |
-| Plasma lungs | Replaces lungs | Torso | -2 | Breathes plasma, unharmed by it | Only plasma keeps them alive, so a mask and tank everywhere |
+| Plasma lungs | Replaces lungs | Torso | -2 | Breathes plasma, unharmed by it | Oxygen is toxic and only plasma keeps them alive, so a mask and tank everywhere |
 | Small stomach | Replaces stomach | Torso | -1 | Holds half as much | Eats little and often |
 | Silk gland | Added, active | Any part | 2 | Spins silk | Costs hunger |
 | Night eyes | Replaces eyes | Head | 3 | Toggled night vision | Flashes last longer |
 | Venom gland | Added, active | Any part | 4 | Readies a venomous strike | Small reservoir, visible warning |
 | Flight muscles | Added, active | Torso or segment, needs wings | 5 | Flies between levels | Stamina, wounds, hardsuits |
 
-The three lungs reuse the `Slime`, `Vox` and `Plant` metabolizer types. A lung only handles the `Gas` group, so
+Nitrogen and verdant lungs reuse the `Vox` and `Plant` metabolizer types. A lung only handles the `Gas` group, so
 swapping it doesn't change how the character reacts to medicine or food. Don't offer Thaven lungs: they breathe every gas.
 
 ### Placement

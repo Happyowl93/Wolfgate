@@ -201,7 +201,7 @@ public sealed class InnateOrganRulesTest
                 Assert.That(Kept(human, Pick("WGVenomGland", WGAugmentSlot.Tail)), Is.EqualTo(new[] { "WGVenomGland@Chest" }), "A human has no tail.");
                 Assert.That(Kept(human, Pick("WGVenomGland"), Pick("WGNightEyes")), Is.EqualTo(new[] { "WGNightEyes@Head" }), "7 points: the dearest goes.");
                 Assert.That(Kept(human, Pick("WGVenomGland"), Pick("WGNightEyes"), Pick("WGSmallStomach")), Has.Count.EqualTo(3), "A drawback pays for it.");
-                Assert.That(Kept(human, Pick("WGSilkGland"), Pick("WGFlightMuscles"), Pick("WGAnaerobicLungs")), Has.Count.EqualTo(3), "7 - 1 is 6.");
+                Assert.That(Kept(human, Pick("WGSilkGland"), Pick("WGFlightMuscles"), Pick("WGNitrogenLungs")), Has.Count.EqualTo(3), "7 - 1 is 6.");
                 Assert.That(Kept(human.WithBiotype(WGBiotype.Synthetic), Pick("WGSilkGland")), Is.Empty, "No organs in a synthetic body.");
                 Assert.That(Kept(HumanoidCharacterProfile.DefaultWithSpecies("Moth"), Pick("WGFlightMuscles")), Is.Empty, "A moth has its own.");
                 Assert.That(Kept(HumanoidCharacterProfile.DefaultWithSpecies("Vox"), Pick("WGNitrogenLungs")), Is.Empty);
@@ -214,7 +214,7 @@ public sealed class InnateOrganRulesTest
             Assert.That(three.Select(pick => pick.Option.Id), Is.EqualTo(new[] { "WGSilkGland", "WGVenomGland" }));
 
             // What drawbacks give back is capped.
-            Assert.That(InnateOrganRules.Spent(new[] { Pick("WGSmallStomach"), Pick("WGAnaerobicLungs"), Pick("WGNightEyes", WGAugmentSlot.Head) }, 1, proto), Is.EqualTo(2));
+            Assert.That(InnateOrganRules.Spent(new[] { Pick("WGSmallStomach"), Pick("WGNitrogenLungs"), Pick("WGNightEyes", WGAugmentSlot.Head) }, 1, proto), Is.EqualTo(2));
 
             // An unknown choice falls back to the default.
             var venom = InnateOrganRules.Validate(new[] { Pick("WGVenomGland").With("venom", "Omnizine").With("other", "x") },

@@ -10,28 +10,12 @@
   slot: lungs
   group: Breathing
   order: 0
-  cost: 0
-  moveCost: 1
-  vital: true
-  breathes: Nitrogen
-  speciesBlacklist: [ SlimePerson, Vox ]
-  icon: lungs
-
-- type: wgOrganOption
-  id: WGAnaerobicLungs
-  name: wg-organ-anaerobic-lungs
-  description: wg-organ-anaerobic-lungs-desc
-  limit: wg-organ-anaerobic-lungs-limit
-  organ: WGOrganAnaerobicLungs
-  slot: lungs
-  group: Breathing
-  order: 1
   cost: -1
   moveCost: 1
   vital: true
   breathes: Nitrogen
   speciesBlacklist: [ SlimePerson, Vox ]
-  icon: mask-ventilator
+  icon: lungs
 
 - type: wgOrganOption
   id: WGVerdantLungs

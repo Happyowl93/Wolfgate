@@ -34,7 +34,6 @@ public sealed class BreathingGearTest
     [TestCase("Vox", null, "Contractor", Nitrogen)]
     [TestCase("SlimePerson", null, "Contractor", Nitrogen)]
     [TestCase("Human", "WGNitrogenLungs", "Contractor", Nitrogen)]
-    [TestCase("Human", "WGAnaerobicLungs", "Contractor", Nitrogen)]
     [TestCase("Human", "WGPlasmaLungs", "Contractor", Plasma)]
     [TestCase("Vox", "WGPlasmaLungs", "Contractor", Plasma)]
     [TestCase("Human", "WGPlasmaLungs", "Prisoner", Plasma)]

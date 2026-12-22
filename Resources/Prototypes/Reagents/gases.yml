@@ -76,9 +76,34 @@
         - !type:OrganType
           type: Thaven
           shouldHave: false
+        # WOLFGATE(InnateOrgans): oxygen poisons plasma lungs, which don't use it up
+        - !type:OrganType
+          type: WGPlasma
+          shouldHave: false
         ratios:
           CarbonDioxide: 1.0
           Oxygen: -1.0
+      # WOLFGATE(InnateOrgans) START: oxygen poisons plasma lungs as it does a Vox
+      - !type:HealthChange
+        conditions:
+        - !type:OrganType
+          type: WGPlasma
+        scaleByQuantity: true
+        ignoreResistances: true
+        damage:
+          types:
+            Poison:
+              7
+      - !type:AdjustAlert
+        alertType: Toxins
+        conditions:
+          - !type:ReagentThreshold
+            min: 0.5
+          - !type:OrganType
+            type: WGPlasma
+        clear: true
+        time: 5
+      # WOLFGATE END
       - !type:HealthChange
         conditions:
         - !type:OrganType

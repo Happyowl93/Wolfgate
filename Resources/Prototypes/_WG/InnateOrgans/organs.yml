@@ -39,20 +39,7 @@
   parent: OrganHumanLungs
   id: WGOrganNitrogenLungs
   name: nitrogen lungs
-  description: Pale lungs that draw nitrogen from the air instead of oxygen.
-  components:
-  - type: Lung
-    alert: LowNitrogen
-  - type: Metabolizer
-    metabolizerTypes: [ Slime ]
-  - type: StaticPrice
-    price: 0
-
-- type: entity
-  parent: OrganHumanLungs
-  id: WGOrganAnaerobicLungs
-  name: anaerobic lungs
-  description: Dark, ribbed lungs that live on nitrogen. Oxygen burns them.
+  description: Pale, ribbed lungs that live on nitrogen. Oxygen burns them.
   components:
   - type: Lung
     alert: LowNitrogen
@@ -76,7 +63,7 @@
   parent: OrganHumanLungs
   id: WGOrganPlasmaLungs
   name: plasma lungs
-  description: Violet, glassy lungs that live on plasma. Nothing else keeps their owner alive.
+  description: Violet, glassy lungs that live on plasma. Oxygen burns them.
   components:
   - type: Lung
     alert: WGLowPlasma
