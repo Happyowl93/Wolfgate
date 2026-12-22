@@ -1,9 +1,12 @@
 using System.Collections.Generic;
 using System.Linq;
+using Content.Client._Common.Consent.UI;
 using Content.Client._WG.Genitals;
 using Content.Client._WG.Genitals.UI;
 using Content.Client.Lobby;
 using Content.Client.Lobby.UI;
+using Content.Client.Options.UI;
+using Content.Client.UserInterface.Systems.EscapeMenu;
 using Content.IntegrationTests.Tests._WG.CombatConsole;
 using Content.IntegrationTests.Tests._WG.Genitals;
 using Content.Server._WG.Intimacy;
@@ -16,10 +19,12 @@ using Content.Shared._WG.Intimacy;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Movement.Components;
 using Content.Shared.Nutrition.Components;
+using Nett;
 using Robust.Client.GameObjects;
 using Robust.Client.State;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Timing;
 using static Content.IntegrationTests.Tests._WG.Genitals.GenitalTestHelpers;
@@ -42,17 +47,44 @@ public sealed class PregnancyTest
         var states = client.ResolveDependency<IStateManager>();
         await pair.RunTicksSync(1);
         await PoolManager.WaitUntil(client, () => states.CurrentState is LobbyState, 600);
-        await server.WaitPost(() =>
+        // PoolManager disables the development preset. Exercise its actual values without loading unrelated settings.
+        var flags = new[]
         {
-            server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, true);
-            server.CfgMan.SetCVar(WolfgateCVars.ClimaxEnabled, true);
-            server.CfgMan.SetCVar(WolfgateCVars.ReproductionEnabled, true);
-            server.CfgMan.SetCVar(WolfgateCVars.KnottingEnabled, true);
-            server.CfgMan.SetCVar(WolfgateCVars.OvipositionEnabled, true);
-            server.CfgMan.SetCVar(WolfgateCVars.IntimacyFluids, true);
-            server.CfgMan.SetCVar(WolfgateCVars.IntimacyPhysiology, true);
+            WolfgateCVars.IntimacyEnabled, WolfgateCVars.IntimacyPositions, WolfgateCVars.IntimacyPhysiology,
+            WolfgateCVars.ClimaxEnabled, WolfgateCVars.ReproductionEnabled, WolfgateCVars.KnottingEnabled,
+            WolfgateCVars.OvipositionEnabled, WolfgateCVars.IntimacyFluids, WolfgateCVars.AphrodisiacsEnabled,
+        };
+        await server.WaitAssertion(() =>
+        {
+            using var file = server.ResolveDependency<IResourceManager>().ContentFileRead("/ConfigPresets/Build/development.toml");
+            var wg = (TomlTable) Toml.ReadStream(file)["wg"];
+            foreach (var flag in flags)
+            {
+                var value = wg[flag.Name["wg.".Length..]].Get<bool>();
+                Assert.That(value, Is.True, flag.Name);
+                server.CfgMan.SetCVar(flag, value);
+            }
         });
         await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle);
+        var ui = client.ResolveDependency<IUserInterfaceManager>();
+        await client.WaitPost(() => ui.GetUIController<OptionsUIController>().OpenWindow(OptionsMenu.ConsentTabIndex));
+        await pair.RunTicksSync(3);
+        await client.WaitAssertion(() =>
+        {
+            var options = ui.WindowRoot.Children.OfType<OptionsMenu>().Single();
+            var toggles = Children(options).OfType<ConsentToggleControl>().ToDictionary(t => t.ConsentToggleProtoId.Id);
+            foreach (var id in new[] { "WGIntimacy", "WGIntimacyFluids", "WGAphrodisiacs", "WGReproduction",
+                         "WGSharePregnancy", "WGPregnancySymptoms" })
+            {
+                Assert.That(toggles[id].VisibleInTree, Is.True, id);
+                Assert.That(toggles[id].State, Is.EqualTo("off"), id);
+            }
+            Assert.That(toggles["WGIntimacy"].ConsentToggleOnButton.Disabled, Is.False);
+            Assert.That(toggles["WGAphrodisiacs"].ConsentToggleOnButton.Disabled, Is.True);
+            // The pooled client reuses this window across tests.
+            options.WgShowStockTab(0);
+            options.Close();
+        });
         HumanoidProfileEditor profile = default!;
         WolfgateGenitalEditor editor = default!;
         await client.WaitPost(() =>
@@ -107,13 +139,8 @@ public sealed class PregnancyTest
         await server.WaitPost(() =>
         {
             server.CfgMan.SetCVar(WolfgateCVars.NsfwEnabled, true);
-            server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, false);
-            server.CfgMan.SetCVar(WolfgateCVars.ClimaxEnabled, false);
-            server.CfgMan.SetCVar(WolfgateCVars.ReproductionEnabled, false);
-            server.CfgMan.SetCVar(WolfgateCVars.KnottingEnabled, false);
-            server.CfgMan.SetCVar(WolfgateCVars.OvipositionEnabled, false);
-            server.CfgMan.SetCVar(WolfgateCVars.IntimacyFluids, false);
-            server.CfgMan.SetCVar(WolfgateCVars.IntimacyPhysiology, false);
+            foreach (var flag in flags)
+                server.CfgMan.SetCVar(flag, false);
         });
         await pair.CleanReturnAsync();
     }

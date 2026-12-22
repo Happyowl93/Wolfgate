@@ -8,7 +8,16 @@ The server-wide `wg.nsfw_enabled` switch defaults to true for existing anatomy s
 to disable all adult mechanics, including the existing anatomy and adult examine content. The existing
 `wg.anatomy_enabled` must also be on. Private interactions require both switches. Climax requires private interactions.
 Reproduction, physical fluids and knotting each require climax and work independently of each other.
-Oviposition requires reproduction. The interaction switches default to off. To enable them all, use the following settings.
+Oviposition requires reproduction. The interaction switches default to off outside the development
+preset. Local development servers load `Resources/ConfigPresets/Build/development.toml`, which
+enables the features and leaves individual consent off until the player opts in. Explicit server
+settings take precedence. Restart the server and reconnect after changing the preset.
+
+In Game Options, open Wolfgate > Consent and turn on Adult content, then Private interactions.
+Save before opening the character creator. On an eligible adult character the NSFW tab shows
+physiology, fluid, knotting and pregnancy settings. Aphrodisiacs is a player consent choice.
+
+For servers without the development preset, enable the desired features in the server configuration.
 
 ```toml
 [wg]
@@ -222,5 +231,6 @@ The age check uses the character's age. Deploy only on a server with adult-only 
   - use the effective decay for both the meter and recovery ticks
   - stage-dependent natural recovery
 - [`Content.Shared/Nutrition/EntitySystems/ThirstSystem.cs`](../../../Content.Shared/Nutrition/EntitySystems/ThirstSystem.cs): pregnancy affects thirst and hunger at different rates
+- [`Resources/ConfigPresets/Build/development.toml`](../../../Resources/ConfigPresets/Build/development.toml): expose opt-in interaction settings on development servers
 
 <!-- WOLFGATE-GENERATED END -->
