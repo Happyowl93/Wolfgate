@@ -1,0 +1,17 @@
+# 15 poison for each 5u strike, over 40 seconds. It hurts but never stuns.
+- type: reagent
+  id: WGVenomSlow
+  name: wg-reagent-venom-slow
+  desc: wg-reagent-venom-slow-desc
+  group: Toxins
+  flavor: bitter
+  color: "#7a9b2e"
+  physicalDesc: reagent-physical-desc-viscous
+  metabolisms:
+    Poison:
+      metabolismRate: 0.125
+      effects:
+      - !type:HealthChange
+        damage:
+          types:
+            Poison: 0.375

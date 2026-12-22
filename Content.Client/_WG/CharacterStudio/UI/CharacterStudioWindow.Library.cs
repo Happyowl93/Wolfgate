@@ -3,6 +3,7 @@ using Content.Client._WG.CustomMarkings.UI;
 using Content.Client._WG.Stylesheets;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CustomMarkings;
+using Content.Shared._WG.InnateOrgans;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Timer = Robust.Shared.Timing.Timer;
@@ -729,6 +730,9 @@ public sealed partial class CharacterStudioWindow
         _swapped.Clear();
         if (!worn.SequenceEqual(character.CustomMarkings))
             OnWornChanged?.Invoke(worn);
+
+        if (everything && !WGOrganPick.Same(_doc.Organs, character.InnateOrgans))
+            OnOrgansChanged?.Invoke(_doc.Organs.ToList());
 
         // While a body is loading, what is open isn't what will be worn.
         if (BodiesEnabled && (_loading == null || !everything))

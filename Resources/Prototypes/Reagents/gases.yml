@@ -147,6 +147,19 @@
         - !type:OrganType
           type: WGMoyo
       # WOLFGATE END
+      # WOLFGATE(InnateOrgans) START: plasma lungs breathe it, and breathe out CO2 so they don't fill a room with plasma
+      - !type:Oxygenate
+        conditions:
+        - !type:OrganType
+          type: WGPlasma
+      - !type:ModifyLungGas
+        conditions:
+        - !type:OrganType
+          type: WGPlasma
+        ratios:
+          CarbonDioxide: 1.0
+          Plasma: -1.0
+      # WOLFGATE END
       - !type:Oxygenate # Mono - IAS
         conditions:
         - !type:OrganType
@@ -164,6 +177,11 @@
         - !type:OrganType
           type: IAS
           shouldHave: false
+        # WOLFGATE(InnateOrgans) START: plasma doesn't poison the lungs that breathe it
+        - !type:OrganType
+          type: WGPlasma
+          shouldHave: false
+        # WOLFGATE END
         # WOLFGATE(Species): thaven breathe every gas safely, as in HardLight; the port left these out and they suffocated in station air
         - !type:OrganType
           type: Thaven
@@ -189,6 +207,11 @@
           - !type:OrganType
             type: Thaven
             shouldHave: false
+          # WOLFGATE(InnateOrgans) START: nor does it raise an alert in them
+          - !type:OrganType
+            type: WGPlasma
+            shouldHave: false
+          # WOLFGATE END
           # WOLFGATE(Moyo) START: plasma is food to a Moyo, so the vent raises no toxin alert
           - !type:OrganType
             type: WGMoyo

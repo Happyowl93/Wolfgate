@@ -11,6 +11,7 @@ namespace Content.Client._WG.CharacterStudio;
 /// <param name="Mode">The mode it is done in; null for one that isn't done on the canvas.</param>
 /// <param name="Facing">The facing it is about, or -1.</param>
 /// <param name="Anchor">The anchor it is about.</param>
+/// <param name="Text">What it says, for one that isn't about a part.</param>
 public readonly record struct StudioTask(
     string Loc,
     bool Blocks,
@@ -18,7 +19,8 @@ public readonly record struct StudioTask(
     int Number = 0,
     UI.StudioMode? Mode = null,
     int Facing = -1,
-    BodyRigAnchorSlot? Anchor = null);
+    BodyRigAnchorSlot? Anchor = null,
+    string? Text = null);
 
 /// <summary>Works out what is left to do on a body: what the server would refuse it for, and what is easily forgotten.</summary>
 public static class StudioChecklist

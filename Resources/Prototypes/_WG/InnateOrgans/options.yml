@@ -1,0 +1,211 @@
+# The organs players can pick, see Docs/_WG/InnateOrgans/DESIGN.md. A new one that uses existing components needs only an
+# organ, an option here and its strings. No slot may contain another organ slot's id, or a body would mix them up.
+
+- type: wgOrganOption
+  id: WGNitrogenLungs
+  name: wg-organ-nitrogen-lungs
+  description: wg-organ-nitrogen-lungs-desc
+  limit: wg-organ-nitrogen-lungs-limit
+  organ: WGOrganNitrogenLungs
+  slot: lungs
+  group: Breathing
+  order: 0
+  cost: 0
+  moveCost: 1
+  vital: true
+  breathes: Nitrogen
+  speciesBlacklist: [ SlimePerson, Vox ]
+  icon: lungs
+
+- type: wgOrganOption
+  id: WGAnaerobicLungs
+  name: wg-organ-anaerobic-lungs
+  description: wg-organ-anaerobic-lungs-desc
+  limit: wg-organ-anaerobic-lungs-limit
+  organ: WGOrganAnaerobicLungs
+  slot: lungs
+  group: Breathing
+  order: 1
+  cost: -1
+  moveCost: 1
+  vital: true
+  breathes: Nitrogen
+  speciesBlacklist: [ SlimePerson, Vox ]
+  icon: mask-ventilator
+
+- type: wgOrganOption
+  id: WGVerdantLungs
+  name: wg-organ-verdant-lungs
+  description: wg-organ-verdant-lungs-desc
+  limit: wg-organ-verdant-lungs-limit
+  organ: WGOrganVerdantLungs
+  slot: lungs
+  group: Breathing
+  order: 2
+  cost: 1
+  moveCost: 1
+  vital: true
+  breathes: Oxygen
+  speciesBlacklist: [ Diona ]
+  icon: leaf
+
+- type: wgOrganOption
+  id: WGPlasmaLungs
+  name: wg-organ-plasma-lungs
+  description: wg-organ-plasma-lungs-desc
+  limit: wg-organ-plasma-lungs-limit
+  organ: WGOrganPlasmaLungs
+  slot: lungs
+  group: Breathing
+  order: 3
+  cost: -2
+  moveCost: 1
+  vital: true
+  breathes: Plasma
+  icon: fire
+
+- type: wgOrganOption
+  id: WGSmallStomach
+  name: wg-organ-small-stomach
+  description: wg-organ-small-stomach-desc
+  limit: wg-organ-small-stomach-limit
+  slot: stomach
+  group: Digestion
+  order: 0
+  cost: -1
+  moveCost: 1
+  organComponents:
+  - type: WGStomachShare
+    share: 0.5
+  icon: utensils
+
+- type: wgOrganOption
+  id: WGNightEyes
+  name: wg-organ-night-eyes
+  description: wg-organ-night-eyes-desc
+  limit: wg-organ-night-eyes-limit
+  organ: WGOrganNightEyes
+  slot: eyes
+  hosts: [ Head ]
+  home: Head
+  group: Senses
+  order: 0
+  cost: 3
+  speciesBlacklist: [ WGMoyo ]
+  icon: eye
+
+- type: wgOrganOption
+  id: WGVenomGland
+  name: wg-organ-venom-gland
+  description: wg-organ-venom-gland-desc
+  limit: wg-organ-venom-gland-limit
+  organ: WGOrganVenomGland
+  slot: wg_innate_venom
+  delivery: Strike
+  group: Glands
+  order: 0
+  cost: 4
+  active: true
+  exclusive: Strike
+  settings:
+  - id: venom
+    options: [ WGVenomSlow ]
+  icon: skull-crossbones
+
+- type: wgOrganOption
+  id: WGSilkGland
+  name: wg-organ-silk-gland
+  description: wg-organ-silk-gland-desc
+  limit: wg-organ-silk-gland-limit
+  organ: WGOrganSilkGland
+  slot: wg_innate_silk
+  group: Glands
+  order: 1
+  cost: 2
+  active: true
+  speciesBlacklist: [ Arachnid ]
+  icon: spider
+
+- type: wgOrganOption
+  id: WGFlightMuscles
+  name: wg-organ-flight-muscles
+  description: wg-organ-flight-muscles-desc
+  limit: wg-organ-flight-muscles-limit
+  organ: WGOrganFlightMuscles
+  slot: wg_innate_flight
+  hosts: [ Torso, Segment ]
+  group: Movement
+  order: 0
+  cost: 5
+  active: true
+  needsWings: true
+  icon: feather
+
+# The body's own organs, put elsewhere.
+
+- type: wgOrganOption
+  id: WGMovedHeart
+  name: wg-organ-moved-heart
+  description: wg-organ-moved-heart-desc
+  limit: wg-organ-moved-heart-limit
+  slot: heart
+  hosts: [ Arm, Hand, Leg, Foot, Tail, Segment, Head ]
+  group: Placement
+  order: 0
+  cost: 0
+  moveCost: 1
+  icon: heart-pulse
+  vital: true
+
+- type: wgOrganOption
+  id: WGMovedLungs
+  name: wg-organ-moved-lungs
+  description: wg-organ-moved-lungs-desc
+  limit: wg-organ-moved-lungs-limit
+  slot: lungs
+  hosts: [ Arm, Hand, Leg, Foot, Tail, Segment, Head ]
+  group: Placement
+  order: 1
+  cost: 0
+  moveCost: 1
+  icon: lungs
+  vital: true
+
+- type: wgOrganOption
+  id: WGMovedLiver
+  name: wg-organ-moved-liver
+  description: wg-organ-moved-liver-desc
+  limit: wg-organ-moved-liver-limit
+  slot: liver
+  hosts: [ Arm, Hand, Leg, Foot, Tail, Segment, Head ]
+  group: Placement
+  order: 2
+  cost: 0
+  moveCost: 1
+  icon: flask
+
+- type: wgOrganOption
+  id: WGMovedStomach
+  name: wg-organ-moved-stomach
+  description: wg-organ-moved-stomach-desc
+  limit: wg-organ-moved-stomach-limit
+  slot: stomach
+  hosts: [ Arm, Hand, Leg, Foot, Tail, Segment, Head ]
+  group: Placement
+  order: 3
+  cost: 0
+  moveCost: 1
+  icon: utensils
+
+- type: wgOrganOption
+  id: WGMovedKidneys
+  name: wg-organ-moved-kidneys
+  description: wg-organ-moved-kidneys-desc
+  limit: wg-organ-moved-kidneys-limit
+  slot: kidneys
+  hosts: [ Arm, Hand, Leg, Foot, Tail, Segment, Head ]
+  group: Placement
+  order: 4
+  cost: 0
+  moveCost: 1
+  icon: droplet

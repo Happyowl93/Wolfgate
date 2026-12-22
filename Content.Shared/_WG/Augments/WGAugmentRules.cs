@@ -168,7 +168,7 @@ public static class WGAugmentRules
     /// The body a character is built with: its species' own, or the biotype's when it is converted to a biotype that
     /// isn't its species' (a synthetic human gets the chassis, with no heart to replace).
     /// </summary>
-    private static BodyPrototype? Body(string species, WGBiotype biotype, IPrototypeManager proto, IComponentFactory factory)
+    public static BodyPrototype? Body(string species, WGBiotype biotype, IPrototypeManager proto, IComponentFactory factory)
     {
         if (!proto.TryIndex<SpeciesPrototype>(species, out var speciesProto))
             return null;

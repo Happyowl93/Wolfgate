@@ -1036,6 +1036,11 @@ namespace Content.Server.Database.Migrations.Sqlite
                         .HasColumnType("INTEGER")
                         .HasColumnName("hidden_underwear");
 
+                    b.Property<string>("InnateOrgans")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("innate_organs");
+
                     b.Property<string>("LaughVoice")
                         .IsRequired()
                         .HasColumnType("TEXT")

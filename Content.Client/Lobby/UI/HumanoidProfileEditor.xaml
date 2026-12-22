@@ -282,6 +282,8 @@
                                     <Label Text="{Loc 'wg-creator-body'}" StyleClasses="CreatorHeading" />
                                     <!-- WOLFGATE(BodyRig): opens the custom body builder (HumanoidProfileEditor.BodyRig.cs) -->
                                     <Button Name="BodyRigButton" ToolTip="{Loc 'wg-body-rig-creator-tooltip'}" />
+                                    <!-- WOLFGATE(InnateOrgans): opens the studio on the organs (HumanoidProfileEditor.InnateOrgans.cs) -->
+                                    <Button Name="InnateOrgansButton" ToolTip="{Loc 'wg-organ-creator-tooltip'}" />
                                     <BoxContainer HorizontalExpand="True" SeparationOverride="6">
                                         <Label Text="{Loc 'humanoid-profile-editor-height-label'}" StyleClasses="CreatorFieldLabel" VAlign="Center" MinWidth="60" />
                                         <!-- WOLFGATE(CharacterSize): the body canvas and height determine the slider range -->

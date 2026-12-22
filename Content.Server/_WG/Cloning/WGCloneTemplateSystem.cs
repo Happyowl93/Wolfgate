@@ -1,6 +1,7 @@
 using Content.Server._WG.BodyRig;
 using Content.Server._WG.EmoteVoices;
 using Content.Server._WG.Genitals;
+using Content.Server._WG.InnateOrgans;
 using Content.Server._WG.Voice;
 using Content.Shared._WG.Genitals.Components;
 using Content.Shared._WG.Voice;
@@ -14,6 +15,7 @@ public sealed partial class WGCloneTemplateSystem : EntitySystem
     [Dependency] private BodyRigSystem _bodyRig = default!;
     [Dependency] private EmoteVoiceSystem _emoteVoice = default!;
     [Dependency] private GenitalOrganSystem _genitals = default!;
+    [Dependency] private InnateOrganSystem _innateOrgans = default!;
 
     /// <summary>Reads the template off a body being scanned.</summary>
     public WGCloneTemplate Capture(EntityUid body)
@@ -22,6 +24,7 @@ public sealed partial class WGCloneTemplateSystem : EntitySystem
         {
             EmoteVoices = _emoteVoice.GetVoices(body),
             Body = _bodyRig.BodyOf(body),
+            InnateOrgans = _innateOrgans.GetPicks(body),
         };
 
         if (TryComp<SpeechVoiceComponent>(body, out var voice))
@@ -66,5 +69,8 @@ public sealed partial class WGCloneTemplateSystem : EntitySystem
 
         if (template.HasGenitals)
             _genitals.ApplyCloneTemplate(clone, template.Genitals);
+
+        if (template.InnateOrgans != null)
+            _innateOrgans.SetPicks(clone, template.InnateOrgans);
     }
 }

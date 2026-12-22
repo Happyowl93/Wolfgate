@@ -1090,6 +1090,11 @@ namespace Content.Server.Database.Migrations.Postgres
                         .HasColumnType("integer")
                         .HasColumnName("hidden_underwear");
 
+                    b.Property<string>("InnateOrgans")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("innate_organs");
+
                     b.Property<string>("LaughVoice")
                         .IsRequired()
                         .HasColumnType("text")

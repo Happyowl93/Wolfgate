@@ -682,7 +682,7 @@ public static partial class StudioBody
 
         part.Kind = kind;
         if (!BodyRigRules.TakesAbilities(kind))
-            part.Abilities = BodyRigAbility.None;
+            part.Abilities &= BodyRigAbility.Wing;
 
         DropStrayAnchors(body);
     }

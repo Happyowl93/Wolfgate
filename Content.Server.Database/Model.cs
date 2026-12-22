@@ -938,6 +938,9 @@ namespace Content.Server.Database
         [Column("augment_unlocks")] public string AugmentUnlocks { get; set; } = "";
         // WOLFGATE END
 
+        // WOLFGATE(InnateOrgans): the organs picked, as versioned JSON; empty for none.
+        [Column("innate_organs")] public string InnateOrgans { get; set; } = "";
+
         // WOLFGATE(BloodColour): blood and flesh colour as hex, null for the species' own.
         [Column("blood_color")] public string? BloodColor { get; set; }
 

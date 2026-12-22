@@ -1,0 +1,559 @@
+#nullable enable
+using System.Collections.Generic;
+using System.Linq;
+using Content.Server._WG.InnateOrgans;
+using Content.Server.Body.Systems;
+using Content.Server.Humanoid;
+using Content.Shared._CE.ZLevels.Flight;
+using Content.Shared._CE.ZLevels.Flight.Components;
+using Content.Shared._Onyx.Body.Systems;
+using Content.Shared._Onyx.Wounds;
+using Content.Shared._Shitmed.Medical.Surgery;
+using Content.Shared._WG.Augments;
+using Content.Shared._WG.InnateOrgans;
+using Content.Shared._WG.Wolfmed.Body;
+using Content.Shared.Atmos;
+using Content.Shared.Body.Components;
+using Content.Shared.Body.Organ;
+using Content.Shared.Body.Part;
+using Content.Shared.Body.Systems;
+using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Damage;
+using Content.Shared.FixedPoint;
+using Content.Shared.Gravity;
+using Content.Shared.Inventory;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.Overlays;
+using Content.Shared.Preferences;
+using Content.Shared.Rejuvenate;
+using Content.Shared.Sericulture;
+using Content.Shared.Tag;
+using Content.Shared.Weapons.Melee.Events;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
+using Robust.UnitTesting;
+
+namespace Content.IntegrationTests.Tests._WG.InnateOrgans;
+
+/// <summary>Picked organs in a body: they go where they were picked for, work while they are in it, and stop when they aren't.</summary>
+[TestFixture]
+[TestOf(typeof(InnateOrganSystem))]
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
+public sealed class InnateOrganTest
+{
+    private RobustIntegrationTest.ServerIntegrationInstance _server = default!;
+    private EntityCoordinates _at;
+
+    private IEntityManager Ent => _server.EntMan;
+    private SharedBodySystem Bodies => _server.System<SharedBodySystem>();
+
+    private static WGOrganPick Pick(string option, WGAugmentPlace? host = null) => new(option, host ?? WGAugmentSlot.Chest);
+
+    /// <summary>Runs a check on the server, on a map of its own.</summary>
+    private async Task Run(Action test)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        _server = pair.Server;
+        var map = await pair.CreateTestMap();
+        _at = map.GridCoords;
+        await _server.WaitAssertion(test);
+        await _server.WaitPost(() => Ent.DeleteEntity(map.MapUid));
+        await pair.CleanReturnAsync();
+    }
+
+    private EntityUid Spawn(string mob, params WGOrganPick[] picks)
+    {
+        var body = Ent.SpawnAttachedTo(mob, _at);
+        Load(body, mob["Mob".Length..], picks);
+        return body;
+    }
+
+    private void Load(EntityUid body, string species, params WGOrganPick[] picks)
+    {
+        _server.System<HumanoidAppearanceSystem>().LoadProfile(body,
+            HumanoidCharacterProfile.DefaultWithSpecies(species).WithInnateOrgans(picks));
+    }
+
+    private List<EntityUid> Organs(EntityUid body, string slot)
+    {
+        return Bodies.GetBodyOrgans(body).Where(organ => organ.Component.SlotId == slot).Select(organ => organ.Id).ToList();
+    }
+
+    private EntityUid Organ(EntityUid body, string slot)
+    {
+        var organs = Organs(body, slot);
+        Assert.That(organs, Has.Count.EqualTo(1), $"One organ in {slot}.");
+        return organs[0];
+    }
+
+    private BodyPartType PartOf(EntityUid organ) => Ent.GetComponent<BodyPartComponent>(Ent.GetComponent<TransformComponent>(organ).ParentUid).PartType;
+
+    private EntityUid Limb(EntityUid body, BodyPartType type)
+    {
+        return Bodies.GetBodyChildrenOfType(body, type, symmetry: BodyPartSymmetry.Left).First().Id;
+    }
+
+    /// <summary>Takes a limb off, and returns how to put it back.</summary>
+    private Action Sever(EntityUid limb)
+    {
+        var (on, slot) = Bodies.GetParentPartAndSlotOrNull(limb)!.Value;
+        Assert.That(Bodies.DetachPart(on, slot, limb), Is.True);
+        return () => Assert.That(Bodies.AttachPart(on, slot, limb), Is.True);
+    }
+
+    private void Equip(EntityUid body, string item, string slot)
+    {
+        var inventory = _server.System<InventorySystem>();
+        inventory.TryUnequip(body, slot, silent: true, force: true);
+        Assert.That(inventory.TryEquip(body, Ent.SpawnAttachedTo(item, _at), slot, silent: true, force: true), Is.True, $"{item} doesn't go on.");
+    }
+
+    private FixedPoint2 Held(EntityUid gland)
+    {
+        Assert.That(_server.System<SharedSolutionContainerSystem>().TryGetSolution(gland, "venom", out _, out var venom), Is.True);
+        return venom!.Volume;
+    }
+
+    private void Ready(EntityUid body, EntityUid gland)
+    {
+        Ent.EventBus.RaiseLocalEvent(gland, new WGReadyStrikeActionEvent { Performer = body });
+    }
+
+    private bool IsReady(EntityUid gland) => Ent.GetComponent<WGStrikeGlandComponent>(gland).ReadyUntil != null;
+
+    private void Hit(EntityUid user, params EntityUid[] targets)
+    {
+        Ent.EventBus.RaiseLocalEvent(user, new MeleeHitEvent(targets.ToList(), user, user, new DamageSpecifier(), null));
+    }
+
+    #region Building
+
+    [Test]
+    public async Task OrgansGoWherePickedTest()
+    {
+        await Run(() =>
+        {
+            var body = Spawn("MobHuman", Pick("WGNitrogenLungs"), Pick("WGVenomGland", WGAugmentSlot.LeftHand), Pick("WGMovedKidneys", WGAugmentSlot.RightLeg));
+            Assert.Multiple(() =>
+            {
+                Assert.That(Ent.GetComponent<MetaDataComponent>(Organ(body, "lungs")).EntityPrototype!.ID, Is.EqualTo("WGOrganNitrogenLungs"));
+                Assert.That(PartOf(Organ(body, "wg_innate_venom")), Is.EqualTo(BodyPartType.Hand));
+                Assert.That(PartOf(Organ(body, "kidneys")), Is.EqualTo(BodyPartType.Leg));
+                Assert.That(Bodies.GetBodyChildren(body).Count(part => part.Component.Organs.ContainsKey("kidneys")), Is.EqualTo(1),
+                    "The torso has no empty slot left for them.");
+            });
+
+            // Fewer picks give the body its own back.
+            Load(body, "Human");
+            Assert.Multiple(() =>
+            {
+                Assert.That(Ent.GetComponent<MetaDataComponent>(Organ(body, "lungs")).EntityPrototype!.ID, Is.EqualTo("OrganHumanLungs"));
+                Assert.That(Organs(body, "wg_innate_venom"), Is.Empty);
+                Assert.That(PartOf(Organ(body, "kidneys")), Is.EqualTo(BodyPartType.Torso));
+                Assert.That(Ent.GetComponent<WGStrikerComponent>(body).Glands, Is.Empty);
+            });
+        });
+    }
+
+    /// <summary>Loading the profile again leaves the organs as they are, and doesn't grow back one cut out. A rejuvenation does.</summary>
+    [Test]
+    public async Task LostOrgansStayLostTest()
+    {
+        await Run(() =>
+        {
+            var picks = new[] { Pick("WGSilkGland", WGAugmentSlot.LeftArm), Pick("WGNightEyes", WGAugmentSlot.Head), Pick("WGMovedStomach", WGAugmentSlot.LeftLeg) };
+            var body = Spawn("MobHuman", picks);
+            var eyes = Organ(body, "eyes");
+            Load(body, "Human", picks);
+            Assert.That(Organ(body, "eyes"), Is.EqualTo(eyes));
+
+            Assert.That(Bodies.RemoveOrgan(eyes), Is.True);
+            Sever(Limb(body, BodyPartType.Leg));
+            Load(body, "Human", picks);
+            Assert.That(Organs(body, "eyes"), Is.Empty);
+            Assert.That(Organs(body, "stomach"), Is.Empty);
+            Assert.That(Organs(body, "wg_innate_silk"), Has.Count.EqualTo(1));
+
+            Ent.EventBus.RaiseLocalEvent(body, new RejuvenateEvent());
+            Assert.Multiple(() =>
+            {
+                Assert.That(Ent.GetComponent<MetaDataComponent>(Organ(body, "eyes")).EntityPrototype!.ID, Is.EqualTo("WGOrganNightEyes"));
+                Assert.That(PartOf(Organ(body, "stomach")), Is.EqualTo(BodyPartType.Leg));
+                Assert.That(Ent.HasComponent<NightVisionComponent>(body), Is.True);
+            });
+        });
+    }
+
+    [Test]
+    public async Task SmallStomachTest()
+    {
+        await Run(() =>
+        {
+            var solutions = _server.System<SharedSolutionContainerSystem>();
+            FixedPoint2 Room(EntityUid body)
+            {
+                Assert.That(solutions.TryGetSolution(Organ(body, "stomach"), StomachSystem.DefaultSolutionName, out _, out var stomach), Is.True);
+                return stomach!.MaxVolume;
+            }
+
+            Assert.That(Room(Spawn("MobHuman", Pick("WGSmallStomach"))), Is.EqualTo(Room(Spawn("MobHuman")) / 2));
+        });
+    }
+
+    #endregion
+
+    /// <summary>The lungs breathe their gas and suffocate on another.</summary>
+    [TestCase("WGNitrogenLungs", Gas.Nitrogen, Gas.Oxygen)]
+    [TestCase("WGAnaerobicLungs", Gas.Nitrogen, Gas.Oxygen)]
+    [TestCase("WGVerdantLungs", Gas.CarbonDioxide, Gas.Nitrogen)]
+    [TestCase("WGVerdantLungs", Gas.Oxygen, Gas.Nitrogen)]
+    [TestCase("WGPlasmaLungs", Gas.Plasma, Gas.Oxygen)]
+    [TestCase("WGPlasmaLungs", Gas.Plasma, Gas.Nitrogen)]
+    [TestCase(null, Gas.Oxygen, Gas.Nitrogen)]
+    public async Task LungsBreatheTheirGasTest(string? lungs, Gas breathes, Gas not)
+    {
+        await Run(() =>
+        {
+            var respirator = _server.System<RespiratorSystem>();
+            var body = lungs == null ? Spawn("MobHuman") : Spawn("MobHuman", Pick(lungs));
+            Assert.That(respirator.CanMetabolizeGas(body, Air(breathes)), Is.True, $"It breathes {breathes}.");
+            Assert.That(respirator.CanMetabolizeGas(body, Air(not)), Is.False, $"It suffocates on {not}.");
+        });
+
+        static GasMixture Air(Gas gas)
+        {
+            var air = new GasMixture(Atmospherics.CellVolume) { Temperature = Atmospherics.T20C };
+            air.SetMoles(gas, Atmospherics.MolesCellStandard);
+            return air;
+        }
+    }
+
+    /// <summary>The survival box follows the lungs, then the species.</summary>
+    [Test]
+    public async Task LungsDecideTheGasIssuedTest()
+    {
+        await Run(() =>
+        {
+            var proto = _server.ProtoMan;
+            Assert.Multiple(() =>
+            {
+                Assert.That(InnateOrganRules.Breathes("Human", new[] { Pick("WGNitrogenLungs") }, proto), Is.EqualTo(WGBreath.Nitrogen));
+                Assert.That(InnateOrganRules.Breathes("Human", new[] { Pick("WGSilkGland") }, proto), Is.EqualTo(WGBreath.Oxygen));
+                Assert.That(InnateOrganRules.Breathes("Vox", new[] { Pick("WGVerdantLungs") }, proto), Is.EqualTo(WGBreath.Oxygen));
+                Assert.That(InnateOrganRules.Breathes("Vox", [], proto), Is.EqualTo(WGBreath.Nitrogen));
+                Assert.That(InnateOrganRules.Breathes("Feroxi", [], proto), Is.EqualTo(WGBreath.Water));
+                Assert.That(InnateOrganRules.Breathes("Feroxi", new[] { Pick("WGNitrogenLungs") }, proto), Is.EqualTo(WGBreath.Nitrogen));
+                Assert.That(_server.System<InnateOrganSystem>().Breathes(Spawn("MobHuman", Pick("WGNitrogenLungs"))), Is.EqualTo(WGBreath.Nitrogen));
+            });
+        });
+    }
+
+    #region Grants
+
+    /// <summary>What an organ gives goes with the limb it is in, and comes back with it.</summary>
+    [Test]
+    public async Task AbilityFollowsTheLimbTest()
+    {
+        await Run(() =>
+        {
+            var body = Spawn("MobHuman", Pick("WGSilkGland", WGAugmentSlot.LeftArm), Pick("WGVenomGland", WGAugmentSlot.LeftArm));
+            var gland = Ent.GetComponent<WGStrikeGlandComponent>(Organ(body, "wg_innate_venom"));
+            Assert.That(Ent.HasComponent<SericultureComponent>(body), Is.True);
+            Assert.That(gland.ActionEntity, Is.Not.Null);
+
+            var reattach = Sever(Limb(body, BodyPartType.Arm));
+            Assert.That(Ent.HasComponent<SericultureComponent>(body), Is.False);
+            Assert.That(Ent.HasComponent<WGOrganGrantsComponent>(body) && Ent.GetComponent<WGOrganGrantsComponent>(body).Sources.Count > 0, Is.False);
+            Assert.That(gland.ActionEntity, Is.Null);
+
+            reattach();
+            Assert.That(Ent.HasComponent<SericultureComponent>(body), Is.True);
+            Assert.That(gland.ActionEntity, Is.Not.Null);
+        });
+    }
+
+    /// <summary>One organ's loss takes away neither what the species has nor what another organ still gives.</summary>
+    [Test]
+    public async Task SharedAbilitiesStayTest()
+    {
+        await Run(() =>
+        {
+            void Insert(EntityUid body, BodyPartType limb, out EntityUid organ)
+            {
+                var part = Limb(body, limb);
+                Bodies.TryCreateOrganSlot(part, "wg_innate_silk", out _);
+                organ = Ent.SpawnAttachedTo("WGOrganSilkGland", _at);
+                Assert.That(Bodies.InsertOrgan(part, organ, "wg_innate_silk"), Is.True);
+            }
+
+            var arachnid = Spawn("MobArachnid");
+            Insert(arachnid, BodyPartType.Arm, out var extra);
+            Bodies.RemoveOrgan(extra);
+            Assert.That(Ent.HasComponent<SericultureComponent>(arachnid), Is.True, "An arachnid spins by nature.");
+
+            var human = Spawn("MobHuman");
+            Insert(human, BodyPartType.Arm, out var first);
+            Insert(human, BodyPartType.Leg, out var second);
+            Bodies.RemoveOrgan(first);
+            Assert.That(Ent.HasComponent<SericultureComponent>(human), Is.True);
+            Bodies.RemoveOrgan(second);
+            Assert.That(Ent.HasComponent<SericultureComponent>(human), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task FailedOrganStopsWorkingTest()
+    {
+        await Run(() =>
+        {
+            var body = Spawn("MobHuman", Pick("WGSilkGland"));
+            var gland = Organ(body, "wg_innate_silk");
+            var health = Ent.GetComponent<WolfmedOrganComponent>(gland);
+            var system = _server.System<OrganHealthSystem>();
+            system.SetHealth((gland, health), FixedPoint2.Zero);
+            Assert.That(Ent.HasComponent<SericultureComponent>(body), Is.False);
+            system.SetHealth((gland, health), health.MaxHealth);
+            Assert.That(Ent.HasComponent<SericultureComponent>(body), Is.True);
+        });
+    }
+
+    #endregion
+
+    #region Strikes
+
+    /// <summary>Each part strikes its own way, and what covers it stops it.</summary>
+    [TestCase(WGAugmentSlot.Head, WGStrike.Bite, "ClothingMaskGas", "mask")]
+    [TestCase(WGAugmentSlot.LeftHand, WGStrike.Claw, "ClothingHandsGlovesColorBlack", "gloves")]
+    [TestCase(WGAugmentSlot.RightFoot, WGStrike.Kick, "ClothingShoesColorBlack", "shoes")]
+    [TestCase(WGAugmentSlot.Chest, WGStrike.Skin, "ClothingOuterCoatLab", "outerClothing")]
+    public async Task ClothingBlocksStrikesTest(WGAugmentSlot host, WGStrike strike, string item, string slot)
+    {
+        await Run(() =>
+        {
+            var strikes = _server.System<StrikeGlandSystem>();
+            var body = Spawn("MobHuman", Pick("WGVenomGland", host));
+            var target = Spawn("MobHuman");
+            var gland = Organ(body, "wg_innate_venom");
+            Assert.That(strikes.Strike((gland, Ent.GetComponent<WGStrikeGlandComponent>(gland)), body), Is.EqualTo(strike));
+
+            var inventory = _server.System<InventorySystem>();
+            inventory.TryUnequip(body, slot, silent: true, force: true);
+            Assert.That(strikes.IsBlocked(body, strike), Is.False);
+            Ready(body, gland);
+            Assert.That(IsReady(gland), Is.True);
+
+            // Covered up after readying it, it stays in the gland.
+            Equip(body, item, slot);
+            Assert.That(strikes.IsBlocked(body, strike), Is.True);
+            Strike();
+            Assert.That(Held(gland), Is.EqualTo(FixedPoint2.New(15)));
+
+            inventory.TryUnequip(body, slot, silent: true, force: true);
+            Strike();
+            Assert.That(Held(gland), Is.EqualTo(FixedPoint2.New(10)));
+            Assert.That(IsReady(gland), Is.False, "One strike each time.");
+
+            void Strike()
+            {
+                if (strike == WGStrike.Skin)
+                    Ent.EventBus.RaiseLocalEvent(body, new AttackedEvent(target, target, _at));
+                else
+                    Hit(body, target);
+            }
+        });
+    }
+
+    [Test]
+    public async Task VenomIsInjectedOnceTest()
+    {
+        await Run(() =>
+        {
+            var solutions = _server.System<SharedSolutionContainerSystem>();
+            var body = Spawn("MobHuman", Pick("WGVenomGland", WGAugmentSlot.LeftHand));
+            var target = Spawn("MobHuman");
+            var gland = Organ(body, "wg_innate_venom");
+            FixedPoint2 Venom()
+            {
+                Assert.That(solutions.TryGetSolution(target, "chemicals", out _, out var blood), Is.True);
+                return blood!.GetTotalPrototypeQuantity("WGVenomSlow");
+            }
+
+            Hit(body, target);
+            Assert.That(Venom(), Is.EqualTo(FixedPoint2.Zero), "Nothing was readied.");
+            Ready(body, gland);
+            Hit(body);
+            Assert.That(IsReady(gland), Is.True, "A miss keeps it.");
+            Hit(body, target);
+            Assert.That(Venom(), Is.EqualTo(FixedPoint2.New(5)));
+            Hit(body, target);
+            Assert.That(Venom(), Is.EqualTo(FixedPoint2.New(5)));
+
+            // Armour against poison stops it and wastes nothing.
+            Equip(target, "ClothingOuterBioGeneral", "outerClothing");
+            Ready(body, gland);
+            Hit(body, target);
+            Assert.That(Held(gland), Is.EqualTo(FixedPoint2.New(10)));
+        });
+    }
+
+    /// <summary>Every part a gland can go in can hurt it.</summary>
+    [Test]
+    public async Task EveryHostCanBeHurtTest()
+    {
+        await Run(() =>
+        {
+            var used = _server.ProtoMan.EnumeratePrototypes<BodyPartProfilePrototype>()
+                .Where(profile => profile.ID is "OrganicBodyPartProfile" or "SlimeBodyPartProfile" or "PlantBodyPartProfile")
+                .ToList();
+            Assert.That(used, Has.Count.EqualTo(3));
+            Assert.Multiple(() =>
+            {
+                foreach (var profile in used)
+                {
+                    foreach (var part in new[] { BodyPartType.Head, BodyPartType.Torso, BodyPartType.Arm, BodyPartType.Hand, BodyPartType.Leg,
+                                 BodyPartType.Foot, BodyPartType.Tail, BodyPartType.Segment })
+                    {
+                        Assert.That(profile.OrganDamage?.Chances.GetValueOrDefault(part) > 0, Is.True, $"{profile.ID}: {part}");
+                    }
+                }
+            });
+        });
+    }
+
+    #endregion
+
+    #region Flight
+
+    [TestCase("MobMoth")]
+    [TestCase("MobHarpy")]
+    [TestCase("MobAvali")]
+    public async Task HardsuitGroundsFlyersTest(string mob)
+    {
+        await Run(() =>
+        {
+            var flight = _server.System<CESharedZFlightSystem>();
+            var body = Ent.SpawnAttachedTo(mob, _at);
+            Assert.That(flight.TryActivateFlight(body), Is.True, "It flies by nature.");
+            Equip(body, "ClothingOuterHardsuitEngineering", "outerClothing");
+            Assert.That(Ent.GetComponent<CEZFlyerComponent>(body).Active, Is.False, "A hardsuit put on in the air lands it.");
+            Assert.That(flight.TryActivateFlight(body), Is.False);
+            _server.System<InventorySystem>().TryUnequip(body, "outerClothing", silent: true, force: true);
+            Assert.That(flight.TryActivateFlight(body), Is.True);
+        });
+    }
+
+    /// <summary>Whatever is made as a hardsuit counts as one.</summary>
+    [Test]
+    public async Task HardsuitsAreTaggedTest()
+    {
+        await Run(() =>
+        {
+            var proto = _server.ProtoMan;
+            var untagged = proto.EnumeratePrototypes<EntityPrototype>()
+                .Where(entity => !entity.Abstract
+                                 && proto.EnumerateParents<EntityPrototype>(entity.ID).Any(parent => parent?.ID == "ClothingOuterHardsuitBase")
+                                 && !(entity.TryGetComponent<TagComponent>(out var tags, Ent.ComponentFactory) && _server.System<TagSystem>().HasTag(tags, "Hardsuit")))
+                .Select(entity => entity.ID)
+                .ToList();
+            Assert.That(untagged, Is.Empty);
+        });
+    }
+
+    /// <summary>Picked muscles need wings that show, and whoever loses the muscles in the air comes down.</summary>
+    [Test]
+    public async Task FlightMusclesNeedWingsTest()
+    {
+        await Run(() =>
+        {
+            var flight = _server.System<CESharedZFlightSystem>();
+            var gravity = _server.System<SharedGravitySystem>();
+            var body = Spawn("MobHuman", Pick("WGFlightMuscles"));
+            var grounded = gravity.IsWeightless(body);
+            Assert.That(flight.TryActivateFlight(body), Is.False, "A human has no wings.");
+
+            _server.System<HumanoidAppearanceSystem>().AddMarking(body, "BatWingsBubber", Robust.Shared.Maths.Color.White, forced: true);
+            Assert.That(flight.TryActivateFlight(body), Is.True);
+            Assert.That(Bodies.RemoveOrgan(Organ(body, "wg_innate_flight")), Is.True);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Ent.HasComponent<CEZFlyerComponent>(body), Is.False);
+                Assert.That(Ent.HasComponent<CEControllableFlightComponent>(body), Is.False);
+                Assert.That(gravity.IsWeightless(body), Is.EqualTo(grounded), "It isn't left floating.");
+            });
+        });
+    }
+
+    #endregion
+
+    #region Moved organs and surgery
+
+    /// <summary>A heart in an arm keeps the body alive, and is lost with the arm.</summary>
+    [Test]
+    public async Task HeartInAnArmTest()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        _server = pair.Server;
+        var map = await pair.CreateTestMap();
+        _at = map.GridCoords;
+        EntityUid body = default;
+        await _server.WaitAssertion(() =>
+        {
+            body = Spawn("MobHuman", Pick("WGMovedHeart", WGAugmentSlot.LeftArm));
+            Assert.That(PartOf(Organ(body, "heart")), Is.EqualTo(BodyPartType.Arm));
+        });
+        await pair.RunSeconds(5);
+        await _server.WaitAssertion(() =>
+        {
+            Assert.That(_server.System<MobStateSystem>().IsAlive(body), Is.True);
+            Sever(Limb(body, BodyPartType.Arm));
+            Assert.That(Organs(body, "heart"), Is.Empty);
+        });
+        await pair.RunSeconds(5);
+        await _server.WaitAssertion(() =>
+        {
+            Assert.That(_server.System<MobStateSystem>().IsAlive(body), Is.False, "Nobody stands without a heart.");
+            Ent.DeleteEntity(map.MapUid);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A surgeon can take a gland out of any part, and make room for one in a body without.</summary>
+    [Test]
+    public async Task SurgeriesReachOrgansTest()
+    {
+        await Run(() =>
+        {
+            var surgery = _server.System<SharedSurgerySystem>();
+            bool Valid(EntityUid body, BodyPartType limb, string id) => surgery.WolfmedSurgeryValid(body, Limb(body, limb), id);
+
+            var body = Spawn("MobHuman", Pick("WGVenomGland", WGAugmentSlot.LeftArm), Pick("WGMovedLiver", WGAugmentSlot.LeftLeg));
+            Assert.Multiple(() =>
+            {
+                Assert.That(Valid(body, BodyPartType.Arm, "WGSurgeryRemoveVenomGland"), Is.True);
+                Assert.That(Valid(body, BodyPartType.Leg, "WGSurgeryRemoveVenomGland"), Is.False);
+                Assert.That(Valid(body, BodyPartType.Leg, "WGSurgeryRemoveMovedLiver"), Is.True);
+                Assert.That(Valid(body, BodyPartType.Arm, "WGSurgeryRemoveMovedLiver"), Is.False);
+                Assert.That(Valid(body, BodyPartType.Leg, "WGSurgeryMakeOrganRoom"), Is.True);
+            });
+
+            Bodies.RemoveOrgan(Organ(body, "wg_innate_venom"));
+            Bodies.RemoveOrgan(Organ(body, "liver"));
+            Assert.Multiple(() =>
+            {
+                Assert.That(Valid(body, BodyPartType.Arm, "WGSurgeryInsertVenomGland"), Is.True);
+                Assert.That(Valid(body, BodyPartType.Leg, "WGSurgeryInsertVenomGland"), Is.False, "There is no room yet.");
+                Assert.That(Valid(body, BodyPartType.Leg, "WGSurgeryInsertMovedLiver"), Is.True);
+            });
+
+            var leg = Limb(body, BodyPartType.Leg);
+            var step = Ent.SpawnAttachedTo("WGSurgeryStepMakeOrganRoom", _at);
+            var ev = new SurgeryStepEvent(body, body, leg, new List<EntityUid>(), step);
+            Ent.EventBus.RaiseLocalEvent(step, ref ev);
+            Assert.That(Valid(body, BodyPartType.Leg, "WGSurgeryInsertVenomGland"), Is.True);
+            Assert.That(Valid(body, BodyPartType.Leg, "WGSurgeryMakeOrganRoom"), Is.False);
+        });
+    }
+
+    #endregion
+}

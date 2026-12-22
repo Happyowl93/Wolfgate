@@ -4,6 +4,7 @@ using Content.Client._WG.CharacterStudio.UI;
 using Content.Client._WG.UserInterface.Controls;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CustomMarkings;
+using Content.Shared._WG.InnateOrgans;
 using Robust.Shared.Utility;
 
 namespace Content.Client.Lobby.UI;
@@ -108,7 +109,7 @@ public sealed partial class HumanoidProfileEditor
         if (hash != null && rig == null)
             _bodyRigStats.ShowPending(bodies.IsMissing(hash));
         else
-            _bodyRigStats.Show(rig, BodyRigSize.Preview(rig, scale), Profile.Species.Id);
+            _bodyRigStats.Show(rig, BodyRigSize.Preview(rig, scale), Profile.Species.Id, InnateOrganStats.Of(Profile, _prototypeManager, false));
     }
 
     private void OpenBodyRig()

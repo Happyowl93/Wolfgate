@@ -1,0 +1,209 @@
+# Organs players can pick. What one gives its body is under WGInnateOrgan.grants, not the organ's onAdd, which
+# survives the loss of the limb it is in. None has a price: they are free to pick, so they must not be worth thalers.
+
+- type: entity
+  parent: BaseItem
+  id: WGBaseInnateOrgan
+  abstract: true
+  components:
+  - type: Sprite
+    sprite: Mobs/Species/Human/organs.rsi
+    state: muscle
+  - type: Item
+    size: Small
+  - type: EmitSoundOnPickup
+    sound:
+      collection: OrganInteraction
+  - type: EmitSoundOnDrop
+    sound:
+      collection: OrganInteraction
+  - type: Organ
+    toolName: an organ
+  - type: WGInnateOrgan
+  - type: WolfmedOrgan
+    destructionWound: InternalBleedingWound
+    destructionWoundSeverity: 25
+  - type: OrganDamage
+    selectionWeight: 0.5
+    damageMultipliers:
+      Blunt: 0.1
+      Slash: 0.3
+      Piercing: 0.4375
+      Heat: 0.15
+      Cold: 0.05
+      Shock: 0.25
+
+# Lungs
+
+- type: entity
+  parent: OrganHumanLungs
+  id: WGOrganNitrogenLungs
+  name: nitrogen lungs
+  description: Pale lungs that draw nitrogen from the air instead of oxygen.
+  components:
+  - type: Lung
+    alert: LowNitrogen
+  - type: Metabolizer
+    metabolizerTypes: [ Slime ]
+  - type: StaticPrice
+    price: 0
+
+- type: entity
+  parent: OrganHumanLungs
+  id: WGOrganAnaerobicLungs
+  name: anaerobic lungs
+  description: Dark, ribbed lungs that live on nitrogen. Oxygen burns them.
+  components:
+  - type: Lung
+    alert: LowNitrogen
+  - type: Metabolizer
+    metabolizerTypes: [ Vox ]
+  - type: StaticPrice
+    price: 0
+
+- type: entity
+  parent: OrganHumanLungs
+  id: WGOrganVerdantLungs
+  name: verdant lungs
+  description: Lungs lined with green tissue that breathes carbon dioxide as well as oxygen.
+  components:
+  - type: Metabolizer
+    metabolizerTypes: [ Plant ]
+  - type: StaticPrice
+    price: 0
+
+- type: entity
+  parent: OrganHumanLungs
+  id: WGOrganPlasmaLungs
+  name: plasma lungs
+  description: Violet, glassy lungs that live on plasma. Nothing else keeps their owner alive.
+  components:
+  - type: Lung
+    alert: WGLowPlasma
+  - type: Metabolizer
+    metabolizerTypes: [ WGPlasma ]
+  - type: StaticPrice
+    price: 0
+
+- type: metabolizerType
+  id: WGPlasma
+  name: metabolizer-type-wg-plasma
+
+- type: alert
+  id: WGLowPlasma
+  category: Breathing
+  icons:
+  - sprite: /Textures/_Crescent/Interface/Alerts/breathing.rsi
+    state: not_enough_tox
+  name: alerts-wg-low-plasma-name
+  description: alerts-wg-low-plasma-desc
+
+# Senses
+
+- type: entity
+  parent: OrganHumanEyes
+  id: WGOrganNightEyes
+  name: night eyes
+  description: Eyes with a mirrored layer behind the retina. They see in the dark, and a flash dazzles them for longer.
+  components:
+  - type: WGInnateOrgan
+    grants:
+    - type: NightVision
+      action: ActionToggleNightVision
+    - type: WGMoyoAbyssalSight
+      flashMultiplier: 2
+  - type: StaticPrice
+    price: 0
+
+# Glands
+
+- type: entity
+  parent: WGBaseInnateOrgan
+  id: WGOrganVenomGland
+  name: venom gland
+  description: A taut sac of venom with a hollow barb.
+  components:
+  - type: Organ
+    slotId: wg_innate_venom
+  - type: SolutionContainerManager
+    solutions:
+      venom:
+        maxVol: 15
+  - type: MeleeChemicalInjector
+    solution: venom
+    transferAmount: 5
+  - type: WGStrikeGland
+    reagent: WGVenomSlow
+    action: WGActionReadyStrike
+    readySound:
+      path: /Audio/Animals/snake_hiss.ogg
+    strikeSound:
+      path: /Audio/Effects/bite.ogg
+
+- type: entity
+  parent: WGBaseInnateOrgan
+  id: WGOrganSilkGland
+  name: silk gland
+  description: A knot of glands and spinnerets, sticky to the touch.
+  components:
+  - type: Organ
+    slotId: wg_innate_silk
+  - type: WGSilkGland
+  - type: WGInnateOrgan
+    grants:
+    - type: Sericulture
+      action: ActionSericulture
+      productionLength: 2
+      entityProduced: MaterialWebSilk1
+      hungerCost: 4
+
+# Flight. CEZFlyer has to come before CEControllableFlight, which gives no actions without it.
+
+- type: entity
+  parent: WGBaseInnateOrgan
+  id: WGOrganFlightMuscles
+  name: flight muscles
+  description: Dense bands of muscle that drive a pair of wings.
+  components:
+  - type: Organ
+    slotId: wg_innate_flight
+  - type: WGFlightMuscles
+  - type: WGInnateOrgan
+    grants:
+    - type: CEZFlyer
+      flightSpeed: 0.35
+      flightMoveSpeedModifier: 0.35
+      hoverStaminaDrain: 4
+    - type: CEControllableFlight
+      startFlightDoAfter: 2
+    - type: WGWingedFlyer
+      needsWings: true
+
+# A species that flies by nature needs no wings that show, as it never did.
+- type: entity
+  parent: WGOrganFlightMuscles
+  id: WGOrganNativeFlightMuscles
+  components:
+  - type: WGInnateOrgan
+    grants:
+    - type: CEZFlyer
+      flightSpeed: 0.35
+      flightMoveSpeedModifier: 0.35
+      hoverStaminaDrain: 4
+    - type: CEControllableFlight
+      startFlightDoAfter: 2
+    - type: WGWingedFlyer
+
+- type: entity
+  parent: WGOrganFlightMuscles
+  id: WGOrganHarpyFlightMuscles
+  components:
+  - type: WGInnateOrgan
+    grants:
+    - type: CEZFlyer
+      flightSpeed: 0.5
+      flightMoveSpeedModifier: 0.5
+      hoverStaminaDrain: 5
+    - type: CEControllableFlight
+      startFlightDoAfter: 1.5
+    - type: WGWingedFlyer

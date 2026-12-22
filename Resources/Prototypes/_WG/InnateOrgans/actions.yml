@@ -1,0 +1,10 @@
+- type: entity
+  id: WGActionReadyStrike
+  name: Ready venom
+  description: Bare your venom for a few seconds. The next unarmed hit in that time injects it. Everyone nearby can tell.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    useDelay: 6
+    icon: /Textures/_WG/FontAwesome/Solid/skull-crossbones.svg.192dpi.png
+    event: !type:WGReadyStrikeActionEvent {}

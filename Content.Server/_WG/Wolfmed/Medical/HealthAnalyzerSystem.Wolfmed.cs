@@ -8,6 +8,7 @@ using Content.Server.Body.Systems;
 using Content.Shared._Onyx.Medical;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Targeting;
+using Content.Shared._WG.InnateOrgans;
 using Content.Shared._WG.LimbTargeting;
 using Content.Shared._WG.Wolfmed.Body;
 using Content.Shared._WG.Wolfmed.Targeting;
@@ -17,10 +18,12 @@ using Content.Shared._WG.Wolfmed.Reagents; // WOLFGATE (CONSC)
 using Robust.Shared.Timing; // WOLFGATE (CONSC)
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part; // WOLFGATE (EVISC): BodyPartComponent, for the empty organ slot count.
+using Content.Shared.Body.Systems;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Damage;
 using Content.Shared.FixedPoint;
 using Content.Shared.Mobs.Systems;
+using Robust.Shared.Containers;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server.Medical;
@@ -29,6 +32,7 @@ public sealed partial class HealthAnalyzerSystem
 {
     [Dependency] private WoundSystem _wounds = default!; // WOLFGATE: HOOK 23
     [Dependency] private WoundTargetResolver _wgTargets = default!;
+    [Dependency] private SharedContainerSystem _wgContainers = default!; // WOLFGATE(InnateOrgans)
     [Dependency] private PainSystem _pain = default!; // WOLFGATE: HOOK 23
     [Dependency] private BodyPartFunctionalitySystem _functionality = default!; // WOLFGATE: HOOK 23
     [Dependency] private MobThresholdSystem _mobThreshold = default!; // WOLFGATE: HOOK 23
@@ -278,6 +282,15 @@ public sealed partial class HealthAnalyzerSystem
         var present = 0;
         foreach (var _ in _bodySystem.GetPartOrgans(part, bodyPart))
             present++;
+
+        // Room a surgeon made for a transplant isn't an organ the patient should have.
+        foreach (var slot in bodyPart.Organs.Keys)
+        {
+            if (InnateOrganRules.IsAdded(slot)
+                && _wgContainers.TryGetContainer(part, SharedBodySystem.GetOrganContainerId(slot), out var room)
+                && room.ContainedEntities.Count == 0)
+                present++;
+        }
 
         return (ushort) Math.Clamp(bodyPart.Organs.Count - present, 0, ushort.MaxValue);
     }
