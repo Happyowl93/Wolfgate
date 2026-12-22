@@ -147,7 +147,9 @@ internal sealed class IntimacyWindow : DefaultWindow
         _arousal.Text = Loc.GetString("wg-intimacy-arousal", ("value", view.Arousal));
         _meter.Value = view.Arousal;
         _stage.Visible = view.PregnancyStage > 0;
-        _stage.Text = Loc.GetString("wg-intimacy-stage", ("stage", view.PregnancyStage));
+        _stage.Text = view.EggsRemaining > 0
+            ? Loc.GetString("wg-intimacy-egg-status", ("count", view.EggsRemaining), ("seconds", view.NextEggSeconds))
+            : Loc.GetString("wg-intimacy-stage", ("stage", view.PregnancyStage));
         _timer.Visible = view.Phase == IntimacyPhase.Attached;
         _timer.Text = Loc.GetString("wg-intimacy-attached", ("seconds", view.KnotSeconds));
         _fluid.Visible = view.InternalUnits + view.ExternalUnits > 0;
@@ -159,6 +161,7 @@ internal sealed class IntimacyWindow : DefaultWindow
             && old.DepositsFluid == view.DepositsFluid && old.InternalUnits == view.InternalUnits
             && old.ExternalUnits == view.ExternalUnits
             && (view.Phase == IntimacyPhase.Attached || old.KnotSeconds == view.KnotSeconds)
+            && old.EggsRemaining == view.EggsRemaining
             && old.Choices.SequenceEqual(view.Choices))
             return;
 
@@ -193,7 +196,9 @@ internal sealed class IntimacyWindow : DefaultWindow
                     Warn("wg-intimacy-wipe", "wg-intimacy-wipe-warning", IntimacyCommand.Wipe);
                     Warn("wg-intimacy-spill", "wg-intimacy-spill-warning", IntimacyCommand.Spill);
                 }
-                if (view.PregnancyStage > 0 && view.Solo)
+                if (view.EggsRemaining > 0 && view.Solo)
+                    Warn("wg-intimacy-egg-clear", "wg-intimacy-egg-clear-warning", IntimacyCommand.ClearPregnancy);
+                else if (view.PregnancyStage > 0 && view.Solo)
                     Warn("wg-intimacy-clear", "wg-intimacy-clear-warning", IntimacyCommand.ClearPregnancy);
 
                 Note(view.Choices.Length == 0 ? "wg-intimacy-no-actions" : "wg-intimacy-ready");
@@ -234,13 +239,20 @@ internal sealed class IntimacyWindow : DefaultWindow
                 }
                 else if (view.Phase == IntimacyPhase.Pregnancy)
                 {
-                    Note("wg-intimacy-pregnancy", ("chance", view.Chance));
+                    var warning = view.OfferedEggs > 0 ? "wg-intimacy-egg-confirm" : "wg-intimacy-confirm";
+                    if (view.OfferedEggs > 0)
+                        Note(view.OfferedEggs == 1 ? "wg-intimacy-egg-single" : "wg-intimacy-egg-offer",
+                            ("chance", view.Chance), ("count", view.OfferedEggs),
+                            ("minutes", view.EggDelayMinutes), ("interval", view.EggIntervalSeconds));
+                    else
+                        Note("wg-intimacy-pregnancy", ("chance", view.Chance));
+
                     if ((view.Routes & ConceptionRoute.Vaginal) != 0)
-                        Warn("wg-intimacy-vaginal", "wg-intimacy-confirm", IntimacyCommand.Accept, ConceptionRoute.Vaginal);
+                        Warn("wg-intimacy-vaginal", warning, IntimacyCommand.Accept, ConceptionRoute.Vaginal);
                     if ((view.Routes & ConceptionRoute.Anal) != 0)
-                        Warn("wg-intimacy-anal", "wg-intimacy-confirm", IntimacyCommand.Accept, ConceptionRoute.Anal);
+                        Warn("wg-intimacy-anal", warning, IntimacyCommand.Accept, ConceptionRoute.Anal);
                     if ((view.Routes & ConceptionRoute.Oral) != 0)
-                        Warn("wg-intimacy-oral", "wg-intimacy-confirm", IntimacyCommand.Accept, ConceptionRoute.Oral);
+                        Warn("wg-intimacy-oral", warning, IntimacyCommand.Accept, ConceptionRoute.Oral);
                 }
                 else
                 {

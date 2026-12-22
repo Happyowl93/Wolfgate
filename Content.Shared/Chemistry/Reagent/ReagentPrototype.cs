@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Linq;
+using Content.Shared._WG.Genitals.Systems; // WOLFGATE(Intimacy)
 using Content.Shared.FixedPoint;
 using System.Text.Json.Serialization;
 using Content.Shared.Administration.Logs;
@@ -33,7 +34,11 @@ namespace Content.Shared.Chemistry.Reagent
         private LocId Name { get; set; }
 
         [ViewVariables(VVAccess.ReadOnly)]
-        public string LocalizedName => Loc.GetString(Name);
+        // WOLFGATE(Intimacy) START: use a neutral chemical name outside opted-in clients
+        public string LocalizedName => ID == "WGCum"
+            && IoCManager.Resolve<IEntityManager>().TrySystem<GenitalConsentSystem>(out var consent)
+            && consent.CanNameFluids() ? Loc.GetString("wg-intimacy-fluid-Cum") : Loc.GetString(Name);
+        // WOLFGATE END
 
         [DataField]
         public string Group { get; private set; } = "Unknown";

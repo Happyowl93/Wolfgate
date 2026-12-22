@@ -309,7 +309,9 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         _cfg.OnValueChanged(WolfgateCVars.IntimacyEnabled, OnReproductionChanged);
         _cfg.OnValueChanged(WolfgateCVars.ClimaxEnabled, OnReproductionChanged);
         _cfg.OnValueChanged(WolfgateCVars.ReproductionEnabled, OnReproductionChanged);
+        _cfg.OnValueChanged(WolfgateCVars.OvipositionEnabled, OnReproductionChanged);
         _cfg.OnValueChanged(WolfgateCVars.KnottingEnabled, OnReproductionChanged);
+        _cfg.OnValueChanged(WolfgateCVars.IntimacyFluids, OnReproductionChanged);
 
         Refresh();
     }
@@ -323,7 +325,9 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         _cfg.UnsubValueChanged(WolfgateCVars.IntimacyEnabled, OnReproductionChanged);
         _cfg.UnsubValueChanged(WolfgateCVars.ClimaxEnabled, OnReproductionChanged);
         _cfg.UnsubValueChanged(WolfgateCVars.ReproductionEnabled, OnReproductionChanged);
+        _cfg.UnsubValueChanged(WolfgateCVars.OvipositionEnabled, OnReproductionChanged);
         _cfg.UnsubValueChanged(WolfgateCVars.KnottingEnabled, OnReproductionChanged);
+        _cfg.UnsubValueChanged(WolfgateCVars.IntimacyFluids, OnReproductionChanged);
 
         ResetPreview();
         CloseNsfwHeadshotWindow();
@@ -353,10 +357,24 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
 
     private void WireControls()
     {
+        foreach (var fluid in Enum.GetValues<EjaculateType>())
+            FluidChoice.AddItem(Loc.GetString($"wg-intimacy-fluid-{fluid}"), (int) fluid);
+
+        FluidChoice.OnItemSelected += args =>
+        {
+            if (!_syncing && FluidCard.Visible)
+                Commit(_profile.WithEjaculate((EjaculateType) args.Id));
+        };
         KnottingHint.SetMessage(Loc.GetString("wg-intimacy-knotting-hint"));
         CanKnotCheck.OnToggled += _ => SaveKnotting();
         CanBeKnottedCheck.OnToggled += _ => SaveKnotting();
         FertilityHint.SetMessage(Loc.GetString("wg-intimacy-fertile-hint"));
+        LayEggsCheck.OnToggled += _ =>
+        {
+            if (!_syncing && WolfgateCVars.AllowsReproduction(_cfg)
+                && (!LayEggsCheck.Pressed || _cfg.GetCVar(WolfgateCVars.OvipositionEnabled)))
+                Commit(_profile.WithOviposition(LayEggsCheck.Pressed));
+        };
         FertileCheck.OnToggled += _ => SaveFertility();
         ChanceSlider.OnValueChanged += _ => SaveFertility();
         VaginalRoute.OnToggled += _ => SaveFertility();
@@ -890,6 +908,8 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
 
     private void RefreshFertility()
     {
+        FluidCard.Visible = WolfgateCVars.AllowsClimax(_cfg) && _cfg.GetCVar(WolfgateCVars.IntimacyFluids);
+        FluidChoice.SelectId((int) _profile.Ejaculate);
         KnottingCard.Visible = WolfgateCVars.AllowsClimax(_cfg) && _cfg.GetCVar(WolfgateCVars.KnottingEnabled);
         CanKnotCheck.Pressed = _profile.CanKnot;
         CanBeKnottedCheck.Pressed = _profile.CanBeKnotted;
@@ -898,6 +918,11 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
             return;
 
         FertileCheck.Pressed = _profile.Fertile;
+        var eggsEnabled = _cfg.GetCVar(WolfgateCVars.OvipositionEnabled);
+        LayEggsCheck.Visible = eggsEnabled || _profile.LayEggs;
+        LayEggsCheck.Pressed = _profile.LayEggs;
+        EggHint.Visible = _profile.LayEggs;
+        EggHint.SetMessage(Loc.GetString(eggsEnabled ? "wg-intimacy-egg-hint" : "wg-intimacy-egg-unavailable"));
         PregnancySettings.Visible = _profile.Fertile && _profile.Womb;
         ChanceSlider.Value = _profile.PregnancyChance;
         ChanceValue.Text = Loc.GetString("wg-intimacy-percent", ("chance", _profile.PregnancyChance));

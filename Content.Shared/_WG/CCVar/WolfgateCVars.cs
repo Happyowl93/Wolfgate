@@ -80,6 +80,22 @@ public sealed class WolfgateCVars
     public static readonly CVarDef<bool> ReproductionEnabled =
         CVarDef.Create("wg.reproduction_enabled", false, CVar.SERVER | CVar.REPLICATED);
 
+    /// <summary>Allow a recipient to choose egg laying instead of a regular pregnancy.</summary>
+    public static readonly CVarDef<bool> OvipositionEnabled =
+        CVarDef.Create("wg.oviposition_enabled", false, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Delay before the first egg, in minutes (1 to 1440).</summary>
+    public static readonly CVarDef<int> EggDelayMinutes =
+        CVarDef.Create("wg.egg_delay_minutes", 5, CVar.SERVERONLY);
+
+    /// <summary>Number of inert eggs per confirmed clutch (1 to 12).</summary>
+    public static readonly CVarDef<int> EggCount =
+        CVarDef.Create("wg.egg_count", 3, CVar.SERVERONLY);
+
+    /// <summary>Seconds between consecutive eggs (1 to 3600).</summary>
+    public static readonly CVarDef<int> EggIntervalSeconds =
+        CVarDef.Create("wg.egg_interval_seconds", 60, CVar.SERVERONLY);
+
     /// <summary>Minutes per pregnancy stage, clamped to 1 through 1440.</summary>
     public static readonly CVarDef<int> PregnancyStageMinutes =
         CVarDef.Create("wg.pregnancy_stage_minutes", 15, CVar.SERVERONLY);

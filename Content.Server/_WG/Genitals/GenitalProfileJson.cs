@@ -64,8 +64,10 @@ public static class GenitalProfileJson
                 }
                 : null,
             Womb = profile.Womb,
+            Ejaculate = profile.Ejaculate.ToString(),
             CanKnot = profile.CanKnot,
             CanBeKnotted = profile.CanBeKnotted,
+            LayEggs = profile.LayEggs,
             Fertile = profile.Fertile,
             Chance = profile.PregnancyChance,
             Routes = profile.Routes.ToString(),
@@ -156,6 +158,14 @@ public static class GenitalProfileJson
             return false;
         }
 
+        var ejaculate = EjaculateType.Cum;
+        if (root.TryGetProperty("ejaculate", out var fluid)
+            && (fluid.ValueKind != JsonValueKind.String || !TryParseEnum(fluid.GetString(), EjaculateType.Cum, out ejaculate)))
+        {
+            ejaculate = EjaculateType.Cum;
+            failures.Add("ejaculate");
+        }
+
         var womb = ReadToggle("womb");
         var fertile = ReadToggle("fertile");
         var chance = 100;
@@ -213,7 +223,9 @@ public static class GenitalProfileJson
             .WithTesticles(testicles)
             .WithVagina(vagina)
             .WithWomb(womb)
+            .WithEjaculate(ejaculate)
             .WithKnotting(ReadToggle("canKnot"), ReadToggle("canBeKnotted"))
+            .WithOviposition(ReadToggle("layEggs"))
             .WithFertility(fertile, chance, routes)
             .WithBreasts(breasts)
             .WithNsfwText(nsfw)
@@ -322,7 +334,8 @@ public static class GenitalProfileJson
     /// <summary>Holds nothing a player chose: what an empty column loads as. Only an edit changes a version-0 profile.</summary>
     private static bool IsUntouched(GenitalProfile profile)
     {
-        return profile.IsEmpty && !profile.CanKnot && !profile.CanBeKnotted && !profile.Fertile && profile.PregnancyChance == 100
+        return profile.IsEmpty && profile.Ejaculate == EjaculateType.Cum
+               && !profile.CanKnot && !profile.CanBeKnotted && !profile.LayEggs && !profile.Fertile && profile.PregnancyChance == 100
                && profile.Routes == ConceptionRoute.None && profile.RevealMode == GenitalRevealMode.UndergarmentRemoval
                && string.IsNullOrEmpty(profile.NsfwText)
                && string.IsNullOrEmpty(profile.NsfwHeadshotUrl);
@@ -382,8 +395,10 @@ public static class GenitalProfileJson
         [JsonPropertyName("testicles")] public TesticlesDto? Testicles { get; init; }
         [JsonPropertyName("vagina")] public VaginaDto? Vagina { get; init; }
         [JsonPropertyName("womb")] public bool Womb { get; init; }
+        [JsonPropertyName("ejaculate")] public string? Ejaculate { get; init; }
         [JsonPropertyName("canKnot")] public bool CanKnot { get; init; }
         [JsonPropertyName("canBeKnotted")] public bool CanBeKnotted { get; init; }
+        [JsonPropertyName("layEggs")] public bool LayEggs { get; init; }
         [JsonPropertyName("fertile")] public bool Fertile { get; init; }
         [JsonPropertyName("chance")] public int Chance { get; init; }
         [JsonPropertyName("routes")] public string Routes { get; init; } = string.Empty;

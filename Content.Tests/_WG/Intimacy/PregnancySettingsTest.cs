@@ -38,6 +38,25 @@ public sealed class PregnancySettingsTest
         Assert.That(malformed.Routes, Is.EqualTo(ConceptionRoute.None));
     }
 
+    [Test]
+    public void ClutchAndFluidPreferences()
+    {
+        var log = new Mock<ISawmill>().Object;
+        var legacy = GenitalProfileJson.Deserialize("{\"v\":1}", log, 1)!;
+        Assert.That(legacy.LayEggs, Is.False);
+        Assert.That(legacy.Ejaculate, Is.EqualTo(EjaculateType.Cum));
+        var profile = legacy.WithOviposition(true).WithEjaculate(EjaculateType.Cum).Clone();
+        Assert.That(profile.MemberwiseEquals(legacy), Is.False);
+        var saved = GenitalProfileJson.Deserialize(GenitalProfileJson.Serialize(profile), log, 1)!;
+        Assert.That(saved.MemberwiseEquals(profile), Is.True);
+        Assert.That(saved.LoadFailed, Is.False);
+        var invalid = GenitalProfileJson.Deserialize("{\"v\":1,\"ejaculate\":\"Water\",\"layEggs\":1}", log, 1)!;
+        Assert.That(invalid.LoadFailed, Is.True);
+        Assert.That(invalid.LayEggs, Is.False);
+        Assert.That(invalid.Ejaculate, Is.EqualTo(EjaculateType.Cum));
+        Assert.That(profile.WithEjaculate((EjaculateType) 255).Ejaculate, Is.EqualTo(EjaculateType.Cum));
+    }
+
     [TestCase(true, false)]
     [TestCase(false, true)]
     [TestCase(true, true)]

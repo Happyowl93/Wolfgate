@@ -8,7 +8,7 @@ The server-wide `wg.nsfw_enabled` switch defaults to true for existing anatomy s
 to disable all adult mechanics, including the existing anatomy and adult examine content. The existing
 `wg.anatomy_enabled` must also be on. Private interactions require both switches. Climax requires private interactions.
 Reproduction, physical fluids and knotting each require climax and work independently of each other.
-All five new switches default to off. To enable them all, use the following settings.
+Oviposition requires reproduction. All six new switches default to off. To enable them all, use the following settings.
 
 ```toml
 [wg]
@@ -17,6 +17,10 @@ anatomy_enabled = true
 intimacy_enabled = true
 climax_enabled = true
 reproduction_enabled = true
+oviposition_enabled = true
+egg_delay_minutes = 5
+egg_count = 3
+egg_interval_seconds = 60
 intimacy_fluids = true
 knotting_enabled = true
 knotting_seconds = 30
@@ -48,9 +52,22 @@ Physical fluids in Consent enables personal deposits. Deposits on a partner requ
 and the recipient to accept the specific outcome. `IntimacyFluidSystem` stores 5 units per ejaculation
 up to 50 units per body. Only the owner sees their quantities. In an idle panel, release internal fluid
 onto the skin, wipe exposed fluid away, or spill it onto the floor. Clean showers wash the skin.
-Floor spills are ordinary water and protein, with no identity or reproductive data. They can be mopped
-or collected like other puddles and remain ordinary chemicals after the switches turn off.
-Disabling the feature or withdrawing consent clears body deposits. Chemistry alone cannot cause pregnancy.
+The NSFW tab selects the source's fluid. Cum is the only choice so far. The dedicated `WGCum` reagent
+retains its identity through spills and collection. Clients without the required consent see an organic
+fluid label. Disabling fluids removes this reagent from managed solutions without discarding other chemicals.
+Withdrawing consent clears private deposits. No reagent exposure alone can cause pregnancy or egg laying.
+
+The recipient can select Lay eggs instead of regular pregnancy in the NSFW tab. Request insemination at
+climax, then confirm a route. The same fertility, womb, consent and chance checks apply. The private
+prompt shows the clutch size and timing before acceptance. A disabled oviposition switch blocks a saved
+egg preference until the recipient changes it. The game never silently substitutes regular pregnancy.
+
+By default the first egg appears after five minutes, followed by two more at one-minute intervals.
+Admins can set the initial delay to 1?1440 minutes, count to 1?12, and interval to 1?3600 seconds.
+Each clutch keeps its starting settings. The four stages span incubation and ease as eggs are laid.
+Eggs wait for the owner to be present and alive. Personal interactions shows the countdown and lets
+the owner cancel the rest. The last egg clears the effects. Already laid eggs remain ordinary pickup
+items with no food, hatch or parent data.
 
 `ReproductionSystem` stores pregnancy on the body for this round. Withdrawing consent, losing the womb
 or disabling reproduction clears it. Stages advance every 15 minutes by default and stop at four.
@@ -105,6 +122,8 @@ The age check uses the character's age. Deploy only on a server with adult-only 
 
 - [`Resources/Prototypes/_WG/Intimacy/actions.yml`](../../../Resources/Prototypes/_WG/Intimacy/actions.yml)
 - [`Resources/Prototypes/_WG/Intimacy/consent.yml`](../../../Resources/Prototypes/_WG/Intimacy/consent.yml)
+- [`Resources/Prototypes/_WG/Intimacy/eggs.yml`](../../../Resources/Prototypes/_WG/Intimacy/eggs.yml)
+- [`Resources/Prototypes/_WG/Intimacy/fluids.yml`](../../../Resources/Prototypes/_WG/Intimacy/fluids.yml)
 
 ### Localization
 
@@ -125,6 +144,7 @@ The age check uses the character's age. Deploy only on a server with adult-only 
   - update creator tabs on live server changes
   - release creator tab subscriptions
 - [`Content.Server/Medical/HealthAnalyzerSystem.cs`](../../Medical/HealthAnalyzerSystem.cs): privately report authorized pregnancy scans
+- [`Content.Shared/Chemistry/Reagent/ReagentPrototype.cs`](../../../Content.Shared/Chemistry/Reagent/ReagentPrototype.cs): use a neutral chemical name outside opted-in clients
 - [`Content.Shared/Damage/Systems/StaminaSystem.cs`](../../../Content.Shared/Damage/Systems/StaminaSystem.cs)
   - use the effective decay for both the meter and recovery ticks
   - stage-dependent natural recovery

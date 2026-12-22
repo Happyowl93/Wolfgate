@@ -1,0 +1,10 @@
+- type: entity
+  id: WGInertEgg
+  parent: BaseItem
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: Objects/Consumable/Food/egg.rsi
+    state: white
+  - type: Item
+    size: Tiny

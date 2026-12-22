@@ -3,6 +3,13 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._WG.Genitals;
 
+/// <summary>Allowlisted character fluid choices. Saved by name, never a user-supplied chemical ID.</summary>
+[Serializable, NetSerializable]
+public enum EjaculateType : byte
+{
+    Cum,
+}
+
 /// <summary>Conception routes that a character explicitly permits.</summary>
 [Flags, Serializable, NetSerializable]
 public enum ConceptionRoute : byte

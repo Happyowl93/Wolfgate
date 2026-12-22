@@ -65,6 +65,7 @@ public sealed partial class IntimacySystem : EntitySystem
         public DistanceJoint? Joint;
         public int KnotSeconds;
         public bool Deposit;
+        public EggPlan Eggs;
         public int Revision;
         public int FirstRevision;
         public IntimacyPhase Phase;
@@ -242,6 +243,7 @@ public sealed partial class IntimacySystem : EntitySystem
         s.KnotSeconds = phase != IntimacyPhase.External && CanKnot(who.Body, s.Other(who).Body)
             ? KnotDuration : 0;
         s.Deposit = CanDeposit(s, who);
+        s.Eggs = phase == IntimacyPhase.Pregnancy ? _reproduction.Plan(s.Other(who).Body) : default;
         SetPhase(s, phase);
     }
 
@@ -260,7 +262,8 @@ public sealed partial class IntimacySystem : EntitySystem
         {
             IntimacyPhase.Internal => CanFinishInside(s, source),
             IntimacyPhase.External => s.Deposit && CanClimax(s, source),
-            IntimacyPhase.Pregnancy => Routes(s, source) != ConceptionRoute.None,
+            IntimacyPhase.Pregnancy => Routes(s, source) != ConceptionRoute.None
+                && s.Eggs == _reproduction.Plan(s.Other(source).Body),
             IntimacyPhase.Attached => s.Joint != null && HasJoint(s.Joint),
             _ => true,
         };
@@ -376,8 +379,9 @@ public sealed partial class IntimacySystem : EntitySystem
                     SetPhase(s, IntimacyPhase.Idle);
                 break;
             case IntimacyCommand.ClearPregnancy when s.Solo && s.Phase == IntimacyPhase.Idle:
+                var eggs = TryComp<PrivatePregnancyComponent>(body, out var current) && current.Remaining > 0;
                 if (_reproduction.Clear(body))
-                    SetPhase(s, IntimacyPhase.Idle, who, "wg-intimacy-cleared");
+                    SetPhase(s, IntimacyPhase.Idle, who, eggs ? "wg-intimacy-egg-cleared" : "wg-intimacy-cleared");
                 break;
         }
     }
@@ -397,12 +401,13 @@ public sealed partial class IntimacySystem : EntitySystem
         var outcome = "wg-intimacy-complete";
         if (route != ConceptionRoute.None && ejaculated)
             outcome = _reproduction.Conceive(body, s.Other(who).Body, route)
-                ? "wg-intimacy-conceived" : "wg-intimacy-missed";
+                ? s.Eggs.Count > 0 ? "wg-intimacy-egg-started" : "wg-intimacy-conceived"
+                : "wg-intimacy-missed";
 
         if (s.Deposit)
-            _fluids.Deposit(target, inside);
+            _fluids.Deposit(body, target, inside);
         else if (s.Phase == IntimacyPhase.Active && ejaculated && _fluids.Allowed(body))
-            _fluids.Deposit(body, false);
+            _fluids.Deposit(body, body, false);
 
         if (inside && s.KnotSeconds > 0)
             s.Joint = Attach(body, target);
@@ -477,6 +482,7 @@ public sealed partial class IntimacySystem : EntitySystem
             s.Action = null;
             s.KnotSeconds = 0;
             s.Deposit = false;
+            s.Eggs = default;
         }
 
         s.Phase = phase;
@@ -515,10 +521,13 @@ public sealed partial class IntimacySystem : EntitySystem
             view.Arousal = Comp<GenitalsComponent>(who.Body).Arousal;
             view.Action = s.Action?.ID;
             view.Notice = notice;
-            view.PregnancyStage = _reproduction.Stage(who.Body);
+            _reproduction.Describe(who.Body, view);
             if (s.Phase == IntimacyPhase.Pregnancy && view.CanAccept)
             {
                 view.Routes = Routes(s, s.Proposer);
+                view.OfferedEggs = s.Eggs.Count;
+                view.EggDelayMinutes = s.Eggs.DelayMinutes;
+                view.EggIntervalSeconds = s.Eggs.IntervalSeconds;
                 view.Chance = Comp<GenitalsComponent>(who.Body).SourceProfile?.PregnancyChance ?? 0;
             }
             view.PartnerInitiated = !s.Solo && who != s.Initiator;

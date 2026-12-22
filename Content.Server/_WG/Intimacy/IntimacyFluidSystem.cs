@@ -1,9 +1,12 @@
 using Content.Server.Fluids.EntitySystems;
 using Content.Shared._Common.Consent;
 using Content.Shared._WG.CCVar;
+using Content.Shared._WG.Genitals;
+using Content.Shared._WG.Genitals.Components;
 using Content.Shared._WG.Genitals.Systems;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.Chemistry.Components;
+using Content.Shared.Chemistry.EntitySystems;
 using Robust.Shared.Configuration;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
@@ -21,6 +24,7 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
     [Dependency] private SharedGenitalsSystem _genitals = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private PuddleSystem _puddles = default!;
+    [Dependency] private SharedSolutionContainerSystem _solutions = default!;
     private static readonly ProtoId<ConsentTogglePrototype> Toggle = "WGIntimacyFluids";
     private TimeSpan _nextCheck;
 
@@ -36,8 +40,33 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
 
     private void OnFlag(bool enabled)
     {
-        if (!enabled)
-            Purge(true);
+        if (enabled)
+            return;
+
+        Purge(true);
+        ClearWorldFluid();
+    }
+
+    /// <summary>Remove only this reagent from existing puddles and containers on live shutdown.</summary>
+    private void ClearWorldFluid()
+    {
+        var query = AllEntityQuery<SolutionComponent>();
+        var affected = new List<Entity<SolutionComponent>>();
+        while (query.MoveNext(out var uid, out var solution))
+        {
+            if (solution.Solution.GetTotalPrototypeQuantity("WGCum") > 0)
+                affected.Add((uid, solution));
+        }
+
+        foreach (var entity in affected)
+        {
+            if (TerminatingOrDeleted(entity.Owner))
+                continue;
+
+            var solution = entity.Comp.Solution;
+            solution.RemoveReagent("WGCum", solution.Volume, ignoreReagentData: true);
+            _solutions.UpdateChemicals(entity, needsReactionsProcessing: false);
+        }
     }
 
     internal bool Allowed(EntityUid body)
@@ -54,9 +83,9 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
     }
 
     /// <summary>Bound total volume so releasing internal fluid always fits on the surface.</summary>
-    internal void Deposit(EntityUid body, bool inside)
+    internal void Deposit(EntityUid source, EntityUid body, bool inside)
     {
-        if (!Allowed(body))
+        if (!Allowed(source) || !Allowed(body) || !TryComp<GenitalsComponent>(source, out var anatomy))
             return;
 
         if (TryComp<PrivateFluidComponent>(body, out var previous) && !Owned(body, previous))
@@ -68,8 +97,13 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
             return;
 
         var solution = inside ? fluid.Internal : fluid.Surface;
-        solution.AddReagent("Water", 4);
-        solution.AddReagent("Protein", 1);
+        // Select from the sender's profile, never a reagent ID supplied by the interaction request.
+        switch (anatomy.SourceProfile?.Ejaculate ?? EjaculateType.Cum)
+        {
+            case EjaculateType.Cum:
+                solution.AddReagent("WGCum", 5);
+                break;
+        }
     }
 
     internal void Describe(EntityUid body, IntimacyView view)

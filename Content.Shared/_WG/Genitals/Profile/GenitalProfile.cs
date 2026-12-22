@@ -43,6 +43,10 @@ public sealed partial class GenitalProfile
     [DataField]
     public BreastsProfile? Breasts { get; private set; }
 
+    /// <summary>Fluid produced by this character when physical deposits are enabled.</summary>
+    [DataField]
+    public EjaculateType Ejaculate { get; private set; }
+
     /// <summary>Offer temporary attachment when initiating internal contact.</summary>
     [DataField]
     public bool CanKnot { get; private set; }
@@ -50,6 +54,10 @@ public sealed partial class GenitalProfile
     /// <summary>Accept offers involving temporary attachment as the recipient.</summary>
     [DataField]
     public bool CanBeKnotted { get; private set; }
+
+    /// <summary>Choose egg laying when receiving a successful conception attempt.</summary>
+    [DataField]
+    public bool LayEggs { get; private set; }
 
     /// <summary>Whether the character can cause or carry a pregnancy.</summary>
     [DataField]
@@ -97,8 +105,10 @@ public sealed partial class GenitalProfile
             Testicles = Testicles?.Clone(),
             Vagina = Vagina?.Clone(),
             Womb = Womb,
+            Ejaculate = Enum.IsDefined(Ejaculate) ? Ejaculate : EjaculateType.Cum,
             CanKnot = CanKnot,
             CanBeKnotted = CanBeKnotted,
+            LayEggs = LayEggs,
             Fertile = Fertile,
             PregnancyChance = PregnancyChance,
             Routes = Routes,
@@ -119,8 +129,10 @@ public sealed partial class GenitalProfile
         return Version == other.Version
                && RevealMode == other.RevealMode
                && Womb == other.Womb
+               && Ejaculate == other.Ejaculate
                && CanKnot == other.CanKnot
                && CanBeKnotted == other.CanBeKnotted
+               && LayEggs == other.LayEggs
                && Fertile == other.Fertile
                && PregnancyChance == other.PregnancyChance
                && Routes == other.Routes
@@ -185,12 +197,28 @@ public sealed partial class GenitalProfile
         return copy;
     }
 
+    /// <summary>Choose from known fluids only.</summary>
+    public GenitalProfile WithEjaculate(EjaculateType fluid)
+    {
+        var copy = Edit();
+        copy.Ejaculate = Enum.IsDefined(fluid) ? fluid : EjaculateType.Cum;
+        return copy;
+    }
+
     /// <summary>Set the two roles independently of fertility or shape.</summary>
     public GenitalProfile WithKnotting(bool canKnot, bool canBeKnotted)
     {
         var copy = Edit();
         copy.CanKnot = canKnot;
         copy.CanBeKnotted = canBeKnotted;
+        return copy;
+    }
+
+    /// <summary>Choose the recipient's outcome independently of the donor's preferences.</summary>
+    public GenitalProfile WithOviposition(bool enabled)
+    {
+        var copy = Edit();
+        copy.LayEggs = enabled;
         return copy;
     }
 
@@ -247,6 +275,7 @@ public sealed partial class GenitalProfile
         VaginaProfile? vagina, bool womb, BreastsProfile? breasts, string nsfwText, string nsfwHeadshotUrl, List<string>? legacy)
     {
         if (version == Version
+            && Enum.IsDefined(Ejaculate)
             && PregnancyChance is >= 0 and <= 100
             && (Routes & ~ConceptionRoute.All) == 0
             && nsfwText == NsfwText
@@ -268,8 +297,10 @@ public sealed partial class GenitalProfile
             Testicles = testicles,
             Vagina = vagina,
             Womb = womb,
+            Ejaculate = Enum.IsDefined(Ejaculate) ? Ejaculate : EjaculateType.Cum,
             CanKnot = CanKnot,
             CanBeKnotted = CanBeKnotted,
+            LayEggs = LayEggs,
             Fertile = Fertile,
             PregnancyChance = Math.Clamp(PregnancyChance, 0, 100),
             Routes = Routes & ConceptionRoute.All,
@@ -292,8 +323,10 @@ public sealed partial class GenitalProfile
             Testicles = Testicles,
             Vagina = Vagina,
             Womb = Womb,
+            Ejaculate = Enum.IsDefined(Ejaculate) ? Ejaculate : EjaculateType.Cum,
             CanKnot = CanKnot,
             CanBeKnotted = CanBeKnotted,
+            LayEggs = LayEggs,
             Fertile = Fertile,
             PregnancyChance = PregnancyChance,
             Routes = Routes,

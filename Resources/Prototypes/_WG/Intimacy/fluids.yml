@@ -1,0 +1,9 @@
+- type: reagent
+  id: WGCum
+  name: wg-intimacy-reagent-name
+  desc: wg-intimacy-reagent-desc
+  group: Biological
+  physicalDesc: reagent-physical-desc-opaque
+  color: "#F5F1DE"
+  evaporationSpeed: 0.05
+  pricePerUnit: 0

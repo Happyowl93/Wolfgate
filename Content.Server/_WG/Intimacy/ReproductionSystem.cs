@@ -5,10 +5,12 @@ using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Genitals.Components;
 using Content.Shared._WG.Genitals.Systems;
 using Content.Shared._WG.Intimacy;
+using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Nutrition.EntitySystems;
 using Content.Shared.Popups;
 using Robust.Shared.Configuration;
+using Robust.Shared.Map;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
@@ -23,6 +25,7 @@ public sealed partial class ReproductionSystem : EntitySystem
     [Dependency] private IGameTiming _time = default!;
     [Dependency] private GenitalConsentSystem _consent = default!;
     [Dependency] private SharedGenitalsSystem _genitals = default!;
+    [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private FoodSystem _food = default!;
     [Dependency] private HungerSystem _hunger = default!;
     [Dependency] private MovementSpeedModifierSystem _movement = default!;
@@ -32,6 +35,7 @@ public sealed partial class ReproductionSystem : EntitySystem
     private static readonly ProtoId<ConsentTogglePrototype> Toggle = "WGReproduction";
     private static readonly ProtoId<ConsentTogglePrototype> Share = "WGSharePregnancy";
     private static readonly ProtoId<ConsentTogglePrototype> Symptoms = "WGPregnancySymptoms";
+    private static readonly EntProtoId Egg = "WGInertEgg";
     private TimeSpan _nextCheck;
 
     public override void Initialize()
@@ -42,6 +46,7 @@ public sealed partial class ReproductionSystem : EntitySystem
         Subs.CVar(_cfg, WolfgateCVars.IntimacyEnabled, OnSwitch);
         Subs.CVar(_cfg, WolfgateCVars.ClimaxEnabled, OnSwitch);
         Subs.CVar(_cfg, WolfgateCVars.ReproductionEnabled, OnSwitch);
+        Subs.CVar(_cfg, WolfgateCVars.OvipositionEnabled, OnSwitch);
         Subs.CVar(_cfg, WolfgateCVars.PregnancyEffects, OnSwitch);
         Subs.CVar(_cfg, WolfgateCVars.PregnancyVisuals, OnSwitch);
     }
@@ -85,7 +90,8 @@ public sealed partial class ReproductionSystem : EntitySystem
             return ConceptionRoute.None;
 
         var anatomy = Comp<GenitalsComponent>(recipient);
-        if (anatomy.SourceProfile is not { Fertile: true, PregnancyChance: > 0 and <= 100 } profile)
+        if (anatomy.SourceProfile is not { Fertile: true, PregnancyChance: > 0 and <= 100 } profile
+            || profile.LayEggs && !_cfg.GetCVar(WolfgateCVars.OvipositionEnabled))
             return ConceptionRoute.None;
 
         var routes = profile.Routes & ConceptionRoute.All;
@@ -110,6 +116,18 @@ public sealed partial class ReproductionSystem : EntitySystem
             && (AvailableRoutes(source, recipient) & route) != 0;
     }
 
+    /// <summary>Freeze the exact outcome offered to the recipient, including timing and clutch size.</summary>
+    internal EggPlan Plan(EntityUid recipient)
+    {
+        if (!_cfg.GetCVar(WolfgateCVars.OvipositionEnabled)
+            || Comp<GenitalsComponent>(recipient).SourceProfile?.LayEggs != true)
+            return default;
+
+        return new EggPlan(Math.Clamp(_cfg.GetCVar(WolfgateCVars.EggCount), 1, 12),
+            Math.Clamp(_cfg.GetCVar(WolfgateCVars.EggDelayMinutes), 1, 1440),
+            Math.Clamp(_cfg.GetCVar(WolfgateCVars.EggIntervalSeconds), 1, 3600));
+    }
+
     /// <summary>Roll once after the recipient accepts an eligible route.</summary>
     internal bool Conceive(EntityUid source, EntityUid recipient, ConceptionRoute route)
     {
@@ -121,6 +139,9 @@ public sealed partial class ReproductionSystem : EntitySystem
         pregnancy.Started = _time.CurTime;
         pregnancy.NextSymptom = _time.CurTime + TimeSpan.FromMinutes(2);
         pregnancy.Player = actor.PlayerSession.UserId;
+        pregnancy.Plan = Plan(recipient);
+        pregnancy.Remaining = pregnancy.Plan.Count;
+        pregnancy.NextEgg = pregnancy.Started + TimeSpan.FromMinutes(pregnancy.Plan.DelayMinutes);
         Refresh(recipient, pregnancy);
         return true;
     }
@@ -134,15 +155,55 @@ public sealed partial class ReproductionSystem : EntitySystem
     /// <summary>Current stage while the same player still consents.</summary>
     public int Stage(EntityUid body)
     {
-        return TryComp<PrivatePregnancyComponent>(body, out var pregnancy) && Retain(body, pregnancy)
-            ? StageAt(_time.CurTime - pregnancy.Started, _cfg.GetCVar(WolfgateCVars.PregnancyStageMinutes))
-            : 0;
+        if (!TryComp<PrivatePregnancyComponent>(body, out var pregnancy) || !Retain(body, pregnancy))
+            return 0;
+
+        var elapsed = _time.CurTime - pregnancy.Started;
+        if (pregnancy.Plan.Count == 0)
+            return StageAt(elapsed, _cfg.GetCVar(WolfgateCVars.PregnancyStageMinutes));
+
+        // Spread the same four stages across incubation, then ease the effects as each egg leaves.
+        var progress = elapsed.TotalMinutes / pregnancy.Plan.DelayMinutes;
+        var developed = Math.Clamp(1 + (int) (progress * 4), 1, 4);
+        return Math.Min(developed, (int) Math.Ceiling(4d * pregnancy.Remaining / pregnancy.Plan.Count));
     }
 
     private bool Retain(EntityUid body, PrivatePregnancyComponent pregnancy)
     {
-        return CanCarry(body) && (!TryComp<ActorComponent>(body, out var actor)
+        return CanCarry(body)
+            && (pregnancy.Plan.Count == 0 || _cfg.GetCVar(WolfgateCVars.OvipositionEnabled)
+                && Comp<GenitalsComponent>(body).SourceProfile?.LayEggs == true)
+            && (!TryComp<ActorComponent>(body, out var actor)
             || actor.PlayerSession.UserId == pregnancy.Player);
+    }
+
+    /// <summary>Expose progress only to the owner's interaction panel.</summary>
+    internal void Describe(EntityUid body, IntimacyView view)
+    {
+        view.PregnancyStage = Stage(body);
+        if (view.PregnancyStage == 0 || !TryComp<PrivatePregnancyComponent>(body, out var pregnancy)
+            || pregnancy.Remaining == 0)
+            return;
+
+        view.EggsRemaining = pregnancy.Remaining;
+        view.NextEggSeconds = Math.Max(0, (int) Math.Ceiling((pregnancy.NextEgg - _time.CurTime).TotalSeconds));
+    }
+
+    /// <summary>Lay at most one egg per tick. A returning player never receives an overdue batch at once.</summary>
+    private bool FinishClutch(EntityUid body, PrivatePregnancyComponent pregnancy)
+    {
+        if (pregnancy.Remaining == 0 || _time.CurTime < pregnancy.NextEgg
+            || !TryComp<ActorComponent>(body, out var actor) || !_consent.IsActivelyPresent(body)
+            || !_mobs.IsAlive(body) || Transform(body).MapID == MapId.Nullspace)
+            return false;
+
+        SpawnNextToOrDrop(Egg, body);
+        pregnancy.Remaining--;
+        pregnancy.NextEgg = _time.CurTime + TimeSpan.FromSeconds(pregnancy.Plan.IntervalSeconds);
+        var notice = pregnancy.Remaining == 0 ? Loc.GetString("wg-intimacy-egg-last")
+            : Loc.GetString("wg-intimacy-egg-laid", ("count", pregnancy.Remaining));
+        _popup.PopupEntity(notice, body, Filter.SinglePlayer(actor.PlayerSession), false);
+        return pregnancy.Remaining == 0;
     }
 
     /// <summary>Only the examiner receives the result of an authorized scan.</summary>
@@ -213,7 +274,8 @@ public sealed partial class ReproductionSystem : EntitySystem
             return;
 
         pregnancy.NextSymptom = _time.CurTime + TimeSpan.FromMinutes(_random.Next(3, 7));
-        var key = stage >= 3 && _random.Next(5) != 0 ? "wg-intimacy-movement" : "wg-intimacy-nausea";
+        var key = pregnancy.Remaining > 0 ? "wg-intimacy-egg-symptom"
+            : stage >= 3 && _random.Next(5) != 0 ? "wg-intimacy-movement" : "wg-intimacy-nausea";
         _popup.PopupEntity(Loc.GetString(key), body, Filter.SinglePlayer(actor.PlayerSession), false);
     }
 
@@ -227,7 +289,7 @@ public sealed partial class ReproductionSystem : EntitySystem
         var query = EntityQueryEnumerator<PrivatePregnancyComponent>();
         while (query.MoveNext(out var uid, out var pregnancy))
         {
-            if (!Retain(uid, pregnancy))
+            if (!Retain(uid, pregnancy) || FinishClutch(uid, pregnancy))
                 Clear(uid);
             else
                 Refresh(uid, pregnancy);
@@ -235,10 +297,16 @@ public sealed partial class ReproductionSystem : EntitySystem
     }
 }
 
+/// <summary>Zero eggs denotes a regular pregnancy.</summary>
+internal readonly record struct EggPlan(int Count, int DelayMinutes, int IntervalSeconds);
+
 /// <summary>Server-only state belonging to one player on one body.</summary>
 [RegisterComponent]
 public sealed partial class PrivatePregnancyComponent : Component
 {
+    internal EggPlan Plan;
+    internal int Remaining;
+    internal TimeSpan NextEgg;
     public TimeSpan Started;
     public TimeSpan NextSymptom;
     public Robust.Shared.Network.NetUserId Player;

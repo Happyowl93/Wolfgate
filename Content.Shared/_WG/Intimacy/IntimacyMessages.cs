@@ -106,6 +106,11 @@ public sealed class IntimacyView : EntityEventArgs
     public int InternalUnits;
     public ConceptionRoute Routes;
     public int Chance;
+    public int OfferedEggs;
+    public int EggDelayMinutes;
+    public int EggIntervalSeconds;
+    public int EggsRemaining;
+    public int NextEggSeconds;
     public int PregnancyStage;
     public string? Notice;
 }

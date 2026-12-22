@@ -8,6 +8,8 @@ using Content.Shared._WG.Genitals.Components;
 using Content.Shared._WG.Genitals.Systems;
 using Content.Shared._WG.Genitals.Profile;
 using Content.Shared._WG.Intimacy;
+using Content.Shared.Chemistry.Components;
+using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Humanoid;
 using Content.Shared.Verbs;
 using Robust.Shared.GameObjects;
@@ -184,6 +186,11 @@ public sealed class IntimacyTest
                 verbs.ExecuteVerb(invite, source, target);
             });
             await GenitalConsentTestHelpers.WaitFor(pair, () => panel.IsOpen, "invitation");
+            await pair.Client.WaitAssertion(() =>
+            {
+                ProtoId<ReagentPrototype> id = "WGCum";
+                Assert.That(pair.Client.ResolveDependency<IPrototypeManager>().Index(id).LocalizedName, Is.EqualTo("Cum"));
+            });
             await Command(false, IntimacyCommand.Accept);
             await Command(true, IntimacyCommand.Propose, "WGVaginalContact");
             await Command(false, IntimacyCommand.Accept);
@@ -234,14 +241,33 @@ public sealed class IntimacyTest
                 fluids.Wash(target);
                 var fluid = em.GetComponent<PrivateFluidComponent>(target);
                 Assert.That(fluid.Internal.Volume.Int(), Is.EqualTo(5));
+                Assert.That(fluid.Internal.GetTotalPrototypeQuantity("WGCum").Int(), Is.EqualTo(5));
                 Assert.That(fluids.Handle(target, IntimacyCommand.ReleaseFluid), Is.True);
                 Assert.That(fluid.Surface.Volume.Int(), Is.EqualTo(5));
+                Assert.That(fluid.Surface.GetTotalPrototypeQuantity("WGCum").Int(), Is.EqualTo(5));
                 Assert.That(fluid.Internal.Volume.Int(), Is.Zero);
                 Assert.That(fluids.Handle(target, IntimacyCommand.Spill), Is.True);
                 Assert.That(em.HasComponent<PrivateFluidComponent>(target), Is.False);
-                fluids.Deposit(target, false);
+                fluids.Deposit(source, target, false);
                 fluids.Wash(target);
                 Assert.That(em.HasComponent<PrivateFluidComponent>(target), Is.False);
+
+                var query = em.EntityQueryEnumerator<SolutionComponent>();
+                Solution spill = null;
+                while (query.MoveNext(out _, out var solution))
+                {
+                    if (solution.Solution.GetTotalPrototypeQuantity("WGCum") > 0)
+                    {
+                        spill = solution.Solution;
+                        break;
+                    }
+                }
+                Assert.That(spill, Is.Not.Null);
+                Assert.That(spill!.GetTotalPrototypeQuantity("WGCum").Int(), Is.EqualTo(5));
+                spill.AddReagent("Water", 1);
+                cfg.SetCVar(WolfgateCVars.IntimacyFluids, false);
+                Assert.That(spill.GetTotalPrototypeQuantity("WGCum").Int(), Is.Zero);
+                Assert.That(spill.GetTotalPrototypeQuantity("Water").Int(), Is.EqualTo(1));
             });
         }
         finally
