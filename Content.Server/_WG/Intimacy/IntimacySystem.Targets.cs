@@ -197,7 +197,7 @@ public sealed partial class IntimacySystem
 
         var rate = Reactions ? Preferences(speaker.Body).Voice : VocalRate.Normal;
         var frequency = rate switch { VocalRate.Occasional => 6, VocalRate.Frequent => 2, _ => 3 };
-        if (Reactions && Comp<GenitalsComponent>(speaker.Body).Arousal >= 80)
+        if (Reactions && speaker.Pleasure.Value >= 80)
             frequency--;
         if (_random.Next(frequency) != 0)
             return false;

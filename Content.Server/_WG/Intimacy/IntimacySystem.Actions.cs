@@ -180,9 +180,9 @@ public sealed partial class IntimacySystem
         var partnerBefore = Comp<GenitalsComponent>(other.Body).Arousal;
         Spend(lead.Body, cost);
         Spend(other.Body, second);
-        Gain(lead, other, action.GainAt(s.Intensity, !s.Solo));
+        Gain(lead, other, action.GainAt(s.Intensity, !s.Solo), action.Intimate);
         if (!s.Solo)
-            Gain(other, lead, action.GainAt(s.Intensity));
+            Gain(other, lead, action.GainAt(s.Intensity), action.Intimate);
 
         if (Continuity)
         {

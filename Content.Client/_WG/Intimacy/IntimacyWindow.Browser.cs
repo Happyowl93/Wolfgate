@@ -383,10 +383,13 @@ internal sealed partial class IntimacyWindow
         if (action.Stance != PairPose.Free)
             summary.AddChild(new Label { Text = PoseLabel(action.Stance), Modulate = Mint });
         var effect = new RichTextLabel { Modulate = Mint };
-        effect.SetMessage(action.Gain == 0 ? Loc.GetString("wg-intimacy-neutral")
-            : Loc.GetString("wg-intimacy-effect", ("pace", Loc.GetString($"wg-intimacy-pace-{pace}")),
+        var gain = action.GainAt(intensity, lead);
+        effect.SetMessage(gain == 0 ? Loc.GetString("wg-intimacy-neutral")
+            : Loc.GetString(action.Intimate ? "wg-intimacy-effect-pleasure" : "wg-intimacy-effect",
+                ("pace", Loc.GetString($"wg-intimacy-pace-{pace}")),
                 ("strength", Loc.GetString($"wg-intimacy-intensity-{intensity}")),
-                ("amount", (action.GainAt(intensity, lead) * (_view?.Sensitivity ?? 100) / 100f).ToString("0.##")),
+                ("amount", (gain * (_view?.ArousalSensitivity ?? 100) / 100f).ToString("0.##")),
+                ("pleasure", (gain * (_view?.Sensitivity ?? 100) / 100f).ToString("0.##")),
                 ("seconds", (action.Interval(pace) / 1000f).ToString("0.##"))));
         summary.AddChild(effect);
         if (action.Cost(intensity, receiving) > 0)
@@ -493,6 +496,19 @@ internal sealed partial class IntimacyWindow
 
     private void Care(IntimacyView view)
     {
+        var effects = new CheckBox
+        {
+            Name = "PleasureEffects",
+            Text = Loc.GetString("wg-intimacy-screen-effects"),
+            ToolTip = Loc.GetString("wg-intimacy-screen-effects-hint"),
+            Pressed = _config.GetCVar(InteractionPreferences.ScreenEffects),
+        };
+        effects.OnToggled += _ =>
+        {
+            _config.SetCVar(InteractionPreferences.ScreenEffects, effects.Pressed);
+            _config.SaveToFile();
+        };
+        _body.AddChild(effects);
         Equipment(view);
         if (!view.Equipment && !view.CanWipe && !view.CanReleaseFluid && view.PregnancyStage == 0)
             Note("wg-intimacy-no-care");

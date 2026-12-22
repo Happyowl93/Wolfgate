@@ -67,7 +67,7 @@ a vagina for vaginal conception and an unblocked mouth for oral conception. Thes
 The recipient enables routes in character settings and keeps their percentage private. A manual pregnancy
 attempt is a separate choice from an ordinary internal destination. The server rolls once per attempt.
 
-The private window shows your own arousal, stamina, recovery and the phase countdown. Search by action,
+The private window shows your own arousal, pleasure, stamina, recovery and the phase countdown. Search by action,
 target area or pose. Combine words in any order. Reset clears the search and both filters. The category
 shortcuts show how many actions are available on the current tab. Select an action to preview it on the
 right, or press Enter in search when only one result remains. Use Start action to proceed. The star
@@ -77,7 +77,7 @@ cleanup and cancellation controls. Boundaries saves incoming categories on this 
 shares the blocked category mask with the server, which checks discovery and execution.
 
 When an action supports either genital type, select the anatomy for each applicable participant in
-the preview. Both participants see the selection during the action. At full arousal, Climax destination
+the preview. Both participants see the selection during the action. At full pleasure, Climax destination
 offers your own face or body, the floor at your feet, your partner's face or body, accessible partner
 routes and open refillable items in hand or within 1.5 tiles. A green ring marks the selected container.
 Deposits require Physical fluids and available production. The floor option shows the available amount
@@ -85,7 +85,18 @@ on tiles that can hold a puddle. Confirming creates public, cleanable chemistry 
 The recipient's Internal boundary applies to internal destinations and pregnancy attempts. Intimate covers
 external deposits. A failed floor or container transfer leaves the action running.
 
-During an eligible action, each player at 100% arousal has 10 seconds to choose a destination.
+Arousal reflects readiness. Intimate contact builds pleasure at half strength when arousal is zero,
+rising linearly to full strength at 100% arousal. Affection and other non-intimate actions can raise
+arousal alone. Pleasure belongs to the individual participant and only lasts for this session.
+It holds while paused, fades by two points per second while idle, and resets on release.
+Release halves current arousal. Recovery blocks further gains during contact.
+
+Under Personal, Show pleasure screen effects controls a private pink tint that spreads from the
+corners past 15% pleasure. Soft focus builds above 75%. Release restores focus and briefly boosts
+colour saturation over 2.4 seconds. Reduced Motion disables the effect. The local preference
+`wg.interaction_screen_effects` defaults to true. The effect leaves menus and chat clear.
+
+During an eligible action, each player at 100% pleasure has 10 seconds to choose a destination.
 The private countdown previews the automatic destination and warns of a possible pregnancy roll.
 Pause, Stop, changing action or dropping below 100% clears the timer. Set `wg.automatic_climax_seconds`
 to change the grace period or use zero for manual control only.
@@ -110,7 +121,7 @@ Only participants see synchronized character and furniture motion. Either partic
 time. Combat mode, incoming hits, incapacitation or separation ends the session even during attachment.
 
 With `wg.intimacy_physiology`, the NSFW tab saves a preferred starting intensity and these settings.
-The preview shows your own average gain per tick. The server carries fractional gains across ticks.
+The preview shows personal arousal gain and maximum pleasure gain per tick. The server carries fractional gains across ticks.
 Decay pauses during actions and attachment. The shortest nonzero attachment
 limit among the server and both characters applies. A zero character limit uses the server setting.
 
@@ -162,7 +173,7 @@ Roseglow adds 4, 6 or 8 per pulse. Sunbright adds 50%, 75% or 100% within the sa
 | Drink | Ingredients in parts | Optional effect for one minute |
 | --- | --- | --- |
 | Roseglow | 2 berry juice, 1 cherry juice, 1 soda water | 4 arousal after five seconds, then every ten seconds, up to 24 |
-| Sunbright | 2 pineapple juice, 1 apple juice, 1 soda water | Multiply personal sensitivity by 1.5, capped at 200% |
+| Sunbright | 2 pineapple juice, 1 apple juice, 1 soda water | Multiply pleasure sensitivity by 1.5, capped at 200% |
 
 `InteractionDrinkSystem` handles voluntary drinks separately. Enable Aphrodisiacs in Consent. A voluntary sip containing at least one unit of either drink gives
 the drinker a private choice for 20 seconds. Choose one effect or decline. Closing the window declines
@@ -171,7 +182,7 @@ there is a ten-second pause before another offer. Forced drinks, ingestion throu
 and spills cannot trigger a prompt. Drinks alone never start an action or trigger a climax.
 
 Roseglow skips pulses during recovery. Stopping leaves any gains already applied. Sunbright affects
-only the drinker's own gain during accepted actions and preserves zero sensitivity. It uses the normal
+only the drinker's pleasure gain from intimate contact and preserves zero sensitivity. It uses the normal
 100% base if character physiology is off. Neither effect edits the saved profile. The server checks
 the body, player, consent and adult gates throughout. The drink window is excluded from replay events.
 
@@ -382,6 +393,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Session.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Session.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs)
 - [`Content.Client/_WG/Intimacy/LustVendorSystem.cs`](../../../Content.Client/_WG/Intimacy/LustVendorSystem.cs)
+- [`Content.Client/_WG/Intimacy/PleasureOverlay.cs`](../../../Content.Client/_WG/Intimacy/PleasureOverlay.cs)
 - [`Content.Client/_WG/Intimacy/WolfgateGenitalEditor.Reactions.cs`](../../../Content.Client/_WG/Intimacy/WolfgateGenitalEditor.Reactions.cs)
 
 ### Integration tests
@@ -406,11 +418,16 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Resources/Prototypes/_WG/Intimacy/eggs.yml`](../../../Resources/Prototypes/_WG/Intimacy/eggs.yml)
 - [`Resources/Prototypes/_WG/Intimacy/equipment.yml`](../../../Resources/Prototypes/_WG/Intimacy/equipment.yml)
 - [`Resources/Prototypes/_WG/Intimacy/fluids.yml`](../../../Resources/Prototypes/_WG/Intimacy/fluids.yml)
+- [`Resources/Prototypes/_WG/Intimacy/vision.yml`](../../../Resources/Prototypes/_WG/Intimacy/vision.yml)
 
 ### Localization
 
 - [`Resources/Locale/en-US/_WG/Intimacy/descriptions.ftl`](../../../Resources/Locale/en-US/_WG/Intimacy/descriptions.ftl)
 - [`Resources/Locale/en-US/_WG/Intimacy/intimacy.ftl`](../../../Resources/Locale/en-US/_WG/Intimacy/intimacy.ftl)
+
+### Textures
+
+- [`Resources/Textures/_WG/Intimacy/pleasure.swsl`](../../../Resources/Textures/_WG/Intimacy/pleasure.swsl)
 
 ### Audio
 

@@ -40,10 +40,10 @@ public sealed partial class IntimacySystem
         if (s.Paused || s.Action?.Group == IntimacyGroup.Aftercare || s.Phase == IntimacyPhase.Attached
             || _recoverUntil.GetValueOrDefault(uid) > _time.CurTime)
             return ReactionStage.Recovery;
-        var arousal = Comp<GenitalsComponent>(uid).Arousal;
-        if (arousal >= 90)
+        var pleasure = Pleasure(uid)?.Value ?? 0;
+        if (pleasure >= 90)
             return ReactionStage.Peak;
-        if (arousal >= 55)
+        if (pleasure >= 55 || Comp<GenitalsComponent>(uid).Arousal >= 55)
             return ReactionStage.Building;
         return _time.CurTime - s.Started < TimeSpan.FromSeconds(4) ? ReactionStage.Starting : ReactionStage.Steady;
     }

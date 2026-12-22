@@ -27,6 +27,8 @@ internal sealed partial class IntimacyWindow : DefaultWindow
     private readonly Label _clock = new() { MinWidth = 56 };
     private readonly Label _heart = Icon("heart-pulse", Rose, 16);
     private readonly Label _arousal = new();
+    private readonly Label _pleasure = new() { Name = "Pleasure" };
+    private readonly ProgressBar _pleasureBar = Meter(Rose);
     private readonly Label _stamina = new();
     private readonly Label _recovery = new() { Modulate = Muted };
     private readonly Label _stage = new();
@@ -38,7 +40,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
     private readonly Label _posture = new() { HorizontalExpand = true, VerticalAlignment = VAlignment.Center };
     private readonly OptionButton _positions = new() { Name = "Position", MinWidth = 160 };
     private readonly RichTextLabel _notice = new() { Modulate = Mint };
-    private readonly ProgressBar _arousalBar = Meter(Rose);
+    private readonly ProgressBar _arousalBar = Meter(Lilac);
     private readonly ProgressBar _staminaBar = Meter(Mint);
     private readonly ProgressBar _timeBar = Meter(Rose, 3);
     private readonly ProgressBar _beat = Meter(Mint, 5);
@@ -90,7 +92,10 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         header.AddChild(_clock);
         page.AddChild(header);
         page.AddChild(_timeBar);
-        _vitals.AddChild(Vital(_heart, _arousal, _arousalBar));
+        _arousal.ToolTip = Loc.GetString("wg-intimacy-arousal-hint");
+        _pleasure.ToolTip = Loc.GetString("wg-intimacy-pleasure-hint");
+        _vitals.AddChild(Vital(Icon("heart", Lilac, 15), _arousal, _arousalBar));
+        _vitals.AddChild(Vital(_heart, _pleasure, _pleasureBar));
         _vitals.AddChild(Vital(Icon("bolt", Mint, 15), _stamina, _staminaBar));
         _status.AddChild(_vitals);
         var reserves = Row(14);
@@ -301,7 +306,9 @@ internal sealed partial class IntimacyWindow : DefaultWindow
             : Loc.GetString($"wg-intimacy-phase-{view.Phase}");
         _arousal.Text = Loc.GetString("wg-intimacy-arousal", ("value", view.Arousal));
         _arousalBar.Value = view.Arousal;
-        _vitals.GetChild(1).Visible = view.Stamina >= 0;
+        _pleasure.Text = Loc.GetString("wg-intimacy-pleasure", ("value", view.Pleasure));
+        _pleasureBar.Value = view.Pleasure;
+        _vitals.GetChild(2).Visible = view.Stamina >= 0;
         _stamina.Text = Loc.GetString("wg-intimacy-stamina", ("value", view.Stamina));
         _staminaBar.Value = Math.Max(0, view.Stamina);
         _recovery.Visible = view.RecoverySeconds > 0;
@@ -321,7 +328,8 @@ internal sealed partial class IntimacyWindow : DefaultWindow
                 _scroll.SetScrollValue(Vector2.Zero);
         }
         else if (old.Stances.SequenceEqual(view.Stances) && old.NextFocus == view.NextFocus
-            && old.NextPartnerFocus == view.NextPartnerFocus && old.Sensitivity == view.Sensitivity && old.CanClimax == view.CanClimax
+            && old.NextPartnerFocus == view.NextPartnerFocus && old.Sensitivity == view.Sensitivity
+            && old.ArousalSensitivity == view.ArousalSensitivity && old.CanClimax == view.CanClimax
             && old.Routes == view.Routes
             && old.HoldingKey == view.HoldingKey
             && old.HoldingMaterial == view.HoldingMaterial

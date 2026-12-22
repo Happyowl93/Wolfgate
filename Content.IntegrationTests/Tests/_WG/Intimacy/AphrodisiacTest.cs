@@ -12,8 +12,10 @@ using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reaction;
 using Content.Shared.Humanoid;
+using Content.Shared.Verbs;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Localization;
 using static Content.IntegrationTests.Tests._WG.Genitals.GenitalTestHelpers;
 
 namespace Content.IntegrationTests.Tests._WG.Intimacy;
@@ -68,6 +70,7 @@ public sealed class AphrodisiacTest
 
     [TestCase("decline")]
     [TestCase("rose")]
+    [TestCase("sun")]
     [TestCase("stop")]
     [TestCase("withdraw")]
     [TestCase("disable")]
@@ -163,6 +166,29 @@ public sealed class AphrodisiacTest
                     body.SourceProfile = GenitalProfile.Empty;
                     Sip();
                 });
+                if (ending == "sun")
+                {
+                    var sessions = em.System<IntimacySystem>();
+                    var panel = pair.Client.EntMan.System<Content.Client._WG.Intimacy.IntimacySystem>();
+                    await server.WaitPost(() =>
+                    {
+                        var verbs = em.System<SharedVerbSystem>();
+                        var text = server.ResolveDependency<ILocalizationManager>().GetString("wg-intimacy-self");
+                        verbs.ExecuteVerb(verbs.GetLocalVerbs(uid, uid, typeof(InteractionVerb))
+                            .Single(v => v.Text == text), uid, uid);
+                    });
+                    await GenitalConsentTestHelpers.WaitFor(pair, () => panel.IsOpen, "private panel");
+                    await server.WaitPost(() => sessions.Handle(player.Session, new IntimacyRequest(panel.Revision,
+                        IntimacyCommand.Propose, "WGManualShaft", intensity: InteractionIntensity.Strong)));
+                    await pair.RunTicksSync(server.Timing.TickRate / 2);
+                    await GenitalConsentTestHelpers.WaitFor(pair,
+                        () => em.GetComponent<GenitalsComponent>(uid).Arousal > 0, "Sunbright contact");
+                    await server.WaitAssertion(() =>
+                    {
+                        Assert.That(em.GetComponent<GenitalsComponent>(uid).Arousal, Is.EqualTo(6));
+                        Assert.That(sessions.Pleasure(uid)!.Value, Is.EqualTo(4));
+                    });
+                }
                 if (ending == "withdraw")
                     await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, "WGIntimacy");
                 else if (ending == "disable")

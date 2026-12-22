@@ -4,7 +4,6 @@ using Content.Shared._Common.Consent;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Genitals.Components;
-using Content.Shared._WG.Genitals.Events;
 using Content.Shared._WG.Genitals.Systems;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.ActionBlocker;
@@ -74,6 +73,8 @@ public sealed partial class IntimacySystem : EntitySystem
         public int Boundaries;
         public bool Blocks(IntimacyGroup group) => (Boundaries & (1 << (int) group)) != 0;
         public int GainRemainder;
+        public readonly PleasureMeter Pleasure = new();
+        public bool Released;
         public TimeSpan? ClimaxAt;
         public bool Discreet;
         public bool ShareNearby;
@@ -137,7 +138,6 @@ public sealed partial class IntimacySystem : EntitySystem
         SubscribeNetworkEvent<IntimacyRequest>(OnRequest);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyEquipment, OnFlag);
         SubscribeLocalEvent<GenitalsComponent, DamageChangedEvent>(OnDamage);
-        SubscribeLocalEvent<GenitalsComponent, ArousalChangedEvent>(OnArousalChanged);
         SubscribeLocalEvent<RoundRestartCleanupEvent>(_ =>
         {
             foreach (var session in _sessions.Values.Distinct().ToArray())
@@ -324,7 +324,7 @@ public sealed partial class IntimacySystem : EntitySystem
     private bool CanClimax(Session s, Participant who)
     {
         return _cfg.GetCVar(WolfgateCVars.ClimaxEnabled) && s.Action is { Intimate: true }
-            && Comp<GenitalsComponent>(who.Body).Arousal == SharedArousalSystem.MaxArousal
+            && who.Pleasure.Value == 100 && !s.Paused
             && !Recovering(who.Body)
             && Accessible(who.Body, ContactSite.Groin);
     }
@@ -714,6 +714,13 @@ public sealed partial class IntimacySystem : EntitySystem
                     continue;
             }
 
+            if (s.Phase == IntimacyPhase.Idle)
+            {
+                s.First.Pleasure.Adjust(-200);
+                if (!s.Solo)
+                    s.Second.Pleasure.Adjust(-200);
+            }
+
             if (s.Phase == IntimacyPhase.Attached && s.HoldingHands && now >= s.NextCue)
             {
                 Cue(s, s.First.Body, s.Second.Body, InteractionEffect.Beat);
@@ -725,12 +732,18 @@ public sealed partial class IntimacySystem : EntitySystem
         }
     }
 
-    private void Gain(Participant who, Participant source, int gain)
+    private void Gain(Participant who, Participant source, int gain, bool intimate)
     {
         if (Recovering(who.Body))
             return;
 
-        var scaled = who.GainRemainder + gain * _drinkEffects.Sensitivity(who.Body);
+        if (intimate)
+        {
+            var arousal = Comp<GenitalsComponent>(who.Body).Arousal;
+            who.Pleasure.Build(gain, arousal, _drinkEffects.Sensitivity(who.Body));
+        }
+
+        var scaled = who.GainRemainder + gain * Settings(who.Body).Sensitivity;
         who.GainRemainder = scaled % 100;
         if (scaled >= 100)
             _arousal.TryAdjustArousal((who.Body, null), scaled / 100, Toggle, source.Body);
@@ -875,7 +888,11 @@ public sealed partial class IntimacySystem : EntitySystem
                 _gear.Describe(who.Body, s.Other(who).Body, view);
             var settings = Settings(who.Body);
             view.PreferredIntensity = settings.PreferredIntensity;
+            view.ArousalSensitivity = settings.Sensitivity;
             view.Sensitivity = _drinkEffects.Sensitivity(who.Body);
+            view.Pleasure = who.Pleasure.Value;
+            view.Released = who.Released;
+            who.Released = false;
             if (_cfg.GetCVar(WolfgateCVars.IntimacyPositions))
                 DescribePosition(s, who, view);
             view.Arousal = Comp<GenitalsComponent>(who.Body).Arousal;

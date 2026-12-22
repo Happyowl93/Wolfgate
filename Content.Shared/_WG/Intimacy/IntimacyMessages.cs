@@ -14,6 +14,10 @@ public sealed class InteractionPreferences
     public static readonly CVarDef<int> BlockedGroups =
         CVarDef.Create("wg.interaction_boundaries", 0, CVar.ARCHIVE | CVar.CLIENT | CVar.REPLICATED);
 
+    /// <summary>Private world tint, soft focus and release colour.</summary>
+    public static readonly CVarDef<bool> ScreenEffects =
+        CVarDef.Create("wg.interaction_screen_effects", true, CVar.ARCHIVE | CVar.CLIENTONLY);
+
     /// <summary>Local list of starred prototype IDs.</summary>
     public static readonly CVarDef<string> Favorites =
         CVarDef.Create("wg.interaction_favorites", string.Empty, CVar.ARCHIVE | CVar.CLIENTONLY);
@@ -78,7 +82,7 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     [DataField(required: true)]
     public LocId Name;
 
-    /// <summary>Arousal gained each second by each participant.</summary>
+    /// <summary>Base gain per action interval. Only intimate actions also build pleasure.</summary>
     [DataField]
     public int Gain;
 
@@ -282,6 +286,9 @@ public sealed class IntimacyView : EntityEventArgs
     public string? Action;
     public string[] Choices = Array.Empty<string>();
     public byte Arousal;
+    public byte Pleasure;
+    public bool Released;
+    public int ArousalSensitivity = 100;
     public int Stamina = -1;
     public int RecoverySeconds;
     public InteractionIntensity PreferredIntensity;

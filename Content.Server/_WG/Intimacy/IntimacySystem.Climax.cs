@@ -1,19 +1,27 @@
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Genitals.Components;
-using Content.Shared._WG.Genitals.Events;
-using Content.Shared._WG.Genitals.Systems;
 using Content.Shared._WG.Intimacy;
 
 namespace Content.Server._WG.Intimacy;
 
 public sealed partial class IntimacySystem
 {
-    private void OnArousalChanged(Entity<GenitalsComponent> body, ref ArousalChangedEvent args)
+    /// <summary>Session-local stimulation in hundredths of a point. Only its owner gets the meter.</summary>
+    internal sealed class PleasureMeter
     {
-        if (args.New < SharedArousalSystem.MaxArousal && _sessions.TryGetValue(body.Owner, out var s))
-            (s.First.Body == body.Owner ? s.First : s.Second).ClimaxAt = null;
+        private int _hundredths;
+        public byte Value => (byte) (_hundredths / 100);
+
+        public void Adjust(int hundredths) => _hundredths = Math.Clamp(_hundredths + hundredths, 0, 10000);
+
+        /// <summary>Readiness scales the contact gain from half to full strength.</summary>
+        public void Build(int gain, byte arousal, int sensitivity) =>
+            Adjust((gain * sensitivity * (100 + arousal) + 100) / 200);
     }
+
+    internal PleasureMeter? Pleasure(EntityUid body) => _sessions.TryGetValue(body, out var s)
+        ? (s.First.Body == body ? s.First : s.Second).Pleasure : null;
 
     /// <summary>Only uninterrupted time at maximum during an eligible action counts.</summary>
     private void UpdateDeadline(Session s, Participant who)
@@ -77,11 +85,13 @@ public sealed partial class IntimacySystem
         var ejaculated = Ejaculates(body);
         var target = s.Other(who).Body;
         var inside = route != ConceptionRoute.None;
-        if (!_arousal.SetArousal((body, anatomy), 0))
+        if (!_arousal.SetArousal((body, anatomy), (byte) (anatomy.Arousal / 2)))
             return;
 
         _recoverUntil[body] = _time.CurTime + TimeSpan.FromSeconds(Settings(body).RecoverySeconds);
         who.GainRemainder = 0;
+        who.Pleasure.Adjust(-10000);
+        who.Released = true;
         var outcome = "wg-intimacy-complete";
         if (conceive && ejaculated)
             outcome = _reproduction.Conceive(body, target, route)

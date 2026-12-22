@@ -19,6 +19,7 @@ public sealed partial class IntimacySystem : EntitySystem
     [Dependency] private IPrototypeManager _proto = default!;
 
     private IntimacyWindow? _window;
+    private PleasureOverlay _vision = default!;
 
     /// <summary>The current server revision, or zero when no panel is open.</summary>
     public int Revision => _window?.Revision ?? 0;
@@ -38,6 +39,7 @@ public sealed partial class IntimacySystem : EntitySystem
             if (WolfgateCVars.AllowsAnatomy(_cfg) && _cfg.GetCVar(WolfgateCVars.IntimacyEnabled))
                 IntimacyWindow.NearbyLine(_ui, line);
         });
+        _overlays.AddOverlay(_vision = new PleasureOverlay());
         _overlays.AddOverlay(_effects = new InteractionOverlay(() => _window?.SelectedVessel));
         SubscribeNetworkEvent<InteractionCue>(OnCue);
         SubscribeNetworkEvent<InteractionResidue>(OnResidue);
@@ -78,12 +80,14 @@ public sealed partial class IntimacySystem : EntitySystem
     {
         Close();
         RestoreMotion();
+        _overlays.RemoveOverlay<PleasureOverlay>();
         _overlays.RemoveOverlay<InteractionOverlay>();
         base.Shutdown();
     }
 
     private void Close()
     {
+        _vision.Clear();
         _motion = null;
         _releasedAt = null;
         var window = _window;
@@ -100,6 +104,7 @@ public sealed partial class IntimacySystem : EntitySystem
             return;
         }
 
+        _vision.Apply(view);
         if (view.Discreet || view.Hold != PartnerHold.None || view.Phase == IntimacyPhase.Attached)
             _releasedAt = null;
         else if (_motion is { Hold: not PartnerHold.None } old && view.Posture != null)
@@ -134,6 +139,7 @@ public sealed partial class IntimacySystem : EntitySystem
                 _motion = null;
                 _releasedAt = null;
                 _window = null;
+                _vision.Clear();
                 RaiseNetworkEvent(new IntimacyRequest(window.Revision, IntimacyCommand.End));
             };
             window.UpdateView(view);

@@ -363,6 +363,7 @@ public sealed class IntimacyTest
             }
             else if (ending == "pregnancy")
             {
+                await server.WaitPost(() => sessions.Pleasure(source)!.Adjust(10000));
                 await Command(true, IntimacyCommand.Propose, "WGVaginalContact");
                 var active = panel.Revision;
                 await server.WaitAssertion(() =>
@@ -431,6 +432,12 @@ public sealed class IntimacyTest
 
         async Task ExerciseAutomatic()
         {
+            await server.WaitPost(() =>
+            {
+                sessions.Pleasure(source)!.Adjust(10000);
+                if (ending == "auto-both")
+                    sessions.Pleasure(target)!.Adjust(10000);
+            });
             if (ending == "auto-reverse")
                 await Command(false, IntimacyCommand.Propose, "WGRideVaginal");
             else
@@ -455,7 +462,8 @@ public sealed class IntimacyTest
             await pair.RunTicksSync(2 * second);
             await server.WaitAssertion(() =>
             {
-                Assert.That(em.GetComponent<GenitalsComponent>(source).Arousal, Is.Zero);
+                Assert.That(em.GetComponent<GenitalsComponent>(source).Arousal, Is.EqualTo(50));
+                Assert.That(sessions.Pleasure(source)!.Value, Is.Zero);
                 Assert.That(em.HasComponent<PrivatePregnancyComponent>(target),
                     Is.EqualTo(ending is not ("auto-route" or "auto-opt-out" or "auto-manual")));
                 if (ending == "auto-manual")
@@ -469,7 +477,10 @@ public sealed class IntimacyTest
                 Assert.That(fluid.Internal.Volume.Int(), Is.EqualTo(5));
                 Assert.That(fluid.Stained, Is.EqualTo(ending == "auto-both"));
                 if (ending == "auto-both")
-                    Assert.That(em.GetComponent<GenitalsComponent>(target).Arousal, Is.Zero);
+                {
+                    Assert.That(em.GetComponent<GenitalsComponent>(target).Arousal, Is.EqualTo(50));
+                    Assert.That(sessions.Pleasure(target)!.Value, Is.Zero);
+                }
             });
         }
 
@@ -712,6 +723,8 @@ public sealed class IntimacyTest
                 await server.WaitAssertion(() =>
                     Assert.That(em.System<SharedArousalSystem>().SetArousal((source, em.GetComponent<GenitalsComponent>(source)), 0), Is.True));
             }
+            if (ending is not ("roles" or "stale-stop"))
+                await server.WaitPost(() => sessions.Pleasure(source)!.Adjust(10000));
             await Command(true, IntimacyCommand.Propose, "WGVaginalContact");
             if (ending == "stale-stop")
             {
@@ -742,6 +755,9 @@ public sealed class IntimacyTest
                 {
                     var lead = em.GetComponent<GenitalsComponent>(source);
                     Assert.That(lead.Arousal, Is.EqualTo(5));
+                    Assert.That(sessions.Pleasure(source)!.Value, Is.EqualTo(2));
+                    Assert.That(sessions.Pleasure(target)!.Value, Is.EqualTo(3));
+                    sessions.Pleasure(source)!.Adjust(10000);
                     Assert.That(em.GetComponent<GenitalsComponent>(target).Arousal, Is.EqualTo(6));
                     var stamina = em.System<Content.Shared.Damage.Systems.StaminaSystem>();
                     Assert.That(stamina.GetStaminaDamage(source), Is.GreaterThan(stamina.GetStaminaDamage(target)));
@@ -1338,6 +1354,7 @@ public sealed class IntimacyTest
                 verbs.ExecuteVerb(verb, body, body);
             });
             await GenitalConsentTestHelpers.WaitFor(pair, () => panel.IsOpen, "private panel");
+            await server.WaitPost(() => sessions.Pleasure(body)!.Adjust(10000));
             var idle = panel.Revision;
             await Send(new IntimacyRequest(idle, IntimacyCommand.Propose, "WGIntimateContact"));
             Assert.That(panel.Revision, Is.EqualTo(idle), "A dual anatomy requires a single focus.");
@@ -1367,7 +1384,7 @@ public sealed class IntimacyTest
                     Assert.That(solutions.TryGetSolution(puddle, "puddle", out _, out var mix), Is.True);
                     Assert.That(mix.GetTotalPrototypeQuantity("WGCum").Int(), Is.EqualTo(4));
                     Assert.That(reserve.Units, Is.Zero);
-                    Assert.That(em.GetComponent<GenitalsComponent>(body).Arousal, Is.Zero);
+                    Assert.That(em.GetComponent<GenitalsComponent>(body).Arousal, Is.EqualTo(50));
                     Assert.That(em.HasComponent<PrivateFluidComponent>(body), Is.False);
                     Assert.That(glass.Volume.Int(), Is.Zero);
                 });
@@ -1398,7 +1415,7 @@ public sealed class IntimacyTest
                 {
                     Assert.That(glass.GetTotalPrototypeQuantity("WGCum").Int(), Is.EqualTo(2));
                     Assert.That(em.GetComponent<PrivateReserveComponent>(body).Units, Is.EqualTo(3));
-                    Assert.That(em.GetComponent<GenitalsComponent>(body).Arousal, Is.Zero);
+                    Assert.That(em.GetComponent<GenitalsComponent>(body).Arousal, Is.EqualTo(50));
                     Assert.That(em.HasComponent<PrivateFluidComponent>(body), Is.False);
                     server.CfgMan.SetCVar(WolfgateCVars.IntimacyFluids, false);
                     Assert.That(glass.GetTotalPrototypeQuantity("WGCum").Int(), Is.Zero);
@@ -1482,7 +1499,11 @@ public sealed class IntimacyTest
             await pair.RunTicksSync(5);
             await server.WaitAssertion(() => Assert.That(server.EntMan.GetComponent<GenitalsComponent>(player.Body).Arousal,
                 Is.EqualTo(100), "Disabled climax must ignore a direct request."));
-            await server.WaitPost(() => server.CfgMan.SetCVar(WolfgateCVars.ClimaxEnabled, true));
+            await server.WaitPost(() =>
+            {
+                server.CfgMan.SetCVar(WolfgateCVars.ClimaxEnabled, true);
+                server.EntMan.System<IntimacySystem>().Pleasure(player.Body)!.Adjust(10000);
+            });
             await pair.Client.WaitPost(() => pair.Client.EntMan.EntityNetManager!.SendSystemNetworkMessage(
                 new IntimacyRequest(initial, IntimacyCommand.Climax)));
             await pair.RunTicksSync(5);
@@ -1491,7 +1512,7 @@ public sealed class IntimacyTest
                 new IntimacyRequest(active, IntimacyCommand.Climax)));
             await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > active, "climax");
             await server.WaitAssertion(() => Assert.That(server.EntMan.GetComponent<GenitalsComponent>(player.Body).Arousal,
-                Is.Zero));
+                Is.EqualTo(50)));
             await pair.RunTicksSync(3);
             await pair.Client.WaitAssertion(() => WGButtonTestInput.Click(Find<ContainerButton>(ui, "TabRecent")));
             await pair.RunTicksSync(2);

@@ -35,6 +35,7 @@ public sealed class InteractionFeaturesTest
     [TestCase("fluids")]
     [TestCase("motion")]
     [TestCase("audio")]
+    [TestCase("pleasure")]
     [TestCase("automatic")]
     public async Task PersonalInteraction(string scenario)
     {
@@ -194,12 +195,36 @@ public sealed class InteractionFeaturesTest
                     Assert.That(sessions.Available(body, body, Action("WGManualVulva")), Is.False);
                 });
             }
-            if (scenario == "automatic")
+            if (scenario == "pleasure")
             {
                 await server.WaitAssertion(() =>
                     Assert.That(em.System<Content.Shared._WG.Genitals.Systems.SharedArousalSystem>()
                         .SetArousal((body, em.GetComponent<GenitalsComponent>(body)), 100), Is.True));
                 await Command(IntimacyCommand.Propose, "WGManualShaft");
+                var revision = panel.Revision;
+                await server.WaitPost(() => sessions.Handle(player.Session, new IntimacyRequest(revision, IntimacyCommand.Climax)));
+                await pair.RunTicksSync(server.Timing.TickRate * 2);
+                Assert.That(panel.Revision, Is.EqualTo(revision));
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(sessions.Pleasure(body)!.Value, Is.InRange(6, 24));
+                    Assert.That(em.HasComponent<PrivateFluidComponent>(body), Is.False);
+                });
+                await Command(IntimacyCommand.Stop);
+                var remaining = sessions.Pleasure(body)!.Value;
+                await pair.RunTicksSync(server.Timing.TickRate * 2);
+                await server.WaitAssertion(() => Assert.That(sessions.Pleasure(body)!.Value, Is.LessThan(remaining)));
+            }
+            if (scenario == "automatic")
+            {
+                await server.WaitAssertion(() =>
+                    Assert.That(em.System<Content.Shared._WG.Genitals.Systems.SharedArousalSystem>()
+                        .SetArousal((body, em.GetComponent<GenitalsComponent>(body)), 100), Is.True));
+                await server.WaitPost(() => sessions.Pleasure(body)!.Adjust(9400));
+                await Command(IntimacyCommand.Propose, "WGManualShaft");
+                await pair.RunTicksSync(server.Timing.TickRate / 2);
+                await GenitalConsentTestHelpers.WaitFor(pair,
+                    () => sessions.Pleasure(body)!.Value == 100, "contact reaching full pleasure");
                 await pair.RunTicksSync(3);
                 await pair.Client.WaitAssertion(() =>
                 {
@@ -207,6 +232,23 @@ public sealed class InteractionFeaturesTest
                     var label = IntimacyTest.Find<Robust.Client.UserInterface.Controls.Label>(ui, "ClimaxCountdown");
                     Assert.That(label.VisibleInTree, Is.True);
                     Assert.That(label.Text, Does.Contain("On my body"));
+                    var vision = pair.Client.ResolveDependency<IOverlayManager>().GetOverlay<Content.Client._WG.Intimacy.PleasureOverlay>();
+                    panel.FrameUpdate(1f);
+                    Assert.That(vision.Warmth, Is.GreaterThan(0.9f));
+                    Assert.That(vision.Blur, Is.GreaterThan(0.9f));
+                    Assert.That(vision.Surge, Is.Zero);
+                    var config = pair.Client.CfgMan;
+                    var reduced = Content.Shared.CCVar.CCVars.ReducedMotion;
+                    try
+                    {
+                        config.SetCVar(reduced, true);
+                        panel.FrameUpdate(0.01f);
+                        Assert.That(vision.RequestScreenTexture, Is.False);
+                    }
+                    finally
+                    {
+                        config.SetCVar(reduced, false);
+                    }
                 });
                 await pair.RunTicksSync(server.Timing.TickRate * 9);
                 await server.WaitAssertion(() => Assert.That(em.HasComponent<PrivateFluidComponent>(body), Is.False));
@@ -216,7 +258,16 @@ public sealed class InteractionFeaturesTest
                     var stain = em.GetComponent<PrivateFluidComponent>(body);
                     Assert.That(stain.BodyStain is { Clear: false }, Is.True);
                     Assert.That(stain.Internal.Volume.Int(), Is.Zero);
-                    Assert.That(em.GetComponent<GenitalsComponent>(body).Arousal, Is.Zero);
+                    Assert.That(em.GetComponent<GenitalsComponent>(body).Arousal, Is.EqualTo(50));
+                    Assert.That(sessions.Pleasure(body)!.Value, Is.Zero);
+                });
+                await pair.Client.WaitAssertion(() =>
+                {
+                    var vision = pair.Client.ResolveDependency<IOverlayManager>().GetOverlay<Content.Client._WG.Intimacy.PleasureOverlay>();
+                    panel.FrameUpdate(0.28f);
+                    Assert.That(vision.Surge, Is.GreaterThan(0));
+                    panel.FrameUpdate(3f);
+                    Assert.That(vision.RequestScreenTexture, Is.False);
                 });
             }
             if (scenario == "fluids")

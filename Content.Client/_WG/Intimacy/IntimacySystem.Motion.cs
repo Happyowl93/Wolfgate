@@ -60,6 +60,7 @@ public sealed partial class IntimacySystem
     public override void FrameUpdate(float frameTime)
     {
         base.FrameUpdate(frameTime);
+        _vision.Advance(frameTime);
         if (_releasedAt is { } start && (!IsOpen || (_timing.CurTime - start).TotalSeconds >= ReleaseSeconds))
             _releasedAt = null;
         if (_motion is not { } view)
