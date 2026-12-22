@@ -91,7 +91,7 @@ arousal alone. Pleasure belongs to the individual participant and only lasts for
 It holds while paused, fades by two points per second while idle, and resets on release.
 Release halves current arousal. Recovery blocks further gains during contact.
 
-Under Personal, Show pleasure screen effects controls a private pink tint that spreads from the
+Under Personal, Show private screen effects controls a private pink tint that spreads from the
 corners past 15% pleasure. Soft focus builds above 75%. Release restores focus and briefly boosts
 colour saturation over 2.4 seconds. Reduced Motion disables the effect. The local preference
 `wg.interaction_screen_effects` defaults to true. The effect leaves menus and chat clear.
@@ -168,6 +168,10 @@ Heat four units of a drink with one sugar to 345 K for two units of double-stren
 Use a tablet in hand for a medium dose, or a cartridge on a neuroware host or port for a strong dose.
 Both are single-use on acceptance. The WGPrivateDose WolfChem profile supplies the thresholds
 and local overlay strength. The effect stays private and never enters general blood metabolism.
+Roseglow adds rose midtones and edges. Sunbright warms highlights and adds saturation.
+Both fade in and out over the first and last second of an accepted dose. Dismissal or disabling the
+feature clears the contribution immediately. Reduced Motion keeps the static drink colour.
+Show private screen effects disables both drink and pleasure visuals independently of normal intoxication.
 Roseglow adds 4, 6 or 8 per pulse. Sunbright adds 50%, 75% or 100% within the same cap.
 
 | Drink | Ingredients in parts | Optional effect for one minute |
@@ -393,7 +397,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Session.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Session.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs)
 - [`Content.Client/_WG/Intimacy/LustVendorSystem.cs`](../../../Content.Client/_WG/Intimacy/LustVendorSystem.cs)
-- [`Content.Client/_WG/Intimacy/PleasureOverlay.cs`](../../../Content.Client/_WG/Intimacy/PleasureOverlay.cs)
+- [`Content.Client/_WG/Intimacy/PleasureVision.cs`](../../../Content.Client/_WG/Intimacy/PleasureVision.cs)
 - [`Content.Client/_WG/Intimacy/WolfgateGenitalEditor.Reactions.cs`](../../../Content.Client/_WG/Intimacy/WolfgateGenitalEditor.Reactions.cs)
 
 ### Integration tests
@@ -418,16 +422,11 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Resources/Prototypes/_WG/Intimacy/eggs.yml`](../../../Resources/Prototypes/_WG/Intimacy/eggs.yml)
 - [`Resources/Prototypes/_WG/Intimacy/equipment.yml`](../../../Resources/Prototypes/_WG/Intimacy/equipment.yml)
 - [`Resources/Prototypes/_WG/Intimacy/fluids.yml`](../../../Resources/Prototypes/_WG/Intimacy/fluids.yml)
-- [`Resources/Prototypes/_WG/Intimacy/vision.yml`](../../../Resources/Prototypes/_WG/Intimacy/vision.yml)
 
 ### Localization
 
 - [`Resources/Locale/en-US/_WG/Intimacy/descriptions.ftl`](../../../Resources/Locale/en-US/_WG/Intimacy/descriptions.ftl)
 - [`Resources/Locale/en-US/_WG/Intimacy/intimacy.ftl`](../../../Resources/Locale/en-US/_WG/Intimacy/intimacy.ftl)
-
-### Textures
-
-- [`Resources/Textures/_WG/Intimacy/pleasure.swsl`](../../../Resources/Textures/_WG/Intimacy/pleasure.swsl)
 
 ### Audio
 

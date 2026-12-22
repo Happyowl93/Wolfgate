@@ -1,4 +1,6 @@
 using System.Numerics;
+using Content.Client._WG.DisplayOptions;
+using Robust.Client.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
@@ -22,8 +24,11 @@ public sealed partial class AphrodisiacSystem : EntitySystem
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
 
-    /// <summary>Visual strength for this client only, never on a public intoxication component.</summary>
-    internal float Strength { get; private set; }
+    [Dependency] private WGWorldEffectsSystem _worldEffects = default!;
+    [Dependency] private IPlayerManager _player = default!;
+    private EntityUid? _owner;
+    private float _strength;
+    private TimeSpan _started;
 
     private DefaultWindow? _window;
     private Label? _countdown;
@@ -33,6 +38,7 @@ public sealed partial class AphrodisiacSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        _worldEffects.Collect += Collect;
         SubscribeNetworkEvent<AphrodisiacView>(OnView);
         SubscribeLocalEvent<RoundRestartCleanupEvent>(_ => Close());
         Subs.CVar(_cfg, WolfgateCVars.AphrodisiacsEnabled, OnFlag);
@@ -49,6 +55,7 @@ public sealed partial class AphrodisiacSystem : EntitySystem
 
     public override void Shutdown()
     {
+        _worldEffects.Collect -= Collect;
         Close();
         base.Shutdown();
     }
@@ -58,7 +65,8 @@ public sealed partial class AphrodisiacSystem : EntitySystem
         var window = _window;
         _window = null;
         _view = null;
-        Strength = 0f;
+        _owner = null;
+        _strength = 0f;
         _countdown = null;
         window?.Close();
     }
@@ -70,6 +78,8 @@ public sealed partial class AphrodisiacSystem : EntitySystem
             || view.Deadline <= _timing.CurTime)
             return;
 
+        _owner = _player.LocalEntity;
+        _started = _timing.CurTime;
         _view = view;
         var both = view.Choices == (Aphrodisiac.Roseglow | Aphrodisiac.Sunbright);
         var window = new DefaultWindow
@@ -106,7 +116,7 @@ public sealed partial class AphrodisiacSystem : EntitySystem
                 Modulate = Color.FromHex(rose ? "#FFA4BF" : "#FFCE83") });
             if (view.Active)
             {
-                Strength = _proto.Index(AphrodisiacView.Profile).Tiers[tier].Overlay;
+                _strength = _proto.Index(AphrodisiacView.Profile).Tiers[tier].Overlay;
                 _audio.PlayGlobal(new SoundPathSpecifier("/Audio/Effects/Fluids/glug.ogg"), Filter.Local(), false,
                     AudioParams.Default.WithVolume(-15f).WithPitchScale(1.05f - 0.1f * tier));
             }
@@ -150,8 +160,32 @@ public sealed partial class AphrodisiacSystem : EntitySystem
     public override void FrameUpdate(float frameTime)
     {
         base.FrameUpdate(frameTime);
-        if (_view != null)
+        if (_view != null && _owner != _player.LocalEntity)
+            Close();
+        else if (_view != null)
             UpdateCountdown();
+    }
+
+    /// <summary>Rose lifts the midtones and edges. Sunbright catches lit surfaces in gold.</summary>
+    private void Collect(EntityUid owner, ref WGWorldEffects effects)
+    {
+        if (_owner != owner || _view is not { Active: true } view || !WolfgateCVars.AllowsAphrodisiacs(_cfg)
+            || !_cfg.GetCVar(InteractionPreferences.ScreenEffects))
+            return;
+
+        var now = _timing.CurTime;
+        var fade = Math.Min((now - _started).TotalSeconds, (view.Deadline - now).TotalSeconds);
+        var dose = _strength * (float) Math.Clamp(fade, 0, 1);
+        if (view.Choices == Aphrodisiac.Roseglow)
+        {
+            effects.Grade(0f, new Vector3(0.27f, 0.025f, 0.12f) * dose, Vector3.Zero);
+            effects.TintEdges(dose, new Vector3(0.39f, 0.03f, 0.13f) * dose);
+        }
+        else if (view.Choices == Aphrodisiac.Sunbright)
+        {
+            effects.Grade(0.44f * dose, new Vector3(0.07f, 0.042f, 0f) * dose,
+                new Vector3(0.66f, 0.34f, 0.045f) * dose);
+        }
     }
 
     private void UpdateCountdown()

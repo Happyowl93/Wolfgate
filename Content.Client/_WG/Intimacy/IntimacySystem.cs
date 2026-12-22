@@ -1,4 +1,6 @@
 using Content.Client._WG.PixelShift;
+using Content.Client._WG.DisplayOptions;
+using Robust.Client.Player;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.GameTicking;
@@ -19,7 +21,9 @@ public sealed partial class IntimacySystem : EntitySystem
     [Dependency] private IPrototypeManager _proto = default!;
 
     private IntimacyWindow? _window;
-    private PleasureOverlay _vision = default!;
+    [Dependency] private WGWorldEffectsSystem _worldEffects = default!;
+    [Dependency] private IPlayerManager _player = default!;
+    private PleasureVision _vision = default!;
 
     /// <summary>The current server revision, or zero when no panel is open.</summary>
     public int Revision => _window?.Revision ?? 0;
@@ -39,7 +43,8 @@ public sealed partial class IntimacySystem : EntitySystem
             if (WolfgateCVars.AllowsAnatomy(_cfg) && _cfg.GetCVar(WolfgateCVars.IntimacyEnabled))
                 IntimacyWindow.NearbyLine(_ui, line);
         });
-        _overlays.AddOverlay(_vision = new PleasureOverlay());
+        _vision = new PleasureVision(_player, _cfg);
+        _worldEffects.Collect += _vision.Collect;
         _overlays.AddOverlay(_effects = new InteractionOverlay(() => _window?.SelectedVessel));
         SubscribeNetworkEvent<InteractionCue>(OnCue);
         SubscribeNetworkEvent<InteractionResidue>(OnResidue);
@@ -80,7 +85,7 @@ public sealed partial class IntimacySystem : EntitySystem
     {
         Close();
         RestoreMotion();
-        _overlays.RemoveOverlay<PleasureOverlay>();
+        _worldEffects.Collect -= _vision.Collect;
         _overlays.RemoveOverlay<InteractionOverlay>();
         base.Shutdown();
     }

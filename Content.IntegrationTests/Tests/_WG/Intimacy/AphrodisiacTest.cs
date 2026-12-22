@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using Content.Client._WG.DisplayOptions;
+using Content.Client._WG.WolfChem.Narcotics;
 using Content.IntegrationTests.Tests._WG.CombatConsole;
 using Content.IntegrationTests.Tests._WG.Genitals;
 using Content.Server._WG.Intimacy;
@@ -8,11 +10,13 @@ using Content.Shared._WG.Genitals.Components;
 using Content.Shared._WG.Genitals.Profile;
 using Content.Shared._WG.Intimacy;
 using Content.Shared._WG.MeridianTraits.Hemophage;
+using Content.Shared._WG.WolfChem.Narcotics;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reaction;
 using Content.Shared.Humanoid;
 using Content.Shared.Verbs;
+using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Localization;
@@ -150,6 +154,13 @@ public sealed class AphrodisiacTest
                 await server.WaitPost(() => Sip());
                 await pair.RunTicksSync(340);
                 await server.WaitAssertion(() => Assert.That(em.GetComponent<GenitalsComponent>(uid).Arousal, Is.EqualTo(4)));
+                await pair.Client.WaitAssertion(() =>
+                {
+                    var rose = pair.Client.EntMan.System<WGWorldEffectsSystem>().Sample();
+                    Assert.That(rose.Midtones.X, Is.GreaterThan(rose.Midtones.Y));
+                    Assert.That(rose.Edge.Z, Is.Positive);
+                    Assert.That(rose.Highlights.X, Is.Zero);
+                });
                 await Click("DeclineDrink");
             }
             else
@@ -187,6 +198,45 @@ public sealed class AphrodisiacTest
                     {
                         Assert.That(em.GetComponent<GenitalsComponent>(uid).Arousal, Is.EqualTo(6));
                         Assert.That(sessions.Pleasure(uid)!.Value, Is.EqualTo(4));
+                        sessions.Pleasure(uid)!.Adjust(9300);
+                        var drugs = em.EnsureComponent<WGIntoxicationComponent>(uid);
+                        drugs.Levels["WGChorus"] = drugs.Fed["WGChorus"] = 7f;
+                        drugs.Levels["WGOpium"] = drugs.Fed["WGOpium"] = 3f;
+                        drugs.Levels["WGBarAlcohol"] = drugs.Fed["WGBarAlcohol"] = 3f;
+                        em.Dirty(uid, drugs);
+                    });
+                    await pair.RunTicksSync(server.Timing.TickRate * 2);
+                    await pair.Client.WaitAssertion(() =>
+                    {
+                        var client = pair.Client;
+                        var world = client.EntMan.System<WGWorldEffectsSystem>();
+                        var drugs = client.ResolveDependency<IOverlayManager>().GetOverlay<WGIntoxicationOverlay>();
+                        client.EntMan.System<WGIntoxicationSystem>().FrameUpdate(1f);
+                        panel.FrameUpdate(1f);
+                        var mix = world.Sample();
+                        Assert.That(drugs.Intensity(WGDrugFamily.Psychedelic), Is.Positive);
+                        Assert.That(drugs.Intensity(WGDrugFamily.Alcohol), Is.Positive);
+                        Assert.That(drugs.Intensity(WGDrugFamily.Opioid), Is.Positive);
+                        Assert.That(drugs.Intensity(WGDrugFamily.Empathogen), Is.Zero);
+                        Assert.That(drugs.Persistence, Is.InRange(0.1f, 0.93f));
+                        Assert.That(mix.Focus, Is.InRange(0.9f, 1f));
+                        Assert.That(mix.Highlights.X, Is.GreaterThan(mix.Highlights.Z));
+                        Assert.That(mix.Edge.X, Is.Positive);
+                        try
+                        {
+                            client.CfgMan.SetCVar(InteractionPreferences.ScreenEffects, false);
+                            var publicOnly = world.Sample();
+                            Assert.That(publicOnly.Highlights.X, Is.Zero);
+                            Assert.That(publicOnly.Edge.X, Is.Zero);
+                            Assert.That(publicOnly.Focus, Is.InRange(0.01f, 0.5f));
+                            client.CfgMan.SetCVar(Content.Shared.CCVar.CCVars.ReducedMotion, true);
+                            Assert.That(drugs.Persistence, Is.Zero);
+                        }
+                        finally
+                        {
+                            client.CfgMan.SetCVar(InteractionPreferences.ScreenEffects, true);
+                            client.CfgMan.SetCVar(Content.Shared.CCVar.CCVars.ReducedMotion, false);
+                        }
                     });
                 }
                 if (ending == "withdraw")
@@ -198,6 +248,12 @@ public sealed class AphrodisiacTest
             }
 
             await GenitalConsentTestHelpers.WaitFor(pair, () => !Open(), "private drink dismissal");
+            await pair.Client.WaitAssertion(() =>
+            {
+                var mix = pair.Client.EntMan.System<WGWorldEffectsSystem>().Sample();
+                Assert.That(mix.Highlights.X, Is.Zero);
+                Assert.That(mix.Midtones.X, Is.Zero);
+            });
             await server.WaitAssertion(() => Assert.That(system.Sensitivity(uid), Is.EqualTo(100)));
         }
         finally

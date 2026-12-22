@@ -1,9 +1,12 @@
 light_mode unshaded;
 
 uniform sampler2D SCREEN_TEXTURE;
-uniform highp float warmth;
+uniform highp float reach;
 uniform highp float focusLoss;
-uniform highp float surge;
+uniform highp float saturationLift;
+uniform highp vec3 edgeTint;
+uniform highp vec3 midTint;
+uniform highp vec3 lightTint;
 
 void fragment() {
     highp vec2 uv = FRAGCOORD.xy * SCREEN_PIXEL_SIZE;
@@ -24,9 +27,10 @@ void fragment() {
     }
 
     highp float luma = dot(scene, vec3(0.2126, 0.7152, 0.0722));
-    scene = mix(vec3(luma), scene, 1.0 + 0.58 * surge);
-    highp float veil = smoothstep(0.69 - 0.61 * warmth, 1.0 - 0.27 * warmth, edge);
-    highp vec3 rose = mix(vec3(0.92, 0.07, 0.28), vec3(1.0, 0.34, 0.51), surge);
-    scene += (vec3(1.0) - scene) * rose * veil * warmth * (0.24 + 0.12 * surge);
+    scene = mix(vec3(luma), scene, 1.0 + saturationLift);
+    highp float veil = smoothstep(0.69 - 0.61 * reach, 1.0 - 0.27 * reach, edge);
+    highp float lights = smoothstep(0.12, 0.84, luma);
+    highp vec3 grade = midTint * (1.0 - lights) + lightTint * lights;
+    scene += (vec3(1.0) - scene) * min(grade + edgeTint * veil, vec3(0.42));
     COLOR = vec4(clamp(scene, 0.0, 1.0), 1.0);
 }

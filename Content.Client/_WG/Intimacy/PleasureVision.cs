@@ -1,31 +1,23 @@
+using System.Numerics;
+using Content.Client._WG.DisplayOptions;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.CCVar;
-using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Shared.Configuration;
-using Robust.Shared.Enums;
-using Robust.Shared.Prototypes;
 
 namespace Content.Client._WG.Intimacy;
 
 /// <summary>Private world effect driven by the owner's panel, independent of nearby cues.</summary>
-public sealed partial class PleasureOverlay : Overlay
+internal sealed class PleasureVision(IPlayerManager player, IConfigurationManager config)
 {
-    [Dependency] private IEntityManager _entities = default!;
-    [Dependency] private IPlayerManager _player = default!;
-    [Dependency] private IPrototypeManager _prototypes = default!;
-    [Dependency] private IConfigurationManager _config = default!;
-
-    private static readonly ProtoId<ShaderPrototype> ShaderId = "WGIntimacyPleasure";
-    private readonly ShaderInstance _shader;
     private EntityUid? _owner;
     private float _target;
     private float _level;
     private const float Duration = 2.4f;
     private float _elapsed = Duration;
 
-    public override OverlaySpace Space => OverlaySpace.WorldSpace;
-    public override bool RequestScreenTexture => Warmth > 0 || Surge > 0;
+    private bool Enabled => !config.GetCVar(CCVars.ReducedMotion)
+        && config.GetCVar(InteractionPreferences.ScreenEffects);
 
     /// <summary>Strength and reach of the corner tint.</summary>
     public float Warmth => Smooth((_level - 0.15f) / 0.85f);
@@ -35,12 +27,6 @@ public sealed partial class PleasureOverlay : Overlay
 
     /// <summary>Release colour envelope, peaking at 280 milliseconds.</summary>
     public float Surge => Smooth(_elapsed / 0.28f) * Smooth((Duration - _elapsed) / (Duration - 0.28f));
-
-    public PleasureOverlay()
-    {
-        IoCManager.InjectDependencies(this);
-        _shader = _prototypes.Index(ShaderId).InstanceUnique();
-    }
 
     private static float Smooth(float value)
     {
@@ -57,9 +43,9 @@ public sealed partial class PleasureOverlay : Overlay
 
     internal void Apply(IntimacyView view)
     {
-        if (_owner != _player.LocalEntity)
+        if (_owner != player.LocalEntity)
             Clear();
-        _owner = _player.LocalEntity;
+        _owner = player.LocalEntity;
         _target = view.Phase == IntimacyPhase.Active && !view.Paused ? view.Pleasure / 100f : 0f;
         if (view.Released)
         {
@@ -73,8 +59,7 @@ public sealed partial class PleasureOverlay : Overlay
     {
         if (_owner == null)
             return;
-        if (_owner != _player.LocalEntity || _config.GetCVar(CCVars.ReducedMotion)
-            || !_config.GetCVar(InteractionPreferences.ScreenEffects))
+        if (_owner != player.LocalEntity || !Enabled)
         {
             Clear();
             return;
@@ -85,22 +70,14 @@ public sealed partial class PleasureOverlay : Overlay
         _level += (_target - _level) * (1f - MathF.Exp(-rate * dt));
     }
 
-    protected override bool BeforeDraw(in OverlayDrawArgs args) =>
-        RequestScreenTexture && _owner == _player.LocalEntity
-        && _entities.TryGetComponent(_owner, out EyeComponent? eye) && eye.Eye == args.Viewport.Eye;
-
-    protected override void Draw(in OverlayDrawArgs args)
+    internal void Collect(EntityUid owner, ref WGWorldEffects effects)
     {
-        if (ScreenTexture == null)
+        if (_owner != owner || !Enabled)
             return;
 
-        _shader.SetParameter("SCREEN_TEXTURE", ScreenTexture);
-        _shader.SetParameter("warmth", Warmth);
-        _shader.SetParameter("focusLoss", Blur);
-        _shader.SetParameter("surge", Surge);
-        var handle = args.WorldHandle;
-        handle.UseShader(_shader);
-        handle.DrawRect(args.WorldBounds, Color.White);
-        handle.UseShader(null);
+        var rose = Vector3.Lerp(new Vector3(0.92f, 0.07f, 0.28f), new Vector3(1f, 0.34f, 0.51f), Surge);
+        effects.Soften(Blur);
+        effects.Grade(0.58f * Surge, Vector3.Zero, Vector3.Zero);
+        effects.TintEdges(Warmth, rose * Warmth * (0.24f + 0.12f * Surge));
     }
 }

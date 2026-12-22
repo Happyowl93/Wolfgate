@@ -16,6 +16,14 @@ Normal alcohol is independent of adult features.
 
 ## Narcotics
 
+`WGIntoxicationSystem` selects the most advanced phase, then the greatest strength, within each
+family. `WGIntoxicationOverlay` eases each family independently. Organic and neuroware shaders
+take a weighted average of active looks from the same world image, with extra weight at overdose.
+Trails use the longest active persistence, and the crash grade applies once. Organic opioid softness
+shares the DisplayOptions focus pass. Reduced Motion freezes the drug motion and suppresses kicks
+and trails. Private drink colours and pleasure effects enter after trail capture. Chat and audio
+continue to follow the dominant high.
+
 Street drugs and what they do to a body. Each drug doses a `wgDrugProfile` (tiers with speed, traits, popups and an
 overlay, grouped into light, heavy and overdose phases; a crash; neuroware strings). A street drug's level follows the
 units left in the blood (`WGDose`), so its metabolism rate sets the length of the high, the analyzer
@@ -34,7 +42,7 @@ where a reagent's old length must stay (mute toxin, chloral hydrate, fentanyl); 
 so they last as long as they used to. A profile marked `quiet` changes phase without a popup and never counts as a high of its family: the stimulant auto-injector's
 `WGCombatStabiliser` gives a light Crystal dose the heavy one's resistances for 200 seconds.
 `WGDependenceSystem` builds a per-family habit with tolerance and withdrawal, which only reaching the family's first tier ends; a meter above the withdrawal mark
-fades at a quarter of the rate, and five habit traits (stimulant, opioid, Halo, cannabis, nicotine) start a character dependent with a first fix in hand, a copied program stick for a neuroware host; cannabis and nicotine withdrawal stop at cravings. The client draws one overlay per family and tints incoming chat (`WGDrugChatSystem`) and changes world sounds (`WGDrugAudioSystem`);
+fades at a quarter of the rate, and five habit traits (stimulant, opioid, Halo, cannabis, nicotine) start a character dependent with a first fix in hand, a copied program stick for a neuroware host; cannabis and nicotine withdrawal stop at cravings. The client blends the active families and tints incoming chat (`WGDrugChatSystem`) and changes world sounds (`WGDrugAudioSystem`);
 `WGDrugSpeechSystem` rushes stimulant speech and trails opioid speech off, and `WGNodSystem` makes a heavy opioid high
 nod off: the eyes shut and sound muffles for a few seconds while the body stays up and crawls (`WGNodOverlay`). `WGAnalyzerConditionsSystem` fills the health analyzer's
 Conditions tab: each drug level, held status effect, crash and habit, with the reagents behind it, their clearance

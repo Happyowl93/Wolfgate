@@ -232,18 +232,18 @@ public sealed class InteractionFeaturesTest
                     var label = IntimacyTest.Find<Robust.Client.UserInterface.Controls.Label>(ui, "ClimaxCountdown");
                     Assert.That(label.VisibleInTree, Is.True);
                     Assert.That(label.Text, Does.Contain("On my body"));
-                    var vision = pair.Client.ResolveDependency<IOverlayManager>().GetOverlay<Content.Client._WG.Intimacy.PleasureOverlay>();
+                    var vision = pair.Client.EntMan.System<Content.Client._WG.DisplayOptions.WGWorldEffectsSystem>();
                     panel.FrameUpdate(1f);
-                    Assert.That(vision.Warmth, Is.GreaterThan(0.9f));
-                    Assert.That(vision.Blur, Is.GreaterThan(0.9f));
-                    Assert.That(vision.Surge, Is.Zero);
+                    Assert.That(vision.Sample().Reach, Is.GreaterThan(0.9f));
+                    Assert.That(vision.Sample().Focus, Is.GreaterThan(0.9f));
+                    Assert.That(vision.Sample().Saturation, Is.Zero);
                     var config = pair.Client.CfgMan;
                     var reduced = Content.Shared.CCVar.CCVars.ReducedMotion;
                     try
                     {
                         config.SetCVar(reduced, true);
                         panel.FrameUpdate(0.01f);
-                        Assert.That(vision.RequestScreenTexture, Is.False);
+                        Assert.That(vision.Sample().Active, Is.False);
                     }
                     finally
                     {
@@ -263,11 +263,11 @@ public sealed class InteractionFeaturesTest
                 });
                 await pair.Client.WaitAssertion(() =>
                 {
-                    var vision = pair.Client.ResolveDependency<IOverlayManager>().GetOverlay<Content.Client._WG.Intimacy.PleasureOverlay>();
+                    var vision = pair.Client.EntMan.System<Content.Client._WG.DisplayOptions.WGWorldEffectsSystem>();
                     panel.FrameUpdate(0.28f);
-                    Assert.That(vision.Surge, Is.GreaterThan(0));
+                    Assert.That(vision.Sample().Saturation, Is.GreaterThan(0));
                     panel.FrameUpdate(3f);
-                    Assert.That(vision.RequestScreenTexture, Is.False);
+                    Assert.That(vision.Sample().Active, Is.False);
                 });
             }
             if (scenario == "fluids")
