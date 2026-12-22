@@ -1,4 +1,0 @@
-- type: shader
-  id: WGInteractionStains
-  kind: source
-  path: "/Textures/_WG/Intimacy/stains.swsl"

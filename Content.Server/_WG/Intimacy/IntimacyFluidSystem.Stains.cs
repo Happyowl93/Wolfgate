@@ -1,5 +1,6 @@
 using Content.Shared._WG.Genitals.Components;
 using Content.Shared._WG.Genitals.Systems;
+using Content.Shared._WG.Intimacy;
 using Content.Shared.IdentityManagement.Components;
 using Content.Shared.Inventory;
 using Robust.Shared.Network;
@@ -30,7 +31,7 @@ public sealed partial class IntimacyFluidSystem
 
     private void Stain(EntityUid body, PrivateFluidComponent fluid, bool face, bool clear, bool discreet)
     {
-        var stain = new CosmeticStain(clear, discreet, _time.CurTime + TimeSpan.FromMinutes(3));
+        var stain = new CosmeticStain(clear, discreet, _time.CurTime + TimeSpan.FromSeconds(InteractionStain.DrySeconds));
         if (Cover(body, face) is { } item)
         {
             var mark = EnsureComp<PrivateGarmentStainComponent>(item);

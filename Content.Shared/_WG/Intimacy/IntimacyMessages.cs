@@ -430,7 +430,11 @@ public sealed class InteractionCue(NetEntity from, NetEntity to, InteractionEffe
 
 /// <summary>Cosmetic appearance only, with no volume or reagent container.</summary>
 [Serializable, NetSerializable]
-public readonly record struct InteractionStain(bool Clear, bool Dry);
+public readonly record struct InteractionStain(bool Clear, float WetSeconds)
+{
+    public const int DrySeconds = 180;
+    public bool Dry => WetSeconds <= 0f;
+}
 
 /// <summary>Each exposed region can dry independently.</summary>
 [Serializable, NetSerializable]

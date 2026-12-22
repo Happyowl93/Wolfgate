@@ -293,8 +293,9 @@ produces 3 units of clear secretion. With physiology enabled the reserve limits 
 A stain lands on exposed skin or the outermost garment covering the chest or mouth. A clean layer
 hides skin stains. Removing stained clothing leaves the mark on the item, including when dropped.
 Wiping or washing cleans the exposed surfaces. Each mark dries in three minutes and holds no collectible
-fluid. The client draws short-lived, viewer-specific hints on the sprite, following its motion and
-facing. Discreet marks remain private to the original recipient. `IntimacyFluidSystem` retains up
+fluid. The client gives the Liquids renderer short-lived, viewer-only `WGStain` values for the face
+and torso. Fresh marks can drip for six seconds. They follow motion and facing, coexist with ordinary
+coatings and never enter public coating state. Discreet marks remain private to the original recipient. `IntimacyFluidSystem` retains up
 to 50 units internally across all routes. The panel omits quantities and retained routes.
 Release under Personal clears internal fluid and leaves a body stain.
 
@@ -433,16 +434,11 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Resources/Prototypes/_WG/Intimacy/eggs.yml`](../../../Resources/Prototypes/_WG/Intimacy/eggs.yml)
 - [`Resources/Prototypes/_WG/Intimacy/equipment.yml`](../../../Resources/Prototypes/_WG/Intimacy/equipment.yml)
 - [`Resources/Prototypes/_WG/Intimacy/fluids.yml`](../../../Resources/Prototypes/_WG/Intimacy/fluids.yml)
-- [`Resources/Prototypes/_WG/Intimacy/stains.yml`](../../../Resources/Prototypes/_WG/Intimacy/stains.yml)
 
 ### Localization
 
 - [`Resources/Locale/en-US/_WG/Intimacy/descriptions.ftl`](../../../Resources/Locale/en-US/_WG/Intimacy/descriptions.ftl)
 - [`Resources/Locale/en-US/_WG/Intimacy/intimacy.ftl`](../../../Resources/Locale/en-US/_WG/Intimacy/intimacy.ftl)
-
-### Textures
-
-- [`Resources/Textures/_WG/Intimacy/stains.swsl`](../../../Resources/Textures/_WG/Intimacy/stains.swsl)
 
 ### Audio
 

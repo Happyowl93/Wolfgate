@@ -356,7 +356,7 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
 internal readonly record struct CosmeticStain(bool Clear, bool Discreet, TimeSpan DryAt)
 {
     internal InteractionStain? Appearance(TimeSpan now, bool owner) =>
-        Discreet && !owner ? null : new InteractionStain(Clear, now >= DryAt);
+        Discreet && !owner ? null : new InteractionStain(Clear, MathF.Round(Math.Max(0f, (float) (DryAt - now).TotalSeconds), 2));
 }
 
 /// <summary>Server-only chemistry, outside the public solution scanner and replay state.</summary>

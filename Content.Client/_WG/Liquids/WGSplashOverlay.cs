@@ -33,10 +33,10 @@ public sealed partial class WGSplashOverlay : Overlay
     /// <summary>Visible sprays awaiting their landing, including their parent for grid-relative rendering.</summary>
     public IEnumerable<(EntityUid Parent, WolfmedSprayEvent Spray, SpriteSpecifier.Rsi Art, TimeSpan Born)> Blood => _blood;
     private readonly Queue<(EntityUid Grid, WGSplashEvent Spray, TimeSpan Born)> _bursts = new();
-    private readonly Queue<(EntityUid Grid, Vector2 Position, Color Tint, TimeSpan Born)> _drops = new();
+    private readonly Queue<(EntityUid Grid, Vector2 Position, Color Tint, TimeSpan Born, EntityUid? LocalSource)> _drops = new();
 
     /// <summary>Recent cosmetic drips, in grid coordinates.</summary>
-    public IEnumerable<(EntityUid Grid, Vector2 Position, Color Tint, TimeSpan Born)> Drops => _drops;
+    public IEnumerable<(EntityUid Grid, Vector2 Position, Color Tint, TimeSpan Born, EntityUid? LocalSource)> Drops => _drops;
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowFOV | OverlaySpace.WorldSpaceBelowEntities;
 
@@ -171,11 +171,22 @@ public sealed partial class WGSplashOverlay : Overlay
     }
 
     /// <summary>The mark is cosmetic. A stain cannot supply more reagent to the floor.</summary>
-    public void Drip(EntityUid grid, Vector2 position, Color tint, TimeSpan born)
+    public void Drip(EntityUid grid, Vector2 position, Color tint, TimeSpan born, EntityUid? localSource = null)
     {
         if (_drops.Count >= 128)
             _drops.Dequeue();
-        _drops.Enqueue((grid, position, tint, born));
+        _drops.Enqueue((grid, position, tint, born, localSource));
+    }
+
+    /// <summary>Remove a viewer-only mark's pending drops when authorization expires.</summary>
+    internal void ForgetDrips(EntityUid source)
+    {
+        for (var i = _drops.Count; i > 0; i--)
+        {
+            var drop = _drops.Dequeue();
+            if (drop.LocalSource != source)
+                _drops.Enqueue(drop);
+        }
     }
 
     private void DrawDrops(in OverlayDrawArgs args, bool floor)
@@ -188,7 +199,7 @@ public sealed partial class WGSplashOverlay : Overlay
             _drops.Dequeue();
 
         var up = (-(args.Viewport.Eye?.Rotation ?? Angle.Zero)).RotateVec(Vector2.UnitY);
-        foreach (var (grid, point, tint, born) in _drops)
+        foreach (var (grid, point, tint, born, _) in _drops)
         {
             var age = (float) (now - born).TotalSeconds;
             if (age < 0 || floor != (age >= 0.38f) || age >= 6 ||

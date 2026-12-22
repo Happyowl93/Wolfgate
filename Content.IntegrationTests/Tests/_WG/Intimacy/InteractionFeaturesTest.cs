@@ -1,9 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Content.Client._WG.Liquids;
 using Content.IntegrationTests.Tests._WG.CombatConsole;
 using Content.IntegrationTests.Tests._WG.Genitals;
 using Content.Server._WG.Intimacy;
+using Content.Server._WG.Liquids;
+using Content.IntegrationTests.Tests._WG.Wolfmed.Scenarios;
+using Content.Server.Atmos.EntitySystems;
+using Content.Shared._WG.Liquids;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Genitals.Components;
@@ -24,6 +29,7 @@ using InteractionOverlay = Content.Client._WG.Intimacy.InteractionOverlay;
 using Robust.Shared.Audio.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
+using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using static Content.IntegrationTests.Tests._WG.Genitals.GenitalTestHelpers;
 using ClientPanel = Content.Client._WG.Intimacy.IntimacySystem;
@@ -36,6 +42,7 @@ public sealed class InteractionFeaturesTest
 {
     [TestCase("exposure")]
     [TestCase("garment")]
+    [TestCase("coating")]
     [TestCase("catalogue")]
     [TestCase("equipment")]
     [TestCase("fluids")]
@@ -78,6 +85,9 @@ public sealed class InteractionFeaturesTest
         {
             await server.WaitPost(() =>
             {
+                // Vacuum injuries can put fresh blood on the sprite during the wash checks.
+                if (scenario is "coating" or "motion")
+                    em.System<AtmosphereSystem>().SetMapAtmosphere(player.Map.MapUid, false, WolfmedScenario.Air());
                 foreach (var flag in flags)
                     cfg.SetCVar(flag, true);
             });
@@ -137,6 +147,59 @@ public sealed class InteractionFeaturesTest
                     Assert.That(inventory.TryUnequip(body, "jumpsuit", silent: true), Is.True);
                     Assert.That(sessions.Available(body, body, Action("WGManualShaft")), Is.False);
                 });
+            }
+
+            if (scenario == "coating")
+            {
+                var coatings = em.System<WGCoatingSystem>();
+                NetEntity net = default;
+                await server.WaitAssertion(() =>
+                {
+                    net = em.GetNetEntity(body);
+                    Assert.That(fluids.Deposit(body, body, false, discreet: true), Is.True);
+                    Assert.That(fluids.Deposit(body, body, false, face: true), Is.True);
+                    Assert.That(em.HasComponent<WGCoatingComponent>(body), Is.False);
+                });
+
+                async Task Check(bool local, bool blood)
+                {
+                    await pair.RunTicksSync(96);
+                    await server.WaitAssertion(() =>
+                    {
+                        Assert.That(fluids.VisibleStain(body, false) != null, Is.EqualTo(local), "torso on server");
+                        Assert.That(fluids.VisibleStain(body, true) != null, Is.EqualTo(local), "face on server");
+                        var coating = em.GetComponentOrNull<WGCoatingComponent>(body);
+                        Assert.That(coating != null, Is.EqualTo(blood), $"public mark on server: {coating?.Visible}");
+                    });
+                    await pair.Client.WaitAssertion(() =>
+                    {
+                        var client = pair.Client.EntMan;
+                        var uid = client.GetEntity(net);
+                        var sprite = client.GetComponent<SpriteComponent>(uid);
+                        Assert.That(client.HasComponent<WGCoatingComponent>(uid), Is.EqualTo(blood), "blood on client");
+                        Assert.That(client.System<WGCoatingVisualsSystem>().HasLocalStains(uid), Is.EqualTo(local), "private on client");
+                        Assert.That(client.System<SpriteSystem>().GetPostShaders(sprite).Count(pass => pass.Id == "WGCoating"),
+                            Is.EqualTo(local || blood ? 1 : 0), "shared shader count");
+                        if (blood)
+                            Assert.That(client.GetComponent<WGCoatingComponent>(uid).Visible.Finish, Is.EqualTo(WGFinish.Blood));
+                    });
+                }
+
+                await Check(true, false);
+                await server.WaitPost(() => coatings.Stain(body, Color.Red, WGFinish.Blood, 0.4f, "Blood"));
+                await Check(true, true);
+                await server.WaitPost(() => coatings.Wash(body));
+                await Check(true, false);
+                await server.WaitPost(() => coatings.Stain(body, Color.Red, WGFinish.Blood, 0.4f, "Blood"));
+                await Check(true, true);
+                await server.WaitPost(() => fluids.Wash(body));
+                await Check(false, true);
+                await server.WaitAssertion(() =>
+                {
+                    coatings.Wash(body);
+                    Assert.That(em.HasComponent<WGCoatingComponent>(body), Is.False, "blood immediately after washing");
+                });
+                await Check(false, false);
             }
 
             if (scenario == "garment")
@@ -535,7 +598,7 @@ public sealed class InteractionFeaturesTest
                 {
                     var client = pair.Client.EntMan;
                     var sprite = client.GetComponent<SpriteComponent>(client.GetEntity(net));
-                    Assert.That(client.System<SpriteSystem>().HasPostShader(sprite, "WGInteractionStains"), Is.True);
+                    Assert.That(client.System<SpriteSystem>().HasPostShader(sprite, "WGCoating"), Is.True);
                 });
                 await server.WaitPost(() => fluids.Wash(body));
                 await pair.RunTicksSync(95);
@@ -543,7 +606,7 @@ public sealed class InteractionFeaturesTest
                 {
                     var client = pair.Client.EntMan;
                     var sprite = client.GetComponent<SpriteComponent>(client.GetEntity(net));
-                    Assert.That(client.System<SpriteSystem>().HasPostShader(sprite, "WGInteractionStains"), Is.False);
+                    Assert.That(client.System<SpriteSystem>().HasPostShader(sprite, "WGCoating"), Is.False);
                 });
             }
         }
