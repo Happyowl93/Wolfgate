@@ -85,10 +85,12 @@ internal sealed partial class IntimacyWindow
             {
                 pick(value);
                 ShowRhythm();
-                if (_view is { Phase: IntimacyPhase.Active })
-                    _tuning = true;
-                else if (_tabs.Visible)
+                if (_view is not { } view)
+                    return;
+                _tuning = view.Phase == IntimacyPhase.Active;
+                if (_tabs.Visible)
                     Browse();
+                Suggest(view);
             };
             buttons.Add(value, button);
             row.AddChild(button);
@@ -128,21 +130,21 @@ internal sealed partial class IntimacyWindow
         _phase.Text = view.Paused ? Loc.GetString("wg-intimacy-phase-paused")
             : view.Reactions && active ? Loc.GetString($"wg-intimacy-rhythm-{view.Motion.Stage}")
             : Loc.GetString($"wg-intimacy-phase-{view.Phase}");
-        _beat.Visible = active && !view.Paused && action is { Gain: > 0 };
+        _beat.Visible = active && !view.Paused && action is { Tunable: true };
         _wait.Visible = view.WaitSeconds > 0 && view.Phase != IntimacyPhase.Attached;
         _wait.Text = Loc.GetString("wg-intimacy-wait", ("seconds", view.WaitSeconds));
 
         // Follow the partner's changes, except while an own change is on its way.
         if (!active)
             _tuning = false;
-        else if (!_tuning && _tuneIn <= 0f && action is { Gain: > 0 })
+        else if (!_tuning && _tuneIn <= 0f && action is { Tunable: true })
         {
             _pace = view.Pace;
             _intensity = view.Intensity;
         }
         _rhythm.Visible = view.Phase != IntimacyPhase.Attached;
         foreach (var button in _paces.Values.Concat(_intensities.Values))
-            button.Disabled = view.Paused || active && action is not { Gain: > 0 };
+            button.Disabled = view.Paused || active && action is not { Tunable: true };
         ShowRhythm();
         UpdatePosition(view);
 
@@ -244,7 +246,7 @@ internal sealed partial class IntimacyWindow
     {
         if (view.Action is { } id)
             return _proto.Index<IntimacyActionPrototype>(id).Group;
-        return view.Arousal < 30 ? IntimacyGroup.Affection : view.Arousal < 70 ? IntimacyGroup.Touch : IntimacyGroup.Intimate;
+        return view.Arousal < 10 ? IntimacyGroup.Friendly : view.Arousal < 30 ? IntimacyGroup.Affection : view.Arousal < 70 ? IntimacyGroup.Touch : IntimacyGroup.Intimate;
     }
 
     /// <summary>A few actions that fit the current pose, held gear, favorites and mood, at most two per category.</summary>
@@ -270,7 +272,9 @@ internal sealed partial class IntimacyWindow
                 score++;
             if (action.Group == mood)
                 score += 2;
-            if (mood < IntimacyGroup.Internal && action.Group == mood + 1)
+            // Offer the next step up, except from a friendly action in progress.
+            if ((mood != IntimacyGroup.Friendly || view.Action == null) && mood.Rank() < IntimacyGroup.Internal.Rank()
+                && action.Group.Rank() == mood.Rank() + 1)
                 score += 3;
             if (action.Group == IntimacyGroup.Aftercare)
                 score += view.RecoverySeconds > 0 ? 5 : -5;

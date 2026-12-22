@@ -36,7 +36,7 @@
 - type: consentToggle
   id: WGAphrodisiacs
   name: Aphrodisiacs
-  description: Allow optional aphrodisiac effects on your character.
+  description: Aphrodisiacs in my system affect my character, whoever gave them to me.
   sortKey: 0-adult-8
   requires: WGIntimacy
 

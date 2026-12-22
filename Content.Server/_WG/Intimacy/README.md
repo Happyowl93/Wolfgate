@@ -181,41 +181,49 @@ removes WGUrine from existing solutions without removing other reagents.
 Enable `wg.aphrodisiacs_enabled` alongside anatomy and private interactions. Shake the following
 ingredients in a bartender's shaker. Each recipe makes four units. The recipes stop consuming
 ingredients when the feature is disabled. Turning off a prerequisite removes servings and extracts.
-The table shows light doses. A sip containing 4 or 8 units gives a medium or strong dose.
+Drinks, injections and forced doses all metabolize from the blood at 0.05 units per second. One unit in the
+blood is a light dose, 4 a medium one and 8 a strong one, so the effect weakens as it wears off.
 Heat four units of a drink with one sugar to 345 K for two units of double-strength extract.
 Use a tablet in hand for a medium dose, or a cartridge on a neuroware host or port for a strong dose.
-Both are single-use on acceptance. The WGPrivateDose WolfChem profile supplies the thresholds
-and local overlay strength. The effect stays private and never enters general blood metabolism.
+Both act at once for a minute and are used up only if they work. The WGPrivateDose WolfChem profile supplies the thresholds
+and local overlay strength. The effect stays private.
 Roseglow adds rose midtones and edges. Sunbright warms highlights and adds saturation.
-Both fade in and out over the first and last second of an accepted dose. Dismissal or disabling the
-feature clears the contribution immediately. Reduced Motion keeps the static drink colour.
+Both fade as the dose changes. Disabling the feature clears the colour immediately. Reduced Motion keeps the static drink colour.
 Show private screen effects disables both drink and pleasure visuals independently of normal intoxication.
 Roseglow adds 4, 6 or 8 per pulse. Sunbright adds 50%, 75% or 100% within the same cap.
 
-| Drink | Ingredients in parts | Optional effect for one minute |
+| Drink | Ingredients in parts | Light dose |
 | --- | --- | --- |
-| Roseglow | 2 berry juice, 1 cherry juice, 1 soda water | 4 arousal after five seconds, then every ten seconds, up to 24 |
+| Roseglow | 2 berry juice, 1 cherry juice, 1 soda water | 4 arousal after five seconds, then every ten seconds |
 | Sunbright | 2 pineapple juice, 1 apple juice, 1 soda water | Multiply pleasure sensitivity by 1.5, capped at 200% |
 
-`InteractionDrinkSystem` handles voluntary drinks separately. Enable Aphrodisiacs in Consent. A voluntary sip containing at least one unit of either drink gives
-the drinker a private choice for 20 seconds. Choose one effect or decline. Closing the window declines
-a pending choice or ends an active effect. Further sips do not stack or refresh it. After it ends,
-there is a ten-second pause before another offer. Forced drinks, ingestion through food, injection
-and spills cannot trigger a prompt. Drinks alone never start an action or trigger a climax.
+The Aphrodisiacs toggle in Consent is the only gate, and there is no prompt. With it on, a dose works however it
+got there, including from another player. With it off, or on an ineligible character, the reagent does nothing.
+Turning it off ends a dose at once. While dosed, the player sees a status icon for each drug and gets private
+chat lines when it starts, every 20 to 35 seconds and when it ends. Both drugs can act together. A dose alone
+never starts an action or triggers a climax. `InteractionDrinkSystem` owns the doses.
 
 Roseglow skips pulses during recovery. Stopping leaves any gains already applied. Sunbright affects
 only the drinker's pleasure gain from intimate contact and preserves zero sensitivity. It uses the normal
 100% base if character physiology is off. Neither effect edits the saved profile. The server checks
-the body, player, consent and adult gates throughout. The drink window is excluded from replay events.
+the body, player, consent and adult gates throughout. The chat lines are excluded from replays.
 
 ### Interaction settings
 
-The 119 actions in `actions.yml` include 55 solo options. Each sets a base duration in 200 ms ticks,
+The 132 actions in `actions.yml` include 55 solo options. Each sets a base duration in 200 ms ticks,
 a motion and sound family, and separate effort and gain for each role. The panel shows the viewer's
 own values. Slow doubles the duration. Quick shortens it to about 80%, rounded to a server tick.
 Gentle lowers positive gain by one and halves effort. Strong adds one and raises effort by 50%.
 Exhaustion ends the action before either player spends stamina. Either partner can adjust the rhythm
 directly. Changing the rhythm resets the next tick and preserves the original deadline.
+
+Each action has a flavor, such as Kiss, Hug or Impact, derived from its group and style or set in the prototype.
+A flavor has one `wg-intimacy-manner-<flavor>-<pace>-<intensity>` line for each of the nine rhythms in
+`descriptions.ftl`. It follows the action line in the panel, tooltip and chat. After a change of rhythm the new line
+appears alone once the choice has settled for 1.5 seconds. Steady and Normal add no line to a new action.
+
+The 13 Friendly actions, such as a hug, headpat or high five, never raise arousal and never trigger sighs. They
+have their own boundary. Greetings and pokes set `duration` and end by themselves after a few seconds.
 
 The server checks posture, exposed anatomy, visible ear, wing and tail markings and any required gear
 at discovery, start and throughout the action. Receiver-led variants reverse the required roles.

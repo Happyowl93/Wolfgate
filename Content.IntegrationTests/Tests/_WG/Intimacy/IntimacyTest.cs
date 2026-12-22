@@ -146,6 +146,7 @@ public sealed class IntimacyTest
     [TestCase("external")]
     [TestCase("face")]
     [TestCase("tune")]
+    [TestCase("friendly")]
     [TestCase("roles")]
     [TestCase("continuity")]
     [TestCase("skip")]
@@ -379,6 +380,37 @@ public sealed class IntimacyTest
                 });
                 await Command(true, IntimacyCommand.FinishConceive, route: ConceptionRoute.Vaginal);
                 await server.WaitAssertion(() => Assert.That(em.HasComponent<PrivatePregnancyComponent>(target), Is.True));
+            }
+            else if (ending == "friendly")
+            {
+                var ui = pair.Client.ResolveDependency<IUserInterfaceManager>();
+                int Lines(string text) => ui.GetUIController<ChatUIController>().History
+                    .Count(entry => entry.Msg.WrappedMessage.Contains(text));
+                (byte, byte) before = default;
+                await server.WaitPost(() =>
+                {
+                    before = (em.GetComponent<GenitalsComponent>(source).Arousal, em.GetComponent<GenitalsComponent>(target).Arousal);
+                    sessions.Handle(dummy, new IntimacyRequest(panel.Revision, IntimacyCommand.Start, "WGHeadpat",
+                        pace: InteractionPace.Slow, intensity: InteractionIntensity.Gentle));
+                });
+                await pair.RunTicksSync(server.Timing.TickRate * 5);
+                await pair.Client.WaitAssertion(() =>
+                {
+                    Assert.That(Lines(loc.GetString("wg-intimacy-manner-Pat-Slow-Gentle")), Is.EqualTo(1));
+                    Assert.That(Find<RichTextLabel>(ui, "ActionDescription").GetMessage(),
+                        Does.Contain(loc.GetString("wg-intimacy-manner-Pat-Slow-Gentle")));
+                });
+                // A gesture ends by itself and leaves the session ready for the next action.
+                await Command(true, IntimacyCommand.Settle);
+                await Command(false, IntimacyCommand.Start, "WGHighFive");
+                await pair.RunTicksSync(server.Timing.TickRate * 7);
+                await pair.Client.WaitAssertion(() =>
+                {
+                    Assert.That(panel.IsOpen, Is.True);
+                    Assert.That(Find<ContainerButton>(ui, "TabFavorites").VisibleInTree, Is.True);
+                });
+                await server.WaitAssertion(() => Assert.That((em.GetComponent<GenitalsComponent>(source).Arousal,
+                    em.GetComponent<GenitalsComponent>(target).Arousal), Is.EqualTo(before)));
             }
             else if (ending == "duration")
             {
@@ -908,6 +940,9 @@ public sealed class IntimacyTest
                 await Command(false, IntimacyCommand.Discreet);
                 await Command(false, IntimacyCommand.Discreet);
                 await pair.RunTicksSync(68);
+                await pair.Client.WaitAssertion(() => Assert.That(ui.GetUIController<ChatUIController>().History
+                    .Count(entry => entry.Msg.WrappedMessage.Contains(loc.GetString("wg-intimacy-manner-Body-Quick-Strong"))),
+                    Is.EqualTo(1), "A settled rhythm is described once."));
                 await server.WaitAssertion(() =>
                 {
                     Assert.That(em.GetComponent<GenitalsComponent>(target).Arousal, Is.GreaterThanOrEqualTo(7));

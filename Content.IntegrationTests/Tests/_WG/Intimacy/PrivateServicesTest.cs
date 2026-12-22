@@ -171,13 +171,15 @@ public sealed class PrivateServicesTest
                 Assert.That(em.System<LustVendorSystem>().Buy(body, machine, "WGSunbrightTablet"), Is.True);
                 var tablet = hands.EnumerateHeld(body).Single(item => em.HasComponent<WGPrivateDoseComponent>(item));
                 em.EventBus.RaiseLocalEvent(tablet, new UseInHandEvent(body));
-                Assert.That(em.IsQueuedForDeletion(tablet), Is.False);
+                Assert.That(em.IsQueuedForDeletion(tablet), Is.True);
+                Assert.That(em.System<InteractionDrinkSystem>().Sensitivity(body), Is.GreaterThan(100));
             });
             await GenitalConsentTestHelpers.WaitFor(pair,
-                () => Open("LustVendorWindow") && Open("AphrodisiacWindow"), "catalogue and dose offer");
+                () => Open("LustVendorWindow"), "catalogue");
             await server.WaitPost(() => cfg.SetCVar(WolfgateCVars.NsfwEnabled, false));
             await GenitalConsentTestHelpers.WaitFor(pair,
-                () => !Open("LustVendorWindow") && !Open("AphrodisiacWindow"), "master switch closed private UI");
+                () => !Open("LustVendorWindow"), "master switch closed private UI");
+            await server.WaitAssertion(() => Assert.That(em.System<InteractionDrinkSystem>().Sensitivity(body), Is.EqualTo(100)));
         }
         finally
         {

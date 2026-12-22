@@ -7,6 +7,13 @@
   flavor: cherry
   color: "#D64678"
   recognizable: true
+  metabolisms:
+    Narcotic:
+      metabolismRate: 0.05
+      effects:
+      - !type:SatiateThirst
+        factor: 0.3
+      - !type:WGAphrodisiacDose
 
 - type: reaction
   id: WGRoseglow
@@ -30,6 +37,13 @@
   flavor: pineapple
   color: "#FFB553"
   recognizable: true
+  metabolisms:
+    Narcotic:
+      metabolismRate: 0.05
+      effects:
+      - !type:SatiateThirst
+        factor: 0.3
+      - !type:WGAphrodisiacDose
 
 - type: reaction
   id: WGSunbright
@@ -44,7 +58,7 @@
   products:
     WGSunbright: 4
 
-# Read privately by InteractionDrinkSystem. A public blood dose would bypass the offer.
+# Strength by units in the blood. InteractionDrinkSystem reads it so the effects stay private to the player.
 - type: wgDrugProfile
   id: WGPrivateDose
   family: Empathogen
@@ -181,3 +195,19 @@
     - state: body
       color: "#FFBB56"
     - state: plug
+
+- type: alert
+  id: WGRoseglow
+  icons:
+  - sprite: /Textures/Effects/hearts.rsi
+    state: hearts
+  name: wg-intimacy-alert-roseglow
+  description: wg-intimacy-alert-roseglow-desc
+
+- type: alert
+  id: WGSunbright
+  icons:
+  - sprite: /Textures/Interface/Alerts/temperature.rsi
+    state: hot1
+  name: wg-intimacy-alert-sunbright
+  description: wg-intimacy-alert-sunbright-desc

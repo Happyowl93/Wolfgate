@@ -139,6 +139,8 @@ public sealed partial class IntimacySystem
             return;
 
         var other = s.Other(actor);
+        var manner = key.StartsWith("wg-intimacy-describe-", StringComparison.Ordinal)
+            ? s.Action?.Manner(s.Pace, s.Intensity) : null;
         // The pair can stand 1.5 tiles apart. Scan once and check exact distance to both above.
         foreach (var (uid, observer) in _lookup.GetEntitiesInRange<ActorComponent>(Transform(actor.Body).Coordinates, 3f))
         {
@@ -146,7 +148,7 @@ public sealed partial class IntimacySystem
                 continue;
 
             var line = new NearbyInteractionLine(key, Identity.Name(actor.Body, EntityManager, uid),
-                Identity.Name(other.Body, EntityManager, uid), s.Solo, s.Intensity);
+                Identity.Name(other.Body, EntityManager, uid), s.Solo, s.Intensity, manner);
             RaiseNetworkEvent(line, Filter.SinglePlayer(observer.PlayerSession), recordReplay: false);
         }
     }
@@ -214,6 +216,8 @@ public sealed partial class IntimacySystem
     /// <summary>Choose from eligible speakers before rolling the frequency once for this beat.</summary>
     private bool Vocal(Session s, ref Participant speaker)
     {
+        if (s.Action?.Group == IntimacyGroup.Friendly)
+            return false;
         if (!CanVocalize(speaker))
         {
             if (s.Solo || !CanVocalize(s.Other(speaker)))

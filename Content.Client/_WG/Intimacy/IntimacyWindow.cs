@@ -345,9 +345,8 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         {
             var action = _proto.Index<IntimacyActionPrototype>(view.Action);
             var description = new RichTextLabel { Name = "ActionDescription", Modulate = Lilac };
-            var text = Describe(view, $"wg-intimacy-describe-{action.ID}", view.PartnerInitiated);
-            description.SetMessage(FormattedMessage.FromMarkupOrThrow(IntensityMarkup(text,
-                action.Gain > 0 ? view.Intensity : InteractionIntensity.Normal)), WGChatFontTags.Allowed);
+            var text = ActionLine(view, action, view.Pace, view.Intensity, view.PartnerInitiated);
+            description.SetMessage(FormattedMessage.FromMarkupOrThrow(IntensityMarkup(text, view.Intensity)), WGChatFontTags.Allowed);
             _body.AddChild(description);
             _body.AddChild(new Label { Text = Effects(action, view.PartnerInitiated), Modulate = Muted });
             if (view.Focus != GenitalSlotFlags.None)

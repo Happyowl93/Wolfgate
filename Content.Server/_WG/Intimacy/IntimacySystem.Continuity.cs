@@ -138,7 +138,7 @@ public sealed partial class IntimacySystem
         who.ChoicesFrom = (s.Revision, now);
         return who.Choices = _proto.EnumeratePrototypes<IntimacyActionPrototype>()
             .Where(a => a.ID != s.Action?.ID && MayStart(s, who, a))
-            .OrderBy(a => a.Group).ThenBy(a => a.Gain).ThenBy(a => a.ID).Select(a => a.ID).ToArray();
+            .OrderBy(a => a.Group.Rank()).ThenBy(a => a.Gain).ThenBy(a => a.ID).Select(a => a.ID).ToArray();
     }
 
     private void SendChoices(Session s, Participant who, IntimacyView view)

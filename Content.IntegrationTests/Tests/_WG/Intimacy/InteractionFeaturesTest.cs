@@ -239,7 +239,7 @@ public sealed class InteractionFeaturesTest
                 await server.WaitAssertion(() =>
                 {
                     var all = prototypes.EnumeratePrototypes<IntimacyActionPrototype>().ToArray();
-                    Assert.That(all.Length, Is.InRange(100, 120));
+                    Assert.That(all.Length, Is.InRange(120, 140));
                     Assert.That(all.Count(a => a.SpeciesAction), Is.GreaterThanOrEqualTo(30));
                     Assert.That(all.Count(a => a.Group == IntimacyGroup.Aftercare), Is.GreaterThanOrEqualTo(6));
                     Assert.That(all.Where(a => a.Stance != PairPose.Free).Select(a => a.Stance).Distinct().Count(),
@@ -280,6 +280,17 @@ public sealed class InteractionFeaturesTest
                         Assert.That(description, Does.Contain("Alex"), action.ID);
                         Assert.That(loc.GetString($"wg-intimacy-reaction-{action.Style}"), Is.Not.Empty);
                     }
+                    Assert.That(all.Select(a => a.Flavor).Distinct().Count(), Is.EqualTo(Enum.GetValues<InteractionFlavor>().Length));
+                    foreach (var flavor in all.DistinctBy(a => a.Flavor))
+                    {
+                        var lines = Enum.GetValues<InteractionPace>().SelectMany(p => Enum.GetValues<InteractionIntensity>()
+                            .Select(i => loc.GetString(flavor.MannerKey(p, i)))).ToArray();
+                        Assert.That(lines, Is.Unique, flavor.Flavor.ToString());
+                        Assert.That(lines, Has.None.StartsWith("wg-intimacy-"), flavor.Flavor.ToString());
+                    }
+                    var friendly = all.Where(a => a.Group == IntimacyGroup.Friendly).ToArray();
+                    Assert.That(friendly.Select(a => a.ID), Does.Contain("WGHug").And.Contain("WGHeadpat"));
+                    Assert.That(friendly.All(a => a is { Gain: 0, Intimate: false, Tunable: true }), Is.True);
                     foreach (var pose in Enum.GetValues<PartnerHold>().Where(p => p != PartnerHold.None))
                     {
                         foreach (var verb in new[] { "pose", "release" })

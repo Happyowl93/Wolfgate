@@ -23,11 +23,23 @@ public sealed class InteractionPreferences
         CVarDef.Create("wg.interaction_favorites", string.Empty, CVar.ARCHIVE | CVar.CLIENTONLY);
 }
 
-/// <summary>Panel sections in display order. Keep saved boundary bit positions stable.</summary>
+/// <summary>Panel sections, displayed by rank. Values are saved boundary bits, so only append new ones.</summary>
 [Serializable, NetSerializable]
 public enum IntimacyGroup : byte
 {
-    Affection = 0, Touch = 1, Intimate = 2, Internal = 3, Aftercare = 4,
+    Affection = 0, Touch = 1, Intimate = 2, Internal = 3, Aftercare = 4, Friendly = 5,
+}
+
+/// <summary>Kind of contact, which picks the written line for each pace and intensity.</summary>
+public enum InteractionFlavor : byte
+{
+    Hold, Kiss, Stroke, Massage, Dance, Tap, Buzz, Impact, Mouth, Hands, Body, Hug, Pat, Greet, Play,
+}
+
+public static class IntimacyGroups
+{
+    /// <summary>Display order, from the most casual section.</summary>
+    public static int Rank(this IntimacyGroup group) => group == IntimacyGroup.Friendly ? 0 : (int) group + 1;
 }
 
 /// <summary>Frequency of an action's effects.</summary>
@@ -143,8 +155,47 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     /// <summary>Whether this particular action supports attachment.</summary>
     [DataField] public bool Knot;
 
+    /// <summary>Seconds before the action ends by itself. Short gestures use a few.</summary>
+    [DataField] public int Duration = 180;
+
+    /// <summary>Overrides the flavor derived from the group and style.</summary>
+    [DataField("flavor")] public InteractionFlavor? FlavorOverride;
+
+    /// <summary>Overrides the derived sound.</summary>
+    [DataField("sound")] public InteractionSound? SoundOverride;
+
+    /// <summary>Whether pace and intensity apply. Aftercare keeps its own calm rhythm.</summary>
+    public bool Tunable => Group != IntimacyGroup.Aftercare;
+
+    private bool Heated => Group is IntimacyGroup.Intimate or IntimacyGroup.Internal;
+
+    public InteractionFlavor Flavor => FlavorOverride ?? this switch
+    {
+        { Gear: InteractionGear.Paddle } or { Gear: InteractionGear.Flogger, Style: InteractionStyle.Tap } => InteractionFlavor.Impact,
+        { Gear: InteractionGear.Bullet or InteractionGear.Wand } or { Style: InteractionStyle.Buzz } => InteractionFlavor.Buzz,
+        { Heated: true, Source: ContactSite.Mouth } or { Heated: true, Route: ConceptionRoute.Oral } => InteractionFlavor.Mouth,
+        { Heated: true, Route: not ConceptionRoute.None } => InteractionFlavor.Body,
+        { Heated: true, Source: ContactSite.Groin or ContactSite.Penis or ContactSite.Vagina } => InteractionFlavor.Body,
+        { Heated: true } => InteractionFlavor.Hands,
+        { Style: InteractionStyle.Hold } => InteractionFlavor.Hold,
+        { Style: InteractionStyle.Kiss } => InteractionFlavor.Kiss,
+        { Style: InteractionStyle.Massage } => InteractionFlavor.Massage,
+        { Style: InteractionStyle.Rock or InteractionStyle.Chime } => InteractionFlavor.Dance,
+        { Style: InteractionStyle.Tap } => InteractionFlavor.Tap,
+        _ => InteractionFlavor.Stroke,
+    };
+
+    /// <summary>Line for this contact at a given rhythm. The default rhythm only needs one after a change.</summary>
+    public string MannerKey(InteractionPace pace, InteractionIntensity intensity) =>
+        $"wg-intimacy-manner-{Flavor}-{pace}-{intensity}";
+
+    /// <summary>Extra line for a rhythm that differs from the default.</summary>
+    public string? Manner(InteractionPace pace, InteractionIntensity intensity) =>
+        !Tunable || pace == InteractionPace.Steady && intensity == InteractionIntensity.Normal
+            ? null : MannerKey(pace, intensity);
+
     /// <summary>Select a sound independently of movement. A shared pose does not imply the same contact.</summary>
-    public InteractionSound Sound => this switch
+    public InteractionSound Sound => SoundOverride ?? this switch
     {
         { Gear: InteractionGear.Paddle } => InteractionSound.Paddle,
         { Gear: InteractionGear.Flogger, Style: InteractionStyle.Tap } => InteractionSound.Lash,
@@ -419,9 +470,10 @@ public enum InteractionSurface : byte
 /// <summary>A single visible interaction, with identities resolved for this observer.</summary>
 [Serializable, NetSerializable]
 public sealed class NearbyInteractionLine(string key, string actor, string target, bool solo,
-    InteractionIntensity intensity) : EntityEventArgs
+    InteractionIntensity intensity, string? manner = null) : EntityEventArgs
 {
     public readonly string Key = key;
+    public readonly string? Manner = manner;
     public readonly string Actor = actor;
     public readonly string Target = target;
     public readonly bool Solo = solo;

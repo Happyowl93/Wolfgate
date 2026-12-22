@@ -1,9 +1,123 @@
 - type: wgIntimacyAction
+  id: WGHug
+  name: wg-intimacy-hug
+  group: Friendly
+  style: Hold
+  ticks: 10
+  flavor: Hug
+
+- type: wgIntimacyAction
+  id: WGHeadpat
+  name: wg-intimacy-headpat
+  group: Friendly
+  style: Stroke
+  ticks: 6
+  flavor: Pat
+
+- type: wgIntimacyAction
+  id: WGHairRuffle
+  name: wg-intimacy-hair-ruffle
+  group: Friendly
+  style: Massage
+  ticks: 6
+  flavor: Pat
+
+- type: wgIntimacyAction
+  id: WGBackPat
+  name: wg-intimacy-back-pat
+  group: Friendly
+  style: Tap
+  ticks: 6
+  flavor: Pat
+
+- type: wgIntimacyAction
+  id: WGArmAround
+  name: wg-intimacy-arm-around
+  group: Friendly
+  style: Hold
+  ticks: 10
+  flavor: Hold
+
+- type: wgIntimacyAction
+  id: WGLeanShoulder
+  name: wg-intimacy-lean-shoulder
+  group: Friendly
+  style: Hold
+  ticks: 10
+  flavor: Hold
+
+- type: wgIntimacyAction
+  id: WGTickle
+  name: wg-intimacy-tickle
+  group: Friendly
+  style: Tap
+  ticks: 5
+  flavor: Play
+  duration: 20
+
+- type: wgIntimacyAction
+  id: WGPoke
+  name: wg-intimacy-poke
+  group: Friendly
+  style: Tap
+  ticks: 7
+  flavor: Play
+  duration: 6
+
+- type: wgIntimacyAction
+  id: WGNudge
+  name: wg-intimacy-nudge
+  group: Friendly
+  style: Tap
+  ticks: 7
+  flavor: Play
+  duration: 6
+
+- type: wgIntimacyAction
+  id: WGHighFive
+  name: wg-intimacy-high-five
+  group: Friendly
+  style: Tap
+  ticks: 10
+  flavor: Greet
+  duration: 5
+  sound: Paddle
+
+- type: wgIntimacyAction
+  id: WGFistBump
+  name: wg-intimacy-fist-bump
+  group: Friendly
+  style: Tap
+  ticks: 10
+  flavor: Greet
+  duration: 5
+  sound: Tap
+
+- type: wgIntimacyAction
+  id: WGHandshake
+  name: wg-intimacy-handshake
+  group: Friendly
+  style: Hold
+  ticks: 10
+  flavor: Greet
+  duration: 6
+
+- type: wgIntimacyAction
+  id: WGPinkyPromise
+  name: wg-intimacy-pinky-promise
+  group: Friendly
+  style: Hold
+  ticks: 10
+  flavor: Greet
+  duration: 6
+
+- type: wgIntimacyAction
   id: WGEmbrace
   name: wg-intimacy-embrace
   group: Affection
   style: Hold
   ticks: 8
+  flavor: Hug
   effort: 0
   partnerEffort: 0
 
@@ -420,6 +534,7 @@
   pose: SeatedPartner
   style: Rock
   ticks: 7
+  flavor: Dance
   effort: 2
   partnerEffort: 1
   leadGain: 3
@@ -449,6 +564,7 @@
   pose: Elevated
   style: Glide
   ticks: 7
+  flavor: Dance
   effort: 2
   partnerEffort: 0
   leadGain: 4
@@ -1072,6 +1188,7 @@
   group: Touch
   style: Buzz
   ticks: 8
+  flavor: Massage
   target: Synthetic
   solo: true
   speciesAction: true
@@ -1130,6 +1247,7 @@
   group: Touch
   style: Glide
   ticks: 6
+  flavor: Dance
   source: Wings
   speciesAction: true
   gain: 2
@@ -1184,6 +1302,7 @@
   group: Affection
   style: Hold
   ticks: 9
+  flavor: Hug
   stance: Behind
   gain: 1
 
@@ -1193,6 +1312,7 @@
   group: Affection
   style: Glide
   ticks: 7
+  flavor: Hold
   stance: Alongside
   gain: 2
   effort: 1
@@ -1231,6 +1351,7 @@
   group: Affection
   style: Stroke
   ticks: 9
+  flavor: Hold
   stance: Reclining
   gain: 2
 
@@ -1249,6 +1370,7 @@
   group: Affection
   style: Kiss
   ticks: 8
+  flavor: Hold
   stance: Leaning
   source: Mouth
   target: Mouth
@@ -1260,6 +1382,7 @@
   group: Affection
   style: Glide
   ticks: 10
+  flavor: Dance
   stance: AllFours
   gain: 2
   effort: 1

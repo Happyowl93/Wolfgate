@@ -131,7 +131,25 @@ public sealed partial class IntimacySystem
         s.Started = now;
         s.NextEffect = now + s.Period;
         s.NextCue = s.NextEffect;
+        s.MannerAt = now + TimeSpan.FromSeconds(1.5);
         Refresh(s);
+    }
+
+    /// <summary>Describe a new rhythm once it settles, so trying several gives one line.</summary>
+    private void AnnounceManner(Session s, TimeSpan now)
+    {
+        if (s.MannerAt is not { } due || now < due || s.Paused || s.Phase != IntimacyPhase.Active || s.Action == null)
+            return;
+
+        s.MannerAt = null;
+        var key = s.Action.MannerKey(s.Pace, s.Intensity);
+        if (s.Manner == key)
+            return;
+
+        s.Manner = key;
+        s.Revision = ++_revision;
+        Publish(s, s.Initiator, key, key);
+        ShareLine(s, s.Initiator, key);
     }
 
     private void DescribeControls(Session s, Participant who, IntimacyView view)
@@ -146,7 +164,7 @@ public sealed partial class IntimacySystem
             return;
 
         view.IntervalMs = (int) s.Period.TotalMilliseconds;
-        view.CanTune = s.Action is { Gain: > 0 } && _time.CurTime >= s.NextTune;
+        view.CanTune = s.Action is { Tunable: true } && _time.CurTime >= s.NextTune;
         view.CanSwitchKnot = CanSwitchKnot(s, who);
         view.SkipKnot = who.SkipKnot;
     }

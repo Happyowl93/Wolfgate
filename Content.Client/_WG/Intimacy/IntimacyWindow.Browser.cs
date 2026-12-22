@@ -49,7 +49,7 @@ internal sealed partial class IntimacyWindow
         _filters.AddChild(_search);
         _filters.AddChild(_matches);
         _group.AddItem(Loc.GetString("wg-intimacy-all-groups"), 0);
-        foreach (var group in Enum.GetValues<IntimacyGroup>())
+        foreach (var group in Enum.GetValues<IntimacyGroup>().OrderBy(g => g.Rank()))
             _group.AddItem(GroupName(group), (int) group + 1);
         foreach (var region in Enum.GetValues<Region>())
             _region.AddItem(RegionName(region), (int) region);
@@ -119,6 +119,7 @@ internal sealed partial class IntimacyWindow
 
     private static string GroupIcon(IntimacyGroup group) => group switch
     {
+        IntimacyGroup.Friendly => "handshake",
         IntimacyGroup.Affection => "heart",
         IntimacyGroup.Touch => "hand",
         IntimacyGroup.Intimate => "hand-holding-heart",
@@ -311,7 +312,7 @@ internal sealed partial class IntimacyWindow
         var area = Loc.GetString("wg-intimacy-target", ("group", GroupName(action.Group)), ("area", RegionName(TargetRegion(action))));
         if (action.Stance != PairPose.Free)
             area += " / " + PoseLabel(action.Stance);
-        return Loc.GetString(action.Name) + "\n" + Describe(_view!, $"wg-intimacy-describe-{action.ID}") + "\n" + area
+        return Loc.GetString(action.Name) + "\n" + ActionLine(_view!, action, _pace, _intensity) + "\n" + area
             + "\n" + Effects(action);
     }
 
@@ -340,7 +341,7 @@ internal sealed partial class IntimacyWindow
     private void Boundaries(IntimacyView view)
     {
         Note("wg-intimacy-boundary-hint");
-        foreach (var group in Enum.GetValues<IntimacyGroup>())
+        foreach (var group in Enum.GetValues<IntimacyGroup>().OrderBy(g => g.Rank()))
         {
             if (group == IntimacyGroup.Aftercare && !view.Continuity)
                 continue;

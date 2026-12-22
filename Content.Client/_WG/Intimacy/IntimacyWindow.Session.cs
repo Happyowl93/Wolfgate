@@ -39,6 +39,14 @@ internal sealed partial class IntimacyWindow
             ("target", solo ? Loc.GetString("wg-intimacy-self-target") : target),
             ("whose", solo ? Loc.GetString("wg-intimacy-own") : Loc.GetString("wg-intimacy-possessive", ("name", target))));
 
+    /// <summary>The action, and how it feels at this pace and intensity.</summary>
+    private static string ActionLine(IntimacyView view, IntimacyActionPrototype action, InteractionPace pace,
+        InteractionIntensity intensity, bool partnerLeads = false)
+    {
+        var line = Describe(view, $"wg-intimacy-describe-{action.ID}", partnerLeads);
+        return action.Manner(pace, intensity) is { } manner ? line + " " + Loc.GetString(manner) : line;
+    }
+
     /// <summary>Only server-confirmed transitions have a notice. Periodic views never repeat the line.</summary>
     private string? Narrative(IntimacyView view)
     {
@@ -46,8 +54,11 @@ internal sealed partial class IntimacyWindow
             return null;
         if (key.StartsWith("wg-intimacy-pose-", StringComparison.Ordinal))
             return Describe(view, key, !view.StartedHold);
-        if (key.StartsWith("wg-intimacy-describe-", StringComparison.Ordinal)
-            || key.StartsWith("wg-intimacy-stance-", StringComparison.Ordinal)
+        if (key.StartsWith("wg-intimacy-manner-", StringComparison.Ordinal))
+            return Loc.GetString(key);
+        if (key.StartsWith("wg-intimacy-describe-", StringComparison.Ordinal) && view.Action is { } id)
+            return ActionLine(view, _proto.Index<IntimacyActionPrototype>(id), view.Pace, view.Intensity, view.NoticeFromPartner);
+        if (key.StartsWith("wg-intimacy-stance-", StringComparison.Ordinal)
             || key.StartsWith("wg-intimacy-move-", StringComparison.Ordinal))
             return Describe(view, key, view.NoticeFromPartner);
         if (key == "wg-intimacy-together")
@@ -72,7 +83,12 @@ internal sealed partial class IntimacyWindow
 
     /// <summary>Observers only receive a line and never open the interaction window.</summary>
     internal static void NearbyLine(IUserInterfaceManager ui, NearbyInteractionLine line) =>
-        ChatLine(ui, Describe(line.Key, line.Actor, line.Target, line.Solo), "wg-intimacy-chat-nearby", line.Intensity);
+        ChatLine(ui, Describe(line.Key, line.Actor, line.Target, line.Solo)
+            + (line.Manner == null ? string.Empty : " " + Loc.GetString(line.Manner)), "wg-intimacy-chat-nearby", line.Intensity);
+
+    /// <summary>A line only this player sees, outside any session.</summary>
+    internal static void PrivateLine(IUserInterfaceManager ui, string text) =>
+        ChatLine(ui, text, "wg-intimacy-chat-private", InteractionIntensity.Normal);
 
     private static void ChatLine(IUserInterfaceManager ui, string text, string labelKey, InteractionIntensity intensity)
     {

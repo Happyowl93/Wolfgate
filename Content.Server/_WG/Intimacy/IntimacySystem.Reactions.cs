@@ -40,6 +40,8 @@ public sealed partial class IntimacySystem
         if (s.Paused || s.Action?.Group == IntimacyGroup.Aftercare || s.Phase == IntimacyPhase.Attached
             || _recoverUntil.GetValueOrDefault(uid) > _time.CurTime)
             return ReactionStage.Recovery;
+        if (s.Action?.Group == IntimacyGroup.Friendly)
+            return _time.CurTime - s.Started < TimeSpan.FromSeconds(4) ? ReactionStage.Starting : ReactionStage.Steady;
         var pleasure = Pleasure(uid)?.Value ?? 0;
         if (pleasure >= 90)
             return ReactionStage.Peak;
@@ -68,7 +70,7 @@ public sealed partial class IntimacySystem
         var pool = new List<string>
         {
             $"reaction-{action.Style}", $"stage-{stage}-1", $"stage-{stage}-2",
-            $"style-{options.Style}", $"strength-{s.Intensity}",
+            $"style-{options.Style}", $"strength-{s.Pace}-{s.Intensity}",
         };
         if (TryComp<StaminaComponent>(uid, out var stamina)
             && _stamina.GetStaminaDamage(uid, stamina) > stamina.CritThreshold * 0.6f)

@@ -120,6 +120,8 @@ public sealed partial class IntimacySystem : EntitySystem
         public bool HoldingHands;
         public bool Embrace;
         public TimeSpan NextTune;
+        public TimeSpan? MannerAt;
+        public string? Manner;
         public TimeSpan NextArrange;
         public TimeSpan NextReaction;
         public GenitalSlotFlags Focus;
@@ -183,7 +185,6 @@ public sealed partial class IntimacySystem : EntitySystem
 
         if (_sessions.TryGetValue(body.Owner, out var session))
             End(session);
-        _drinkEffects.Interrupt(body.Owner);
     }
 
     private void OnFlag(bool enabled)
@@ -198,11 +199,16 @@ public sealed partial class IntimacySystem : EntitySystem
     /// <summary>Strict opt-in, adult character, live player and conscious body are all required.</summary>
     public bool Eligible(EntityUid body)
     {
+        return OptedIn(body) && !_combat.IsInCombatMode(body) && _blocker.CanConsciouslyPerformAction(body);
+    }
+
+    /// <summary>A living adult character whose player opted in, whatever they are doing right now.</summary>
+    internal bool OptedIn(EntityUid body)
+    {
         return _cfg.GetCVar(WolfgateCVars.IntimacyEnabled) && _genitals.AnatomyEnabled
             && !TerminatingOrDeleted(body) && _genitals.IsAdult(body) && _genitals.IsEligible(body)
             && HasComp<GenitalsComponent>(body) && _mobs.IsAlive(body)
-            && _consent.TargetConsents(body) && _consent.HasStrictConsent(body, Toggle)
-            && !_combat.IsInCombatMode(body) && _blocker.CanConsciouslyPerformAction(body);
+            && _consent.TargetConsents(body) && _consent.HasStrictConsent(body, Toggle);
     }
 
     private bool CanPair(EntityUid a, EntityUid b)
@@ -462,7 +468,10 @@ public sealed partial class IntimacySystem : EntitySystem
         if (_time.CurTime < (s.PausedAt is { } paused ? paused + TimeSpan.FromMinutes(10) : s.Deadline))
             return false;
 
-        SetPhase(s, IntimacyPhase.Idle, s.First, "wg-intimacy-timeout", "wg-intimacy-timeout");
+        // A short gesture simply finishes. Reaching the full limit is worth explaining.
+        var gesture = s.PausedAt == null && s.Action is { Duration: < 180 };
+        var notice = gesture ? "wg-intimacy-settled" : "wg-intimacy-timeout";
+        SetPhase(s, IntimacyPhase.Idle, s.First, notice, notice, keepStance: gesture);
         return true;
     }
 
@@ -606,7 +615,7 @@ public sealed partial class IntimacySystem : EntitySystem
                 Arrange(s, ev);
                 break;
             case IntimacyCommand.Tune
-                when s.Phase == IntimacyPhase.Active && s.Action is { Gain: > 0 }:
+                when s.Phase == IntimacyPhase.Active && s.Action is { Tunable: true }:
                 Tune(s, ev);
                 break;
             case IntimacyCommand.ShareNearby when !s.Discreet && !who.ShareNearby:
@@ -683,8 +692,8 @@ public sealed partial class IntimacySystem : EntitySystem
                 s.Action = action;
                 s.Focus = focus;
                 s.PartnerFocus = partnerFocus;
-                s.Pace = action.Gain > 0 ? ev.Pace : InteractionPace.Steady;
-                s.Intensity = action.Gain > 0 ? ev.Intensity : InteractionIntensity.Normal;
+                s.Pace = action.Tunable ? ev.Pace : InteractionPace.Steady;
+                s.Intensity = action.Tunable ? ev.Intensity : InteractionIntensity.Normal;
                 s.Initiator = who;
                 if (!s.Solo)
                     _contactAfter.Remove((s.Other(who).Player.UserId, who.Player.UserId));
@@ -748,6 +757,7 @@ public sealed partial class IntimacySystem : EntitySystem
             if (!ValidateHold(s))
                 HoldChanged(s, "wg-intimacy-hold-lost");
 
+            AnnounceManner(s, now);
             if (TryAutomaticFinish(s, now) || now < s.NextEffect)
                 continue;
 
@@ -844,6 +854,7 @@ public sealed partial class IntimacySystem : EntitySystem
                 or "wg-intimacy-timeout" or "wg-intimacy-settled"))
             Cue(s, s.First.Body, s.Second.Body, s.Phase == IntimacyPhase.Attached
                 ? InteractionEffect.Untie : InteractionEffect.Stop);
+        s.MannerAt = null;
         s.Revision = ++_revision;
         if (s.FirstRevision == 0)
             s.FirstRevision = s.Revision;
@@ -884,6 +895,7 @@ public sealed partial class IntimacySystem : EntitySystem
             s.First.NextReaction = s.Second.NextReaction = s.NextReaction;
             s.First.OpeningReaction = s.Second.OpeningReaction = true;
             s.NextTune = s.Started;
+            s.Manner = s.Action!.MannerKey(s.Pace, s.Intensity);
             Cue(s, s.Initiator.Body, s.Other(s.Initiator).Body, InteractionEffect.Start);
             s.NextCue = s.Started + s.Period;
             if (!s.Solo && _cfg.GetCVar(WolfgateCVars.IntimacyPositions))
@@ -896,7 +908,7 @@ public sealed partial class IntimacySystem : EntitySystem
         var duration = phase switch
         {
             IntimacyPhase.Idle => 600,
-            IntimacyPhase.Active => 180,
+            IntimacyPhase.Active => s.Action!.Duration,
             IntimacyPhase.Attached => s.KnotSeconds,
             _ => 0,
         };
