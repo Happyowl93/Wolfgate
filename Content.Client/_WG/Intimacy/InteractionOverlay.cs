@@ -33,18 +33,46 @@ public sealed partial class IntimacySystem
             AudioParams.Default.WithVolume(volume).WithPitchScale(pitch));
     }
 
-    private string Bank(InteractionStyle style) => style switch
+    private const string Bank = "_WG/Intimacy/";
+    private readonly Dictionary<string, int> _lastTake = new();
+
+    /// <summary>Pick another take without repeating the previous sample from the same bank.</summary>
+    private string Take(string bank, int count)
     {
-        InteractionStyle.Kiss => _random.Next(2) == 0 ? "Effects/pop" : "Effects/Fluids/glug",
-        InteractionStyle.Stroke => $"Effects/rustle{_random.Next(1, 4)}",
-        InteractionStyle.Massage => $"Effects/Footsteps/woodbarefoot{_random.Next(1, 6)}",
-        InteractionStyle.Rock => _random.Next(2) == 0 ? "Effects/Fluids/slosh" : "Effects/Fluids/splat",
-        InteractionStyle.Glide => _random.Next(2) == 0 ? "Effects/Fluids/slosh" : "Items/Toys/toy_rustle",
-        InteractionStyle.Tap => $"Effects/Footsteps/wood{_random.Next(1, 6)}",
-        InteractionStyle.Pulse => _random.Next(2) == 0 ? "Effects/pop" : "Effects/Fluids/splat",
-        InteractionStyle.Buzz => "Machines/buzz-two",
-        InteractionStyle.Chime => $"Effects/Footsteps/bells{_random.Next(1, 6)}",
-        _ => $"Effects/rustle{_random.Next(3, 6)}",
+        var index = _random.Next(1, count + 1);
+        if (_lastTake.TryGetValue(bank, out var previous) && index == previous)
+            index = index % count + 1;
+        _lastTake[bank] = index;
+        return $"{Bank}{bank}{index}";
+    }
+
+    private string Contact(bool inner, InteractionIntensity intensity)
+    {
+        var prefix = inner ? "inner_" : "outer_";
+        return intensity switch
+        {
+            InteractionIntensity.Gentle => Take(prefix + "gentle", 3),
+            InteractionIntensity.Strong when _random.Next(3) == 0 => Take(prefix + "brutal", inner ? 3 : 2),
+            InteractionIntensity.Strong => Take(prefix + "rough", 3),
+            _ => Take(prefix + "firm", 3),
+        };
+    }
+
+    private string Beat(InteractionCue cue) => cue.Sound switch
+    {
+        InteractionSound.Kiss => Take("saliva", 3),
+        InteractionSound.Oral => Take("oral", 7),
+        InteractionSound.Manual => Bank + "fap",
+        InteractionSound.Pulse => Bank + "fingering",
+        InteractionSound.Inner => Contact(true, cue.Intensity),
+        InteractionSound.Outer => Contact(false, cue.Intensity),
+        _ => cue.Style switch
+        {
+            InteractionStyle.Buzz => "Machines/buzz-two",
+            InteractionStyle.Chime => $"Effects/Footsteps/bells{_random.Next(1, 6)}",
+            InteractionStyle.Massage => "Items/Toys/toy_rustle",
+            _ => $"Effects/rustle{_random.Next(1, 6)}",
+        },
     };
 
     /// <summary>Local playback avoids broadcasting private sounds through the normal PVS.</summary>
@@ -66,15 +94,20 @@ public sealed partial class IntimacySystem
         _nextSound = _timing.CurTime + TimeSpan.FromSeconds(0.7);
         var sound = cue.Effect switch
         {
+            InteractionEffect.Start when cue.Sound == InteractionSound.Inner => Take("insert", 2),
+            InteractionEffect.Start when cue.Sound == InteractionSound.Outer => Bank + "segso",
+            InteractionEffect.Start when cue.Sound == InteractionSound.Kiss => Take("saliva", 3),
             InteractionEffect.Start => $"Effects/rustle{_random.Next(1, 6)}",
-            InteractionEffect.Beat => Bank(cue.Style),
-            InteractionEffect.Pour => "Effects/Fluids/slosh",
+            InteractionEffect.Beat => Beat(cue),
+            InteractionEffect.Pour when cue.Sound == InteractionSound.OralFinish => Take("mouthend", 2),
+            InteractionEffect.Pour when cue.Sound == InteractionSound.InternalFinish => Bank + "endin",
+            InteractionEffect.Pour => Bank + "endout",
             InteractionEffect.Spill => "Effects/Fluids/splat",
             InteractionEffect.Release => "Effects/Fluids/glug",
-            InteractionEffect.Tie => "Items/belt_equip",
-            InteractionEffect.Untie => "Machines/lightswitch",
+            InteractionEffect.Tie => Take("inner_knotfuck", 4),
+            InteractionEffect.Untie => Bank + "pop",
             InteractionEffect.Stop => "Effects/rustle5",
-            _ => "Effects/pop",
+            _ => Bank + "end",
         };
         var volume = cue.Intensity switch
         {
@@ -85,13 +118,29 @@ public sealed partial class IntimacySystem
         var pitch = _random.Next(91, 109) / 100f;
         Play(sound, volume, pitch);
         if (cue.Voice != 0)
-            Play(cue.Voice == 2 ? "Voice/Human/female_sigh" : "Voice/Human/male_sigh", volume - 2, pitch);
+        {
+            var voice = cue.Sound == InteractionSound.Oral
+                ? cue.Voice == 2 ? Take("girlmouth", 2) : Take("guymouth", 5)
+                : cue.Voice == 2 ? "Voice/Human/female_sigh" : "Voice/Human/male_sigh";
+            Play(voice, volume - 3, pitch);
+        }
         if (cue.Bell && cue.Style != InteractionStyle.Chime)
             Play($"Effects/Footsteps/bells{_random.Next(1, 6)}", volume - 4, pitch);
-        if (cue.Furniture)
-            Play($"Effects/Footsteps/wood{_random.Next(1, 6)}", volume - 5, pitch * 0.8f);
-        if (cue.Effect == InteractionEffect.Beat && cue.Intensity == InteractionIntensity.Strong)
-            Play($"Effects/rustle{_random.Next(1, 6)}", volume - 5, pitch);
+
+        if (cue.Surface == InteractionSurface.Table)
+            Play(Take("table", 4), volume - 6, pitch);
+        else if (cue.Surface == InteractionSurface.Bed)
+            Play(Take("bed_squeak", 3), volume - 6, pitch);
+        else if (cue.Surface == InteractionSurface.Seat)
+            Play("Items/Toys/toy_rustle", volume - 6, pitch);
+
+        if (cue.Effect != InteractionEffect.Beat || cue.Intensity == InteractionIntensity.Gentle)
+            return;
+        if (cue.Sound == InteractionSound.Inner)
+            Play(Take("inner_plap_layer", 4), volume - 7, pitch);
+        else if (cue.Sound == InteractionSound.Outer)
+            Play(cue.Intensity == InteractionIntensity.Strong
+                ? Take("thicc", 4) : Take("outer_wetness", 3), volume - 7, pitch);
     }
 }
 

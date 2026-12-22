@@ -162,7 +162,7 @@ public sealed partial class IntimacySystem
         if (now >= s.NextCue)
         {
             Cue(s, lead.Body, other.Body, InteractionEffect.Beat);
-            s.NextCue = now + s.Period * (s.Intensity == InteractionIntensity.Strong ? 2 : 3);
+            s.NextCue = now + s.Period * (action.Sound == InteractionSound.Default ? 3 : 1);
         }
 
         if (now >= s.NextReaction)

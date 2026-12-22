@@ -118,6 +118,22 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     /// <summary>Whether this particular action supports attachment.</summary>
     [DataField] public bool Knot;
 
+    /// <summary>Select a sound independently of movement. A shared pose does not imply the same contact.</summary>
+    public InteractionSound Sound => this switch
+    {
+        { Style: InteractionStyle.Buzz } or { Gear: InteractionGear.Brush } => InteractionSound.Default,
+        { Route: ConceptionRoute.Oral } => InteractionSound.Oral,
+        { Route: not ConceptionRoute.None } => InteractionSound.Inner,
+        { Source: ContactSite.Mouth, Group: IntimacyGroup.Intimate } => InteractionSound.Oral,
+        { Style: InteractionStyle.Kiss } => InteractionSound.Kiss,
+        { Group: IntimacyGroup.Internal, Style: InteractionStyle.Pulse } => InteractionSound.Pulse,
+        { Group: IntimacyGroup.Intimate, Source: ContactSite.None, Target: ContactSite.Groin
+            or ContactSite.Penis or ContactSite.Vagina } => InteractionSound.Manual,
+        { Group: IntimacyGroup.Intimate, Source: ContactSite.Groin or ContactSite.Penis
+            or ContactSite.Vagina } => InteractionSound.Outer,
+        _ => InteractionSound.Default,
+    };
+
     /// <summary>Apply a consistent intensity multiplier to both roles.</summary>
     public float Cost(InteractionIntensity intensity, bool recipient)
     {
@@ -298,12 +314,26 @@ public enum InteractionEffect : byte
     Start, Beat, Finish, Pour, Release, Spill, Stop, Tie, Untie,
 }
 
+/// <summary>Sound family for one cue. No action IDs, names or stored settings are broadcast.</summary>
+[Serializable, NetSerializable]
+public enum InteractionSound : byte
+{
+    Default, Kiss, Manual, Pulse, Outer, Inner, Oral, InternalFinish, OralFinish,
+}
+
+/// <summary>Optional environmental layer for a beat.</summary>
+[Serializable, NetSerializable]
+public enum InteractionSurface : byte
+{
+    None, Seat, Bed, Table,
+}
+
 /// <summary>Sent only to eligible participants and nearby opted-in viewers.</summary>
 [Serializable, NetSerializable]
 public sealed class InteractionCue(NetEntity from, NetEntity to, InteractionEffect effect,
     InteractionStyle style = InteractionStyle.Hold, InteractionIntensity intensity = InteractionIntensity.Normal,
-    int voice = 0, bool furniture = false, bool bell = false, int bursts = 1, bool face = false,
-    bool clear = false) : EntityEventArgs
+    int voice = 0, InteractionSurface surface = InteractionSurface.None, bool bell = false, int bursts = 1, bool face = false,
+    bool clear = false, InteractionSound sound = InteractionSound.Default) : EntityEventArgs
 {
     public readonly NetEntity From = from;
     public readonly NetEntity To = to;
@@ -311,7 +341,8 @@ public sealed class InteractionCue(NetEntity from, NetEntity to, InteractionEffe
     public readonly InteractionStyle Style = style;
     public readonly InteractionIntensity Intensity = intensity;
     public readonly int Voice = voice;
-    public readonly bool Furniture = furniture;
+    public readonly InteractionSurface Surface = surface;
+    public readonly InteractionSound Sound = sound;
     public readonly bool Bell = bell;
     public readonly int Bursts = bursts;
     public readonly bool Face = face;

@@ -89,6 +89,13 @@ public sealed class InteractionFeaturesTest
                     Assert.That(all.Length, Is.InRange(50, 60));
                     Assert.That(all.Count(a => a.Solo), Is.GreaterThanOrEqualTo(15));
                     Assert.That(all.Select(a => a.Style).Distinct().Count(), Is.EqualTo(Enum.GetValues<InteractionStyle>().Length));
+                    Assert.That(Action("WGKiss").Sound, Is.EqualTo(InteractionSound.Kiss));
+                    Assert.That(Action("WGManualVulva").Sound, Is.EqualTo(InteractionSound.Manual));
+                    Assert.That(Action("WGWandContact").Sound, Is.EqualTo(InteractionSound.Default));
+                    Assert.That(Action("WGAnalFinger").Sound, Is.EqualTo(InteractionSound.Pulse));
+                    Assert.That(Action("WGGrind").Sound, Is.EqualTo(InteractionSound.Outer));
+                    Assert.That(Action("WGReceiveOral").Sound, Is.EqualTo(InteractionSound.Oral));
+                    Assert.That(Action("WGRideVaginal").Sound, Is.EqualTo(InteractionSound.Inner));
                     foreach (var action in all)
                     {
                         Assert.That(action.Interval(InteractionPace.Slow), Is.GreaterThan(action.Interval(InteractionPace.Steady)), action.ID);

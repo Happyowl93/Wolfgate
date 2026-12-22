@@ -550,12 +550,10 @@ public sealed partial class IntimacySystem : EntitySystem
                 : "wg-intimacy-missed";
 
         var destination = vessel ?? (s.Deposit ? target : body);
+        var site = inside && route == ConceptionRoute.None ? s.OfferedRoute : route;
         if (vessel == null && (s.Deposit || s.Phase == IntimacyPhase.Active && ejaculated))
-        {
-            var site = inside && route == ConceptionRoute.None ? s.OfferedRoute : route;
             transferred = _fluids.DepositUnits(body, destination, inside, site, s.Face, s.Discreet);
-        }
-        Cue(s, body, destination, transferred > 0 ? InteractionEffect.Pour : InteractionEffect.Finish, transferred);
+        Cue(s, body, destination, transferred > 0 ? InteractionEffect.Pour : InteractionEffect.Finish, transferred, site);
 
         if (inside && s.KnotSeconds > 0)
             s.Joint = Attach(body, target);
@@ -697,7 +695,7 @@ public sealed partial class IntimacySystem : EntitySystem
             s.NextReaction = s.Started + TimeSpan.FromSeconds(6);
             s.NextTune = s.Started;
             Cue(s, s.Initiator.Body, s.Other(s.Initiator).Body, InteractionEffect.Start);
-            s.NextCue = s.Started + s.Period * 3;
+            s.NextCue = s.Started + s.Period;
             if (!s.Solo && _cfg.GetCVar(WolfgateCVars.IntimacyPositions))
             {
                 Face(s.First.Body, s.Second.Body);

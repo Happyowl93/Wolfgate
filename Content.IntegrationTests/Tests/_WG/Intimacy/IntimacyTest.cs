@@ -345,6 +345,24 @@ public sealed class IntimacyTest
                 Assert.That(em.HasComponent<PrivateFluidComponent>(target), Is.False);
             });
             await Command(false, ending == "decline" ? IntimacyCommand.Stop : IntimacyCommand.Accept);
+            await pair.Client.WaitAssertion(() =>
+            {
+                var effects = pair.Client.ResolveDependency<Robust.Client.Graphics.IOverlayManager>()
+                    .GetOverlay<Content.Client._WG.Intimacy.InteractionOverlay>();
+                var pours = effects.Cues.Where(c => c.Cue.Effect == InteractionEffect.Pour).ToArray();
+                if (ending is "roles" or "decline" or "no-fluid")
+                    Assert.That(pours, Is.Empty);
+                else
+                {
+                    Assert.That(pours, Has.Length.EqualTo(1));
+                    Assert.That(pours[0].Cue.Sound, Is.EqualTo(ending switch
+                    {
+                        "oral" => InteractionSound.OralFinish,
+                        "face" or "external" => InteractionSound.Default,
+                        _ => InteractionSound.InternalFinish,
+                    }));
+                }
+            });
             await server.WaitAssertion(() =>
             {
                 Assert.That(Joined(), Is.EqualTo(ending is not ("decline" or "opt-out" or "external" or "face" or "skip")));

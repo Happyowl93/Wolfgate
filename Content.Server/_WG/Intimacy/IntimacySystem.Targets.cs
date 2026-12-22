@@ -145,7 +145,23 @@ public sealed partial class IntimacySystem
         return true;
     }
 
-    private void Cue(Session s, EntityUid from, EntityUid to, InteractionEffect effect, int units = 0)
+    private InteractionSurface Surface(EntityUid from, EntityUid to)
+    {
+        if (!_cfg.GetCVar(WolfgateCVars.IntimacyPositions))
+            return InteractionSurface.None;
+
+        var first = Posture(from);
+        var second = from == to ? first : Posture(to);
+        if (first == InteractionPosture.Elevated || second == InteractionPosture.Elevated)
+            return InteractionSurface.Table;
+        if (first == InteractionPosture.Reclining || second == InteractionPosture.Reclining)
+            return InteractionSurface.Bed;
+        return first == InteractionPosture.Seated || second == InteractionPosture.Seated
+            ? InteractionSurface.Seat : InteractionSurface.None;
+    }
+
+    private void Cue(Session s, EntityUid from, EntityUid to, InteractionEffect effect, int units = 0,
+        ConceptionRoute destination = ConceptionRoute.None)
     {
         if (s.Discreet)
             return;
@@ -154,16 +170,27 @@ public sealed partial class IntimacySystem
         var speaker = s.Solo || _random.Next(2) == 0 ? s.First : s.Second;
         var voice = beat && Vocal(speaker)
             ? Comp<HumanoidAppearanceComponent>(speaker.Body).Sex == Sex.Female ? 2 : 1 : 0;
-        var furniture = beat && _cfg.GetCVar(WolfgateCVars.IntimacyPositions)
-            && (Posture(from) is InteractionPosture.Elevated or InteractionPosture.Seated or InteractionPosture.Reclining
-                || Posture(to) is InteractionPosture.Elevated or InteractionPosture.Seated or InteractionPosture.Reclining);
+        var surface = beat ? Surface(from, to) : InteractionSurface.None;
+        var sound = effect switch
+        {
+            InteractionEffect.Start or InteractionEffect.Beat when s.Phase == IntimacyPhase.Active
+                => s.Action!.Sound,
+            InteractionEffect.Pour when destination == ConceptionRoute.Oral => InteractionSound.OralFinish,
+            InteractionEffect.Pour when destination != ConceptionRoute.None => InteractionSound.InternalFinish,
+            _ => InteractionSound.Default,
+        };
         var bell = beat && (Bell(from) || Bell(to));
         var style = s.Phase == IntimacyPhase.Attached ? InteractionStyle.Hold : s.Action?.Style ?? InteractionStyle.Hold;
         var production = effect == InteractionEffect.Pour
             ? IntimacyFluidSystem.Production(Comp<GenitalsComponent>(from)) : default;
         var cue = new InteractionCue(GetNetEntity(from), GetNetEntity(to), effect, style, s.Intensity,
-            voice, furniture, bell, Math.Clamp((units + 2) / 3, 1, 3), s.Face, production.Id == "WGClearFluid");
-        void SendCue(EntityUid viewer, ICommonSession player)
+            voice, surface, bell, Math.Clamp((units + 2) / 3, 1, 3), s.Face, production.Id == "WGClearFluid", sound);
+        // The selected internal route is private even for viewers who can see the pour.
+        var nearby = sound is InteractionSound.OralFinish or InteractionSound.InternalFinish
+            ? new InteractionCue(cue.From, cue.To, effect, style, s.Intensity,
+                bursts: cue.Bursts, face: cue.Face, clear: cue.Clear)
+            : cue;
+        void SendCue(EntityUid viewer, ICommonSession player, InteractionCue message)
         {
             if (effect is InteractionEffect.Pour or InteractionEffect.Release or InteractionEffect.Spill
                 && !_fluids.Allowed(viewer))
@@ -174,16 +201,16 @@ public sealed partial class IntimacySystem
                 return;
             }
 
-            RaiseNetworkEvent(cue, Filter.SinglePlayer(player), recordReplay: false);
+            RaiseNetworkEvent(message, Filter.SinglePlayer(player), recordReplay: false);
         }
 
-        SendCue(s.First.Body, s.First.Player);
+        SendCue(s.First.Body, s.First.Player, cue);
         if (!s.Solo)
-            SendCue(s.Second.Body, s.Second.Player);
+            SendCue(s.Second.Body, s.Second.Player, cue);
         foreach (var (uid, actor) in _lookup.GetEntitiesInRange<ActorComponent>(Transform(from).Coordinates, 4f))
         {
             if (uid != s.First.Body && uid != s.Second.Body && NearbyViewer(uid, from, to))
-                SendCue(uid, actor.PlayerSession);
+                SendCue(uid, actor.PlayerSession, nearby);
         }
     }
 }
