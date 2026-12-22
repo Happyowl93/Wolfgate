@@ -169,7 +169,7 @@ public sealed partial class IntimacySystem
     }
 
     private void Cue(Session s, EntityUid from, EntityUid to, InteractionEffect effect, int units = 0,
-        ConceptionRoute destination = ConceptionRoute.None)
+        ConceptionRoute destination = ConceptionRoute.None, bool floor = false)
     {
         if (s.Discreet)
             return;
@@ -178,7 +178,7 @@ public sealed partial class IntimacySystem
         var speaker = s.Solo || _random.Next(2) == 0 ? s.First : s.Second;
         var voice = beat && Vocal(speaker)
             ? Comp<HumanoidAppearanceComponent>(speaker.Body).Sex == Sex.Female ? 2 : 1 : 0;
-        var surface = beat ? Surface(from, to) : InteractionSurface.None;
+        var surface = floor ? InteractionSurface.Floor : beat ? Surface(from, to) : InteractionSurface.None;
         var sound = effect switch
         {
             InteractionEffect.Start or InteractionEffect.Beat when s.Phase == IntimacyPhase.Active
@@ -192,7 +192,7 @@ public sealed partial class IntimacySystem
         var production = effect == InteractionEffect.Pour
             ? IntimacyFluidSystem.Production(Comp<GenitalsComponent>(from)) : default;
         var cue = new InteractionCue(GetNetEntity(from), GetNetEntity(to), effect, style, s.Intensity,
-            voice, surface, bell, Math.Clamp((units + 2) / 3, 1, 3), s.Face, production.Id == "WGClearFluid", sound,
+            voice, surface, bell, Math.Clamp(1 + units / 3, 1, 3), s.Face, production.Id == "WGClearFluid", sound,
             voice == 0 ? SpeciesReaction.None : SpeciesFor(speaker.Body), beat && Reactions && (Wet(from) || Wet(to)));
         // The selected internal route is private even for viewers who can see the pour.
         var nearby = sound is InteractionSound.OralFinish or InteractionSound.InternalFinish

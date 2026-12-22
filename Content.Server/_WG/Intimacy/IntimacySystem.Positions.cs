@@ -98,14 +98,16 @@ public sealed partial class IntimacySystem
         if (!standing)
             return options;
 
-        const float reach = 1.5f;
+        const float seatReach = 1.5f;
         var origin = Transform(uid).Coordinates;
         var world = _transform.GetWorldPosition(uid);
         if (buckle != null)
         {
-            foreach (var seat in _lookup.GetEntitiesInRange<StrapComponent>(origin, reach))
+            foreach (var seat in _lookup.GetEntitiesInRange<StrapComponent>(origin, seatReach))
             {
-                if (!seat.Comp.Enabled || seat.Comp.BuckledEntities.Count != 0)
+                if (!seat.Comp.Enabled || seat.Comp.BuckledEntities.Count != 0
+                    || !_blocker.CanInteract(uid, seat.Owner)
+                    || !_interaction.InRangeUnobstructed(uid, seat.Owner, seatReach, popup: false))
                     continue;
                 Consider(seat.Owner, PositionChange.Bed, "Bed");
                 var posture = seat.Comp.Position == StrapPosition.Down ? PositionChange.Recline : PositionChange.Sit;
@@ -115,7 +117,7 @@ public sealed partial class IntimacySystem
 
         if (TryComp<ClimbingComponent>(uid, out var climbing) && climbing.CanClimb && !climbing.IsClimbing)
         {
-            foreach (var surface in _lookup.GetEntitiesInRange<ClimbableComponent>(origin, reach))
+            foreach (var surface in _lookup.GetEntitiesInRange<ClimbableComponent>(origin, ClimbSystem.SelfClimbRange))
             {
                 if (_climb.CanVault(surface.Comp, uid, surface.Owner, out _))
                     Consider(surface.Owner, PositionChange.Table, "TableBase");
@@ -127,9 +129,7 @@ public sealed partial class IntimacySystem
         void Consider(EntityUid target, PositionChange change, string family)
         {
             if (MetaData(target).EntityPrototype is not { } prototype
-                || !_proto.EnumerateAllParents<EntityPrototype>(prototype.ID, includeSelf: true).Any(p => p.id == family)
-                || !_blocker.CanInteract(uid, target)
-                || !_interaction.InRangeUnobstructed(uid, target, reach, popup: false))
+                || !_proto.EnumerateAllParents<EntityPrototype>(prototype.ID, includeSelf: true).Any(p => p.id == family))
                 return;
 
             if (!options.TryGetValue(change, out var nearest)

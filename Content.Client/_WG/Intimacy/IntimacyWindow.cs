@@ -294,7 +294,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
             && old.LockedBelt == view.LockedBelt
             && old.Equipment == view.Equipment
             && old.FaceUnits == view.FaceUnits && old.CanRequestFace == view.CanRequestFace
-            && old.CanSelfFace == view.CanSelfFace
+            && old.CanSelfFace == view.CanSelfFace && old.FloorUnits == view.FloorUnits
             && old.Dried == view.Dried && old.Leaking == view.Leaking && old.CanTune == view.CanTune
             && old.CanSwitchKnot == view.CanSwitchKnot
             && old.Focus == view.Focus && old.PartnerFocus == view.PartnerFocus

@@ -7,6 +7,7 @@ using Content.Shared._WG.Genitals.Systems;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Maps;
 using Robust.Shared.Configuration;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
@@ -23,6 +24,7 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
     [Dependency] private GenitalConsentSystem _consent = default!;
     [Dependency] private SharedGenitalsSystem _genitals = default!;
     [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private TurfSystem _turf = default!;
     [Dependency] private PuddleSystem _puddles = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
     private static readonly ProtoId<ConsentTogglePrototype> Toggle = "WGIntimacyFluids";
@@ -195,6 +197,29 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
             fluid.PrivateOutside = fluid.PrivateOutside || discreet;
             fluid.DryAt = _time.CurTime + TimeSpan.FromMinutes(3);
         }
+        return amount;
+    }
+
+    /// <summary>Preview or create a puddle on the actor's current tile. Retained water absorbs spills instead.</summary>
+    internal int FloorUnits(EntityUid source, bool spill)
+    {
+        if (!Allowed(source) || !TryComp<GenitalsComponent>(source, out var anatomy)
+            || !_turf.TryGetTileRef(Transform(source).Coordinates, out var tile)
+            || tile.Value.Tile.IsEmpty || _turf.IsSpace(tile.Value)
+            || _turf.GetContentTileDefinition(tile.Value) is { WGLiquidDepth: > 0 } or { WGBedDepth: > 0 } or { WGBasinDepth: > 0 })
+            return 0;
+
+        var (id, units) = Production(anatomy);
+        var reserve = Reserve(source);
+        var amount = Math.Min(units, (int) (reserve?.Units ?? units));
+        if (!spill || amount <= 0)
+            return amount;
+
+        if (!_puddles.TrySpillAt(tile.Value, new Solution(id, amount), out _, sound: false))
+            return 0;
+
+        if (reserve != null)
+            reserve.Units -= amount;
         return amount;
     }
 

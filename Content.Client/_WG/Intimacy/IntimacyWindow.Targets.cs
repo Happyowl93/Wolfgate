@@ -75,6 +75,9 @@ internal sealed partial class IntimacyWindow
         if (view.CanSelfFace)
             Add(Loc.GetString("wg-intimacy-self-face"), IntimacyCommand.SelfFace,
                 "wg-intimacy-climax", "wg-intimacy-climax-warning");
+        if (view.FloorUnits > 0)
+            Add(Loc.GetString("wg-intimacy-floor", ("units", view.FloorUnits)), IntimacyCommand.FinishOnFloor,
+                "wg-intimacy-climax", "wg-intimacy-spill-warning");
         if (view.CanRequestExternal)
             Add(Loc.GetString("wg-intimacy-partner-body"), IntimacyCommand.RequestExternal,
                 "wg-intimacy-external", "wg-intimacy-request-warning-contact");

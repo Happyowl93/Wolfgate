@@ -183,7 +183,7 @@ public enum IntimacyCommand : byte
     Accept, End, Propose, Stop, Climax, RequestPregnancy, ClearPregnancy,
     RequestInternal, RequestExternal, Wipe, ReleaseFluid, Spill, ToggleBoundary, Position, FillVessel,
     Tune, AcceptTune, RejectTune, Discreet, ToggleKnot, RequestFace, Craft, Lock, Unlock, UnlockPartner, SafetyRelease,
-    AttachedTouch, AttachedRest, SelfFace, Pause, Resume, Arrange, AgreePose, RejectPose,
+    AttachedTouch, AttachedRest, SelfFace, Pause, Resume, Arrange, AgreePose, RejectPose, FinishOnFloor,
 }
 
 /// <summary>Self-directed transitions. Furniture is selected and checked on the server.</summary>
@@ -312,6 +312,7 @@ public sealed class IntimacyView : EntityEventArgs
     public NetEntity Furniture;
     public bool CanRequestFace;
     public bool CanSelfFace;
+    public int FloorUnits;
     public bool DepositsFluid;
     public int KnotSeconds;
     public int ExternalUnits;
@@ -350,7 +351,7 @@ public enum InteractionSound : byte
 [Serializable, NetSerializable]
 public enum InteractionSurface : byte
 {
-    None, Seat, Bed, Table,
+    None, Seat, Bed, Table, Floor,
 }
 
 /// <summary>Sent only to eligible participants and nearby opted-in viewers.</summary>

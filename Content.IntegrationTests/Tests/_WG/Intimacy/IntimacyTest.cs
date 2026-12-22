@@ -5,6 +5,7 @@ using Content.IntegrationTests.Tests._WG.CombatConsole;
 using Content.IntegrationTests.Tests._WG.Genitals;
 using Content.Server._WG.Genitals;
 using Content.Server._WG.Intimacy;
+using Content.Server.Fluids.EntitySystems;
 using Content.Server.Gravity;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals;
@@ -17,12 +18,14 @@ using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Climbing.Components;
+using Content.Shared.Climbing.Systems;
 using Content.Shared.CombatMode;
 using Content.Shared.Standing;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Gravity;
 using Content.Shared.Humanoid;
+using Content.Shared.Maps;
 using Content.Shared.Verbs;
 using Robust.Client.GameObjects;
 using Robust.Client.UserInterface;
@@ -586,12 +589,43 @@ public sealed class IntimacyTest
             await server.WaitPost(() =>
             {
                 furniture = em.SpawnAttachedTo(prototype, player.Map.GridCoords);
+                if (move == PositionChange.Table)
+                {
+                    // The single-tile test grid needs an adjacent tile to climb from.
+                    var grid = player.Map.Grid;
+                    em.System<SharedMapSystem>().SetTile(grid.Owner, grid.Comp, new Vector2i(1, 0), player.Map.Tile.Tile);
+                    em.System<GravitySystem>().EnableGravity(grid.Owner, em.EnsureComponent<GravityComponent>(grid.Owner));
+                    var obstacle = em.GetComponent<TransformComponent>(furniture).Coordinates;
+                    em.System<SharedTransformSystem>().SetCoordinates(player.Body, obstacle.Offset(Vector2.UnitX * 1.15f));
+                    em.System<SharedGravitySystem>().RefreshWeightless(player.Body);
+                }
                 var verb = verbs.GetLocalVerbs(player.Body, player.Body, typeof(InteractionVerb))
                     .Single(v => v.Text == loc.GetString("wg-intimacy-self"));
                 verbs.ExecuteVerb(verb, player.Body, player.Body);
             });
             await GenitalConsentTestHelpers.WaitFor(pair, () => panel.IsOpen, "private panel");
             var idle = panel.Revision;
+            if (move == PositionChange.Table)
+            {
+                await server.WaitAssertion(() =>
+                {
+                    var climb = em.System<ClimbSystem>();
+                    var table = em.GetComponent<ClimbableComponent>(furniture);
+                    Assert.That(climb.CanVault(table, player.Body, furniture, out _), Is.False);
+                    Assert.That(climb.TryClimb(player.Body, player.Body, furniture, out _), Is.False);
+                    em.System<IntimacySystem>().Handle(player.Session, new IntimacyRequest(idle,
+                        IntimacyCommand.Position, position: PositionChange.Table));
+                });
+                await pair.RunTicksSync(20); // Let the half-second posture cooldown expire before trying again.
+                Assert.That(panel.Revision, Is.EqualTo(idle), "The panel must reject the same out-of-range table.");
+                await server.WaitAssertion(() =>
+                {
+                    var obstacle = em.GetComponent<TransformComponent>(furniture).Coordinates;
+                    em.System<SharedTransformSystem>().SetCoordinates(player.Body, obstacle.Offset(Vector2.UnitX));
+                    Assert.That(em.System<ClimbSystem>().CanVault(em.GetComponent<ClimbableComponent>(furniture),
+                        player.Body, furniture, out _), Is.True);
+                });
+            }
             await pair.Client.WaitPost(() => pair.Client.EntMan.EntityNetManager!.SendSystemNetworkMessage(
                 new IntimacyRequest(idle, IntimacyCommand.Position, position: move)));
             await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > idle, prototype);
@@ -832,8 +866,9 @@ public sealed class IntimacyTest
         await pair.CleanReturnAsync();
     }
 
-    [Test]
-    public async Task VesselRechecksCapacityAndSpendsOnlyTransferredUnits()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task WorldDestinationRechecksCapacityAndSpendsOnlyTransferredUnits(bool floor)
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
         var server = pair.Server;
@@ -890,28 +925,65 @@ public sealed class IntimacyTest
             await pair.RunTicksSync(4);
             var active = panel.Revision;
             await pair.Client.WaitAssertion(() =>
-                Assert.That(Find<OptionButton>(ui, "ClimaxDestination").ItemCount, Is.EqualTo(3)));
-            await server.WaitPost(() => glass.AddReagent("Water", glass.AvailableVolume));
-            await Send(new IntimacyRequest(active, IntimacyCommand.FillVessel, vessel: vessel));
-            await server.WaitAssertion(() =>
+                Assert.That(Find<OptionButton>(ui, "ClimaxDestination").ItemCount, Is.EqualTo(4)));
+            if (floor)
             {
-                Assert.That(em.GetComponent<GenitalsComponent>(body).Arousal, Is.EqualTo(100));
-                Assert.That(em.GetComponent<PrivateReserveComponent>(body).Units, Is.EqualTo(5));
-                Assert.That(em.HasComponent<PrivateFluidComponent>(body), Is.False);
-                glass.RemoveReagent("Water", 2);
-            });
-            await Send(new IntimacyRequest(active, IntimacyCommand.FillVessel, vessel: vessel));
-            await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > active, "container transfer");
-            await server.WaitAssertion(() =>
+                await server.WaitAssertion(() =>
+                {
+                    var turf = em.System<TurfSystem>();
+                    var tile = turf.GetTileRef(em.GetComponent<TransformComponent>(body).Coordinates)!.Value;
+                    var puddles = em.System<PuddleSystem>();
+                    var reserve = em.GetComponent<PrivateReserveComponent>(body);
+                    var request = new IntimacyRequest(active, IntimacyCommand.FinishOnFloor);
+                    reserve.Units = 0;
+                    sessions.Handle(player.Session, request);
+                    Assert.That(puddles.TryGetPuddle(tile, out _), Is.False);
+                    Assert.That(em.GetComponent<GenitalsComponent>(body).Arousal, Is.EqualTo(100));
+                    reserve.Units = 4;
+                    sessions.Handle(player.Session, request);
+                    sessions.Handle(player.Session, request);
+                    Assert.That(puddles.TryGetPuddle(tile, out var puddle), Is.True);
+                    Assert.That(solutions.TryGetSolution(puddle, "puddle", out _, out var mix), Is.True);
+                    Assert.That(mix.GetTotalPrototypeQuantity("WGCum").Int(), Is.EqualTo(4));
+                    Assert.That(reserve.Units, Is.Zero);
+                    Assert.That(em.GetComponent<GenitalsComponent>(body).Arousal, Is.Zero);
+                    Assert.That(em.HasComponent<PrivateFluidComponent>(body), Is.False);
+                    Assert.That(glass.Volume.Int(), Is.Zero);
+                });
+                await pair.RunTicksSync(5);
+                await pair.Client.WaitAssertion(() =>
+                {
+                    var overlay = pair.Client.ResolveDependency<Robust.Client.Graphics.IOverlayManager>()
+                        .GetOverlay<Content.Client._WG.Intimacy.InteractionOverlay>();
+                    var pour = overlay.Cues.Single(c => c.Cue.Effect == InteractionEffect.Pour);
+                    Assert.That(pour.Cue.Surface, Is.EqualTo(InteractionSurface.Floor));
+                    Assert.That(pour.Cue.Bursts, Is.EqualTo(2));
+                });
+            }
+            else
             {
-                Assert.That(glass.GetTotalPrototypeQuantity("WGCum").Int(), Is.EqualTo(2));
-                Assert.That(em.GetComponent<PrivateReserveComponent>(body).Units, Is.EqualTo(3));
-                Assert.That(em.GetComponent<GenitalsComponent>(body).Arousal, Is.Zero);
-                Assert.That(em.HasComponent<PrivateFluidComponent>(body), Is.False);
-                server.CfgMan.SetCVar(WolfgateCVars.IntimacyFluids, false);
-                Assert.That(glass.GetTotalPrototypeQuantity("WGCum").Int(), Is.Zero);
-                Assert.That(glass.GetTotalPrototypeQuantity("Water").Int(), Is.EqualTo(28));
-            });
+                await server.WaitPost(() => glass.AddReagent("Water", glass.AvailableVolume));
+                await Send(new IntimacyRequest(active, IntimacyCommand.FillVessel, vessel: vessel));
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(em.GetComponent<GenitalsComponent>(body).Arousal, Is.EqualTo(100));
+                    Assert.That(em.GetComponent<PrivateReserveComponent>(body).Units, Is.EqualTo(5));
+                    Assert.That(em.HasComponent<PrivateFluidComponent>(body), Is.False);
+                    glass.RemoveReagent("Water", 2);
+                });
+                await Send(new IntimacyRequest(active, IntimacyCommand.FillVessel, vessel: vessel));
+                await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > active, "container transfer");
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(glass.GetTotalPrototypeQuantity("WGCum").Int(), Is.EqualTo(2));
+                    Assert.That(em.GetComponent<PrivateReserveComponent>(body).Units, Is.EqualTo(3));
+                    Assert.That(em.GetComponent<GenitalsComponent>(body).Arousal, Is.Zero);
+                    Assert.That(em.HasComponent<PrivateFluidComponent>(body), Is.False);
+                    server.CfgMan.SetCVar(WolfgateCVars.IntimacyFluids, false);
+                    Assert.That(glass.GetTotalPrototypeQuantity("WGCum").Int(), Is.Zero);
+                    Assert.That(glass.GetTotalPrototypeQuantity("Water").Int(), Is.EqualTo(28));
+                });
+            }
         }
         finally
         {

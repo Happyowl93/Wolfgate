@@ -531,6 +531,12 @@ public sealed partial class IntimacySystem : EntitySystem
                 s.Face = true;
                 Finish(s, who);
                 break;
+            case IntimacyCommand.FinishOnFloor when s.Phase == IntimacyPhase.Active && CanClimax(s, who):
+                if (_fluids.FloorUnits(body, spill: true) is > 0 and var spilled)
+                    Finish(s, who, transferred: spilled, floor: true);
+                else
+                    Send(s, who, "wg-intimacy-floor-failed");
+                break;
             case IntimacyCommand.FillVessel when s.Phase == IntimacyPhase.Active && CanClimax(s, who):
                 if (Ejaculates(body) && TryGetEntity(ev.Vessel, out var vessel) && ReachableVessel(body, vessel.Value)
                     && _fluids.TransferUnits(body, vessel.Value, true) is > 0 and var transferred)
@@ -574,7 +580,7 @@ public sealed partial class IntimacySystem : EntitySystem
 
     /// <summary>Resolve once, after a fresh check of the actor and any requested outcome.</summary>
     private void Finish(Session s, Participant who, ConceptionRoute route = ConceptionRoute.None,
-        EntityUid? vessel = null, int transferred = 0)
+        EntityUid? vessel = null, int transferred = 0, bool floor = false)
     {
         var body = who.Body;
         var anatomy = Comp<GenitalsComponent>(body);
@@ -594,15 +600,15 @@ public sealed partial class IntimacySystem : EntitySystem
 
         var destination = vessel ?? (s.Deposit ? target : body);
         var site = inside && route == ConceptionRoute.None ? s.OfferedRoute : route;
-        if (vessel == null && (s.Deposit || s.Phase == IntimacyPhase.Active && ejaculated))
+        if (transferred == 0 && (s.Deposit || s.Phase == IntimacyPhase.Active && ejaculated))
             transferred = _fluids.DepositUnits(body, destination, inside, site, s.Face, s.Discreet);
-        Cue(s, body, destination, transferred > 0 ? InteractionEffect.Pour : InteractionEffect.Finish, transferred, site);
+        Cue(s, body, destination, transferred > 0 ? InteractionEffect.Pour : InteractionEffect.Finish, transferred, site, floor);
 
         if (inside && s.KnotSeconds > 0)
             s.Joint = Attach(body, target);
 
         SetPhase(s, s.Joint == null ? IntimacyPhase.Idle : IntimacyPhase.Attached,
-            who, vessel != null ? "wg-intimacy-vessel-filled" :
+            who, floor ? "wg-intimacy-floor-finished" : vessel != null ? "wg-intimacy-vessel-filled" :
                 ejaculated ? "wg-intimacy-ejaculation" : "wg-intimacy-finished", outcome);
     }
 
@@ -856,7 +862,10 @@ public sealed partial class IntimacySystem : EntitySystem
                 view.FinishRoutes = FinishRoutes(s, who);
                 view.CanRequestInternal = view.FinishRoutes != ConceptionRoute.None;
                 if (view.CanClimax && Ejaculates(who.Body) && _fluids.Allowed(who.Body))
+                {
+                    view.FloorUnits = _fluids.FloorUnits(who.Body, spill: false);
                     view.Vessels = Vessels(who.Body);
+                }
                 view.CanRequestExternal = !s.Solo && view.CanClimax && CanDeposit(s, who);
                 view.CanRequestFace = view.CanRequestExternal && Accessible(s.Other(who).Body, ContactSite.Mouth);
                 view.DepositsFluid = view.CanClimax && Ejaculates(who.Body) && _fluids.CanDeposit(who.Body, who.Body);

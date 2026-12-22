@@ -66,11 +66,12 @@ current session. The server rechecks them on every proposal. Either participant 
 
 When an action supports either genital type, select the anatomy for each applicable participant in
 the preview. Both participants see the selection before accepting. At full arousal, Climax destination
-offers your own face or body, your partner's face or body, accessible partner routes and open refillable items in hand
-or within 1.5 tiles. A green ring marks the selected container. Body and container deposits require
-Physical fluids and available production.
+offers your own face or body, the floor at your feet, your partner's face or body, accessible partner
+routes and open refillable items in hand or within 1.5 tiles. A green ring marks the selected container.
+Deposits require Physical fluids and available production. The floor option shows the available amount
+on tiles that can hold a puddle. Confirming creates public, cleanable chemistry even in Discreet mode.
 Partner requests need confirmation. The recipient's Internal boundary applies to internal destinations.
-Pregnancy requests remain separate. A failed container transfer leaves the action running.
+Pregnancy requests remain separate. A failed floor or container transfer leaves the action running.
 
 Participants see world effects and hear local sound variations. Nearby interaction effects also lets
 adult viewers within four tiles and clear sight receive them. Vocal reactions lets a character sigh
@@ -79,8 +80,9 @@ player can keep it on. Private panels and decisions stay between participants. O
 leakage and container transfers create public chemistry.
 
 With `wg.intimacy_positions`, choose Change posture while idle to lie down, stand up, use a nearby
-chair, couch or bed, unbuckle or climb a table. Only your own character moves. The server checks
-reach and uses normal buckling, climbing and standing rules. A posture change is visible to bystanders
+chair, couch or bed, unbuckle or climb a table. Only your own character moves. The panel and normal
+drag-to-climb both use the same one-tile limit from your character to the center of the surface.
+The server checks reach again at completion. Seats and beds retain their 1.5-tile search range. A posture change is visible to bystanders
 and persists after closing the panel. On acceptance, free-standing partners turn toward each other.
 Only participants see synchronized character and furniture motion. Either participant can disengage at any
 time. Combat mode, incoming hits, incapacitation or separation ends the session even during attachment.
@@ -191,6 +193,9 @@ The owner sees private quantities and retained routes. Exposed residue dries in 
 Wipe or shower to remove it. Only wet residue can be spilled. Personal also allows releasing
 internal fluid onto the skin.
 
+The client renders a pour as up to three short bursts. Drops follow gravity relative to the camera
+and stay with the grid as it moves. The server transfers the reagent once regardless of burst count.
+
 With `wg.intimacy_leaks` and Gradual leakage enabled, one retained unit transfers to the floor
 every 12 seconds. Failed spills conserve the stored solution. Discreet or nonconsenting deposits
 keep the current mixture private. Viewers need Physical fluids to see residue. The chemical names
@@ -299,6 +304,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 ### Unit tests
 
 - [`Content.Tests/_WG/Intimacy/InteractionPhysiologyTest.cs`](../../../Content.Tests/_WG/Intimacy/InteractionPhysiologyTest.cs)
+- [`Content.Tests/_WG/Intimacy/InteractionSprayTest.cs`](../../../Content.Tests/_WG/Intimacy/InteractionSprayTest.cs)
 - [`Content.Tests/_WG/Intimacy/PregnancySettingsTest.cs`](../../../Content.Tests/_WG/Intimacy/PregnancySettingsTest.cs)
 
 ### Prototypes

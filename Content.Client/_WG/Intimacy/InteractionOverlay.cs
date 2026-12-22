@@ -163,7 +163,8 @@ public sealed partial class InteractionOverlay : Overlay
     [Dependency] private IGameTiming _time = default!;
     private readonly SharedTransformSystem _transform;
     private readonly Func<NetEntity?> _selected;
-    private readonly Queue<(EntityUid From, EntityUid To, InteractionCue Cue, TimeSpan Born)> _cues = new();
+    private readonly record struct Launch(EntityUid? Grid, Vector2 Start, Vector2 End);
+    private readonly Queue<(EntityUid From, EntityUid To, InteractionCue Cue, TimeSpan Born, Launch? Spray)> _cues = new();
     private static readonly Color Rose = Color.FromHex("#FF769F");
     private static readonly Color Pearl = Color.FromHex("#FFFAE3");
     private static readonly Color ClearFluid = Color.FromHex("#B3E3FF");
@@ -175,7 +176,14 @@ public sealed partial class InteractionOverlay : Overlay
         _marks[body] = (residue, _time.CurTime + TimeSpan.FromSeconds(1.3));
 
     /// <summary>Short-lived cues authorized for this viewport.</summary>
-    public IEnumerable<(EntityUid From, EntityUid To, InteractionCue Cue, TimeSpan Born)> Cues => _cues;
+    public IEnumerable<(EntityUid From, EntityUid To, InteractionCue Cue, TimeSpan Born)> Cues
+    {
+        get
+        {
+            foreach (var (from, to, cue, born, _) in _cues)
+                yield return (from, to, cue, born);
+        }
+    }
 
     /// <summary>Whether a residue hint is fresh enough to render.</summary>
     public bool HasResidue(EntityUid uid) => _marks.TryGetValue(uid, out var entry) && entry.Until > _time.CurTime;
@@ -201,7 +209,20 @@ public sealed partial class InteractionOverlay : Overlay
     {
         if (_cues.Count >= 48)
             _cues.Dequeue();
-        _cues.Enqueue((from, to, cue, _time.CurTime));
+        Launch? spray = null;
+        if (cue.Effect is InteractionEffect.Pour or InteractionEffect.Release or InteractionEffect.Spill)
+        {
+            if (!_entities.TryGetComponent<TransformComponent>(from, out var a)
+                || !_entities.TryGetComponent<TransformComponent>(to, out var b) || a.MapID != b.MapID)
+                return;
+
+            // Keep airborne fluid on the moving grid without dragging it along with either character.
+            var grid = a.GridUid == b.GridUid ? a.GridUid : null;
+            var inverse = grid is { } uid ? _transform.GetInvWorldMatrix(uid) : Matrix3x2.Identity;
+            spray = new Launch(grid, Vector2.Transform(_transform.GetWorldPosition(a), inverse),
+                Vector2.Transform(_transform.GetWorldPosition(b), inverse));
+        }
+        _cues.Enqueue((from, to, cue, _time.CurTime, spray));
     }
 
     protected override void Draw(in OverlayDrawArgs args)
@@ -245,74 +266,138 @@ public sealed partial class InteractionOverlay : Overlay
         }
         foreach (var uid in _expired)
             _marks.Remove(uid);
-        foreach (var (from, to, cue, born) in _cues)
+        foreach (var (from, to, cue, born, spray) in _cues)
         {
             var effect = cue.Effect;
             if (!_entities.TryGetComponent<TransformComponent>(from, out var a) || a.MapID != args.MapId
                 || !_entities.TryGetComponent<TransformComponent>(to, out var b) || b.MapID != args.MapId)
                 continue;
 
+            var age = (float) (now - born).TotalSeconds;
+            if (spray is { } launch)
+            {
+                var matrix = Matrix3x2.Identity;
+                if (launch.Grid is { } grid)
+                {
+                    if (!_entities.TryGetComponent<TransformComponent>(grid, out var gridTransform) || gridTransform.MapID != args.MapId)
+                        continue;
+                    matrix = _transform.GetWorldMatrix(gridTransform);
+                }
+                var origin = Vector2.Transform(launch.Start, matrix);
+                var target = Vector2.Transform(launch.End, matrix);
+                if (Vector2.DistanceSquared(origin, target) <= 4f)
+                    DrawSpray(handle, cue, origin, target, up, right, age, (float) (born.TotalSeconds % 60));
+                continue;
+            }
+
             var start = _transform.GetWorldPosition(a);
             var end = _transform.GetWorldPosition(b);
             if (Vector2.DistanceSquared(start, end) > 4f)
                 continue;
 
-            var age = (float) (now - born).TotalSeconds;
-            if (effect is not (InteractionEffect.Pour or InteractionEffect.Release or InteractionEffect.Spill))
-            {
-                var t = age / 0.85f;
-                if (t >= 1f)
-                    continue;
-
-                if (cue.Water)
-                {
-                    var feet = (start + end) * 0.5f - up * 0.3f;
-                    var foam = Color.FromHex("#B2EAFF").WithAlpha(0.72f * (1 - t));
-                    handle.DrawCircle(feet, 0.09f + t * 0.55f, foam, false);
-                    for (var drop = -2; drop <= 2; drop++)
-                    {
-                        var flight = feet + right * (drop * 0.19f * t)
-                            + up * (t * (1f - t) * (1.45f - 0.29f * Math.Abs(drop)));
-                        handle.DrawCircle(flight, 0.022f * (1 - t), foam);
-                    }
-                }
-                var center = (start + end) / 2 + up * (0.32f + 0.36f * t);
-                var radius = (effect == InteractionEffect.Beat ? 0.18f : 0.32f) * MathF.Sqrt(t);
-                var tint = (effect is InteractionEffect.Tie or InteractionEffect.Untie
-                    ? Color.FromHex("#D1AEFF") : Rose).WithAlpha(1 - t);
-                handle.DrawCircle(center, radius, tint, false);
-                for (var i = 0; i < 6; i++)
-                {
-                    var angle = i * MathF.Tau / 6 + t;
-                    var offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius;
-                    handle.DrawCircle(center + offset, 0.045f * (1 - t), tint);
-                }
+            var t = age / 0.85f;
+            if (t >= 1f)
                 continue;
-            }
 
-            var pour = effect == InteractionEffect.Pour;
-            var height = pour ? 0.95f : 0.22f;
-            start += up * 0.03f;
-            end += up * (cue.Face ? 0.26f : effect == InteractionEffect.Spill ? -0.48f : -0.16f);
-            for (var burst = 0; burst < (pour ? cue.Bursts : 1); burst++)
+            if (cue.Water)
             {
-                for (var i = 0; i < 24; i++)
+                var feet = (start + end) * 0.5f - up * 0.3f;
+                var foam = Color.FromHex("#B2EAFF").WithAlpha(0.72f * (1 - t));
+                handle.DrawCircle(feet, 0.09f + t * 0.55f, foam, false);
+                for (var drop = -2; drop <= 2; drop++)
                 {
-                    var t = (age - burst * 0.46f - i * 0.015f) / 0.46f;
-                    if (t is < 0 or > 1.5f)
-                        continue;
-
-                    var drift = MathF.Sin(i * 2.4f);
-                    var flight = Math.Min(1, t);
-                    var arc = flight * (1 - flight);
-                    var point = Vector2.Lerp(start, end, flight) + up * (height * arc)
-                        + right * ((from == to ? 0.9f : 0.14f) * arc + 0.04f * drift * flight);
-                    var splash = Math.Max(0, t - 1);
-                    point += right * (drift * splash * 0.55f) + up * (splash * (0.5f - 1.6f * splash));
-                    var radius = (0.046f + 0.011f * drift) * (1 - 2 * splash);
-                    handle.DrawCircle(point, radius + 0.012f, Color.Gray.WithAlpha(0.48f * (1 - 2 * splash)));
-                    handle.DrawCircle(point, radius, (cue.Clear ? ClearFluid : Pearl).WithAlpha(1 - 2 * splash));
+                    var flight = feet + right * (drop * 0.19f * t)
+                        + up * (t * (1f - t) * (1.45f - 0.29f * Math.Abs(drop)));
+                    handle.DrawCircle(flight, 0.022f * (1 - t), foam);
                 }
+            }
+            var center = (start + end) / 2 + up * (0.32f + 0.36f * t);
+            var radius = (effect == InteractionEffect.Beat ? 0.18f : 0.32f) * MathF.Sqrt(t);
+            var tint = (effect is InteractionEffect.Tie or InteractionEffect.Untie
+                ? Color.FromHex("#D1AEFF") : Rose).WithAlpha(1 - t);
+            handle.DrawCircle(center, radius, tint, false);
+            for (var i = 0; i < 6; i++)
+            {
+                var angle = i * MathF.Tau / 6 + t;
+                var offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius;
+                handle.DrawCircle(center + offset, 0.045f * (1 - t), tint);
+            }
+        }
+    }
+
+    /// <summary>Constant downward acceleration with the launch velocity chosen to hit the target at flight time.</summary>
+    internal static Vector2 FlightPoint(Vector2 start, Vector2 end, Vector2 up, float age, float flight)
+    {
+        const float gravity = 9.81f;
+        var velocity = (end - start) / flight + up * (0.5f * gravity * flight);
+        return start + velocity * age - up * (0.5f * gravity * age * age);
+    }
+
+    /// <summary>Separate short pulses into a thick leading strand and smaller, slower trailing drops.</summary>
+    private static void DrawSpray(DrawingHandleWorld handle, InteractionCue cue, Vector2 start, Vector2 end,
+        Vector2 up, Vector2 right, float age, float seed)
+    {
+        var pour = cue.Effect == InteractionEffect.Pour;
+        var floor = cue.Surface == InteractionSurface.Floor || cue.Effect == InteractionEffect.Spill;
+        var tint = cue.Clear ? ClearFluid : Pearl;
+        var strength = cue.Intensity switch
+        {
+            InteractionIntensity.Gentle => 0.85f,
+            InteractionIntensity.Strong => 1.1f,
+            _ => 1f,
+        };
+        start -= up * 0.04f;
+        end += up * (floor ? -0.44f : cue.Face ? 0.26f : -0.18f);
+        var count = pour ? Math.Clamp(cue.Bursts, 1, 3) : 1;
+        var side = MathF.Sin(seed) < 0 ? -1f : 1f;
+        for (var burst = 0; burst < count; burst++)
+        {
+            var elapsed = age - (burst switch { 0 => 0f, 1 => 0.36f, _ => 0.82f });
+            if (elapsed is < 0 or > 1.25f)
+                continue;
+
+            var force = strength * (1f - burst * 0.12f);
+            var aim = end;
+            if (floor && pour)
+                aim += right * (side * 0.32f * force);
+            else if (cue.From == cue.To)
+                aim += right * (side * 0.08f * force);
+
+            var drops = pour ? 15 - burst * 2 : 7;
+            for (var i = 0; i < drops; i++)
+            {
+                var tail = (float) i / (drops - 1);
+                var time = elapsed - tail * (0.10f + 0.07f * tail);
+                if (time < 0)
+                    break;
+
+                var spread = MathF.Sin(seed * 3.1f + burst * 1.73f + i * 2.4f);
+                var jitter = MathF.Cos(seed + i * 4.7f + burst);
+                var target = aim + (right * spread + up * (jitter * 0.35f)) * (0.015f + 0.065f * tail);
+                var flight = pour
+                    ? (floor ? 0.52f : 0.41f) * force + 0.045f * jitter * tail - tail * 0.055f
+                    : 0.27f + 0.03f * jitter;
+                var radius = (0.036f - tail * 0.018f + jitter * 0.004f) * (pour ? force : 0.8f);
+                var color = tint.WithAlpha(cue.Clear ? 0.68f : 0.94f);
+                if (time <= flight)
+                {
+                    var point = FlightPoint(start, target, up, time, flight);
+                    var trail = FlightPoint(start, target, up, Math.Max(0, time - 0.018f * (1 - tail)), flight);
+                    handle.DrawLine(trail, point, color);
+                    handle.DrawCircle(point, radius, color);
+                    continue;
+                }
+
+                // A few low secondary drops rebound once, then settle at the contact plane.
+                if (i % 3 != 0)
+                    continue;
+                var impact = time - flight;
+                var bounce = (0.13f + 0.05f * jitter) * force;
+                if (impact >= bounce)
+                    continue;
+                var landing = target + right * (spread * (floor ? 0.24f : 0.12f) * force);
+                var fleck = FlightPoint(target, landing, up, impact, bounce);
+                handle.DrawCircle(fleck, radius * 0.66f, color.WithAlpha(0.85f * (1 - impact / bounce)));
             }
         }
     }
