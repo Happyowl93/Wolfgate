@@ -33,6 +33,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
     private readonly Label _fluid = new();
     private readonly Label _reserve = new() { Modulate = Mint };
     private readonly BoxContainer _postureRow = Row(8);
+    private readonly BoxContainer _holds = Row(6);
     private readonly Label _posture = new() { HorizontalExpand = true, VerticalAlignment = VAlignment.Center };
     private readonly OptionButton _positions = new() { Name = "Position", MinWidth = 160 };
     private readonly RichTextLabel _notice = new() { Modulate = Mint };
@@ -103,6 +104,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
                 _send(new IntimacyRequest(Revision, IntimacyCommand.Position, position: (PositionChange) args.Id));
         };
         _status.AddChild(_postureRow);
+        _status.AddChild(_holds);
         page.AddChild(Plate(_status));
         page.AddChild(_notice);
         BuildBrowser();
@@ -249,7 +251,11 @@ internal sealed partial class IntimacyWindow : DefaultWindow
                     _positions.AddItem(Loc.GetString($"wg-intimacy-position-{change}"), (int) change);
             }
         }
-        if (old?.Revision != view.Revision && _changing)
+        if (old == null || old.Hold != view.Hold || old.StartedHold != view.StartedHold
+            || !old.Holds.SequenceEqual(view.Holds))
+            HoldControls(view);
+        var holdChanged = old != null && old.Hold != view.Hold && old.Phase == view.Phase && old.Action == view.Action;
+        if (old?.Revision != view.Revision && _changing && !holdChanged)
         {
             _changing = false;
             _selected = null;
@@ -288,7 +294,8 @@ internal sealed partial class IntimacyWindow : DefaultWindow
 
         if (old?.Revision != view.Revision)
         {
-            _duration = Math.Max(1, _remaining);
+            if (!holdChanged)
+                _duration = Math.Max(1, _remaining);
             _heart.Modulate = Rose;
             _notice.Visible = view.Notice != null || view.PartnerEmote != null;
             if (view.Phase == IntimacyPhase.Active && view.Action is { } id && !view.PartnerInitiated)
@@ -318,7 +325,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
             && old.EggsRemaining == view.EggsRemaining && old.Choices.SequenceEqual(view.Choices))
             return;
 
-        if (view.Phase != IntimacyPhase.Active || !view.CanClimax || old?.Revision != view.Revision)
+        if (view.Phase != IntimacyPhase.Active || !view.CanClimax || old?.Revision != view.Revision && !holdChanged)
             _destination = null;
         RenderSession(view);
     }

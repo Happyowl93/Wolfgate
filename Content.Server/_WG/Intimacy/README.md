@@ -199,6 +199,19 @@ Standing characters can tilt up to one degree. Limbs, clothing and markings stay
 The movement setting adjusts the sway independently of pose placement. Motion has no effect on collision
 or physical position.
 
+With `wg.intimacy_pairing` and `wg.intimacy_positions`, the status area also offers persistent
+partner poses. A standing character can hop onto a seated partner's lap when their fitted bulk is
+no greater than the partner's and both allow affection. Wall slams and neck lifts require two standing
+adults who both allow touch and enable Wall slams and neck lifts in Consent. The initiator must have
+at least 25% more height or 50% more physical bulk, with neither measurement smaller. A wall slam
+requires an anchored wall within one tile of the recipient.
+
+`IntimacySystem.Holds` keeps the roles and wall independent of action changes and timing. Poses move
+whole sprites for participants only. They cause no injury, stun, restraint or movement changes.
+Release pose keeps the action going and gives the releasing player two minutes to start a new pose first.
+Stop clears both. Changing size, standing up from a lap pose or losing the wall drops the pose.
+Discreet mode suppresses the motion and sound.
+
 Enable `wg.intimacy_pairing` with `wg.intimacy_positions` for ten paired positions. Choose Apply
 position during an action and optionally add an embrace.
 The action leader takes the lead role even when the partner changes position. For lap positions
@@ -307,6 +320,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Actions.cs`](IntimacySystem.Actions.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Continuity.cs`](IntimacySystem.Continuity.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.cs`](IntimacySystem.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.Holds.cs`](IntimacySystem.Holds.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Positions.cs`](IntimacySystem.Positions.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Reactions.cs`](IntimacySystem.Reactions.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Targets.cs`](IntimacySystem.Targets.cs)

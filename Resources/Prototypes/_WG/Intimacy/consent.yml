@@ -81,3 +81,10 @@
   description: At capacity, wet your outer clothing or spill onto the floor after a 30 second warning. Leave off for manual control.
   sortKey: 0-adult-9-14
   requires: WGUrination
+
+- type: consentToggle
+  id: WGIntimacyStrongHolds
+  name: Wall slams and neck lifts
+  description: Allow size-based wall and lift poses during private interactions. Either player can release at any time.
+  sortKey: 0-adult-9-15
+  requires: WGIntimacy

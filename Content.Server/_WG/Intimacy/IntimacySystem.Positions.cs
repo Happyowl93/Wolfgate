@@ -49,7 +49,8 @@ public sealed partial class IntimacySystem
         view.PartnerPosture = Posture(partner);
         if (session.Phase == IntimacyPhase.Idle)
             view.Positions = Options(who.Body).Keys.OrderBy(p => p).ToArray();
-        if (session.Phase is not (IntimacyPhase.Active or IntimacyPhase.Attached))
+        DescribeHold(session, who, view);
+        if (session.Hold == null && session.Phase is not (IntimacyPhase.Active or IntimacyPhase.Attached))
             return;
 
         view.Started = session.Started;

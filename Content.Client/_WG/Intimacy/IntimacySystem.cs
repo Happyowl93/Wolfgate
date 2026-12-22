@@ -91,9 +91,14 @@ public sealed partial class IntimacySystem : EntitySystem
             return;
         }
 
-        if ((view.Phase == IntimacyPhase.Active || view.Phase == IntimacyPhase.Attached && view.MutualTouch)
+        if ((view.Hold != PartnerHold.None || view.Phase == IntimacyPhase.Active
+             || view.Phase == IntimacyPhase.Attached && view.MutualTouch)
             && view.Posture != null && !view.Discreet && _cfg.GetCVar(WolfgateCVars.IntimacyPositions))
+        {
+            if (view.Hold != PartnerHold.None && view.Notice == $"wg-intimacy-hold-start-{view.Hold}")
+                Play(view.Hold == PartnerHold.WallSlam ? "Effects/thudswoosh" : "Effects/rustle2", -15f, 1f);
             _motion = view;
+        }
         else
             _motion = null;
 

@@ -43,15 +43,7 @@ public sealed partial class IntimacySystem
         };
     }
 
-    private bool NearWall(EntityUid body)
-    {
-        foreach (var wall in _lookup.GetEntitiesInRange<TagComponent>(Transform(body).Coordinates, 1.15f))
-        {
-            if (Transform(wall).Anchored && _tags.HasTag(wall.Comp, Wall))
-                return true;
-        }
-        return false;
-    }
+    private bool NearWall(EntityUid body) => NearestWall(body, 1.15f) != null;
 
     private static bool CanHold(Session s, PairPose pose) => !s.Solo
         && !s.First.Blocks(IntimacyGroup.Affection) && !s.Second.Blocks(IntimacyGroup.Affection)

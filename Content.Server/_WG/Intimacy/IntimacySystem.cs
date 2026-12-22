@@ -75,6 +75,7 @@ public sealed partial class IntimacySystem : EntitySystem
         public int GainRemainder;
         public bool Discreet;
         public bool SkipKnot;
+        public TimeSpan HoldAfter;
         public TimeSpan NextVoice;
         public TimeSpan NextReaction;
         public bool OpeningReaction;
@@ -98,6 +99,8 @@ public sealed partial class IntimacySystem : EntitySystem
         public bool Discreet => First.Discreet || Second.Discreet;
         public bool Paused => First.Paused || Second.Paused;
         public PairPose Stance;
+        public HeldPosition? Hold;
+        public TimeSpan NextHold;
         public bool HoldingHands;
         public bool Embrace;
         public TimeSpan NextTune;
@@ -250,6 +253,7 @@ public sealed partial class IntimacySystem : EntitySystem
 
         s.First.Boundaries = first;
         s.Second.Boundaries = second;
+        ValidateHold(s);
         if (!s.Solo && s.Phase != IntimacyPhase.Idle)
             SetPhase(s, IntimacyPhase.Idle);
         else
@@ -460,12 +464,24 @@ public sealed partial class IntimacySystem : EntitySystem
             return;
         }
 
-        if (Expired(s))
+        // An action can time out into idle on this very request while the pose remains active.
+        if (Expired(s) && (s.Hold == null || ev.Command is not (IntimacyCommand.Stop or IntimacyCommand.ReleaseHold)))
             return;
+
+        if (ev.Command == IntimacyCommand.ReleaseHold)
+        {
+            if (s.Hold != null)
+            {
+                s.Hold = null;
+                s.Other(who).HoldAfter = _time.CurTime + TimeSpan.FromMinutes(2);
+                HoldChanged(s, "wg-intimacy-hold-released");
+            }
+            return;
+        }
 
         if (ev.Command == IntimacyCommand.Stop)
         {
-            if (s.Phase != IntimacyPhase.Idle)
+            if (s.Phase != IntimacyPhase.Idle || s.Hold != null)
             {
                 if (!s.Solo)
                 {
@@ -474,6 +490,7 @@ public sealed partial class IntimacySystem : EntitySystem
                         $"{sender:actor} stopped a private interaction with {other.Player:target}");
                     _contactAfter[(other.Player.UserId, sender.UserId)] = _time.CurTime + TimeSpan.FromMinutes(2);
                 }
+                s.Hold = null;
                 SetPhase(s, IntimacyPhase.Idle, who, s.Solo ? null : "wg-intimacy-stopped", "wg-intimacy-stopped");
             }
             return;
@@ -529,6 +546,9 @@ public sealed partial class IntimacySystem : EntitySystem
                 when s.Phase == IntimacyPhase.Idle:
                 if (_gear.Handle(body, s.Other(who).Body, sender, ev))
                     Refresh(s);
+                break;
+            case IntimacyCommand.SetHold:
+                SetHold(s, who, ev.Hold);
                 break;
             case IntimacyCommand.Position when s.Phase == IntimacyPhase.Idle
                 && _cfg.GetCVar(WolfgateCVars.IntimacyPositions) && _time.CurTime >= s.NextPosition:
@@ -681,6 +701,9 @@ public sealed partial class IntimacySystem : EntitySystem
                 continue;
             }
 
+            if (!ValidateHold(s))
+                HoldChanged(s, "wg-intimacy-hold-lost");
+
             if (now < s.NextEffect)
                 continue;
 
@@ -782,6 +805,7 @@ public sealed partial class IntimacySystem : EntitySystem
         }
 
         s.Phase = phase;
+        ValidateHold(s);
         if (phase == IntimacyPhase.Attached)
         {
             s.Started = _time.CurTime;

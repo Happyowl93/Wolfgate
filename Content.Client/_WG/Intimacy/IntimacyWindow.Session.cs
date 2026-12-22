@@ -11,6 +11,48 @@ internal sealed partial class IntimacyWindow
 
     private static string PoseLabel(PairPose pose) => Loc.GetString($"wg-intimacy-pair-{pose}");
 
+    /// <summary>Keep release accessible in the catalogue, while paused and during action changes.</summary>
+    private void HoldControls(IntimacyView view)
+    {
+        _holds.RemoveAllChildren();
+        _holds.Visible = view.Hold != PartnerHold.None || view.Holds.Length > 0;
+        if (!_holds.Visible)
+            return;
+
+        var role = view.StartedHold ? "lead" : "follow";
+        _holds.AddChild(new Label
+        {
+            Name = "HoldStatus",
+            Text = Loc.GetString(view.Hold == PartnerHold.None
+                ? "wg-intimacy-hold-options" : $"wg-intimacy-hold-{role}-{view.Hold}"),
+            HorizontalExpand = true,
+            Modulate = Mint,
+        });
+        foreach (var hold in view.Holds)
+        {
+            var button = new Button
+            {
+                Name = $"Hold{hold}",
+                Text = Loc.GetString($"wg-intimacy-hold-action-{hold}"),
+                ToolTip = Loc.GetString("wg-intimacy-hold-hint"),
+            };
+            button.OnPressed += _ => _send(new IntimacyRequest(Revision, IntimacyCommand.SetHold, hold: hold));
+            _holds.AddChild(button);
+        }
+
+        if (view.Hold == PartnerHold.None)
+            return;
+        var release = new Button
+        {
+            Name = "ReleaseHold",
+            Text = Loc.GetString("wg-intimacy-hold-release"),
+            ToolTip = Loc.GetString("wg-intimacy-hold-release-hint"),
+            Modulate = Rose,
+        };
+        release.OnPressed += _ => _send(new IntimacyRequest(Revision, IntimacyCommand.ReleaseHold));
+        _holds.AddChild(release);
+    }
+
     private void SwitchBrowser(bool open)
     {
         _changing = open;
@@ -36,7 +78,9 @@ internal sealed partial class IntimacyWindow
             : view.Action != null && view.Notice.StartsWith("wg-intimacy-start-", StringComparison.Ordinal)
                 ? Loc.GetString(view.Notice, ("action", Loc.GetString(_proto.Index<IntimacyActionPrototype>(view.Action).Name)),
                     ("partner", view.Partner))
-                : Loc.GetString(view.Notice);
+                : view.Notice.StartsWith("wg-intimacy-hold-start-", StringComparison.Ordinal)
+                    ? Loc.GetString($"{view.Notice}-{(view.StartedHold ? "lead" : "follow")}", ("partner", view.Partner))
+                    : Loc.GetString(view.Notice);
         if (view.PartnerEmote != null)
             line = (line + " " + Loc.GetString(view.PartnerEmote, ("partner", view.Partner))).Trim();
         _notice.Visible = true;

@@ -197,7 +197,14 @@ public enum IntimacyCommand : byte
     End = 1, Propose, Stop, Climax, RequestPregnancy, ClearPregnancy,
     RequestInternal, RequestExternal, Wipe, ReleaseFluid, Spill, Position = 13, FillVessel,
     Tune, Discreet = 18, ToggleKnot, RequestFace, Craft, Lock, Unlock, UnlockPartner, SafetyRelease,
-    AttachedTouch, AttachedRest, SelfFace, Pause, Resume, Arrange, FinishOnFloor = 34, Block,
+    AttachedTouch, AttachedRest, SelfFace, Pause, Resume, Arrange, FinishOnFloor = 34, Block, SetHold, ReleaseHold,
+}
+
+/// <summary>Persistent positioning independent of the current action and its leader.</summary>
+[Serializable, NetSerializable]
+public enum PartnerHold : byte
+{
+    None, WallSlam, NeckLift, Lap,
 }
 
 /// <summary>Self-directed transitions. Furniture is selected and checked on the server.</summary>
@@ -221,7 +228,8 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
     InteractionIntensity intensity = InteractionIntensity.Normal,
     PositionChange position = PositionChange.Stand, GenitalSlotFlags focus = GenitalSlotFlags.None,
     GenitalSlotFlags partnerFocus = GenitalSlotFlags.None, NetEntity vessel = default,
-    InteractionGear gear = InteractionGear.None, PairPose stance = PairPose.Free, bool embrace = false) : EntityEventArgs
+    InteractionGear gear = InteractionGear.None, PairPose stance = PairPose.Free, bool embrace = false,
+    PartnerHold hold = PartnerHold.None) : EntityEventArgs
 {
     public readonly int Revision = revision;
     public readonly IntimacyCommand Command = command;
@@ -236,6 +244,7 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
     public readonly InteractionGear Gear = gear;
     public readonly PairPose Stance = stance;
     public readonly bool Embrace = embrace;
+    public readonly PartnerHold Hold = hold;
 }
 
 /// <summary>Phases of a private session as seen by one participant.</summary>
@@ -297,6 +306,11 @@ public sealed class IntimacyView : EntityEventArgs
     public bool MyPause;
     public bool Embrace;
     public PairPose Stance;
+    public PartnerHold Hold;
+    public PartnerHold[] Holds = Array.Empty<PartnerHold>();
+    public bool StartedHold;
+    public TimeSpan HeldSince;
+    public NetEntity? HoldWall;
     public PairPose[] Stances = Array.Empty<PairPose>();
     public bool AllowEmbrace;
     public MotionState Motion;

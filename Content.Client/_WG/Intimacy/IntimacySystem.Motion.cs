@@ -45,7 +45,7 @@ public sealed partial class IntimacySystem
         var a = GetEntity(view.Self);
         var b = GetEntity(view.PartnerBody);
         var elapsed = (float) (_timing.CurTime - view.Started).TotalSeconds;
-        if (!IsOpen || view.Phase == IntimacyPhase.Active && elapsed >= 60 || !Exists(a) || !Exists(b))
+        if (!IsOpen || !Exists(a) || !Exists(b))
         {
             _motion = null;
             RestoreMotion();
@@ -58,6 +58,7 @@ public sealed partial class IntimacySystem
         var distance = delta.Length();
         var axis = distance > 0.01f ? delta / distance : Vector2.Zero;
         var attached = view.Phase == IntimacyPhase.Attached;
+        var idle = view.Phase == IntimacyPhase.Idle;
         var phase = MathF.Tau * elapsed * 1000 / (attached ? 2500 : view.IntervalMs);
         var wave = 0.5f - 0.5f * MathF.Cos(phase);
         var amount = view.Intensity switch
@@ -66,9 +67,9 @@ public sealed partial class IntimacySystem
             InteractionIntensity.Strong => 0.04f,
             _ => 0.03f,
         };
-        var action = _proto.Index<IntimacyActionPrototype>(view.Action!);
-        var style = attached ? InteractionStyle.Hold : action.Style;
-        if (view.Paused)
+        var style = !attached && view.Action is { } id
+            ? _proto.Index<IntimacyActionPrototype>(id).Style : InteractionStyle.Hold;
+        if (idle || view.Paused)
             amount = 0;
         var side = new Vector2(axis.Y, -axis.X);
         if (distance < 0.01f)
@@ -113,6 +114,7 @@ public sealed partial class IntimacySystem
         };
         if (attached || view.Embrace)
             anchor += close * 0.32f;
+        var held = HoldOffsets(view, a, b);
         void Animate(Lean lean, EntityUid uid, InteractionPosture? posture, bool follow, MotionState state)
         {
             var strength = state.Level switch { MotionLevel.Subtle => 0.62f, MotionLevel.Pronounced => 1.3f, _ => 1f };
@@ -125,6 +127,9 @@ public sealed partial class IntimacySystem
                 _ => 1f,
             };
             var position = follow ? -anchor * (stance == PairPose.Lap ? 0.15f : 0.46f) : anchor;
+            // The hold places the bodies. The running action still contributes its normal small motion.
+            if (view.Hold != PartnerHold.None)
+                position = (uid == a) == view.StartedHold ? held.Actor : held.Partner;
             var sway = (follow ? response : movement) * strength;
             // Keep the rhythmic motion small without shrinking the chosen pose.
             const float maxSway = 0.05f;
@@ -142,6 +147,37 @@ public sealed partial class IntimacySystem
             Apply(_furniture, furniture.Value, null, -lift * (recoil * 0.34f) + side * (swing * amount * 0.09f), frameTime);
         else
             Restore(_furniture);
+    }
+
+    /// <summary>Keep the original roles across action switches. Only move whole sprites, never physics bodies.</summary>
+    private (Vector2 Actor, Vector2 Partner) HoldOffsets(IntimacyView view, EntityUid self, EntityUid partner)
+    {
+        if (view.Hold == PartnerHold.None)
+            return default;
+
+        var from = _transform.GetWorldPosition(view.StartedHold ? self : partner);
+        var to = _transform.GetWorldPosition(view.StartedHold ? partner : self);
+        var delta = to - from;
+        var distance = delta.Length();
+        var axis = distance > 0.01f ? delta / distance : Vector2.Zero;
+        var close = axis * Math.Min(distance * 0.42f, 0.38f);
+        var up = (-_eye.CurrentEye.Rotation).RotateVec(Vector2.UnitY);
+        var age = Math.Max(0f, (float) (_timing.CurTime - view.HeldSince).TotalSeconds);
+        switch (view.Hold)
+        {
+            case PartnerHold.Lap:
+                var hop = Math.Clamp(age / 0.45f, 0f, 1f);
+                return (axis * Math.Min(distance * 0.86f, 0.66f) + up * (0.09f + 0.4f * hop * (1f - hop)), -close * 0.15f);
+            case PartnerHold.NeckLift:
+                return (close * 0.75f, -close + up * (0.24f * Math.Clamp(age / 0.28f, 0f, 1f)));
+            case PartnerHold.WallSlam when view.HoldWall is { } net && TryGetEntity(net, out var wall)
+                && Exists(wall):
+                var direction = _transform.GetWorldPosition(wall.Value) - to;
+                var push = direction * (0.16f + 0.13f * Math.Max(0f, 1f - age / 0.26f));
+                return (close + push * 0.3f, push);
+            default:
+                return default;
+        }
     }
 
     /// <summary>Ease posture changes and preserve offsets written by other effects.</summary>

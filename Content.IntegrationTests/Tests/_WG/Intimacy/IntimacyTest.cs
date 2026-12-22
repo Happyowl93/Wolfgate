@@ -7,6 +7,8 @@ using Content.Server._WG.Genitals;
 using Content.Server._WG.Intimacy;
 using Content.Server.Fluids.EntitySystems;
 using Content.Server.Gravity;
+using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.CharacterSize;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Genitals.Components;
@@ -35,6 +37,7 @@ using Robust.Shared.Physics;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Localization;
 using Robust.Shared.Maths;
+using Robust.Shared.Map;
 using static Content.IntegrationTests.Tests._WG.Genitals.GenitalTestHelpers;
 using ClientPanel = Content.Client._WG.Intimacy.IntimacySystem;
 
@@ -157,6 +160,9 @@ public sealed class IntimacyTest
     [TestCase("pregnancy")]
     [TestCase("duration")]
     [TestCase("partner-key")]
+    [TestCase("holds")]
+    [TestCase("lap-hold")]
+    [TestCase("wall-hold")]
     [TestCase("opt-out")]
     public async Task InternalContact(string ending)
     {
@@ -175,6 +181,7 @@ public sealed class IntimacyTest
         var dummy = await server.AddDummySession();
         EntityUid source = default;
 
+        var holds = ending is "holds" or "lap-hold" or "wall-hold";
         bool Joined() => em.TryGetComponent<JointComponent>(source, out var joints)
             && joints.GetJoints.Values.Any(joint => joint.BodyBUid == target || joint.BodyAUid == target);
 
@@ -198,9 +205,9 @@ public sealed class IntimacyTest
                 cfg.SetCVar(WolfgateCVars.ClimaxEnabled, true);
                 cfg.SetCVar(WolfgateCVars.KnottingEnabled, true);
                 cfg.SetCVar(WolfgateCVars.KnottingSeconds, ending == "timeout" ? 1 : 30);
-                cfg.SetCVar(WolfgateCVars.IntimacyPositions, ending is "combat" or "continuity");
-                cfg.SetCVar(WolfgateCVars.IntimacyContinuity, ending == "continuity");
-                cfg.SetCVar(WolfgateCVars.IntimacyPairing, ending == "continuity");
+                cfg.SetCVar(WolfgateCVars.IntimacyPositions, holds || ending is "combat" or "continuity");
+                cfg.SetCVar(WolfgateCVars.IntimacyContinuity, holds || ending == "continuity");
+                cfg.SetCVar(WolfgateCVars.IntimacyPairing, holds || ending == "continuity");
                 cfg.SetCVar(WolfgateCVars.IntimacyReactions, ending == "continuity");
                 cfg.SetCVar(WolfgateCVars.IntimacyPhysiology, ending == "combat");
                 cfg.SetCVar(WolfgateCVars.IntimacyEquipment, ending == "partner-key");
@@ -209,7 +216,10 @@ public sealed class IntimacyTest
                 source = GenitalConsentTestHelpers.SpawnPresentAdult(em, player.Map.GridCoords);
                 server.PlayerMan.SetAttachedEntity(dummy, source);
             });
-            if (ending == "pregnancy")
+            if (holds)
+                await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, "WGIntimacy", "WGIntimacyFluids",
+                    "WGIntimacyStrongHolds");
+            else if (ending == "pregnancy")
                 await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, "WGIntimacy", "WGReproduction");
             else
                 await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, "WGIntimacy", "WGIntimacyFluids", "WGIntimacyGear");
@@ -266,7 +276,9 @@ public sealed class IntimacyTest
                 Assert.That(pair.Client.ResolveDependency<IPrototypeManager>().Index(id).LocalizedName,
                     Is.EqualTo(ending == "pregnancy" ? "organic fluid" : "Cum"));
             });
-            if (ending == "partner-key")
+            if (holds)
+                await ExerciseHolds();
+            else if (ending == "partner-key")
             {
                 var gear = em.System<InteractionGearSystem>();
                 var hands = em.System<Content.Shared.Hands.EntitySystems.SharedHandsSystem>();
@@ -387,6 +399,101 @@ public sealed class IntimacyTest
             await server.RemoveDummySession(dummy);
         }
         await pair.CleanReturnAsync();
+
+        async Task ExerciseHolds()
+        {
+            var ui = pair.Client.ResolveDependency<IUserInterfaceManager>();
+            var large = new CharacterSizeMetrics(1.6f, 1.6f, 1.2f, 1.3f);
+            var expected = ending switch
+            {
+                "wall-hold" => PartnerHold.WallSlam,
+                "lap-hold" => PartnerHold.Lap,
+                _ => PartnerHold.NeckLift,
+            };
+            var initial = panel.Revision;
+            void Request() => sessions.Handle(dummy, new IntimacyRequest(panel.Revision,
+                IntimacyCommand.SetHold, hold: expected));
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(IntimacySystem.CanLift(CharacterSizeMetrics.Standard, CharacterSizeMetrics.Standard), Is.False);
+                Assert.That(IntimacySystem.CanLift(large, CharacterSizeMetrics.Standard), Is.True);
+                Assert.That(IntimacySystem.CanLift(CharacterSizeMetrics.Standard, large), Is.False);
+                em.EnsureComponent<BodyRigShapeComponent>(source).Metrics = large;
+                Request();
+            });
+            await pair.RunTicksSync(5);
+            Assert.That(panel.Revision, Is.EqualTo(initial), "Missing consent or a seat must reject the request.");
+
+            EntityUid wall = default;
+            await server.WaitAssertion(() =>
+            {
+                GrantConsent(em, source, "WGIntimacy", "WGIntimacyStrongHolds");
+                if (ending == "lap-hold")
+                {
+                    em.EnsureComponent<BodyRigShapeComponent>(source).Metrics = CharacterSizeMetrics.Standard;
+                    var chair = em.SpawnAttachedTo("Chair", player.Map.GridCoords);
+                    Assert.That(em.System<Content.Shared.Buckle.SharedBuckleSystem>()
+                        .TryBuckle(target, target, chair, popup: false), Is.True);
+                }
+                if (ending == "wall-hold")
+                {
+                    Request();
+                    var grid = player.Map.Grid;
+                    em.System<SharedMapSystem>().SetTile(grid.Owner, grid.Comp, new Vector2i(1, 0), player.Map.Tile.Tile);
+                    wall = em.SpawnAttachedTo("WallSolid", player.Map.GridCoords.Offset(new Vector2(1.5f, 0.5f)));
+                    Assert.That(em.GetComponent<TransformComponent>(wall).Anchored, Is.True);
+                    var wallPosition = em.GetComponent<TransformComponent>(wall).Coordinates;
+                    em.System<SharedTransformSystem>().SetCoordinates(target, wallPosition.Offset(-Vector2.UnitX * 0.94f));
+                    em.System<SharedTransformSystem>().SetCoordinates(source, wallPosition.Offset(-Vector2.UnitX * 1.4f));
+                }
+                Request();
+            });
+            await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > initial, expected.ToString());
+            await Command(false, IntimacyCommand.Propose, "WGEmbrace");
+            var active = panel.Revision;
+            await pair.Client.WaitAssertion(() =>
+            {
+                Assert.That(Find<Label>(ui, "HoldStatus").Text, Is.EqualTo(loc.GetString($"wg-intimacy-hold-follow-{expected}")));
+                Assert.That(Find<Button>(ui, "ReleaseHold").VisibleInTree, Is.True);
+                Assert.That(Find<Button>(ui, "DecisionStop").VisibleInTree, Is.True);
+            });
+            if (ending == "holds")
+            {
+                await pair.RunTicksSync(server.Timing.TickRate * 2 + 1);
+                await Command(true, IntimacyCommand.Propose, "WGHoldHands");
+                await pair.Client.WaitAssertion(() => Assert.That(Find<Label>(ui, "HoldStatus").Text,
+                    Is.EqualTo(loc.GetString("wg-intimacy-hold-follow-NeckLift"))));
+                await Command(false, IntimacyCommand.Pause);
+                var paused = panel.Revision;
+                await pair.Client.WaitPost(() => pair.Client.EntMan.EntityNetManager!.SendSystemNetworkMessage(
+                    new IntimacyRequest(active, IntimacyCommand.ReleaseHold)));
+                await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > paused, "stale release");
+                await Command(false, IntimacyCommand.Resume);
+                await pair.RunTicksSync(server.Timing.TickRate + 1);
+                var released = panel.Revision;
+                await server.WaitPost(Request);
+                await pair.RunTicksSync(5);
+                Assert.That(panel.Revision, Is.EqualTo(released), "The released partner cannot immediately reapply the pose.");
+            }
+            else
+            {
+                await server.WaitPost(() =>
+                {
+                    if (ending == "wall-hold")
+                        em.DeleteEntity(wall);
+                    else
+                        em.EnsureComponent<BodyRigShapeComponent>(source).Metrics = large;
+                });
+                await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > active, "automatic hold release");
+            }
+            await pair.Client.WaitAssertion(() =>
+            {
+                Assert.That(Find<Button>(ui, "DecisionStop").VisibleInTree, Is.True);
+                Assert.That(Descendants(ui.WindowRoot.Children.Single(c => c.Name == "PrivateInteraction"))
+                    .Any(c => c.Name == "ReleaseHold"), Is.False);
+            });
+            await Command(false, IntimacyCommand.Stop);
+        }
 
         async Task ExerciseContact()
         {
