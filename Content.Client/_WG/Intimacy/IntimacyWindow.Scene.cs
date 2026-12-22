@@ -103,7 +103,26 @@ internal sealed partial class IntimacyWindow
         foreach (var (value, button) in _paces)
             button.Pressed = value == _pace;
         foreach (var (value, button) in _intensities)
+        {
             button.Pressed = value == _intensity;
+            Tint(button, IntensityColor(value));
+        }
+    }
+
+    private static Color IntensityColor(InteractionIntensity intensity) => intensity switch
+    {
+        InteractionIntensity.Gentle => Color.FromHex("#B8ECF2"),
+        InteractionIntensity.Strong => Color.FromHex("#A65EEA"),
+        _ => Color.FromHex("#F7B6CC"),
+    };
+
+    /// <summary>The selected button is filled with its colour. The others keep it on the text over a dark shade.</summary>
+    private static void Tint(Button button, Color color)
+    {
+        var fill = button.Pressed ? color : Color.InterpolateBetween(Color.FromHex("#241F2A"), color, 0.22f);
+        var text = button.Pressed ? Color.FromHex("#1B1420") : Color.InterpolateBetween(color, Color.White, 0.25f);
+        button.ModulateSelfOverride = button.Disabled ? fill.WithAlpha(0.45f) : fill;
+        button.Label.FontColorOverride = button.Disabled ? text.WithAlpha(0.55f) : text;
     }
 
     /// <summary>The server accepts one change a second. Collect quick presses and send the last state.</summary>
