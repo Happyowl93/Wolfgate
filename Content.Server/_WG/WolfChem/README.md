@@ -11,7 +11,7 @@ lighter (`WGFlameHeater`) warm an open beaker, jug or glass it is used on by 10 
 Ethanol doses `WGBarAlcohol` alongside the existing drunk timer. Blood levels of 2, 6, 9 and 12
 progressively warm the view, change sound and speech, slow movement and ease pain. After 30 seconds
 above threshold, sobering up brings a short stamina and movement hangover. Regular use builds tolerance
-and dependence. The optional Alcohol dependence trait starts with beer or a neuroware equivalent.
+and dependence. The Drinker trait starts dependent, with a hip flask of vodka or a neuroware equivalent.
 Normal alcohol is independent of adult features.
 
 A human clears 0.012 units of ethanol a second, so each unit keeps a body drunk for about 83 seconds: 8 minutes
@@ -46,7 +46,7 @@ where a reagent's old length must stay (mute toxin, chloral hydrate, fentanyl); 
 so they last as long as they used to. A profile marked `quiet` changes phase without a popup and never counts as a high of its family: the stimulant auto-injector's
 `WGCombatStabiliser` gives a light Crystal dose the heavy one's resistances for 200 seconds.
 `WGDependenceSystem` builds a per-family habit with tolerance and withdrawal, which only reaching the family's first tier ends; a meter above the withdrawal mark
-fades at a quarter of the rate, and five habit traits (stimulant, opioid, Halo, cannabis, nicotine) start a character dependent with a first fix in hand, a copied program stick for a neuroware host; cannabis and nicotine withdrawal stop at cravings. The client blends the active families and tints incoming chat (`WGDrugChatSystem`) and changes world sounds (`WGDrugAudioSystem`);
+fades at a quarter of the rate, and six habit traits (stimulant, opioid, Halo, cannabis, nicotine, alcohol) start a character dependent with a first fix in hand, a program stick for a neuroware host; the drinker's habit goes by how drunk the body is (tipsy or more counts, from any source), so spirits, bar drinks and program sticks all count; cannabis and nicotine withdrawal stop at cravings. The client blends the active families and tints incoming chat (`WGDrugChatSystem`) and changes world sounds (`WGDrugAudioSystem`);
 `WGDrugSpeechSystem` rushes stimulant speech and trails opioid speech off, and `WGNodSystem` makes a heavy opioid high
 nod off: the eyes shut and sound muffles for a few seconds while the body stays up and crawls (`WGNodOverlay`). `WGAnalyzerConditionsSystem` fills the health analyzer's
 Conditions tab: each drug level, held status effect, crash and habit, with the reagents behind it, their clearance
@@ -101,6 +101,8 @@ selling. A shipyard pays nothing for narcotics aboard a hull it buys, nor for wh
 baggies or a spill (`ShipyardSystem.Narcotics.cs`), so a stockpile can't be sold past the heat inside a ship.
 The Underground Black Market's pallets buy none at all: a grid with `WGRefusesNarcotics` (set by the POI) leaves
 anything holding narcotics, packed or not, on the pallet and sells the rest (`CargoSystem.Narcotics.cs`).
+Every sale pallet does the same in the round's last `wg.narcotics.closing_minutes` (30), counted to the end of the running
+countdown or of the one the auto-call will start (`RoundEndSystem.WgTimeLeft`).
 
 Entry points: `WGDose` and `WGClearIntoxication` (entity effects), `SharedWGIntoxicationSystem` (levels, tiers,
 `IsNeurowareHost`), `WGIntoxicationSystem.Tick`, `WGDependenceSystem.Tick`, `WGDeliverySystem`,
@@ -179,6 +181,7 @@ client partial of `WolfmedSyntheticHudOverlaySystem`. Sticks are in `Resources/P
 - [`Content.Server/_WG/WolfChem/Narcotics/CargoSystem.Narcotics.cs`](Narcotics/CargoSystem.Narcotics.cs)
 - [`Content.Server/_WG/WolfChem/Narcotics/HealthAnalyzerSystem.Narcotics.cs`](Narcotics/HealthAnalyzerSystem.Narcotics.cs)
 - [`Content.Server/_WG/WolfChem/Narcotics/MetabolizerSystem.Granular.cs`](Narcotics/MetabolizerSystem.Granular.cs)
+- [`Content.Server/_WG/WolfChem/Narcotics/RoundEndSystem.Narcotics.cs`](Narcotics/RoundEndSystem.Narcotics.cs)
 - [`Content.Server/_WG/WolfChem/Narcotics/ShipyardSystem.Narcotics.cs`](Narcotics/ShipyardSystem.Narcotics.cs)
 - [`Content.Server/_WG/WolfChem/Narcotics/WGAlcoholSystem.cs`](Narcotics/WGAlcoholSystem.cs)
 - [`Content.Server/_WG/WolfChem/Narcotics/WGAnalyzerConditionsSystem.cs`](Narcotics/WGAnalyzerConditionsSystem.cs)
@@ -422,7 +425,9 @@ client partial of `WolfmedSyntheticHudOverlaySystem`. Sticks are in `Resources/P
 - [`Resources/Prototypes/_ES/Reagents/gases.yml`](../../../Resources/Prototypes/_ES/Reagents/gases.yml): thin haze from smoking is harmless; fire-thick smoke still chokes
 - [`Resources/Prototypes/_Impstation/Reagents/biological.yml`](../../../Resources/Prototypes/_Impstation/Reagents/biological.yml): held while it is in the blood instead of piling up each tick
 - [`Resources/Prototypes/_Mono/Catalogs/Fills/Lockers/salvmaint_locker.yml`](../../../Resources/Prototypes/_Mono/Catalogs/Fills/Lockers/salvmaint_locker.yml): neuroware sticks turn up in maintenance lockers
-- [`Resources/Prototypes/_Mono/Entities/Objects/Misc/solids.yml`](../../../Resources/Prototypes/_Mono/Entities/Objects/Misc/solids.yml): fits a baggie
+- [`Resources/Prototypes/_Mono/Entities/Objects/Misc/solids.yml`](../../../Resources/Prototypes/_Mono/Entities/Objects/Misc/solids.yml)
+  - fits a baggie
+  - 800 a unit, between crystal and cocaine, 10000 -> 20000
 - [`Resources/Prototypes/_Mono/PointsOfInterest/underground.yml`](../../../Resources/Prototypes/_Mono/PointsOfInterest/underground.yml): the black market's pallets won't buy narcotics
 - [`Resources/Prototypes/_Mono/Reagents/letoferol.yml`](../../../Resources/Prototypes/_Mono/Reagents/letoferol.yml): drunkenness follows the units in the blood
 - [`Resources/Prototypes/_Mono/Reagents/medicine.yml`](../../../Resources/Prototypes/_Mono/Reagents/medicine.yml)

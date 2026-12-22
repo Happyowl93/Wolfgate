@@ -31,9 +31,10 @@ hull, a transit map, and whatever a system adds on `WGPlanetHopAttemptEvent` (do
 scenarios). Systems that cared about an FTL jump listen for `WGPlanetHopStartedEvent` and `WGPlanetHopCompletedEvent`.
 
 The shuttle console's flight panel (`WGOrbitButton`, fed by `WGConsoleOrbitTargetComponent`) shows the flight
-phase, lift and power against what flight needs, what holds a landed hull down, and how many thrusters to convert
+phase, lift against what flight needs, whether the engines are short of power, what holds a landed hull down, and how many thrusters to convert
 or add (`CEZLevelsSystem.WgGetLiftAdvice`). Holding ascend on the ground lifts off and holding descend in orbit enters
-the atmosphere when no confirm is needed; the buttons do the same. Ordinary thrusters give half thrust below orbit
+the atmosphere when no confirm is needed; the buttons do the same. Both checks judge on lift alone: an engine with no
+power gives none, and an overloaded grid shows as lift that drops while its engines rest. Ordinary thrusters give half thrust below orbit
 and landing thrusters full thrust; power draw is the same as in space. The ship previewer estimates the strongest
 gravity a vessel lifts off in (`ShipPreviewLift`). The guidebook page is Planet Flight, under Piloting.
 
@@ -308,6 +309,7 @@ left dirty, and built again when someone comes near or a path is asked for acros
 - [`Content.Server/_WG/Planets/Flight/ThrusterSystem.WGPowerPulses.cs`](Flight/ThrusterSystem.WGPowerPulses.cs)
 - [`Content.Server/_WG/Planets/Flight/WGAirborneDampingSystem.cs`](Flight/WGAirborneDampingSystem.cs)
 - [`Content.Server/_WG/Planets/Flight/WGAtmosphereThrusterComponent.cs`](Flight/WGAtmosphereThrusterComponent.cs)
+- [`Content.Server/_WG/Planets/Flight/WGConsoleLiftSystem.cs`](Flight/WGConsoleLiftSystem.cs)
 - [`Content.Server/_WG/Planets/Flight/WGCrashApcFaultComponent.cs`](Flight/WGCrashApcFaultComponent.cs)
 - [`Content.Server/_WG/Planets/Flight/WGCrashApcFaultSystem.cs`](Flight/WGCrashApcFaultSystem.cs)
 - [`Content.Server/_WG/Planets/Flight/WGCrashFractures.cs`](Flight/WGCrashFractures.cs)
@@ -414,6 +416,7 @@ left dirty, and built again when someone comes near or a path is asked for acros
 - [`Content.Shared/_WG/Planets/WGBiomeKeepComponent.cs`](../../../Content.Shared/_WG/Planets/WGBiomeKeepComponent.cs)
 - [`Content.Shared/_WG/Planets/WGBiomeNoiseCacheSystem.cs`](../../../Content.Shared/_WG/Planets/WGBiomeNoiseCacheSystem.cs)
 - [`Content.Shared/_WG/Planets/WGCarcinomaTendrilVisuals.cs`](../../../Content.Shared/_WG/Planets/WGCarcinomaTendrilVisuals.cs)
+- [`Content.Shared/_WG/Planets/WGConsoleLiftComponent.cs`](../../../Content.Shared/_WG/Planets/WGConsoleLiftComponent.cs)
 - [`Content.Shared/_WG/Planets/WGConsoleOrbitTargetComponent.cs`](../../../Content.Shared/_WG/Planets/WGConsoleOrbitTargetComponent.cs)
 - [`Content.Shared/_WG/Planets/WGDetachedTerrainComponent.cs`](../../../Content.Shared/_WG/Planets/WGDetachedTerrainComponent.cs)
 - [`Content.Shared/_WG/Planets/WGMapLabelSystem.cs`](../../../Content.Shared/_WG/Planets/WGMapLabelSystem.cs)
@@ -544,6 +547,7 @@ left dirty, and built again when someone comes near or a path is asked for acros
 - [`Content.IntegrationTests/Tests/_WG/Planets/PlanetViewTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/PlanetViewTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Planets/PlanetWeatherRoofTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/PlanetWeatherRoofTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Planets/PlanetWeatherTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/PlanetWeatherTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Planets/ProspectiveLiftTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/ProspectiveLiftTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Planets/PullPointerTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/PullPointerTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Planets/SectorBodyPinTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/SectorBodyPinTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Planets/SetDownTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/SetDownTest.cs)

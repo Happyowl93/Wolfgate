@@ -347,9 +347,11 @@ public sealed class WGChassisPanelWindowTest : GameTest
         var detaches = new List<NetEntity>();
         var disconnects = new List<NetEntity>();
         var bay = 0;
+        var games = 0;
         var reboots = 0;
         var overclocks = new List<bool>();
         var mutes = new List<bool>();
+        var batteryMutes = new List<bool>();
 
         await Client.WaitPost(() =>
         {
@@ -358,9 +360,11 @@ public sealed class WGChassisPanelWindowTest : GameTest
             window.OnDetach += detaches.Add;
             window.OnDisconnect += disconnects.Add;
             window.OnToggleBay += () => bay++;
+            window.OnPlayFreedoom += () => games++;
             window.OnReboot += () => reboots++;
             window.OnOverclock += overclocks.Add;
             window.OnMuteSoftware += mutes.Add;
+            window.OnMuteBattery += batteryMutes.Add;
             window.OpenCentered();
             window.Update(State(bayOpen: true));
         });
@@ -417,6 +421,9 @@ public sealed class WGChassisPanelWindowTest : GameTest
             WGButtonTestInput.Click(panel.BayButton);
             Assert.That(bay, Is.EqualTo(1));
 
+            WGButtonTestInput.Click(panel.FreedoomControl);
+            Assert.That(games, Is.EqualTo(1));
+
             WGButtonTestInput.Click(panel.OverclockControl);
             Assert.That(overclocks, Is.EqualTo(new[] { true }));
             Assert.That(panel.OverclockControl.Pressed, Is.True);
@@ -433,7 +440,25 @@ public sealed class WGChassisPanelWindowTest : GameTest
             panel.Update(State(bayOpen: true));
             Assert.That(panel.MuteSoftwareControl.Pressed, Is.False);
 
+            Assert.That(panel.MuteBatteryControl.Visible, Is.False, "only a chassis with a synth battery has the warning.");
+            var battery = State(bayOpen: true);
+            battery.HasBatteryWarning = true;
+            panel.Update(battery);
+            Assert.That(panel.MuteBatteryControl.Visible, Is.True);
+        });
+
+        // The battery switch is only laid out once it is shown.
+        await RunTicksSync(3);
+
+        await Client.WaitAssertion(() =>
+        {
+            var panel = window!;
+            WGButtonTestInput.Click(panel.MuteBatteryControl);
+            Assert.That(batteryMutes, Is.EqualTo(new[] { true }));
+            panel.Update(State(bayOpen: true));
+
             // Arm the core again and let the window lapse.
+            var core = panel.Organs[1].Disconnect;
             WGButtonTestInput.Click(core);
             Assert.That(core.Text, Is.EqualTo("CONFIRM"));
         });

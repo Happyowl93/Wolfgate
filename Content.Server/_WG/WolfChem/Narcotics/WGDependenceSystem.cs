@@ -31,6 +31,7 @@ public sealed partial class WGDependenceSystem : EntitySystem
     [Dependency] private StaminaSystem _stamina = default!;
     [Dependency] private StatusEffectsSystem _status = default!;
     [Dependency] private VomitSystem _vomit = default!;
+    [Dependency] private WGAlcoholSystem _alcohol = default!;
     [Dependency] private WGIntoxicationSystem _intoxication = default!;
 
     /// <summary>Meter and tolerance lost a second while clean: 0.02 a minute.</summary>
@@ -74,10 +75,10 @@ public sealed partial class WGDependenceSystem : EntitySystem
         SubscribeLocalEvent<WGDependenceComponent, WGDrugDecayEvent>(OnDecay);
         SubscribeLocalEvent<WGDependentStimulantComponent, ComponentStartup>((uid, comp, _) => ApplyTrait(uid, comp));
         SubscribeLocalEvent<WGDependentOpioidComponent, ComponentStartup>((uid, comp, _) => ApplyTrait(uid, comp));
-        SubscribeLocalEvent<WGDependentAlcoholComponent, ComponentStartup>((uid, comp, _) => ApplyTrait(uid, comp));
         SubscribeLocalEvent<WGDependentNicotineComponent, ComponentStartup>((uid, comp, _) => ApplyTrait(uid, comp));
         SubscribeLocalEvent<WGDependentEmpathogenComponent, ComponentStartup>((uid, comp, _) => ApplyTrait(uid, comp));
         SubscribeLocalEvent<WGDependentCannabinoidComponent, ComponentStartup>((uid, comp, _) => ApplyTrait(uid, comp));
+        SubscribeLocalEvent<WGDependentAlcoholComponent, ComponentStartup>((uid, comp, _) => ApplyTrait(uid, comp));
     }
 
     public override void Update(float frameTime)
@@ -150,7 +151,10 @@ public sealed partial class WGDependenceSystem : EntitySystem
     private void TickFamily(Entity<WGDependenceComponent> ent, WGDrugFamily family, float seconds)
     {
         var dep = ent.Comp;
-        var high = _intoxication.IsFamilyHigh(ent, family);
+        // Several profiles and reagents make a body drunk, so alcohol goes by how drunk it is.
+        var high = family == WGDrugFamily.Alcohol
+            ? _alcohol.DrunkPhase(ent) != WGDrugPhase.None
+            : _intoxication.IsFamilyHigh(ent, family);
         var since = high ? 0f : dep.SinceUse.GetValueOrDefault(family) + seconds;
         dep.SinceUse[family] = since;
 
@@ -163,6 +167,11 @@ public sealed partial class WGDependenceSystem : EntitySystem
                 decay = Math.Min(decay * DependentDecay, meter - WithdrawalMeter);
             meter = Math.Max(floor, meter - decay);
             dep.Tolerance[family] = Math.Max(0f, dep.Tolerance.GetValueOrDefault(family) - DecayPerSecond * seconds);
+        }
+        else if (family == WGDrugFamily.Alcohol && TryComp<WGDependentAlcoholComponent>(ent, out var drinker))
+        {
+            // Drinks add little to the meter, so being tipsy tops a drinker's back up.
+            meter = Math.Max(meter, drinker.Start);
         }
 
         dep.Meter[family] = meter;

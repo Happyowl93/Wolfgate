@@ -223,6 +223,12 @@ unmarked:
   - path: Resources/Maps/_Mono/POI/pdvhelios.yml
     module: LiveFixes
     reason: Removed saved configurator lists that held invalid entity references.
+  - path: Resources/Maps/_Mono/POI/anomalouslab.yml
+    module: Weapons
+    reason: Armor-piercing 9x19mm cartridges became ordinary ones.
+  - path: Resources/Maps/centcomm.yml
+    module: Weapons
+    reason: The armor-piercing Mateba and its speed loaders became ordinary ones.
   - path: Resources/Fonts/ComicNeue
     module: Clown
     reason: Comic Neue font and its OFL licence for the Clown trait speech.
@@ -234,7 +240,7 @@ unmarked:
     reason: dotnet-ef local tool manifest (pinned 10.0.12) for generating EF migrations.
   - path: Resources/ServerInfo/Rules.txt
     module: null
-    reason: Monolith renamed to Wolfgate in the intro and section headings (#19); the file is unused (server.rules_file is MonolithRuleset).
+    reason: Monolith renamed to Wolfgate in the intro and section headings (#19), erotic roleplay rule removed; the file is unused (server.rules_file is MonolithRuleset).
   - path: Resources/Textures/Mobs/Customization/Markings/Genital/
     module: Genitals
     reason: Genital shape and pregnant belly sprites; Wolfgate-only RSIs at an upstream path.
@@ -2503,9 +2509,36 @@ unmarked:
   - path: Resources/Audio/_Mono/RadioStation/
     module: null
     reason: Nulb vinyl tracks (Monolith#4835) re-encoded to mono Vorbis q0 to cut download size.
+  - path: Resources/SharedMaps/_Mono/Shuttles/Civilian/pillbox.yml
+    module: ThrusterControl
+    reason: The bridge switch that cut the thrusters is gone; the Engines page does that.
+  - path: Resources/SharedMaps/_Mono/Shuttles/Civilian/takeaway.yml
+    module: ThrusterControl
+    reason: The bridge switch that cut the thrusters is gone; the Engines page does that.
+  - path: Resources/SharedMaps/_Mono/Shuttles/VG/lancehead.yml
+    module: ThrusterControl
+    reason: The console's port buttons no longer link to its engines.
+  - path: Resources/SharedMaps/_Mono/Shuttles/VG/wolfsnake.yml
+    module: ThrusterControl
+    reason: The console's port buttons no longer link to its engines.
   - path: Resources/SharedMaps/_Mono/Shuttles/Civilian/guppy.yml
     module: Shipyard
     reason: Saved with its air filled in; the starter ship spawned as vacuum.
+  - path: Resources/SharedMaps/_Mono/Shuttles/CSec/hornet.yml
+    module: null
+    reason: Mapped a small shield generator and the large APC that feeds it.
+  - path: Resources/SharedMaps/_Mono/Shuttles/CivilianMed/triage.yml
+    module: null
+    reason: Mapped a wall fire extinguisher, as the ship had none.
+  - path: Resources/SharedMaps/_Mono/Shuttles/CivilianMil/talon.yml
+    module: null
+    reason: Mapped a wall fire extinguisher, as the ship had none.
+  - path: Resources/SharedMaps/_Mono/Shuttles/USSP/strayk.yml
+    module: null
+    reason: Mapped a wall fire extinguisher, as the ship had none.
+  - path: Resources/SharedMaps/_Mono/Shuttles/USSP/tayfun.yml
+    module: null
+    reason: Mapped a wall fire extinguisher, as the ship had none.
   - path: Resources/SharedMaps/_Mono/Shuttles/PDV/MotleyAnne/inertia.yml
     module: null
     reason: PDV pack hull, back to Monolith's plastitanium walls after the adamantite refit was reverted.
@@ -3229,6 +3262,9 @@ unmarked:
   - path: Resources/SharedMaps/_Mono/Shuttles/CSec/lightning.yml
     module: Bench
     reason: Bench refit swapped one TOVEK hardpoint for a SHRIKE ion disruptor.
+  - path: Resources/Maps/_Mono/Outpost/caelestinus_central.yml
+    module: Bench
+    reason: A Bench terminal in the hall outside the security office, where fines can be paid.
   - path: Resources/Maps/_Mono/POI/sevastopol.yml
     module: null
     reason: The plasma miner trickles 2 mol/s, down from 400, and refills its chamber to the 6,500 kPa it starts at.

@@ -246,6 +246,7 @@ public sealed class ContractPlanetTest
                 nests = Take(contracts, mob, board, "WGContractMarshalsCavernNests", crewCheck: false);
                 Assert.That(nests.CavernGrid, Is.EqualTo(cavern), "The cavern clear did not claim a chamber in the cavern.");
                 Assert.That(nests.PlanetSite, Is.Null, "The cavern clear claimed a surface site too.");
+                Assert.That(contracts.View(nests).Briefing, Does.Contain("The site is underground."));
                 var bounds = nests.SiteBounds!.Value;
                 var middle = (bounds.BottomLeft + bounds.TopRight) / 2;
                 Assert.That((middle - gate!.Origin).Length, Is.LessThanOrEqualTo(32f), "The chamber is not a short walk from the gate.");
@@ -280,6 +281,7 @@ public sealed class ContractPlanetTest
                 var survey = Take(contracts, mob, board, "WGContractDeepSurvey", crewCheck: false);
                 Assert.That(survey.PlanetGround, Is.EqualTo(ground));
                 Assert.That(survey.PlanetSite, Is.Not.Null, "The survey claimed no surface site.");
+                Assert.That(contracts.View(survey).Briefing, Does.Contain("The site is on the surface."));
                 var surveySite = survey.PlanetSite!.Value;
                 Complete.Invoke(contracts, new object[] { survey });
 
@@ -726,6 +728,7 @@ public sealed class ContractPlanetTest
                 commission = contracts.PostOffer("WGContractOutpostCommission")!;
                 Assert.That(commission, Is.Not.Null);
                 commission.TurnInGround = ground;
+                Assert.That(contracts.View(commission).Map?.World, Is.Not.Null, "The commission is not drawn at its outpost's world (report 2463).");
                 // An empty manifest, so the test is about where it is handed in, not what is packed.
                 commission.Goods.Clear();
                 Assert.That(contracts.ForceAccept(mob, commission.Id, board), Is.True);
