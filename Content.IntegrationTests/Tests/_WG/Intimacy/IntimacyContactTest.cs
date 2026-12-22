@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Content.Client._WG.Intimacy;
 using Content.IntegrationTests.Tests._WG.CombatConsole;
@@ -388,6 +389,37 @@ public sealed class IntimacyContactTest : IntimacySceneTest
         await Pair.RunTicksSync(8);
         await Pair.Client.WaitAssertion(() => Assert.That(Find<Button>("ReleasePosition").VisibleInTree, Is.False));
         await CheckDeposit();
+    });
+
+    /// <summary>Whoever's mouth is used loses air, whichever side leads, up to the cap and without ending the session.</summary>
+    [TestCase("WGOralPenetration", false)]
+    [TestCase("WGReceiveOral", true)]
+    public Task ChokingCostsAir(string action, bool playerLeads) => Run(new SceneSetup(), async () =>
+    {
+        ProtoId<DamageTypePrototype> airloss = "Asphyxiation";
+        // Both bodies share the same air, so the partner's own airloss is the baseline.
+        float Choked() => Airloss(Target) - Airloss(Source);
+        float Airloss(EntityUid body) =>
+            Em.GetComponent<DamageableComponent>(body).Damage.DamageDict.GetValueOrDefault(airloss).Float();
+
+        if (playerLeads)
+            await PlayerSends(IntimacyCommand.Start, action);
+        else
+            await PartnerSends(IntimacyCommand.Start, action);
+        await Pair.RunTicksSync(Second * 5);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Choked(), Is.GreaterThan(2f));
+            var type = Pair.Server.ResolveDependency<IPrototypeManager>().Index(airloss);
+            foreach (var body in new[] { Source, Target })
+            {
+                Em.System<DamageableSystem>().TryChangeDamage(body,
+                    new DamageSpecifier(type, 60 - Airloss(body)), ignoreResistances: true);
+            }
+        });
+        await Pair.RunTicksSync(Second * 4);
+        await Pair.Server.WaitAssertion(() => Assert.That(Choked(), Is.EqualTo(0f).Within(1.1f), "Choking stops at the cap."));
+        Assert.That(Panel.IsOpen, Is.True, "Choking is not a hit.");
     });
 
     [Test]

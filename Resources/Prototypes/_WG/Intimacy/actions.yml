@@ -324,6 +324,7 @@
   ticks: 6
   effort: 2
   partnerEffort: 1
+  airloss: 1.5
   leadGain: 4
   knot: true
 
@@ -814,6 +815,7 @@
   ticks: 6
   effort: 2
   partnerEffort: 1
+  airloss: 2
   leadGain: 3
 
 - type: wgIntimacyAction

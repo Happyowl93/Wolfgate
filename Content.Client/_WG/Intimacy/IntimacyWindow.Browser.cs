@@ -304,7 +304,13 @@ internal sealed partial class IntimacyWindow
                 ("pleasure", (gain * (_view?.Sensitivity ?? 100) / 100f).ToString("0.##")),
                 ("seconds", (action.Interval(_pace) / 1000f).ToString("0.##")));
         var cost = action.Cost(_intensity, receiving);
-        return cost > 0 ? text + "\n" + Loc.GetString("wg-intimacy-effort", ("cost", cost.ToString("0.##"))) : text;
+        if (cost > 0)
+            text += "\n" + Loc.GetString("wg-intimacy-effort", ("cost", cost.ToString("0.##")));
+        var airloss = action.AirlossAt(_intensity);
+        if (airloss > 0)
+            text += "\n" + Loc.GetString(receiving != action.Reverse ? "wg-intimacy-airloss-self" : "wg-intimacy-airloss-partner",
+                ("amount", airloss.ToString("0.##")));
+        return text;
     }
 
     private string Details(IntimacyActionPrototype action)

@@ -198,6 +198,8 @@ public sealed partial class IntimacySystem
         var partnerBefore = other.Pleasure.Value;
         Spend(lead.Body, cost);
         Spend(other.Body, second);
+        if (!s.Solo)
+            Choke(action.Reverse ? lead.Body : other.Body, action.AirlossAt(s.Intensity));
         Gain(lead, other, action.GainAt(s.Intensity, !s.Solo), action.Intimate);
         if (!s.Solo)
             Gain(other, lead, action.GainAt(s.Intensity), action.Intimate);

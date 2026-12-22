@@ -215,6 +215,9 @@ The 132 actions in `actions.yml` include 55 solo options. Each sets a base durat
 a motion and sound family, and separate effort and gain for each role. The panel shows the viewer's
 own values. Slow doubles the duration. Quick shortens it to about 80%, rounded to a server tick.
 Gentle lowers positive gain by one and halves effort. Strong adds one and raises effort by 50%.
+Deepthroat and Fuck mouth also deal Asphyxiation each beat to whoever's mouth is used, set by `airloss` in the
+prototype and scaled by intensity like effort. The tooltip shows it. Choking stops at 50 Asphyxiation, recovers with
+normal breathing and skips characters that don't breathe.
 Exhaustion ends the action before either player spends stamina. Either partner can adjust the rhythm
 directly. Changing the rhythm resets the next tick and preserves the original deadline.
 
@@ -406,6 +409,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Server/_WG/Intimacy/IntimacyFluidSystem.Stains.cs`](IntimacyFluidSystem.Stains.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Access.cs`](IntimacySystem.Access.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Actions.cs`](IntimacySystem.Actions.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.Choking.cs`](IntimacySystem.Choking.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Climax.cs`](IntimacySystem.Climax.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Commands.cs`](IntimacySystem.Commands.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Continuity.cs`](IntimacySystem.Continuity.cs)
