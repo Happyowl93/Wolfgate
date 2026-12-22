@@ -2,23 +2,39 @@
   id: WGEmbrace
   name: wg-intimacy-embrace
   group: Affection
+  style: Hold
+  ticks: 8
+  effort: 0
+  partnerEffort: 0
 
 - type: wgIntimacyAction
   id: WGHoldHands
   name: wg-intimacy-hold-hands
   group: Affection
+  style: Hold
+  ticks: 7
+  effort: 0
+  partnerEffort: 0
 
 - type: wgIntimacyAction
   id: WGCuddle
   name: wg-intimacy-cuddle
   group: Affection
   gain: 1
+  style: Hold
+  ticks: 8
+  effort: 0
+  partnerEffort: 0
 
 - type: wgIntimacyAction
   id: WGNuzzle
   name: wg-intimacy-nuzzle
   group: Affection
   gain: 1
+  style: Stroke
+  ticks: 6
+  effort: 0
+  partnerEffort: 0
 
 - type: wgIntimacyAction
   id: WGKiss
@@ -27,6 +43,10 @@
   gain: 2
   source: Mouth
   target: Mouth
+  style: Kiss
+  ticks: 6
+  effort: 0
+  partnerEffort: 0
 
 - type: wgIntimacyAction
   id: WGDeepKiss
@@ -35,6 +55,10 @@
   gain: 3
   source: Mouth
   target: Mouth
+  style: Kiss
+  ticks: 7
+  effort: 1
+  partnerEffort: 0
 
 - type: wgIntimacyAction
   id: WGNeckKiss
@@ -42,6 +66,11 @@
   group: Touch
   gain: 2
   source: Mouth
+  style: Kiss
+  ticks: 6
+  effort: 1
+  partnerEffort: 0
+  leadGain: 1
 
 - type: wgIntimacyAction
   id: WGMassage
@@ -49,6 +78,11 @@
   group: Touch
   gain: 1
   solo: true
+  style: Massage
+  ticks: 9
+  effort: 2
+  partnerEffort: 0
+  leadGain: 0
 
 - type: wgIntimacyAction
   id: WGCaress
@@ -56,6 +90,11 @@
   group: Touch
   gain: 2
   solo: true
+  style: Stroke
+  ticks: 7
+  effort: 1
+  partnerEffort: 0
+  leadGain: 1
 
 - type: wgIntimacyAction
   id: WGChestTouch
@@ -64,6 +103,11 @@
   gain: 3
   target: Chest
   solo: true
+  style: Stroke
+  ticks: 6
+  effort: 1
+  partnerEffort: 0
+  leadGain: 1
 
 - type: wgIntimacyAction
   id: WGChestKiss
@@ -72,6 +116,11 @@
   gain: 4
   source: Mouth
   target: Chest
+  style: Kiss
+  ticks: 7
+  effort: 1
+  partnerEffort: 0
+  leadGain: 2
 
 - type: wgIntimacyAction
   id: WGManualContact
@@ -81,6 +130,11 @@
   target: Groin
   intimate: true
   solo: true
+  style: Stroke
+  ticks: 5
+  effort: 1
+  partnerEffort: 0
+  leadGain: 2
 
 - type: wgIntimacyAction
   id: WGOralContact
@@ -90,6 +144,11 @@
   source: Mouth
   target: Groin
   intimate: true
+  style: Kiss
+  ticks: 6
+  effort: 2
+  partnerEffort: 0
+  leadGain: 2
 
 - type: wgIntimacyAction
   id: WGIntimateContact
@@ -100,6 +159,11 @@
   target: Groin
   intimate: true
   solo: true
+  style: Rock
+  ticks: 5
+  effort: 1
+  partnerEffort: 1
+  knot: true
 
 - type: wgIntimacyAction
   id: WGVaginalContact
@@ -110,6 +174,12 @@
   target: Vagina
   route: Vaginal
   intimate: true
+  style: Rock
+  ticks: 6
+  effort: 2
+  partnerEffort: 1
+  leadGain: 5
+  knot: true
 
 - type: wgIntimacyAction
   id: WGAnalContact
@@ -120,6 +190,12 @@
   target: Rear
   route: Anal
   intimate: true
+  style: Rock
+  ticks: 7
+  effort: 2
+  partnerEffort: 1
+  leadGain: 5
+  knot: true
 
 - type: wgIntimacyAction
   id: WGOralPenetration
@@ -130,3 +206,596 @@
   target: Mouth
   route: Oral
   intimate: true
+  style: Glide
+  ticks: 6
+  effort: 2
+  partnerEffort: 1
+  leadGain: 4
+  knot: true
+
+- type: wgIntimacyAction
+  id: WGForeheadKiss
+  name: wg-intimacy-act-ForeheadKiss
+  group: Affection
+  gain: 1
+  source: Mouth
+  style: Kiss
+  ticks: 8
+  effort: 0
+  partnerEffort: 0
+  leadGain: 0
+
+- type: wgIntimacyAction
+  id: WGCheekKiss
+  name: wg-intimacy-act-CheekKiss
+  group: Affection
+  gain: 2
+  source: Mouth
+  style: Kiss
+  ticks: 5
+  effort: 0
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGRestHead
+  name: wg-intimacy-act-RestHead
+  group: Affection
+  gain: 1
+  pose: SeatedPartner
+  style: Hold
+  ticks: 10
+  effort: 0
+  partnerEffort: 0
+  leadGain: 2
+
+- type: wgIntimacyAction
+  id: WGSpoon
+  name: wg-intimacy-act-Spoon
+  group: Affection
+  gain: 2
+  pose: RestingPartner
+  style: Hold
+  ticks: 9
+  effort: 1
+  partnerEffort: 0
+  leadGain: 2
+
+- type: wgIntimacyAction
+  id: WGEarRub
+  name: wg-intimacy-act-EarRub
+  group: Touch
+  gain: 3
+  target: Ears
+  solo: true
+  style: Massage
+  ticks: 6
+  effort: 1
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGEarKiss
+  name: wg-intimacy-act-EarKiss
+  group: Touch
+  gain: 3
+  source: Mouth
+  target: Ears
+  style: Kiss
+  ticks: 5
+  effort: 1
+  partnerEffort: 0
+  leadGain: 2
+
+- type: wgIntimacyAction
+  id: WGEarNuzzle
+  name: wg-intimacy-act-EarNuzzle
+  group: Affection
+  gain: 2
+  target: Ears
+  style: Stroke
+  ticks: 8
+  effort: 0
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGTailStroke
+  name: wg-intimacy-act-TailStroke
+  group: Touch
+  gain: 3
+  target: Tail
+  solo: true
+  style: Stroke
+  ticks: 7
+  effort: 1
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGTailCurl
+  name: wg-intimacy-act-TailCurl
+  group: Affection
+  gain: 2
+  source: Tail
+  style: Hold
+  ticks: 8
+  effort: 0
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGTailBrush
+  name: wg-intimacy-act-TailBrush
+  group: Touch
+  gain: 4
+  source: Tail
+  target: Chest
+  style: Glide
+  ticks: 6
+  effort: 1
+  partnerEffort: 0
+  leadGain: 2
+
+- type: wgIntimacyAction
+  id: WGWingWrap
+  name: wg-intimacy-act-WingWrap
+  group: Affection
+  gain: 1
+  source: Wings
+  style: Hold
+  ticks: 10
+  effort: 1
+  partnerEffort: 0
+  leadGain: 2
+
+- type: wgIntimacyAction
+  id: WGWingMassage
+  name: wg-intimacy-act-WingMassage
+  group: Touch
+  gain: 3
+  target: Wings
+  solo: true
+  style: Massage
+  ticks: 9
+  effort: 2
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGShoulderRub
+  name: wg-intimacy-act-ShoulderRub
+  group: Touch
+  gain: 2
+  pose: SeatedPartner
+  style: Massage
+  ticks: 8
+  effort: 2
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGBackRub
+  name: wg-intimacy-act-BackRub
+  group: Touch
+  gain: 3
+  pose: RestingPartner
+  style: Massage
+  ticks: 10
+  effort: 2
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGThighStroke
+  name: wg-intimacy-act-ThighStroke
+  group: Touch
+  gain: 2
+  solo: true
+  style: Glide
+  ticks: 7
+  effort: 1
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGHipSway
+  name: wg-intimacy-act-HipSway
+  group: Touch
+  gain: 2
+  pose: Standing
+  style: Rock
+  ticks: 8
+  effort: 1
+  partnerEffort: 1
+  leadGain: 2
+
+- type: wgIntimacyAction
+  id: WGLapDance
+  name: wg-intimacy-act-LapDance
+  group: Intimate
+  gain: 4
+  target: Groin
+  intimate: true
+  pose: SeatedPartner
+  style: Rock
+  ticks: 7
+  effort: 2
+  partnerEffort: 1
+  leadGain: 3
+
+- type: wgIntimacyAction
+  id: WGLapRock
+  name: wg-intimacy-act-LapRock
+  group: Intimate
+  gain: 4
+  source: Groin
+  intimate: true
+  pose: Seated
+  solo: true
+  style: Rock
+  ticks: 6
+  effort: 2
+  partnerEffort: 1
+  leadGain: 2
+
+- type: wgIntimacyAction
+  id: WGTableTease
+  name: wg-intimacy-act-TableTease
+  group: Intimate
+  gain: 3
+  source: Groin
+  intimate: true
+  pose: Elevated
+  style: Glide
+  ticks: 7
+  effort: 2
+  partnerEffort: 0
+  leadGain: 4
+
+- type: wgIntimacyAction
+  id: WGThighPress
+  name: wg-intimacy-act-ThighPress
+  group: Intimate
+  gain: 4
+  source: Groin
+  target: Groin
+  intimate: true
+  style: Hold
+  ticks: 8
+  effort: 1
+  partnerEffort: 1
+  leadGain: 3
+
+- type: wgIntimacyAction
+  id: WGGrind
+  name: wg-intimacy-act-Grind
+  group: Intimate
+  gain: 5
+  source: Groin
+  target: Groin
+  intimate: true
+  style: Glide
+  ticks: 6
+  effort: 2
+  partnerEffort: 1
+  leadGain: 4
+
+- type: wgIntimacyAction
+  id: WGScissor
+  name: wg-intimacy-act-Scissor
+  group: Intimate
+  gain: 5
+  source: Vagina
+  target: Vagina
+  intimate: true
+  style: Rock
+  ticks: 6
+  effort: 2
+  partnerEffort: 2
+  leadGain: 5
+
+- type: wgIntimacyAction
+  id: WGFrot
+  name: wg-intimacy-act-Frot
+  group: Intimate
+  gain: 5
+  source: Penis
+  target: Penis
+  intimate: true
+  style: Stroke
+  ticks: 5
+  effort: 1
+  partnerEffort: 1
+  leadGain: 4
+
+- type: wgIntimacyAction
+  id: WGChestRub
+  name: wg-intimacy-act-ChestRub
+  group: Intimate
+  gain: 4
+  target: Chest
+  intimate: true
+  solo: true
+  style: Massage
+  ticks: 7
+  effort: 1
+  partnerEffort: 0
+  leadGain: 2
+
+- type: wgIntimacyAction
+  id: WGNippleTouch
+  name: wg-intimacy-act-NippleTouch
+  group: Intimate
+  gain: 4
+  target: Chest
+  intimate: true
+  solo: true
+  style: Tap
+  ticks: 5
+  effort: 1
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGNippleOral
+  name: wg-intimacy-act-NippleOral
+  group: Intimate
+  gain: 5
+  source: Mouth
+  target: Chest
+  intimate: true
+  style: Kiss
+  ticks: 6
+  effort: 1
+  partnerEffort: 0
+  leadGain: 2
+
+- type: wgIntimacyAction
+  id: WGManualShaft
+  name: wg-intimacy-act-ManualShaft
+  group: Intimate
+  gain: 5
+  target: Penis
+  intimate: true
+  solo: true
+  style: Stroke
+  ticks: 5
+  effort: 1
+  partnerEffort: 0
+  leadGain: 2
+
+- type: wgIntimacyAction
+  id: WGManualVulva
+  name: wg-intimacy-act-ManualVulva
+  group: Intimate
+  gain: 5
+  target: Vagina
+  intimate: true
+  solo: true
+  style: Glide
+  ticks: 5
+  effort: 1
+  partnerEffort: 0
+  leadGain: 2
+
+- type: wgIntimacyAction
+  id: WGVaginalFinger
+  name: wg-intimacy-act-VaginalFinger
+  group: Internal
+  gain: 6
+  target: Vagina
+  intimate: true
+  solo: true
+  style: Pulse
+  ticks: 6
+  effort: 1
+  partnerEffort: 0
+  leadGain: 2
+
+- type: wgIntimacyAction
+  id: WGAnalFinger
+  name: wg-intimacy-act-AnalFinger
+  group: Internal
+  gain: 5
+  target: Rear
+  intimate: true
+  solo: true
+  style: Pulse
+  ticks: 7
+  effort: 1
+  partnerEffort: 0
+  leadGain: 2
+
+- type: wgIntimacyAction
+  id: WGOralShaft
+  name: wg-intimacy-act-OralShaft
+  group: Intimate
+  gain: 6
+  source: Mouth
+  target: Penis
+  intimate: true
+  style: Kiss
+  ticks: 6
+  effort: 2
+  partnerEffort: 0
+  leadGain: 3
+
+- type: wgIntimacyAction
+  id: WGOralVulva
+  name: wg-intimacy-act-OralVulva
+  group: Intimate
+  gain: 6
+  source: Mouth
+  target: Vagina
+  intimate: true
+  style: Kiss
+  ticks: 7
+  effort: 2
+  partnerEffort: 0
+  leadGain: 3
+
+- type: wgIntimacyAction
+  id: WGRimming
+  name: wg-intimacy-act-Rimming
+  group: Intimate
+  gain: 5
+  source: Mouth
+  target: Rear
+  intimate: true
+  style: Kiss
+  ticks: 7
+  effort: 2
+  partnerEffort: 0
+  leadGain: 2
+
+- type: wgIntimacyAction
+  id: WGRideVaginal
+  name: wg-intimacy-act-RideVaginal
+  group: Internal
+  gain: 5
+  source: Vagina
+  target: Penis
+  intimate: true
+  route: Vaginal
+  knot: true
+  reverse: true
+  style: Rock
+  ticks: 5
+  effort: 2
+  partnerEffort: 1
+  leadGain: 6
+
+- type: wgIntimacyAction
+  id: WGRideAnal
+  name: wg-intimacy-act-RideAnal
+  group: Internal
+  gain: 5
+  source: Rear
+  target: Penis
+  intimate: true
+  route: Anal
+  knot: true
+  reverse: true
+  style: Rock
+  ticks: 6
+  effort: 2
+  partnerEffort: 1
+  leadGain: 6
+
+- type: wgIntimacyAction
+  id: WGReceiveOral
+  name: wg-intimacy-act-ReceiveOral
+  group: Internal
+  gain: 6
+  source: Mouth
+  target: Penis
+  intimate: true
+  route: Oral
+  knot: true
+  reverse: true
+  style: Glide
+  ticks: 6
+  effort: 2
+  partnerEffort: 1
+  leadGain: 3
+
+- type: wgIntimacyAction
+  id: WGWandMassage
+  name: wg-intimacy-act-WandMassage
+  group: Touch
+  gain: 3
+  gear: Wand
+  solo: true
+  style: Buzz
+  ticks: 8
+  effort: 1
+  partnerEffort: 0
+  leadGain: 0
+
+- type: wgIntimacyAction
+  id: WGWandContact
+  name: wg-intimacy-act-WandContact
+  group: Intimate
+  gain: 6
+  target: Groin
+  intimate: true
+  gear: Wand
+  solo: true
+  style: Buzz
+  ticks: 4
+  effort: 1
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGBeadVaginal
+  name: wg-intimacy-act-BeadVaginal
+  group: Internal
+  gain: 5
+  target: Vagina
+  intimate: true
+  gear: Beads
+  solo: true
+  style: Pulse
+  ticks: 7
+  effort: 1
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGBeadAnal
+  name: wg-intimacy-act-BeadAnal
+  group: Internal
+  gain: 5
+  target: Rear
+  intimate: true
+  gear: Beads
+  solo: true
+  style: Pulse
+  ticks: 8
+  effort: 1
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGBrushChest
+  name: wg-intimacy-act-BrushChest
+  group: Touch
+  gain: 3
+  target: Chest
+  gear: Brush
+  solo: true
+  style: Stroke
+  ticks: 7
+  effort: 1
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGBrushGroin
+  name: wg-intimacy-act-BrushGroin
+  group: Intimate
+  gain: 4
+  target: Groin
+  intimate: true
+  gear: Brush
+  solo: true
+  style: Glide
+  ticks: 6
+  effort: 1
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGBellDance
+  name: wg-intimacy-act-BellDance
+  group: Touch
+  gain: 2
+  gear: Bell
+  solo: true
+  style: Chime
+  ticks: 6
+  effort: 1
+  partnerEffort: 1
+  leadGain: 3

@@ -72,8 +72,14 @@ internal sealed partial class IntimacyWindow
 
         Add(Loc.GetString(view.DepositsFluid ? "wg-intimacy-self-body" : "wg-intimacy-self-only"),
             IntimacyCommand.Climax, "wg-intimacy-climax", "wg-intimacy-climax-warning");
+        if (view.CanSelfFace)
+            Add(Loc.GetString("wg-intimacy-self-face"), IntimacyCommand.SelfFace,
+                "wg-intimacy-climax", "wg-intimacy-climax-warning");
         if (view.CanRequestExternal)
             Add(Loc.GetString("wg-intimacy-partner-body"), IntimacyCommand.RequestExternal,
+                "wg-intimacy-external", "wg-intimacy-request-warning-contact");
+        if (view.CanRequestFace)
+            Add(Loc.GetString("wg-intimacy-partner-face"), IntimacyCommand.RequestFace,
                 "wg-intimacy-external", "wg-intimacy-request-warning-contact");
         foreach (var route in Routes)
         {

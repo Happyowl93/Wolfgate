@@ -28,6 +28,7 @@ public sealed partial class IntimacySystem : EntitySystem
         SubscribeNetworkEvent<IntimacyView>(OnView);
         _overlays.AddOverlay(_effects = new InteractionOverlay(() => _window?.SelectedVessel));
         SubscribeNetworkEvent<InteractionCue>(OnCue);
+        SubscribeNetworkEvent<InteractionResidue>(OnResidue);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyFluids, enabled =>
         {
             if (!enabled)
@@ -75,7 +76,7 @@ public sealed partial class IntimacySystem : EntitySystem
             return;
         }
 
-        if (view.Phase == IntimacyPhase.Active && !view.Solo && view.Posture != null
+        if (view.Phase == IntimacyPhase.Active && view.Posture != null && !view.Discreet
             && _cfg.GetCVar(WolfgateCVars.IntimacyPositions))
             _motion = view;
         else

@@ -1,0 +1,177 @@
+using System.Linq;
+using Content.Shared._WG.CCVar;
+using Content.Shared._WG.Genitals;
+using Content.Shared._WG.Intimacy;
+using Content.Shared.Damage.Components;
+using Content.Shared.Humanoid;
+using Content.Shared.Humanoid.Markings;
+using Robust.Shared.Random;
+
+namespace Content.Server._WG.Intimacy;
+
+public sealed partial class IntimacySystem
+{
+    [Dependency] private IRobustRandom _random = default!;
+
+    private bool HasFeature(EntityUid body, ContactSite site)
+    {
+        if (!TryComp<HumanoidAppearanceComponent>(body, out var appearance))
+            return false;
+
+        var markings = appearance.MarkingSet.Markings;
+        bool Has(MarkingCategories category, string keyword) =>
+            markings.TryGetValue(category, out var parts)
+            && parts.Any(part => part.Visible && part.MarkingId.Contains(keyword, StringComparison.OrdinalIgnoreCase));
+        // Moth wings occupy the tail layer and cat ears use Special.
+        return site switch
+        {
+            ContactSite.Ears => Has(MarkingCategories.HeadTop, "ear") || Has(MarkingCategories.HeadSide, "ear")
+                || Has(MarkingCategories.Special, "ear"),
+            ContactSite.Tail => Has(MarkingCategories.Tail, "tail"),
+            ContactSite.Wings => Has(MarkingCategories.Wings, "") || Has(MarkingCategories.Tail, "wing"),
+            _ => false,
+        };
+    }
+
+    private bool PoseMatches(EntityUid actor, EntityUid target, InteractionPose pose)
+    {
+        if (pose == InteractionPose.Any)
+            return true;
+        if (!_cfg.GetCVar(WolfgateCVars.IntimacyPositions))
+            return false;
+
+        return pose switch
+        {
+            InteractionPose.Seated => Posture(actor) == InteractionPosture.Seated,
+            InteractionPose.SeatedPartner => Posture(target) == InteractionPosture.Seated,
+            InteractionPose.Resting => Posture(actor) is InteractionPosture.Lying or InteractionPosture.Reclining,
+            InteractionPose.RestingPartner => Posture(target) is InteractionPosture.Lying or InteractionPosture.Reclining,
+            InteractionPose.Elevated => Posture(actor) == InteractionPosture.Elevated,
+            InteractionPose.Standing => Posture(actor) == InteractionPosture.Standing
+                && Posture(target) == InteractionPosture.Standing,
+            _ => false,
+        };
+    }
+
+    private bool CanSwitchKnot(Session s, Participant who)
+    {
+        return s.Action is { Knot: true } action && !s.Solo
+            && (action.Route == ConceptionRoute.None || (who == s.Initiator) != action.Reverse)
+            && CanKnot(who.Body, s.Other(who).Body);
+    }
+
+    private bool WantsKnot(Session s, Participant who) => !who.SkipKnot && CanSwitchKnot(s, who);
+
+    /// <summary>Invalidate stale requests without resetting the action clock.</summary>
+    private void Refresh(Session s)
+    {
+        s.Revision = ++_revision;
+        Publish(s);
+    }
+
+    /// <summary>Retain the agreed pace until the other player confirms a specific change.</summary>
+    private void Tune(Session s, Participant who, IntimacyRequest ev)
+    {
+        var now = _time.CurTime;
+        if (ev.Command == IntimacyCommand.Tune)
+        {
+            if (s.Tuning != null || now < s.NextTune || !Enum.IsDefined(ev.Pace) || !Enum.IsDefined(ev.Intensity)
+                || ev.Pace == s.Pace && ev.Intensity == s.Intensity)
+                return;
+
+            s.NextTune = now + TimeSpan.FromSeconds(1);
+            s.ProposedPace = ev.Pace;
+            s.ProposedIntensity = ev.Intensity;
+            if (!s.Solo)
+            {
+                s.Tuning = who;
+                s.TuneUntil = now + TimeSpan.FromSeconds(15);
+                Refresh(s);
+                return;
+            }
+        }
+        else if (s.Tuning == null || ev.Command == IntimacyCommand.AcceptTune && s.Tuning == who)
+            return;
+        else if (ev.Command == IntimacyCommand.RejectTune || now >= s.TuneUntil)
+        {
+            s.Tuning = null;
+            Refresh(s);
+            return;
+        }
+
+        s.Tuning = null;
+        s.Pace = s.ProposedPace;
+        s.Intensity = s.ProposedIntensity;
+        s.Started = now;
+        s.NextEffect = now + s.Period;
+        s.NextCue = s.NextEffect;
+        Refresh(s);
+    }
+
+    private void DescribeControls(Session s, Participant who, IntimacyView view)
+    {
+        view.Discreet = s.Discreet;
+        view.MineDiscreet = who.Discreet;
+        view.Face = s.Face;
+        view.AttachedTouch = who.Touch;
+        view.MutualTouch = s.First.Touch && s.Second.Touch;
+        if (s.Phase != IntimacyPhase.Active)
+            return;
+
+        view.IntervalMs = (int) s.Period.TotalMilliseconds;
+        view.CanTune = s.Action is { Gain: > 0 } && _time.CurTime >= s.NextTune;
+        view.TuneOffered = s.Tuning != null;
+        view.MyTune = s.Tuning == who;
+        view.ProposedPace = s.ProposedPace;
+        view.ProposedIntensity = s.ProposedIntensity;
+        view.CanSwitchKnot = CanSwitchKnot(s, who);
+        view.SkipKnot = who.SkipKnot;
+    }
+
+    private bool HasEnergy(EntityUid uid, float cost)
+    {
+        return cost <= 0 || !TryComp<StaminaComponent>(uid, out var stamina)
+            || !stamina.Critical && _stamina.GetStaminaDamage(uid, stamina) + cost < stamina.CritThreshold - 1;
+    }
+
+    private void Spend(EntityUid uid, float cost)
+    {
+        if (cost > 0 && TryComp<StaminaComponent>(uid, out var stamina))
+            _stamina.TakeStaminaDamage(uid, cost, stamina, visual: false, damageLimit: stamina.CritThreshold - 1);
+    }
+
+    /// <summary>Check both costs before spending anything. Solo actions apply one gain and one cost.</summary>
+    private bool Perform(Session s, IntimacyActionPrototype action, TimeSpan now)
+    {
+        var lead = s.Initiator;
+        var other = s.Other(lead);
+        var cost = action.Cost(s.Intensity, false);
+        var second = s.Solo ? 0 : action.Cost(s.Intensity, true);
+        if (!HasEnergy(lead.Body, cost) || !HasEnergy(other.Body, second))
+        {
+            SetPhase(s, IntimacyPhase.Idle, lead, "wg-intimacy-rest", "wg-intimacy-rest");
+            return false;
+        }
+
+        Spend(lead.Body, cost);
+        Spend(other.Body, second);
+        Gain(lead, other, action.GainAt(s.Intensity, !s.Solo));
+        if (!s.Solo)
+            Gain(other, lead, action.GainAt(s.Intensity));
+
+        if (now >= s.NextCue)
+        {
+            Cue(s, lead.Body, other.Body, InteractionEffect.Beat);
+            s.NextCue = now + s.Period * (s.Intensity == InteractionIntensity.Strong ? 2 : 3);
+        }
+
+        if (now >= s.NextReaction)
+        {
+            var key = $"wg-intimacy-reaction-{action.Style}";
+            Publish(s, lead, key, key);
+            s.NextReaction = now + TimeSpan.FromSeconds(_random.Next(8, 15));
+            return false;
+        }
+        return true;
+    }
+}

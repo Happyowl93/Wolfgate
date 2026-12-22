@@ -7,3 +7,13 @@
   color: "#F5F1DE"
   evaporationSpeed: 0.05
   pricePerUnit: 0
+
+- type: reagent
+  id: WGClearFluid
+  name: wg-intimacy-reagent-name
+  desc: wg-intimacy-clear-desc
+  group: Biological
+  physicalDesc: reagent-physical-desc-translucent
+  color: "#C8E6FA"
+  evaporationSpeed: 0.05
+  pricePerUnit: 0

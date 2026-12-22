@@ -26,6 +26,8 @@ anatomy_enabled = true
 intimacy_enabled = true
 intimacy_positions = true
 intimacy_physiology = true
+intimacy_equipment = true
+intimacy_leaks = true
 aphrodisiacs_enabled = true
 climax_enabled = true
 reproduction_enabled = true
@@ -57,22 +59,23 @@ current session. The server rechecks them on every proposal. Either participant 
 
 When an action supports either genital type, select the anatomy for each applicable participant in
 the preview. Both participants see the selection before accepting. At full arousal, Climax destination
-offers your own body, your partner's body, accessible partner routes and open refillable items in hand
+offers your own face or body, your partner's face or body, accessible partner routes and open refillable items in hand
 or within 1.5 tiles. A green ring marks the selected container. Body and container deposits require
 Physical fluids and available production.
 Partner requests need confirmation. The recipient's Internal boundary applies to internal destinations.
 Pregnancy requests remain separate. A failed container transfer leaves the action running.
 
-Participants see a world pulse and hear short local cues. Nearby interaction effects in Consent also
-allows adult viewers within four tiles and clear sight to receive them. A successful transfer, release
-or spill shows a brief stream to viewers with Physical fluids enabled. The cue omits the action,
-anatomy, route and amounts. Only actual spills and container transfers create public chemistry.
+Participants see world effects and hear local sound variations. Nearby interaction effects also lets
+adult viewers within four tiles and clear sight receive them. Vocal reactions lets a character sigh
+occasionally. Discreet silences the session for both participants and suppresses world cues. Either
+player can keep it on. Private panels and decisions stay between participants. Only spills, opt-in
+leakage and container transfers create public chemistry.
 
 With `wg.intimacy_positions`, choose Change posture while idle to lie down, stand up, use a nearby
 chair, couch or bed, unbuckle or climb a table. Only your own character moves. The server checks
 reach and uses normal buckling, climbing and standing rules. A posture change is visible to bystanders
 and persists after closing the panel. On acceptance, free-standing partners turn toward each other.
-Only participants see the synchronized, pace-dependent lean. Either participant can disengage at any
+Only participants see synchronized character and furniture motion. Either participant can disengage at any
 time. Combat mode, incoming hits, incapacitation or separation ends the session even during attachment.
 
 With `wg.intimacy_physiology`, the NSFW tab saves a preferred starting intensity and these settings.
@@ -113,32 +116,52 @@ the body, player, consent and adult gates throughout. The drink window is exclud
 
 ### Interaction settings
 
-Pace and intensity are part of the proposal. Slow, steady and quick apply effects every 2, 1 or 0.8 seconds.
-Gentle subtracts one point per tick (minimum one), normal keeps the listed gain and strong adds one.
-Zero-gain actions stay neutral. The private beat animation follows the chosen pace. Stamina is a readout
-of the existing stamina system. Neither meter shows a partner's values.
+The 60 actions in `actions.yml` include 23 solo options. Each sets a base duration in 200 ms ticks,
+a motion and sound family, and separate effort and gain for each role. The panel shows the viewer's
+own values. Slow doubles the duration. Quick shortens it to about 80%, rounded to a server tick.
+Gentle lowers positive gain by one and halves effort. Strong adds one and raises effort by 50%.
+Exhaustion pauses the action before either player spends stamina. Propose change lets either partner
+suggest a new rhythm without restarting the action. The existing values stay in effect until accepted.
+An unanswered change expires after 15 seconds. Solo changes take effect immediately.
 
-The catalogue in `actions.yml` groups 17 actions by affection, touch, intimate contact and internal contact.
-Access requirements apply to the initiator and recipient separately. Selecting a specific internal action
-limits pregnancy requests to that direction and route. An internal climax without a pregnancy attempt
-has a separate confirmation. Choosing your own body never attaches or deposits on a partner.
+The server checks posture, exposed anatomy, visible ear, wing and tail markings and any required gear
+at discovery, acceptance and throughout the action. Receiver-led variants reverse the required roles.
+A fixed internal action limits pregnancy attempts to that direction and route. Other internal outcomes
+require a separate confirmation and never start a pregnancy.
 
-Enable Can knot on the initiator and Can be knotted on the recipient in the NSFW tab. Both start off.
-An accepted internal climax, including a confirmed pregnancy attempt regardless of the roll, then creates
-a short physics tether. The panel shows the duration before acceptance and counts down while attached.
-The timer defaults to 30 seconds, limited to 1 through 300. Release now, closing the panel, lost consent,
-ineligibility or switching the feature off releases the pair. Shape, fertility and fluid settings are independent.
+Enable Can knot on the penetrating character and Can be knotted on the recipient in the NSFW tab.
+Both start off. Compatible actions allow skipping attachment before sending an internal request.
+The recipient sees the exact duration. The server and both character limits apply. A confirmed attempt
+can attach even if conception fails. While attached, either participant can offer a hand. Both must
+agree before the shared gestures start. Withdrawing a hand stops the gesture. Release now, closing the
+panel, combat, separation, consent withdrawal or disabling the feature ends the tether.
 
-Physical fluids in Consent enables personal deposits. Deposits on a partner require both players to opt in
-and the recipient to accept the specific outcome. `IntimacyFluidSystem` stores up to 5 units per ejaculation
-and 50 units per recipient. With physiology enabled the sender starts with a full reserve, spends only
-whole units actually deposited and refills over time. An empty reserve prevents deposits. Fertility
-remains independent of physical deposits. Only the owner sees their quantities. In an idle panel, release internal fluid
-onto the skin, wipe exposed fluid away, or spill it onto the floor. Clean showers wash the skin.
-The NSFW tab selects the source's fluid. Cum is the only choice so far. The dedicated `WGCum` reagent
-retains its identity through spills and collection. Clients without the required consent see an organic
-fluid label. Disabling fluids removes this reagent from managed solutions without discarding other chemicals.
-Withdrawing consent clears private deposits. No reagent exposure alone can cause pregnancy or egg laying.
+### Personal equipment
+
+Enable `wg.intimacy_equipment` and opt into Interaction equipment in Consent. Hold one plastic sheet
+and use Personal in a solo panel to craft a wand, feather brush, beads, collar, belt or key. Hold the
+tool to reveal its actions. Partners must also opt in. Wear the collar in the neck slot for the bell
+dance and chimes. The existing Meridian bell collar also works. A belt only restricts access once
+its wearer chooses to lock it with a held key. The wearer can hand that exact key to a partner to
+unlock the belt from Personal. Safety release works without a key. Losing the key entity or consent
+releases the lock. The master and equipment switches remove the module's items when disabled.
+
+### Physical fluids
+
+Physical fluids in Consent enables deposits. Partner deposits require both players to opt in and
+the recipient to accept the specific destination. The NSFW tab offers Cum and Clear secretion.
+Production with testicles ranges from 5 to 9 units by size. A vaginal source without testicles
+produces 3 units of clear secretion. With physiology enabled the reserve limits the actual transfer.
+`IntimacyFluidSystem` stores up to 50 units total across the face, skin and internal deposits.
+The owner sees private quantities and retained routes. Exposed residue dries in three minutes.
+Wipe or shower to remove it. Only wet residue can be spilled. Personal also allows releasing
+internal fluid onto the skin.
+
+With `wg.intimacy_leaks` and Gradual leakage enabled, one retained unit transfers to the floor
+every 12 seconds. Failed spills conserve the stored solution. Discreet or nonconsenting deposits
+keep the current mixture private. Viewers need Physical fluids to see residue. The chemical names
+are neutral for other clients. Disabling fluids removes both reagents from managed solutions without
+discarding unrelated chemicals. No exposure alone can cause pregnancy or egg laying.
 
 The recipient can select Lay eggs instead of regular pregnancy in the NSFW tab. Request insemination at
 climax, then confirm a route. The same fertility, womb, consent and chance checks apply. The private
@@ -179,8 +202,10 @@ The age check uses the character's age. Deploy only on a server with adult-only 
 
 - [`Content.Server/_WG/Intimacy/HealthAnalyzerSystem.Pregnancy.cs`](HealthAnalyzerSystem.Pregnancy.cs)
 - [`Content.Server/_WG/Intimacy/IntimacyFluidSystem.cs`](IntimacyFluidSystem.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.Actions.cs`](IntimacySystem.Actions.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Aphrodisiacs.cs`](IntimacySystem.Aphrodisiacs.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.cs`](IntimacySystem.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.Gear.cs`](IntimacySystem.Gear.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Positions.cs`](IntimacySystem.Positions.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Targets.cs`](IntimacySystem.Targets.cs)
 - [`Content.Server/_WG/Intimacy/ReproductionSystem.cs`](ReproductionSystem.cs)
@@ -200,12 +225,14 @@ The age check uses the character's age. Deploy only on a server with adult-only 
 - [`Content.Client/_WG/Intimacy/IntimacySystem.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.cs)
 - [`Content.Client/_WG/Intimacy/IntimacySystem.Motion.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.Motion.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs)
+- [`Content.Client/_WG/Intimacy/IntimacyWindow.Controls.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Controls.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs)
 
 ### Integration tests
 
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/AphrodisiacTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/AphrodisiacTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Intimacy/InteractionFeaturesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/InteractionFeaturesTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/IntimacyTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/IntimacyTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/PregnancyTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/PregnancyTest.cs)
 
@@ -220,6 +247,7 @@ The age check uses the character's age. Deploy only on a server with adult-only 
 - [`Resources/Prototypes/_WG/Intimacy/aphrodisiacs.yml`](../../../Resources/Prototypes/_WG/Intimacy/aphrodisiacs.yml)
 - [`Resources/Prototypes/_WG/Intimacy/consent.yml`](../../../Resources/Prototypes/_WG/Intimacy/consent.yml)
 - [`Resources/Prototypes/_WG/Intimacy/eggs.yml`](../../../Resources/Prototypes/_WG/Intimacy/eggs.yml)
+- [`Resources/Prototypes/_WG/Intimacy/equipment.yml`](../../../Resources/Prototypes/_WG/Intimacy/equipment.yml)
 - [`Resources/Prototypes/_WG/Intimacy/fluids.yml`](../../../Resources/Prototypes/_WG/Intimacy/fluids.yml)
 
 ### Localization

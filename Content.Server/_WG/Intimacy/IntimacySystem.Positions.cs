@@ -49,12 +49,15 @@ public sealed partial class IntimacySystem
         view.PartnerPosture = Posture(partner);
         if (session.Phase == IntimacyPhase.Idle)
             view.Positions = Options(who.Body).Keys.OrderBy(p => p).ToArray();
-        if (session.Phase != IntimacyPhase.Active || session.Solo)
+        if (session.Phase != IntimacyPhase.Active)
             return;
 
         view.Started = session.Started;
         view.Self = GetNetEntity(who.Body);
         view.PartnerBody = GetNetEntity(partner);
+        var seat = CompOrNull<BuckleComponent>(who.Body)?.BuckledTo ?? CompOrNull<BuckleComponent>(partner)?.BuckledTo;
+        if (seat is { } furniture)
+            view.Furniture = GetNetEntity(furniture);
     }
 
     /// <summary>Offer the closest reachable member of each furniture family, excluding occupied straps.</summary>

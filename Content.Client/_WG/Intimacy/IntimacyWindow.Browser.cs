@@ -9,7 +9,7 @@ namespace Content.Client._WG.Intimacy;
 internal sealed partial class IntimacyWindow
 {
     private enum Page : byte { Actions, Favorites, Recent, Boundaries, Care }
-    private enum Region : byte { All, Body, Face, Chest, Groin, Rear }
+    private enum Region : byte { All, Body, Face, Chest, Groin, Rear, Ears, Tail, Wings }
 
     private readonly BoxContainer _tabs = Row(4);
     private readonly BoxContainer _filters = Row(6);
@@ -99,6 +99,9 @@ internal sealed partial class IntimacyWindow
         ContactSite.Chest => Region.Chest,
         ContactSite.Penis or ContactSite.Vagina or ContactSite.Groin => Region.Groin,
         ContactSite.Rear => Region.Rear,
+        ContactSite.Ears => Region.Ears,
+        ContactSite.Tail => Region.Tail,
+        ContactSite.Wings => Region.Wings,
         _ => Region.Body,
     };
 
@@ -213,6 +216,8 @@ internal sealed partial class IntimacyWindow
     private BoxContainer Summary(IntimacyActionPrototype action, InteractionPace pace, InteractionIntensity intensity)
     {
         var summary = Column(4);
+        var receiving = _view is { PartnerInitiated: true, Phase: not IntimacyPhase.Idle };
+        var lead = !receiving && _view?.Solo == false;
         var title = Row(9);
         title.AddChild(Icon(GroupIcon(action.Group), Rose, 16));
         var heading = Heading();
@@ -229,9 +234,15 @@ internal sealed partial class IntimacyWindow
         effect.SetMessage(action.Gain == 0 ? Loc.GetString("wg-intimacy-neutral")
             : Loc.GetString("wg-intimacy-effect", ("pace", Loc.GetString($"wg-intimacy-pace-{pace}")),
                 ("strength", Loc.GetString($"wg-intimacy-intensity-{intensity}")),
-                ("amount", (action.GainAt(intensity) * (_view?.Sensitivity ?? 100) / 100f).ToString("0.##")),
-                ("seconds", (IntimacyActionPrototype.PeriodMs(pace) / 1000f).ToString("0.##"))));
+                ("amount", (action.GainAt(intensity, lead) * (_view?.Sensitivity ?? 100) / 100f).ToString("0.##")),
+                ("seconds", (action.Interval(pace) / 1000f).ToString("0.##"))));
         summary.AddChild(effect);
+        if (action.Effort > 0)
+            summary.AddChild(new Label
+            {
+                Text = Loc.GetString("wg-intimacy-effort", ("cost", action.Cost(intensity, receiving).ToString("0.##"))),
+                Modulate = Muted,
+            });
         return summary;
     }
 
@@ -310,7 +321,12 @@ internal sealed partial class IntimacyWindow
 
     private void Care(IntimacyView view)
     {
-        if (view.InternalUnits + view.ExternalUnits == 0 && view.PregnancyStage == 0)
+        Equipment(view);
+        if (view.Leaking)
+            Note("wg-intimacy-leaking");
+        if (view.Dried)
+            Note("wg-intimacy-dry");
+        if (!view.Equipment && view.InternalUnits + view.ExternalUnits + view.FaceUnits == 0 && view.PregnancyStage == 0)
             Note("wg-intimacy-no-care");
         if (view.InternalUnits > 0)
         {
@@ -321,10 +337,11 @@ internal sealed partial class IntimacyWindow
             }
             Warn("wg-intimacy-drain", "wg-intimacy-drain-warning", IntimacyCommand.ReleaseFluid);
         }
-        if (view.ExternalUnits > 0)
+        if (view.ExternalUnits + view.FaceUnits > 0)
         {
             Warn("wg-intimacy-wipe", "wg-intimacy-wipe-warning", IntimacyCommand.Wipe);
-            Warn("wg-intimacy-spill", "wg-intimacy-spill-warning", IntimacyCommand.Spill);
+            if (!view.Dried)
+                Warn("wg-intimacy-spill", "wg-intimacy-spill-warning", IntimacyCommand.Spill);
         }
         if (view.PregnancyStage > 0 && !view.Solo)
             Note("wg-intimacy-solo-care");

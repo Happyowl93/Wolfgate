@@ -8,6 +8,7 @@ namespace Content.Shared._WG.Genitals;
 public enum EjaculateType : byte
 {
     Cum,
+    Clear,
 }
 
 /// <summary>Conception routes that a character explicitly permits.</summary>

@@ -132,6 +132,10 @@ public sealed class IntimacyTest
     [TestCase("hit")]
     [TestCase("combat")]
     [TestCase("external")]
+    [TestCase("face")]
+    [TestCase("tune")]
+    [TestCase("roles")]
+    [TestCase("skip")]
     [TestCase("withdraw")]
     [TestCase("no-fluid")]
     [TestCase("release")]
@@ -257,8 +261,63 @@ public sealed class IntimacyTest
                 await pair.RunTicksSync(5);
                 Assert.That(panel.Revision, Is.EqualTo(restored));
             }
+            if (ending == "roles")
+            {
+                await Command(true, IntimacyCommand.Discreet);
+                await server.WaitAssertion(() =>
+                    Assert.That(em.System<SharedArousalSystem>().SetArousal((source, em.GetComponent<GenitalsComponent>(source)), 0), Is.True));
+            }
             await Command(true, IntimacyCommand.Propose, "WGVaginalContact");
             await Command(false, IntimacyCommand.Accept);
+            if (ending == "roles")
+            {
+                await GenitalConsentTestHelpers.WaitFor(pair,
+                    () => em.GetComponent<GenitalsComponent>(source).Arousal > 0, "first paired action tick");
+                await server.WaitAssertion(() =>
+                {
+                    var lead = em.GetComponent<GenitalsComponent>(source);
+                    Assert.That(lead.Arousal, Is.EqualTo(5));
+                    Assert.That(em.GetComponent<GenitalsComponent>(target).Arousal, Is.EqualTo(6));
+                    var stamina = em.System<Content.Shared.Damage.Systems.StaminaSystem>();
+                    Assert.That(stamina.GetStaminaDamage(source), Is.GreaterThan(stamina.GetStaminaDamage(target)));
+                    Assert.That(em.System<SharedArousalSystem>().SetArousal((source, lead), 100), Is.True);
+                });
+                await pair.Client.WaitAssertion(() =>
+                {
+                    var effects = pair.Client.ResolveDependency<Robust.Client.Graphics.IOverlayManager>()
+                        .GetOverlay<Content.Client._WG.Intimacy.InteractionOverlay>();
+                    Assert.That(effects.Cues, Is.Empty, "Discreet mode suppresses cues on the receiving client.");
+                });
+            }
+            if (ending == "skip")
+                await Command(true, IntimacyCommand.ToggleKnot);
+            if (ending == "tune")
+            {
+                var old = panel.Revision;
+                await server.WaitPost(() => sessions.Handle(dummy, new IntimacyRequest(old,
+                    IntimacyCommand.Tune, pace: InteractionPace.Quick, intensity: InteractionIntensity.Strong)));
+                await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > old, "live adjustment");
+                var offer = panel.Revision;
+                await server.WaitPost(() => sessions.Handle(dummy, new IntimacyRequest(offer, IntimacyCommand.AcceptTune)));
+                await pair.RunTicksSync(3);
+                Assert.That(panel.Revision, Is.EqualTo(offer), "Proposers cannot approve their own change.");
+                await Command(false, IntimacyCommand.AcceptTune);
+                await pair.RunTicksSync(3);
+                var ui = pair.Client.ResolveDependency<IUserInterfaceManager>();
+                await pair.Client.WaitAssertion(() =>
+                {
+                    Assert.That(Find<OptionButton>(ui, "LivePace").SelectedId, Is.EqualTo((int) InteractionPace.Quick));
+                    Assert.That(Find<OptionButton>(ui, "LiveIntensity").SelectedId, Is.EqualTo((int) InteractionIntensity.Strong));
+                });
+                await Command(false, IntimacyCommand.Discreet);
+                await Command(false, IntimacyCommand.Discreet);
+                await pair.RunTicksSync(68);
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(em.GetComponent<GenitalsComponent>(target).Arousal, Is.GreaterThanOrEqualTo(7));
+                    Assert.That(em.GetComponent<GenitalsComponent>(source).Arousal, Is.EqualTo(100));
+                });
+            }
             var route = ending switch
             {
                 "oral" => ConceptionRoute.Oral,
@@ -273,8 +332,12 @@ public sealed class IntimacyTest
                 await pair.RunTicksSync(4);
                 Assert.That(panel.Revision, Is.EqualTo(active));
             }
-            await Command(true, ending == "external" ? IntimacyCommand.RequestExternal : IntimacyCommand.RequestInternal,
-                route: route);
+            await Command(true, ending switch
+            {
+                "external" => IntimacyCommand.RequestExternal,
+                "face" => IntimacyCommand.RequestFace,
+                _ => IntimacyCommand.RequestInternal,
+            }, route: route);
             await server.WaitAssertion(() =>
             {
                 sessions.Handle(dummy, new IntimacyRequest(panel.Revision, IntimacyCommand.Accept));
@@ -284,7 +347,7 @@ public sealed class IntimacyTest
             await Command(false, ending == "decline" ? IntimacyCommand.Stop : IntimacyCommand.Accept);
             await server.WaitAssertion(() =>
             {
-                Assert.That(Joined(), Is.EqualTo(ending is not ("decline" or "opt-out" or "external")));
+                Assert.That(Joined(), Is.EqualTo(ending is not ("decline" or "opt-out" or "external" or "face" or "skip")));
                 Assert.That(em.HasComponent<PrivatePregnancyComponent>(target), Is.False);
                 Assert.That(em.HasComponent<PrivateFluidComponent>(target), Is.EqualTo(ending is not ("decline" or "no-fluid")));
                 Assert.That(em.HasComponent<PrivateFluidComponent>(source), Is.False);
@@ -317,7 +380,14 @@ public sealed class IntimacyTest
                 await GenitalConsentTestHelpers.WaitFor(pair, () => !panel.IsOpen && !em.HasComponent<PrivateFluidComponent>(target),
                     "consent withdrawal to clear the session and deposits");
             }
-            if (ending is "release" or "no-fluid" or "anal" or "oral")
+            if (ending == "tune")
+            {
+                await Command(false, IntimacyCommand.AttachedTouch);
+                await Command(true, IntimacyCommand.AttachedTouch);
+                await Command(true, IntimacyCommand.AttachedRest);
+                await Command(false, IntimacyCommand.Stop);
+            }
+            if (ending is "release" or "no-fluid" or "anal" or "oral" or "roles")
                 await Command(false, IntimacyCommand.Stop);
             if (ending == "timeout")
                 await GenitalConsentTestHelpers.WaitFor(pair, () => !Joined(), "timed release");
@@ -329,6 +399,15 @@ public sealed class IntimacyTest
                 Assert.That(Joined(), Is.False);
                 if (ending is "combat" or "hit")
                     return;
+                if (ending == "face")
+                {
+                    var face = em.GetComponent<PrivateFluidComponent>(target);
+                    Assert.That(face.Face.Volume.Int(), Is.EqualTo(5));
+                    Assert.That(face.Surface.Volume.Int(), Is.Zero);
+                    fluids.Wash(target);
+                    Assert.That(em.HasComponent<PrivateFluidComponent>(target), Is.False);
+                    return;
+                }
                 if (ending == "external")
                 {
                     Assert.That(em.GetComponent<PrivateFluidComponent>(target).Surface.Volume.Int(), Is.EqualTo(5));
@@ -642,7 +721,7 @@ public sealed class IntimacyTest
             await pair.RunTicksSync(4);
             var active = panel.Revision;
             await pair.Client.WaitAssertion(() =>
-                Assert.That(Find<OptionButton>(ui, "ClimaxDestination").ItemCount, Is.EqualTo(2)));
+                Assert.That(Find<OptionButton>(ui, "ClimaxDestination").ItemCount, Is.EqualTo(3)));
             await server.WaitPost(() => glass.AddReagent("Water", glass.AvailableVolume));
             await Send(new IntimacyRequest(active, IntimacyCommand.FillVessel, vessel: vessel));
             await server.WaitAssertion(() =>

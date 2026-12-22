@@ -157,6 +157,7 @@ public sealed partial class WolfgateConsentTab : Control
     {
         WolfgateCVars.NsfwEnabled, WolfgateCVars.AnatomyEnabled, WolfgateCVars.IntimacyEnabled,
         WolfgateCVars.IntimacyFluids, WolfgateCVars.AphrodisiacsEnabled,
+        WolfgateCVars.IntimacyEquipment, WolfgateCVars.IntimacyLeaks,
         WolfgateCVars.ClimaxEnabled, WolfgateCVars.ReproductionEnabled, WolfgateCVars.PregnancyEffects,
     };
 
@@ -170,7 +171,11 @@ public sealed partial class WolfgateConsentTab : Control
         return id.Id switch
         {
             "GenitalMarkings" or "WGUndergarmentStrip" or "WGAnatomySurgery" => anatomy,
-            "WGIntimacy" or "WGIntimacyNearby" => interactions,
+            "WGIntimacy" or "WGIntimacyNearby" or "WGIntimacyVoice" => interactions,
+            "WGIntimacyGear" => interactions && _configManager.GetCVar(WolfgateCVars.IntimacyEquipment),
+            "WGIntimacyLeaks" => WolfgateCVars.AllowsClimax(_configManager)
+                                 && _configManager.GetCVar(WolfgateCVars.IntimacyFluids)
+                                 && _configManager.GetCVar(WolfgateCVars.IntimacyLeaks),
             "WGAphrodisiacs" => WolfgateCVars.AllowsAphrodisiacs(_configManager),
             "WGIntimacyFluids" => WolfgateCVars.AllowsClimax(_configManager)
                                   && _configManager.GetCVar(WolfgateCVars.IntimacyFluids),

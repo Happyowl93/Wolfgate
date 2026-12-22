@@ -46,3 +46,24 @@
   description: See and hear nearby interactions between adults.
   sortKey: 0-adult-9
   requires: WGIntimacy
+
+- type: consentToggle
+  id: WGIntimacyVoice
+  name: Vocal reactions
+  description: Allow occasional sighs from your character during interactions. Discreet mode silences them.
+  sortKey: 0-adult-9-10
+  requires: WGIntimacy
+
+- type: consentToggle
+  id: WGIntimacyLeaks
+  name: Gradual leakage
+  description: Release one retained unit every 12 seconds onto the floor. Puddles are public. Discreet deposits stay private.
+  sortKey: 0-adult-9-11
+  requires: WGIntimacyFluids
+
+- type: consentToggle
+  id: WGIntimacyGear
+  name: Interaction equipment
+  description: Enable held toys, wearable bells and lockable belts. You can always release your own belt.
+  sortKey: 0-adult-9-12
+  requires: WGIntimacy

@@ -29,7 +29,27 @@ public enum InteractionIntensity : byte
 /// <summary>Access required on one participant, relative to the action initiator.</summary>
 public enum ContactSite : byte
 {
-    None, Mouth, Chest, Groin, Penis, Vagina, Rear,
+    None, Mouth, Chest, Groin, Penis, Vagina, Rear, Ears, Tail, Wings,
+}
+
+/// <summary>Motion and sound family shared by related actions.</summary>
+[Serializable, NetSerializable]
+public enum InteractionStyle : byte
+{
+    Hold, Kiss, Stroke, Massage, Rock, Glide, Tap, Pulse, Buzz, Chime,
+}
+
+/// <summary>Extra conditions checked on discovery, acceptance and each tick.</summary>
+public enum InteractionPose : byte
+{
+    Any, Seated, Resting, Standing, Elevated, SeatedPartner, RestingPartner,
+}
+
+/// <summary>Gear required by an interaction or requested from the personal crafting menu.</summary>
+[Serializable, NetSerializable]
+public enum InteractionGear : byte
+{
+    None, Wand, Beads, Brush, Belt, Key, Bell,
 }
 
 /// <summary>A selectable action and its server-side requirements.</summary>
@@ -71,17 +91,56 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     [DataField]
     public bool Solo;
 
-    /// <summary>Shared by the preview and the server tick. Neutral actions stay neutral.</summary>
-    public int GainAt(InteractionIntensity intensity)
+    /// <summary>Optional different gain for the initiator of a paired action.</summary>
+    [DataField] public int? LeadGain;
+
+    /// <summary>Base duration in 200 ms steps.</summary>
+    [DataField] public int Ticks = 5;
+
+    /// <summary>Stamina spent by the person performing the action.</summary>
+    [DataField] public int Effort;
+
+    /// <summary>Stamina spent by the receiving participant.</summary>
+    [DataField] public int PartnerEffort;
+
+    /// <summary>Family driving the movement, sounds and private reaction text.</summary>
+    [DataField] public InteractionStyle Style;
+
+    /// <summary>Required posture relative to the proposer.</summary>
+    [DataField] public InteractionPose Pose;
+
+    /// <summary>Held tool or worn accessory needed to perform this action.</summary>
+    [DataField] public InteractionGear Gear;
+
+    /// <summary>The recipient supplies the penetrating organ on a reversed action.</summary>
+    [DataField] public bool Reverse;
+
+    /// <summary>Whether this particular action supports attachment.</summary>
+    [DataField] public bool Knot;
+
+    /// <summary>Apply a consistent intensity multiplier to both roles.</summary>
+    public float Cost(InteractionIntensity intensity, bool recipient)
     {
-        if (Gain == 0)
+        var effort = recipient ? PartnerEffort : Effort;
+        return effort * (intensity == InteractionIntensity.Gentle ? 0.5f :
+            intensity == InteractionIntensity.Strong ? 1.5f : 1f);
+    }
+
+    /// <summary>Round to whole server checks so the preview and the simulation agree.</summary>
+    public int Interval(InteractionPace pace) => Math.Max(2, (Ticks * PeriodMs(pace) + 500) / 1000) * 200;
+
+    /// <summary>Shared by the preview and the server tick. Neutral actions stay neutral.</summary>
+    public int GainAt(InteractionIntensity intensity, bool lead = false)
+    {
+        var gain = lead ? LeadGain ?? Gain : Gain;
+        if (gain == 0)
             return 0;
 
         return intensity switch
         {
-            InteractionIntensity.Gentle => Math.Max(1, Gain - 1),
-            InteractionIntensity.Strong => Gain + 1,
-            _ => Gain,
+            InteractionIntensity.Gentle => Math.Max(1, gain - 1),
+            InteractionIntensity.Strong => gain + 1,
+            _ => gain,
         };
     }
 
@@ -100,6 +159,8 @@ public enum IntimacyCommand : byte
 {
     Accept, End, Propose, Stop, Climax, RequestPregnancy, ClearPregnancy,
     RequestInternal, RequestExternal, Wipe, ReleaseFluid, Spill, ToggleBoundary, Position, FillVessel,
+    Tune, AcceptTune, RejectTune, Discreet, ToggleKnot, RequestFace, Craft, Lock, Unlock, UnlockPartner, SafetyRelease,
+    AttachedTouch, AttachedRest, SelfFace,
 }
 
 /// <summary>Self-directed transitions. Furniture is selected and checked on the server.</summary>
@@ -122,7 +183,8 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
     ConceptionRoute route = ConceptionRoute.None, InteractionPace pace = InteractionPace.Steady,
     InteractionIntensity intensity = InteractionIntensity.Normal, IntimacyGroup group = IntimacyGroup.Affection,
     PositionChange position = PositionChange.Stand, GenitalSlotFlags focus = GenitalSlotFlags.None,
-    GenitalSlotFlags partnerFocus = GenitalSlotFlags.None, NetEntity vessel = default) : EntityEventArgs
+    GenitalSlotFlags partnerFocus = GenitalSlotFlags.None, NetEntity vessel = default,
+    InteractionGear gear = InteractionGear.None) : EntityEventArgs
 {
     public readonly int Revision = revision;
     public readonly IntimacyCommand Command = command;
@@ -135,6 +197,7 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
     public readonly GenitalSlotFlags Focus = focus;
     public readonly GenitalSlotFlags PartnerFocus = partnerFocus;
     public readonly NetEntity Vessel = vessel;
+    public readonly InteractionGear Gear = gear;
 }
 
 /// <summary>Phases of a private session as seen by one participant.</summary>
@@ -175,6 +238,28 @@ public sealed class IntimacyView : EntityEventArgs
     public InteractionIntensity Intensity;
     public IntimacyGroup[] Blocked = Array.Empty<IntimacyGroup>();
     public bool CanClimax;
+    public bool Discreet;
+    public bool MineDiscreet;
+    public bool CanTune;
+    public bool TuneOffered;
+    public bool MyTune;
+    public InteractionPace ProposedPace;
+    public InteractionIntensity ProposedIntensity;
+    public bool CanSwitchKnot;
+    public bool SkipKnot;
+    public bool AttachedTouch;
+    public bool MutualTouch;
+    public bool Face;
+    public int FaceUnits;
+    public bool Dried;
+    public bool Leaking;
+    public bool Equipment;
+    public bool WornBelt;
+    public bool LockedBelt;
+    public bool HoldingKey;
+    public bool HoldingMaterial;
+    public bool CanUnlockPartner;
+    public int IntervalMs = 1000;
     public bool CanRequestPregnancy;
     public bool CanRequestInternal;
     public GenitalSlotFlags Focus;
@@ -184,6 +269,9 @@ public sealed class IntimacyView : EntityEventArgs
     public ConceptionRoute RetainedRoutes;
     public InteractionVessel[] Vessels = Array.Empty<InteractionVessel>();
     public bool CanRequestExternal;
+    public NetEntity Furniture;
+    public bool CanRequestFace;
+    public bool CanSelfFace;
     public bool DepositsFluid;
     public int KnotSeconds;
     public int ExternalUnits;
@@ -207,14 +295,36 @@ public readonly record struct InteractionVessel(NetEntity Id, string Name, int U
 [Serializable, NetSerializable]
 public enum InteractionEffect : byte
 {
-    Start, Beat, Finish, Pour, Release, Spill,
+    Start, Beat, Finish, Pour, Release, Spill, Stop, Tie, Untie,
 }
 
 /// <summary>Sent only to eligible participants and nearby opted-in viewers.</summary>
 [Serializable, NetSerializable]
-public sealed class InteractionCue(NetEntity from, NetEntity to, InteractionEffect effect) : EntityEventArgs
+public sealed class InteractionCue(NetEntity from, NetEntity to, InteractionEffect effect,
+    InteractionStyle style = InteractionStyle.Hold, InteractionIntensity intensity = InteractionIntensity.Normal,
+    int voice = 0, bool furniture = false, bool bell = false, int bursts = 1, bool face = false,
+    bool clear = false) : EntityEventArgs
 {
     public readonly NetEntity From = from;
     public readonly NetEntity To = to;
     public readonly InteractionEffect Effect = effect;
+    public readonly InteractionStyle Style = style;
+    public readonly InteractionIntensity Intensity = intensity;
+    public readonly int Voice = voice;
+    public readonly bool Furniture = furniture;
+    public readonly bool Bell = bell;
+    public readonly int Bursts = bursts;
+    public readonly bool Face = face;
+    public readonly bool Clear = clear;
+}
+
+/// <summary>Short-lived residue rendering hint, with no volumes or private routes.</summary>
+[Serializable, NetSerializable]
+public sealed class InteractionResidue(NetEntity body, bool skin, bool face, bool dry, bool clear) : EntityEventArgs
+{
+    public readonly NetEntity Body = body;
+    public readonly bool Skin = skin;
+    public readonly bool Face = face;
+    public readonly bool Dry = dry;
+    public readonly bool Clear = clear;
 }

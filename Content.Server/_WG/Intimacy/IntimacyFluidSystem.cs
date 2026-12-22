@@ -60,7 +60,8 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
         var affected = new List<Entity<SolutionComponent>>();
         while (query.MoveNext(out var uid, out var solution))
         {
-            if (solution.Solution.GetTotalPrototypeQuantity("WGCum") > 0)
+            if (solution.Solution.GetTotalPrototypeQuantity("WGCum") > 0
+                || solution.Solution.GetTotalPrototypeQuantity("WGClearFluid") > 0)
                 affected.Add((uid, solution));
         }
 
@@ -71,6 +72,7 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
 
             var solution = entity.Comp.Solution;
             solution.RemoveReagent("WGCum", solution.Volume, ignoreReagentData: true);
+            solution.RemoveReagent("WGClearFluid", solution.Volume, ignoreReagentData: true);
             _solutions.UpdateChemicals(entity, needsReactionsProcessing: false);
         }
     }
@@ -129,19 +131,43 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
         view.Capacity = reserve.Capacity;
     }
 
+    /// <summary>One source of truth for chemistry, appearance and production limits.</summary>
+    internal static (string Id, int Units) Production(GenitalsComponent anatomy)
+    {
+        if (anatomy.HasExternalOrgan(GenitalSlot.Penis) && anatomy.HasOrgan(GenitalSlot.Testicles)
+            && (anatomy.Lost & GenitalSlotFlags.Testicles) == 0)
+        {
+            var units = Math.Clamp(4 + (anatomy.Testicles?.Step ?? 0), 5, 9);
+            return (anatomy.SourceProfile?.Ejaculate == EjaculateType.Clear ? "WGClearFluid" : "WGCum", units);
+        }
+
+        return anatomy.HasExternalOrgan(GenitalSlot.Vagina) ? ("WGClearFluid", 3) : ("", 0);
+    }
+
+    private bool MayLeak(EntityUid body) => _cfg.GetCVar(WolfgateCVars.IntimacyLeaks)
+        && _consent.HasStrictConsent(body, "WGIntimacyLeaks");
+
     internal bool CanDeposit(EntityUid source, EntityUid target)
     {
-        return Allowed(source) && Allowed(target) && HasComp<GenitalsComponent>(source)
+        return Allowed(source) && Allowed(target) && TryComp<GenitalsComponent>(source, out var anatomy)
+            && Production(anatomy).Units > 0
             && Reserve(source) is not { Units: < 1 }
             && (!TryComp<PrivateFluidComponent>(target, out var fluid) || !Owned(target, fluid)
-                || fluid.Surface.Volume + fluid.Internal.Volume < PrivateFluidComponent.Capacity);
+                || fluid.Surface.Volume + fluid.Face.Volume + fluid.Internal.Volume < PrivateFluidComponent.Capacity);
     }
 
     /// <summary>Bound total volume so releasing internal fluid always fits on the surface.</summary>
-    internal bool Deposit(EntityUid source, EntityUid body, bool inside, ConceptionRoute route = ConceptionRoute.None)
+    internal bool Deposit(EntityUid source, EntityUid body, bool inside, ConceptionRoute route = ConceptionRoute.None,
+        bool face = false, bool discreet = false)
+    {
+        return DepositUnits(source, body, inside, route, face, discreet) > 0;
+    }
+
+    internal int DepositUnits(EntityUid source, EntityUid body, bool inside, ConceptionRoute route,
+        bool face, bool discreet)
     {
         if (!CanDeposit(source, body) || !TryComp<GenitalsComponent>(source, out var anatomy))
-            return false;
+            return 0;
 
         if (TryComp<PrivateFluidComponent>(body, out var previous) && !Owned(body, previous))
             RemComp<PrivateFluidComponent>(body);
@@ -149,41 +175,46 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
         var fluid = EnsureComp<PrivateFluidComponent>(body);
         fluid.Player = Comp<ActorComponent>(body).PlayerSession.UserId;
         var reserve = Reserve(source);
-        var space = PrivateFluidComponent.Capacity - (fluid.Surface.Volume + fluid.Internal.Volume).Int();
-        var amount = Math.Min(5, Math.Min(space, (int) (reserve?.Units ?? 5)));
-
-        var solution = inside ? fluid.Internal : fluid.Surface;
-        // Select from the sender's profile, never a reagent ID supplied by the interaction request.
-        switch (anatomy.SourceProfile?.Ejaculate ?? EjaculateType.Cum)
+        var space = PrivateFluidComponent.Capacity - (fluid.Surface.Volume + fluid.Face.Volume + fluid.Internal.Volume).Int();
+        var (id, units) = Production(anatomy);
+        var amount = Math.Min(units, Math.Min(space, (int) (reserve?.Units ?? units)));
+        var solution = inside ? fluid.Internal : face ? fluid.Face : fluid.Surface;
+        var empty = solution.Volume == 0;
+        solution.AddReagent(id, amount);
+        if (reserve != null)
+            reserve.Units -= amount;
+        if (inside)
         {
-            case EjaculateType.Cum:
-                solution.AddReagent("WGCum", amount);
-                if (reserve != null)
-                    reserve.Units -= amount;
-                if (inside)
-                    fluid.Routes |= route;
-                return true;
-            default:
-                return false;
+            fluid.Routes |= route;
+            // Keep a mixed deposit private once any part was received discreetly or without leak consent.
+            fluid.PrivateInside = !empty && fluid.PrivateInside || discreet || !MayLeak(body);
+            fluid.NextLeak = _time.CurTime + TimeSpan.FromSeconds(12);
         }
+        else
+        {
+            fluid.PrivateOutside = fluid.PrivateOutside || discreet;
+            fluid.DryAt = _time.CurTime + TimeSpan.FromMinutes(3);
+        }
+        return amount;
     }
 
     /// <summary>Limit transfers by available production, refill limits and free space.</summary>
     internal int TransferUnits(EntityUid source, EntityUid vessel, bool add)
     {
         if (!Allowed(source) || !TryComp<GenitalsComponent>(source, out var anatomy)
-            || (anatomy.SourceProfile?.Ejaculate ?? EjaculateType.Cum) != EjaculateType.Cum
+            || Production(anatomy).Units == 0
             || !TryComp<RefillableSolutionComponent>(vessel, out var refill)
             || !_solutions.TryGetRefillableSolution((vessel, refill, null), out var soln, out var solution))
             return 0;
 
         var reserve = Reserve(source);
-        var amount = Math.Min(Math.Min(5, (int) (reserve?.Units ?? 5)),
-            Math.Min(refill.MaxRefill?.Int() ?? 5, solution.AvailableVolume.Int()));
+        var (id, units) = Production(anatomy);
+        var amount = Math.Min(Math.Min(units, (int) (reserve?.Units ?? units)),
+            Math.Min(refill.MaxRefill?.Int() ?? units, solution.AvailableVolume.Int()));
         if (!add || amount <= 0)
             return amount;
 
-        _solutions.TryAddReagent(soln.Value, "WGCum", amount, out var accepted);
+        _solutions.TryAddReagent(soln.Value, id, amount, out var accepted);
         if (reserve != null)
             reserve.Units -= accepted.Int();
         return accepted.Int();
@@ -197,6 +228,9 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
         view.InternalUnits = fluid.Internal.Volume.Int();
         view.RetainedRoutes = fluid.Routes;
         view.ExternalUnits = fluid.Surface.Volume.Int();
+        view.FaceUnits = fluid.Face.Volume.Int();
+        view.Dried = view.ExternalUnits + view.FaceUnits > 0 && _time.CurTime >= fluid.DryAt;
+        view.Leaking = view.InternalUnits > 0 && MayLeak(body) && !fluid.PrivateInside;
     }
 
     /// <summary>Only the owner can release or spill a deposit. A failed spill keeps the original solution.</summary>
@@ -209,13 +243,17 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
         {
             case IntimacyCommand.ReleaseFluid when fluid.Internal.Volume > 0:
                 fluid.Routes = ConceptionRoute.None;
+                fluid.PrivateOutside |= fluid.PrivateInside;
+                fluid.DryAt = _time.CurTime + TimeSpan.FromMinutes(3);
                 fluid.Surface.AddSolution(fluid.Internal.SplitSolution(fluid.Internal.Volume), _proto);
                 return true;
-            case IntimacyCommand.Spill when fluid.Surface.Volume > 0:
-                if (!_puddles.TrySpillAt(body, fluid.Surface.Clone(), out _, sound: false))
+            case IntimacyCommand.Spill when fluid.Surface.Volume + fluid.Face.Volume > 0 && _time.CurTime < fluid.DryAt:
+                var spill = fluid.Surface.Clone();
+                spill.AddSolution(fluid.Face.Clone(), _proto);
+                if (!_puddles.TrySpillAt(body, spill, out _, sound: false))
                     return false;
                 break;
-            case IntimacyCommand.Wipe when fluid.Surface.Volume > 0:
+            case IntimacyCommand.Wipe when fluid.Surface.Volume + fluid.Face.Volume > 0:
                 break;
             default:
                 return false;
@@ -232,8 +270,30 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
             return;
 
         fluid.Surface.RemoveAllSolution();
+        fluid.Face.RemoveAllSolution();
+        fluid.PrivateOutside = false;
         if (fluid.Internal.Volume == 0)
             RemComp<PrivateFluidComponent>(body);
+    }
+
+    /// <summary>Commit exactly one unit only when the world accepts the spill.</summary>
+    internal bool Leak(EntityUid body, PrivateFluidComponent fluid)
+    {
+        if (fluid.Internal.Volume < 1 || !Owned(body, fluid))
+            return false;
+        if (!MayLeak(body))
+            fluid.PrivateInside = true;
+        if (fluid.PrivateInside || _time.CurTime < fluid.NextLeak)
+            return false;
+
+        fluid.NextLeak = _time.CurTime + TimeSpan.FromSeconds(12);
+        var spill = fluid.Internal.Clone().SplitSolution(1);
+        if (!_puddles.TrySpillAt(body, spill, out _, sound: false))
+            return false;
+        fluid.Internal.SplitSolution(1);
+        if (fluid.Internal.Volume == 0)
+            fluid.Routes = ConceptionRoute.None;
+        return true;
     }
 
     public override void Update(float frameTime)
@@ -245,6 +305,18 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
         _nextCheck = _time.CurTime + TimeSpan.FromSeconds(1);
         Purge(false);
         PurgeReserves(false);
+        var interactions = EntityManager.System<IntimacySystem>();
+        var query = AllEntityQuery<PrivateFluidComponent>();
+        while (query.MoveNext(out var uid, out var fluid))
+        {
+            if (!Owned(uid, fluid))
+                continue;
+            var leak = Leak(uid, fluid);
+            if (leak || fluid.Surface.Volume + fluid.Face.Volume > 0)
+                interactions.Residue(uid, fluid, _time.CurTime >= fluid.DryAt, leak);
+            if (fluid.Surface.Volume + fluid.Face.Volume + fluid.Internal.Volume == 0)
+                RemComp<PrivateFluidComponent>(uid);
+        }
     }
 
     private void Purge(bool all)
@@ -264,6 +336,11 @@ public sealed partial class PrivateFluidComponent : Component
 {
     internal const int Capacity = 50;
     internal ConceptionRoute Routes;
+    internal readonly Solution Face = new() { MaxVolume = Capacity };
+    internal bool PrivateInside;
+    internal bool PrivateOutside;
+    internal TimeSpan DryAt;
+    internal TimeSpan NextLeak;
     internal readonly Solution Surface = new() { MaxVolume = Capacity };
     internal readonly Solution Internal = new() { MaxVolume = Capacity };
     internal NetUserId Player;

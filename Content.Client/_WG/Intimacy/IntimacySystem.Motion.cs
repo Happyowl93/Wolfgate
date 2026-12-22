@@ -16,6 +16,7 @@ public sealed partial class IntimacySystem
     private IntimacyView? _motion;
     private readonly Lean _self = new();
     private readonly Lean _partner = new();
+    private readonly Lean _furniture = new();
 
     private sealed class Lean
     {
@@ -42,9 +43,11 @@ public sealed partial class IntimacySystem
         }
 
         var delta = _transform.GetWorldPosition(b) - _transform.GetWorldPosition(a);
+        if (view.PartnerInitiated)
+            delta = -delta;
         var distance = delta.Length();
         var axis = distance > 0.01f ? delta / distance : Vector2.Zero;
-        var phase = MathF.Tau * elapsed * 1000 / IntimacyActionPrototype.PeriodMs(view.Pace);
+        var phase = MathF.Tau * elapsed * 1000 / view.IntervalMs;
         var wave = 0.5f - 0.5f * MathF.Cos(phase);
         var amount = view.Intensity switch
         {
@@ -52,10 +55,35 @@ public sealed partial class IntimacySystem
             InteractionIntensity.Strong => 0.09f,
             _ => 0.065f,
         };
-        var offset = axis * Math.Min(amount, distance * 0.2f) * (0.35f + wave * 0.65f);
-        var rise = Vector2.UnitY * (wave * 0.018f);
-        Apply(_self, a, view.Posture, rise + offset, frameTime);
-        Apply(_partner, b, view.PartnerPosture, rise - offset, frameTime);
+        var action = _proto.Index<IntimacyActionPrototype>(view.Action!);
+        var side = new Vector2(axis.Y, -axis.X);
+        if (distance < 0.01f)
+            side = Vector2.UnitX;
+        var reach = Math.Min(amount, distance * 0.2f);
+        var swing = MathF.Sin(phase);
+        var lift = Vector2.UnitY * amount;
+        var offset = axis * reach * (0.25f + wave * 0.75f);
+        var movement = action.Style switch
+        {
+            InteractionStyle.Hold => offset * 0.6f + lift * (wave * 0.14f),
+            InteractionStyle.Kiss => offset * (1.4f - wave) + lift * ((1 - wave) * 0.4f),
+            InteractionStyle.Massage => offset + side * (amount * swing * 0.35f),
+            InteractionStyle.Glide => side * (amount * swing) + offset * 0.5f,
+            InteractionStyle.Tap => offset + lift * (MathF.Abs(swing) * 0.36f),
+            InteractionStyle.Pulse => offset + lift * (wave * wave * 0.8f),
+            InteractionStyle.Buzz => offset * 0.5f + side * (amount * MathF.Sin(phase * 5) * 0.2f),
+            InteractionStyle.Chime => side * (swing * amount) + lift * (MathF.Abs(swing) * 0.8f),
+            InteractionStyle.Rock => offset + lift * (wave * 0.9f),
+            _ => offset + lift * (swing * 0.45f),
+        };
+        var response = -movement * 0.65f;
+        Apply(_self, a, view.Posture, view.PartnerInitiated ? response : movement, frameTime);
+        if (!view.Solo)
+            Apply(_partner, b, view.PartnerPosture, view.PartnerInitiated ? movement : response, frameTime);
+        if (TryGetEntity(view.Furniture, out var furniture))
+            Apply(_furniture, furniture.Value, null, lift * (swing * 0.28f), frameTime);
+        else
+            Restore(_furniture);
     }
 
     /// <summary>Ease posture changes and preserve offsets written by other effects.</summary>
@@ -98,5 +126,6 @@ public sealed partial class IntimacySystem
         _motion = null;
         Restore(_self);
         Restore(_partner);
+        Restore(_furniture);
     }
 }

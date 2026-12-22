@@ -1,4 +1,7 @@
 using System.Linq;
+using Content.Shared._WG.CCVar;
+using Content.Shared._WG.Genitals.Components;
+using Content.Shared.Humanoid;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.Chemistry.Components;
@@ -57,7 +60,7 @@ public sealed partial class IntimacySystem
 
         // Preserve the accepted contact's non-fluid outcome when physical deposits are unavailable.
         if (!CanDeposit(s, who))
-            return who == s.Initiator ? s.Action!.Route : ConceptionRoute.None;
+            return (who == s.Initiator) != s.Action!.Reverse ? s.Action.Route : ConceptionRoute.None;
 
         var routes = ConceptionRoute.None;
         if (Accessible(recipient.Body, ContactSite.Vagina))
@@ -104,9 +107,62 @@ public sealed partial class IntimacySystem
             && (from == to || _interaction.InRangeUnobstructed(viewer, to, 4f, popup: false));
     }
 
-    private void Cue(Session s, EntityUid from, EntityUid to, InteractionEffect effect)
+    /// <summary>Brief hints expire locally if consent, sight or range is lost.</summary>
+    internal void Residue(EntityUid body, PrivateFluidComponent fluid, bool dry, bool leak)
     {
-        var cue = new InteractionCue(GetNetEntity(from), GetNetEntity(to), effect);
+        if (!Eligible(body) || !_fluids.Allowed(body))
+            return;
+
+        var mark = new InteractionResidue(GetNetEntity(body), fluid.Surface.Volume > 0, fluid.Face.Volume > 0, dry,
+            fluid.Surface.GetTotalPrototypeQuantity("WGClearFluid") + fluid.Face.GetTotalPrototypeQuantity("WGClearFluid") > 0);
+        var drop = new InteractionCue(mark.Body, mark.Body, InteractionEffect.Spill);
+        void SendTo(ICommonSession viewer, bool owner)
+        {
+            if ((owner || !fluid.PrivateOutside) && (mark.Skin || mark.Face))
+                RaiseNetworkEvent(mark, Filter.SinglePlayer(viewer), recordReplay: false);
+            if (leak)
+                RaiseNetworkEvent(drop, Filter.SinglePlayer(viewer), recordReplay: false);
+        }
+
+        SendTo(Comp<ActorComponent>(body).PlayerSession, true);
+        if (_sessions.TryGetValue(body, out var s) && s.Discreet)
+            return;
+
+        foreach (var (uid, actor) in _lookup.GetEntitiesInRange<ActorComponent>(Transform(body).Coordinates, 4f))
+        {
+            if (uid != body && _fluids.Allowed(uid) && (s != null && (s.First.Body == uid || s.Second.Body == uid)
+                || NearbyViewer(uid, body, body)))
+                SendTo(actor.PlayerSession, false);
+        }
+    }
+
+    private bool Vocal(Participant speaker)
+    {
+        if (_time.CurTime < speaker.NextVoice || !_consent.HasStrictConsent(speaker.Body, "WGIntimacyVoice")
+            || _food.IsMouthBlocked(speaker.Body) || _random.Next(3) != 0)
+            return false;
+        speaker.NextVoice = _time.CurTime + TimeSpan.FromSeconds(_random.Next(7, 16));
+        return true;
+    }
+
+    private void Cue(Session s, EntityUid from, EntityUid to, InteractionEffect effect, int units = 0)
+    {
+        if (s.Discreet)
+            return;
+
+        var beat = effect == InteractionEffect.Beat;
+        var speaker = s.Solo || _random.Next(2) == 0 ? s.First : s.Second;
+        var voice = beat && Vocal(speaker)
+            ? Comp<HumanoidAppearanceComponent>(speaker.Body).Sex == Sex.Female ? 2 : 1 : 0;
+        var furniture = beat && _cfg.GetCVar(WolfgateCVars.IntimacyPositions)
+            && (Posture(from) is InteractionPosture.Elevated or InteractionPosture.Seated or InteractionPosture.Reclining
+                || Posture(to) is InteractionPosture.Elevated or InteractionPosture.Seated or InteractionPosture.Reclining);
+        var bell = beat && (Bell(from) || Bell(to));
+        var style = s.Phase == IntimacyPhase.Attached ? InteractionStyle.Hold : s.Action?.Style ?? InteractionStyle.Hold;
+        var production = effect == InteractionEffect.Pour
+            ? IntimacyFluidSystem.Production(Comp<GenitalsComponent>(from)) : default;
+        var cue = new InteractionCue(GetNetEntity(from), GetNetEntity(to), effect, style, s.Intensity,
+            voice, furniture, bell, Math.Clamp((units + 2) / 3, 1, 3), s.Face, production.Id == "WGClearFluid");
         void SendCue(EntityUid viewer, ICommonSession player)
         {
             if (effect is InteractionEffect.Pour or InteractionEffect.Release or InteractionEffect.Spill

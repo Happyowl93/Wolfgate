@@ -53,6 +53,7 @@ public sealed class PregnancyTest
             WolfgateCVars.IntimacyEnabled, WolfgateCVars.IntimacyPositions, WolfgateCVars.IntimacyPhysiology,
             WolfgateCVars.ClimaxEnabled, WolfgateCVars.ReproductionEnabled, WolfgateCVars.KnottingEnabled,
             WolfgateCVars.OvipositionEnabled, WolfgateCVars.IntimacyFluids, WolfgateCVars.AphrodisiacsEnabled,
+            WolfgateCVars.IntimacyEquipment, WolfgateCVars.IntimacyLeaks,
         };
         await server.WaitAssertion(() =>
         {
@@ -74,7 +75,7 @@ public sealed class PregnancyTest
             var options = ui.WindowRoot.Children.OfType<OptionsMenu>().Single();
             var toggles = Children(options).OfType<ConsentToggleControl>().ToDictionary(t => t.ConsentToggleProtoId.Id);
             foreach (var id in new[] { "WGIntimacy", "WGIntimacyNearby", "WGIntimacyFluids", "WGAphrodisiacs", "WGReproduction",
-                         "WGSharePregnancy", "WGPregnancySymptoms" })
+                         "WGSharePregnancy", "WGPregnancySymptoms", "WGIntimacyVoice", "WGIntimacyGear", "WGIntimacyLeaks" })
             {
                 Assert.That(toggles[id].VisibleInTree, Is.True, id);
                 Assert.That(toggles[id].State, Is.EqualTo("off"), id);
@@ -115,7 +116,8 @@ public sealed class PregnancyTest
             WGButtonTestInput.Toggle(editor.FindControl<CheckBox>("LayEggsCheck"), true);
             var choice = editor.FindControl<OptionButton>("FluidChoice");
             Assert.That(choice.VisibleInTree, Is.True);
-            Assert.That(choice.ItemCount, Is.EqualTo(1));
+            Assert.That(choice.ItemCount, Is.EqualTo(2));
+            Assert.That(choice.GetItemId(1), Is.EqualTo((int) EjaculateType.Clear));
             Assert.That(choice.SelectedId, Is.EqualTo((int) EjaculateType.Cum));
             var slider = Children(editor).OfType<Slider>().Single(c => c.Name == "sensitivity");
             Assert.That(slider.VisibleInTree, Is.True);

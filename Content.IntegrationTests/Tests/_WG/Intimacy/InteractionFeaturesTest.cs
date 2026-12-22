@@ -1,0 +1,275 @@
+using System;
+using System.Linq;
+using Content.IntegrationTests.Tests._WG.Genitals;
+using Content.Server._WG.Intimacy;
+using Content.Shared._WG.CCVar;
+using Content.Shared._WG.Genitals;
+using Content.Shared._WG.Genitals.Components;
+using Content.Shared._WG.Genitals.Profile;
+using Content.Shared._WG.Intimacy;
+using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Damage.Systems;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Humanoid;
+using Content.Shared.Humanoid.Markings;
+using Content.Shared.Inventory;
+using Content.Shared.Verbs;
+using Robust.Client.Graphics;
+using InteractionOverlay = Content.Client._WG.Intimacy.InteractionOverlay;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
+using Robust.Shared.Prototypes;
+using static Content.IntegrationTests.Tests._WG.Genitals.GenitalTestHelpers;
+using ClientPanel = Content.Client._WG.Intimacy.IntimacySystem;
+
+namespace Content.IntegrationTests.Tests._WG.Intimacy;
+
+/// <summary>Exercise the catalogue, crafting, consent and chemical transfers on a connected body.</summary>
+[TestFixture]
+public sealed class InteractionFeaturesTest
+{
+    [TestCase("catalogue")]
+    [TestCase("equipment")]
+    [TestCase("fluids")]
+    [TestCase("motion")]
+    public async Task PersonalInteraction(string scenario)
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var em = server.EntMan;
+        var panel = pair.Client.EntMan.System<ClientPanel>();
+        var player = await GenitalConsentTestHelpers.AttachToNewBody(pair);
+        var body = player.Body;
+        var cfg = server.CfgMan;
+        var sessions = em.System<IntimacySystem>();
+        var fluids = em.System<IntimacyFluidSystem>();
+        var hands = em.System<SharedHandsSystem>();
+        var inventory = em.System<InventorySystem>();
+        var prototypes = server.ResolveDependency<IPrototypeManager>();
+        var loc = server.ResolveDependency<ILocalizationManager>();
+        var flags = new[]
+        {
+            WolfgateCVars.IntimacyEnabled, WolfgateCVars.IntimacyPositions, WolfgateCVars.IntimacyEquipment,
+            WolfgateCVars.ClimaxEnabled, WolfgateCVars.IntimacyFluids, WolfgateCVars.IntimacyLeaks,
+        };
+        EntityUid Spawn(string id) => em.SpawnAttachedTo(id, player.Map.GridCoords);
+        IntimacyActionPrototype Action(string id) => prototypes.Index<IntimacyActionPrototype>(id);
+
+        async Task Command(IntimacyCommand command, string action = null, InteractionGear gear = InteractionGear.None)
+        {
+            var revision = panel.Revision;
+            await server.WaitPost(() => sessions.Handle(player.Session, new IntimacyRequest(revision, command, action,
+                pace: InteractionPace.Quick, intensity: InteractionIntensity.Strong, gear: gear)));
+            await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > revision, command.ToString());
+        }
+
+        try
+        {
+            await server.WaitPost(() =>
+            {
+                foreach (var flag in flags)
+                    cfg.SetCVar(flag, true);
+            });
+            await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, "WGIntimacy", "WGIntimacyGear",
+                "WGIntimacyFluids", "WGIntimacyLeaks", "WGIntimacyVoice");
+            await server.WaitAssertion(() =>
+            {
+                SetMirror(em, body, penis: new GenitalOrganState { Shape = PenisHuman, Step = 1, LengthCm = 15 },
+                    testicles: new GenitalOrganState { Step = 4 });
+                var verbs = em.System<SharedVerbSystem>();
+                verbs.ExecuteVerb(verbs.GetLocalVerbs(body, body, typeof(InteractionVerb))
+                    .Single(v => v.Text == loc.GetString("wg-intimacy-self")), body, body);
+            });
+            await GenitalConsentTestHelpers.WaitFor(pair, () => panel.IsOpen, "private panel");
+            if (scenario == "catalogue")
+            {
+                await server.WaitAssertion(() =>
+                {
+                    var all = prototypes.EnumeratePrototypes<IntimacyActionPrototype>().ToArray();
+                    Assert.That(all.Length, Is.InRange(50, 60));
+                    Assert.That(all.Count(a => a.Solo), Is.GreaterThanOrEqualTo(15));
+                    Assert.That(all.Select(a => a.Style).Distinct().Count(), Is.EqualTo(Enum.GetValues<InteractionStyle>().Length));
+                    foreach (var action in all)
+                    {
+                        Assert.That(action.Interval(InteractionPace.Slow), Is.GreaterThan(action.Interval(InteractionPace.Steady)), action.ID);
+                        Assert.That(action.Interval(InteractionPace.Quick), Is.LessThan(action.Interval(InteractionPace.Steady)), action.ID);
+                        Assert.That(loc.GetString(action.Name), Is.Not.Empty);
+                        Assert.That(loc.GetString($"wg-intimacy-reaction-{action.Style}"), Is.Not.Empty);
+                    }
+                    foreach (var kind in Enum.GetValues<InteractionGear>())
+                    {
+                        if (kind == InteractionGear.None)
+                            continue;
+                        var item = Spawn($"WGInteraction{kind}");
+                        Assert.That(em.GetComponent<WGInteractionGearComponent>(item).Kind, Is.EqualTo(kind));
+                        if (kind == InteractionGear.Bell)
+                        {
+                            Assert.That(inventory.TryEquip(body, item, "neck", silent: true), Is.True);
+                            Assert.That(sessions.Available(body, body, Action("WGBellDance")), Is.True);
+                            Assert.That(inventory.TryUnequip(body, "neck", silent: true), Is.True);
+                        }
+                    }
+                    var second = GenitalConsentTestHelpers.SpawnPresentAdult(em, player.Map.GridCoords);
+                    SetMirror(em, second, vagina: new GenitalOrganState { Shape = VaginaHuman, Step = 1 });
+                    Assert.That(sessions.Available(second, body, Action("WGRideVaginal")), Is.True);
+                    Assert.That(sessions.Available(body, second, Action("WGRideVaginal")), Is.False);
+                    Assert.That(sessions.Available(body, second, Action("WGLapDance")), Is.False);
+                    Assert.That(sessions.Available(body, body, Action("WGTailStroke")), Is.False);
+                    var markings = em.GetComponent<HumanoidAppearanceComponent>(body).MarkingSet.Markings;
+                    markings[MarkingCategories.Tail] = new() { new Marking("CatTail", 1) };
+                    Assert.That(sessions.Available(body, body, Action("WGTailStroke")), Is.True);
+                    markings[MarkingCategories.Tail] = new() { new Marking("MothWingsDefault", 1) };
+                    Assert.That(sessions.Available(body, body, Action("WGTailStroke")), Is.False);
+                    Assert.That(sessions.Available(body, body, Action("WGWingMassage")), Is.True);
+                    markings[MarkingCategories.Special] = new() { new Marking("CatEars", 1) };
+                    Assert.That(sessions.Available(body, body, Action("WGEarRub")), Is.True);
+                    markings.Remove(MarkingCategories.Special);
+                    markings.Remove(MarkingCategories.Tail);
+                    Assert.That(sessions.Available(body, body, Action("WGManualShaft")), Is.True);
+                    Assert.That(sessions.Available(body, body, Action("WGManualVulva")), Is.False);
+                });
+            }
+            if (scenario == "fluids")
+            {
+                await server.WaitAssertion(() =>
+                {
+                    var anatomy = em.GetComponent<GenitalsComponent>(body);
+                    anatomy.SourceProfile = GenitalProfile.Empty.WithEjaculate(EjaculateType.Clear);
+                    Assert.That(fluids.Deposit(body, body, true, ConceptionRoute.Anal), Is.True);
+                    var fluid = em.GetComponent<PrivateFluidComponent>(body);
+                    Assert.That(fluid.Internal.GetTotalPrototypeQuantity("WGClearFluid").Int(), Is.EqualTo(8));
+                    Assert.That(fluids.Leak(body, fluid), Is.False);
+                    fluid.NextLeak = TimeSpan.Zero;
+                    Assert.That(fluids.Leak(body, fluid), Is.True);
+                    Assert.That(fluid.Internal.Volume.Int(), Is.EqualTo(7));
+                    Assert.That(fluids.Leak(body, fluid), Is.False);
+                    Assert.That(fluids.Handle(body, IntimacyCommand.ReleaseFluid), Is.True);
+                    fluid.DryAt = TimeSpan.Zero;
+                    var view = new IntimacyView();
+                    fluids.Describe(body, view);
+                    Assert.That(view.Dried, Is.True);
+                    Assert.That(fluids.Handle(body, IntimacyCommand.Spill), Is.False);
+                    Assert.That(fluids.Deposit(body, body, true, discreet: true), Is.True);
+                    fluid.NextLeak = TimeSpan.Zero;
+                    Assert.That(fluids.Leak(body, fluid), Is.False);
+                    fluids.Wash(body);
+                    Assert.That(fluid.Surface.Volume.Int(), Is.Zero);
+                    Assert.That(fluid.Internal.Volume.Int(), Is.EqualTo(8));
+                    var glass = Spawn("DrinkGlass");
+                    Assert.That(fluids.TransferUnits(body, glass, true), Is.EqualTo(8));
+                    Assert.That(em.System<SharedSolutionContainerSystem>().TryGetRefillableSolution(glass,
+                        out _, out var solution), Is.True);
+                    Assert.That(solution!.GetTotalPrototypeQuantity("WGClearFluid").Int(), Is.EqualTo(8));
+                    cfg.SetCVar(WolfgateCVars.IntimacyFluids, false);
+                    Assert.That(solution.Volume.Int(), Is.Zero);
+                    Assert.That(em.HasComponent<PrivateFluidComponent>(body), Is.False);
+                });
+            }
+            if (scenario == "equipment")
+            {
+                EntityUid key = default;
+                EntityUid belt = default;
+                await server.WaitAssertion(() =>
+                {
+                    var plastic = Spawn("SheetPlastic1");
+                    Assert.That(hands.TryPickupAnyHand(body, plastic), Is.True);
+                    belt = Spawn("WGInteractionBelt");
+                    Assert.That(inventory.TryEquip(body, belt, "belt", silent: true), Is.True);
+                    Assert.That(sessions.Locked(body), Is.False);
+                });
+                await Command(IntimacyCommand.Craft, gear: InteractionGear.Key);
+                await server.WaitAssertion(() =>
+                {
+                    key = hands.EnumerateHeld(body).Single(item => em.HasComponent<WGInteractionGearComponent>(item));
+                    Assert.That(em.GetComponent<WGInteractionGearComponent>(key).Kind, Is.EqualTo(InteractionGear.Key));
+                });
+                await Command(IntimacyCommand.Lock);
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(sessions.Locked(body), Is.True);
+                    Assert.That(inventory.TryUnequip(body, "belt", silent: true), Is.False);
+                    Assert.That(sessions.Available(body, body, Action("WGManualShaft")), Is.False);
+                    Assert.That(hands.TryDrop(body, key), Is.True);
+                    var wrong = Spawn("WGInteractionKey");
+                    Assert.That(hands.TryPickupAnyHand(body, wrong), Is.True);
+                    sessions.Handle(player.Session, new IntimacyRequest(panel.Revision, IntimacyCommand.Unlock));
+                    Assert.That(sessions.Locked(body), Is.True);
+                    Assert.That(hands.TryDrop(body, wrong), Is.True);
+                    Assert.That(hands.TryPickupAnyHand(body, key), Is.True);
+                });
+                await Command(IntimacyCommand.Unlock);
+                await Command(IntimacyCommand.Lock);
+                await server.WaitAssertion(() => Assert.That(hands.TryDrop(body, key), Is.True));
+                await Command(IntimacyCommand.SafetyRelease);
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(sessions.Locked(body), Is.False);
+                    Assert.That(inventory.TryUnequip(body, "belt", silent: true), Is.True);
+                    cfg.SetCVar(WolfgateCVars.NsfwEnabled, false);
+                });
+                await pair.RunTicksSync(3);
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(em.EntityExists(belt), Is.False);
+                    Assert.That(em.EntityExists(key), Is.False);
+                });
+            }
+            if (scenario == "motion")
+            {
+                EntityUid tool = default;
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(sessions.Available(body, body, Action("WGWandContact")), Is.False);
+                    tool = Spawn("WGInteractionWand");
+                    Assert.That(hands.TryPickupAnyHand(body, tool), Is.True);
+                    Assert.That(sessions.Available(body, body, Action("WGWandContact")), Is.True);
+                });
+                await Command(IntimacyCommand.Propose, "WGWandContact");
+                await pair.RunTicksSync(3);
+                await pair.Client.WaitAssertion(() =>
+                {
+                    var effects = pair.Client.ResolveDependency<IOverlayManager>().GetOverlay<InteractionOverlay>();
+                    Assert.That(effects.Cues.Any(c => c.Cue.Style == InteractionStyle.Buzz
+                        && c.Cue.Effect == InteractionEffect.Start), Is.True);
+                });
+                await GenitalConsentTestHelpers.WaitFor(pair, () => em.GetComponent<GenitalsComponent>(body).Arousal > 0, "wand tick");
+                var active = panel.Revision;
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(em.System<StaminaSystem>().GetStaminaDamage(body), Is.GreaterThan(0));
+                    Assert.That(hands.TryDrop(body, tool), Is.True);
+                });
+                await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > active, "tool removed");
+                NetEntity net = default;
+                await server.WaitAssertion(() =>
+                {
+                    net = em.GetNetEntity(body);
+                    Assert.That(fluids.Deposit(body, body, false, face: true), Is.True);
+                });
+                await pair.RunTicksSync(76);
+                await pair.Client.WaitAssertion(() =>
+                {
+                    var effects = pair.Client.ResolveDependency<IOverlayManager>().GetOverlay<InteractionOverlay>();
+                    Assert.That(effects.HasResidue(pair.Client.EntMan.GetEntity(net)), Is.True);
+                });
+                await server.WaitPost(() => fluids.Wash(body));
+                await pair.RunTicksSync(95);
+                await pair.Client.WaitAssertion(() =>
+                {
+                    var effects = pair.Client.ResolveDependency<IOverlayManager>().GetOverlay<InteractionOverlay>();
+                    Assert.That(effects.HasResidue(pair.Client.EntMan.GetEntity(net)), Is.False);
+                });
+            }
+        }
+        finally
+        {
+            await server.WaitPost(() =>
+            {
+                foreach (var flag in flags)
+                    cfg.SetCVar(flag, false);
+                cfg.SetCVar(WolfgateCVars.NsfwEnabled, true);
+            });
+        }
+        await pair.CleanReturnAsync();
+    }
+}
