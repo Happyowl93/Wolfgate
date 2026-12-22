@@ -138,6 +138,8 @@ public sealed partial class IntimacySystem
     {
         view.Discreet = s.Discreet;
         view.MineDiscreet = who.Discreet;
+        view.MineShareNearby = who.ShareNearby;
+        view.PartnerShareNearby = !s.Solo && s.Other(who).ShareNearby;
         view.CanHoldHands = s.Phase == IntimacyPhase.Attached && CanHold(s, PairPose.Free);
         view.MutualTouch = s.HoldingHands;
         if (s.Phase != IntimacyPhase.Active)

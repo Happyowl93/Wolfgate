@@ -198,6 +198,7 @@ public enum IntimacyCommand : byte
     RequestInternal, RequestExternal, Wipe, ReleaseFluid, Spill, Position = 13, FillVessel,
     Tune, Discreet = 18, ToggleKnot, RequestFace, Craft, Lock, Unlock, UnlockPartner, SafetyRelease,
     AttachedTouch, AttachedRest, SelfFace, Pause, Resume, Arrange, FinishOnFloor = 34, Block, SetHold, ReleaseHold,
+    ShareNearby, UnshareNearby,
 }
 
 /// <summary>Persistent positioning independent of the current action and its leader.</summary>
@@ -288,6 +289,8 @@ public sealed class IntimacyView : EntityEventArgs
     public bool CanClimax;
     public bool Discreet;
     public bool MineDiscreet;
+    public bool MineShareNearby;
+    public bool PartnerShareNearby;
     public bool CanTune;
     public bool CanSwitchKnot;
     public bool SkipKnot;
@@ -366,6 +369,16 @@ public enum InteractionSound : byte
 public enum InteractionSurface : byte
 {
     None, Seat, Bed, Table, Floor,
+}
+
+/// <summary>A single visible interaction, with identities resolved for this observer.</summary>
+[Serializable, NetSerializable]
+public sealed class NearbyInteractionLine(string key, string actor, string target, bool solo) : EntityEventArgs
+{
+    public readonly string Key = key;
+    public readonly string Actor = actor;
+    public readonly string Target = target;
+    public readonly bool Solo = solo;
 }
 
 /// <summary>Sent only to eligible participants and nearby opted-in viewers.</summary>

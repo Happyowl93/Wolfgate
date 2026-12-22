@@ -73,6 +73,7 @@ public sealed partial class IntimacySystem
         s.NextTune = _time.CurTime + TimeSpan.FromSeconds(1);
         s.Revision = ++_revision;
         Publish(s, s.Initiator, notice, notice);
+        ShareLine(s, s.Initiator, notice);
     }
 
     private void CheckThreshold(Participant who, byte before)

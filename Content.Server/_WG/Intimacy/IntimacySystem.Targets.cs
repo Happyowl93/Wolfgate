@@ -107,6 +107,50 @@ public sealed partial class IntimacySystem
             && (from == to || _interaction.InRangeUnobstructed(viewer, to, 4f, popup: false));
     }
 
+    /// <summary>Chat uses center distance independent of interaction reach or extended tool range.</summary>
+    internal bool CanReadNearbyChat(EntityUid viewer, EntityUid participant)
+    {
+        if (!_sessions.TryGetValue(participant, out var s) || !s.SharesChat
+            || viewer == s.First.Body || viewer == s.Second.Body
+            || !TryComp<ActorComponent>(viewer, out var actor) || actor.PlayerSession.AttachedEntity != viewer
+            || !Eligible(viewer) || !_consent.HasStrictConsent(viewer, "WGIntimacyNearbyChat"))
+            return false;
+
+        var user = actor.PlayerSession.UserId;
+        bool Visible(Participant person) =>
+            !_blocked.Contains((user, person.Player.UserId)) && !_blocked.Contains((person.Player.UserId, user))
+            && _interaction.InRangeUnobstructed(viewer, person.Body, 3f, popup: false);
+
+        var here = _transform.GetMapCoordinates(viewer);
+        bool Adjacent(EntityUid body)
+        {
+            var there = _transform.GetMapCoordinates(body);
+            // MapCoordinates.InRange excludes characters exactly one tile apart.
+            return here.MapId == there.MapId && (here.Position - there.Position).LengthSquared() <= 1f;
+        }
+
+        return (Adjacent(s.First.Body) || Adjacent(s.Second.Body)) && Visible(s.First) && (s.Solo || Visible(s.Second));
+    }
+
+    /// <summary>Send just this transition, never a participant view, past messages or replay data.</summary>
+    private void ShareLine(Session s, Participant actor, string key)
+    {
+        if (!s.SharesChat)
+            return;
+
+        var other = s.Other(actor);
+        // The pair can stand 1.5 tiles apart. Scan once and check exact distance to both above.
+        foreach (var (uid, observer) in _lookup.GetEntitiesInRange<ActorComponent>(Transform(actor.Body).Coordinates, 3f))
+        {
+            if (!CanReadNearbyChat(uid, actor.Body))
+                continue;
+
+            var line = new NearbyInteractionLine(key, Identity.Name(actor.Body, EntityManager, uid),
+                Identity.Name(other.Body, EntityManager, uid), s.Solo);
+            RaiseNetworkEvent(line, Filter.SinglePlayer(observer.PlayerSession), recordReplay: false);
+        }
+    }
+
     /// <summary>Brief hints expire locally if consent, sight or range is lost.</summary>
     internal void Residue(EntityUid body, PrivateFluidComponent fluid, bool dry, bool leak)
     {

@@ -161,6 +161,7 @@ public sealed class IntimacyTest
     [TestCase("pregnancy")]
     [TestCase("duration")]
     [TestCase("partner-key")]
+    [TestCase("nearby-chat")]
     [TestCase("holds")]
     [TestCase("lap-hold")]
     [TestCase("wall-hold")]
@@ -280,7 +281,9 @@ public sealed class IntimacyTest
                 Assert.That(pair.Client.ResolveDependency<IPrototypeManager>().Index(id).LocalizedName,
                     Is.EqualTo(ending == "pregnancy" ? "organic fluid" : "Cum"));
             });
-            if (holds)
+            if (ending == "nearby-chat")
+                await ExerciseNearbyChat();
+            else if (holds)
                 await ExerciseHolds();
             else if (ending == "partner-key")
             {
@@ -403,6 +406,73 @@ public sealed class IntimacyTest
             await server.RemoveDummySession(dummy);
         }
         await pair.CleanReturnAsync();
+
+        async Task ExerciseNearbyChat()
+        {
+            var ui = pair.Client.ResolveDependency<IUserInterfaceManager>();
+            var observer = await server.AddDummySession("NearbyReader");
+            EntityUid viewer = default;
+            bool Reads() => sessions.CanReadNearbyChat(viewer, source);
+            try
+            {
+                await server.WaitAssertion(() =>
+                {
+                    viewer = GenitalConsentTestHelpers.SpawnPresentAdult(em, player.Map.GridCoords);
+                    server.PlayerMan.SetAttachedEntity(observer, viewer);
+                    GenitalConsentTestHelpers.SetSsd(em, viewer, false);
+                    GrantConsent(em, viewer, "WGIntimacy", "WGIntimacyNearbyChat");
+                    Assert.That(Reads(), Is.False);
+                });
+                await pair.Client.WaitAssertion(() => Assert.That(Find<CheckBox>(ui, "ShareNearby").Pressed, Is.False));
+                await Command(true, IntimacyCommand.ShareNearby);
+                var stale = panel.Revision;
+                await server.WaitAssertion(() => Assert.That(Reads(), Is.False, "Both participants must opt in."));
+                await Command(false, IntimacyCommand.ShareNearby);
+                await pair.Client.WaitAssertion(() => Assert.That(Find<CheckBox>(ui, "ShareNearby").Text,
+                    Is.EqualTo(loc.GetString("wg-intimacy-share-active"))));
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(Reads(), Is.True);
+                    Assert.That(sessions.CanReadNearbyChat(target, source), Is.False);
+                    GrantConsent(em, viewer, "WGIntimacy", "WGIntimacyNearby");
+                    Assert.That(Reads(), Is.False, "Enabling effects alone does not enable messages.");
+                    GrantConsent(em, viewer, "WGIntimacy", "WGIntimacyNearbyChat");
+                    var transform = em.System<SharedTransformSystem>();
+                    var origin = player.Map.GridCoords;
+                    transform.SetCoordinates(source, origin);
+                    transform.SetCoordinates(target, origin.Offset(Vector2.UnitX));
+                    transform.SetCoordinates(viewer, origin.Offset(2f * Vector2.UnitX));
+                    Assert.That(Reads(), Is.True, "One tile from the second participant is enough.");
+                    transform.SetCoordinates(viewer, origin.Offset(2.01f * Vector2.UnitX));
+                    Assert.That(Reads(), Is.False, "Extended interaction reach must not extend chat range.");
+                    transform.SetCoordinates(viewer, origin);
+                    transform.SetCoordinates(target, origin);
+                });
+                await Command(false, IntimacyCommand.Propose, "WGEmbrace");
+                await pair.Client.WaitAssertion(() =>
+                {
+                    var history = ui.GetUIController<ChatUIController>().History;
+                    Assert.That(history.Last(entry => entry.Msg.MessageColorOverride == Color.FromHex("#D4A6FF")).Msg.Message,
+                        Is.EqualTo(loc.GetString("wg-intimacy-share-active")));
+                });
+                var active = panel.Revision;
+                await server.WaitPost(() => sessions.Handle(dummy, new IntimacyRequest(stale, IntimacyCommand.UnshareNearby)));
+                await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > active, "withdraw nearby sharing");
+                await server.WaitAssertion(() => Assert.That(Reads(), Is.False));
+                await Command(true, IntimacyCommand.ShareNearby);
+                await server.WaitAssertion(() => Assert.That(Reads(), Is.True));
+                await Command(false, IntimacyCommand.Discreet);
+                await server.WaitAssertion(() => Assert.That(Reads(), Is.False));
+                await pair.Client.WaitAssertion(() => Assert.That(Find<CheckBox>(ui, "ShareNearby").Disabled, Is.True));
+                await Command(false, IntimacyCommand.Discreet);
+                await server.WaitAssertion(() => Assert.That(Reads(), Is.False, "Leaving Discreet must not resume sharing."));
+                await Command(false, IntimacyCommand.Stop);
+            }
+            finally
+            {
+                await server.RemoveDummySession(observer);
+            }
+        }
 
         async Task ExerciseHolds()
         {

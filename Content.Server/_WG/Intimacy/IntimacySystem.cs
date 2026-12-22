@@ -74,6 +74,7 @@ public sealed partial class IntimacySystem : EntitySystem
         public bool Blocks(IntimacyGroup group) => (Boundaries & (1 << (int) group)) != 0;
         public int GainRemainder;
         public bool Discreet;
+        public bool ShareNearby;
         public bool SkipKnot;
         public TimeSpan HoldAfter;
         public TimeSpan NextVoice;
@@ -96,6 +97,7 @@ public sealed partial class IntimacySystem : EntitySystem
         public int KnotSeconds;
         public EntityUid Finisher;
         public bool Face;
+        public bool SharesChat => !Discreet && First.ShareNearby && (Solo || Second.ShareNearby);
         public bool Discreet => First.Discreet || Second.Discreet;
         public bool Paused => First.Paused || Second.Paused;
         public PairPose Stance;
@@ -464,14 +466,29 @@ public sealed partial class IntimacySystem : EntitySystem
             return;
         }
 
-        // An action can time out into idle on this very request while the pose remains active.
-        if (Expired(s) && (s.Hold == null || ev.Command is not (IntimacyCommand.Stop or IntimacyCommand.ReleaseHold)))
+        // A timeout can return the session to idle with a pose or sharing still enabled.
+        if (Expired(s) && (s.Phase == IntimacyPhase.Closed || ev.Command is not
+            (IntimacyCommand.Stop or IntimacyCommand.ReleaseHold or IntimacyCommand.UnshareNearby)))
             return;
+
+        // Withdrawal must still work when the partner has just changed the panel revision.
+        if (ev.Command == IntimacyCommand.UnshareNearby)
+        {
+            if (who.ShareNearby)
+            {
+                who.ShareNearby = false;
+                if (s.Hold is { Shared: true } held)
+                    s.Hold = held with { Shared = false };
+                Refresh(s);
+            }
+            return;
+        }
 
         if (ev.Command == IntimacyCommand.ReleaseHold)
         {
-            if (s.Hold != null)
+            if (s.Hold is { } held)
             {
+                ShareRelease(s, held);
                 s.Hold = null;
                 s.Other(who).HoldAfter = _time.CurTime + TimeSpan.FromMinutes(2);
                 HoldChanged(s, "wg-intimacy-hold-released");
@@ -490,6 +507,8 @@ public sealed partial class IntimacySystem : EntitySystem
                         $"{sender:actor} stopped a private interaction with {other.Player:target}");
                     _contactAfter[(other.Player.UserId, sender.UserId)] = _time.CurTime + TimeSpan.FromMinutes(2);
                 }
+                if (s.Hold is { } stopped)
+                    ShareRelease(s, stopped);
                 s.Hold = null;
                 SetPhase(s, IntimacyPhase.Idle, who, s.Solo ? null : "wg-intimacy-stopped", "wg-intimacy-stopped");
             }
@@ -506,7 +525,7 @@ public sealed partial class IntimacySystem : EntitySystem
         }
 
         if (s.Paused && ev.Command is not (IntimacyCommand.Pause or IntimacyCommand.Resume
-            or IntimacyCommand.Discreet))
+            or IntimacyCommand.Discreet or IntimacyCommand.ShareNearby))
             return;
 
         switch (ev.Command)
@@ -526,8 +545,18 @@ public sealed partial class IntimacySystem : EntitySystem
                 when s.Phase == IntimacyPhase.Active && s.Action is { Gain: > 0 }:
                 Tune(s, ev);
                 break;
+            case IntimacyCommand.ShareNearby when !s.Discreet && !who.ShareNearby:
+                who.ShareNearby = true;
+                Refresh(s);
+                break;
             case IntimacyCommand.Discreet when s.Phase is IntimacyPhase.Active or IntimacyPhase.Idle or IntimacyPhase.Attached:
                 who.Discreet = !who.Discreet;
+                if (s.Discreet)
+                {
+                    s.First.ShareNearby = s.Second.ShareNearby = false;
+                    if (s.Hold is { Shared: true } activeHold)
+                        s.Hold = activeHold with { Shared = false };
+                }
                 Refresh(s);
                 break;
             case IntimacyCommand.ToggleKnot when s.Phase == IntimacyPhase.Active && CanSwitchKnot(s, who):
@@ -559,6 +588,7 @@ public sealed partial class IntimacySystem : EntitySystem
                     {
                         var move = $"wg-intimacy-move-{ev.Position}";
                         SetPhase(s, IntimacyPhase.Idle, who, move, move);
+                        ShareLine(s, who, move);
                     }
                     else
                         End(s);
@@ -843,6 +873,7 @@ public sealed partial class IntimacySystem : EntitySystem
         {
             var description = $"wg-intimacy-describe-{s.Action!.ID}";
             Publish(s, s.Initiator, description, description);
+            ShareLine(s, s.Initiator, description);
         }
         else
             Publish(s, actor, notice, other);

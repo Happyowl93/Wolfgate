@@ -12,7 +12,7 @@ public sealed partial class IntimacySystem
     [Dependency] private BodyRigShapeSystem _shape = default!;
 
     /// <summary>The initiator stays fixed even if the other participant leads the next action.</summary>
-    private sealed record HeldPosition(PartnerHold Kind, Participant Actor, EntityUid? Wall, TimeSpan Since);
+    private sealed record HeldPosition(PartnerHold Kind, Participant Actor, EntityUid? Wall, TimeSpan Since, bool Shared);
 
     /// <summary>Compare fitted height and physical bulk, excluding cosmetic decorations.</summary>
     internal static bool CanLift(CharacterSizeMetrics actor, CharacterSizeMetrics partner) =>
@@ -118,9 +118,17 @@ public sealed partial class IntimacySystem
         if (!MaySetHold(s, who, kind, out var wall))
             return;
 
-        s.Hold = new HeldPosition(kind, who, wall, _time.CurTime);
+        s.Hold = new HeldPosition(kind, who, wall, _time.CurTime, s.SharesChat);
         s.NextHold = _time.CurTime + TimeSpan.FromSeconds(1);
-        HoldChanged(s, $"wg-intimacy-pose-{kind}");
+        var notice = $"wg-intimacy-pose-{kind}";
+        HoldChanged(s, notice);
+        ShareLine(s, who, notice);
+    }
+
+    private void ShareRelease(Session s, HeldPosition held)
+    {
+        if (held.Shared)
+            ShareLine(s, held.Actor, $"wg-intimacy-release-{held.Kind}");
     }
 
     private void HoldChanged(Session s, string notice)

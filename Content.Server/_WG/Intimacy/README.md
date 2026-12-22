@@ -217,8 +217,16 @@ Release blends back into the current action over 0.48 seconds. Discreet mode sup
 Action previews, pose tooltips and private chat use the localized lines in `descriptions.ftl`.
 Each action needs a `wg-intimacy-describe-<prototype ID>` entry. The client adds one purple line
 to the Emotes channel for a confirmed action, posture change, pose or release. Only participants
-receive the session view. These lines remain in their local chat history, including in Discreet
+receive the session view. Their Private lines remain in local chat history, including in Discreet
 mode, with no speech bubble or public chat broadcast.
+
+Share nearby starts off each session. Both participants must check it (just the player for solo).
+The chat prefix changes to Sharing nearby while enabled and observers see Nearby.
+Either can withdraw immediately. Discreet clears both choices. To read Nearby lines, enable
+Nearby interaction messages under Wolfgate > Consent. Nearby interaction effects is independent.
+The server checks adult eligibility, round blocks, clear sight to both participants and one tile
+from either body for each new line. It sends a viewer-specific description without replay recording,
+session details or any earlier messages. Disabling sharing stops future messages. Existing lines remain in local chat history.
 
 Enable `wg.intimacy_pairing` with `wg.intimacy_positions` for ten paired positions. Choose Apply
 position during an action and optionally add an embrace.

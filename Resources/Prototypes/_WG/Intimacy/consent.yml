@@ -48,6 +48,13 @@
   requires: WGIntimacy
 
 - type: consentToggle
+  id: WGIntimacyNearbyChat
+  name: Nearby interaction messages
+  description: Read shared action and pose messages within one tile.
+  sortKey: 0-adult-9-chat
+  requires: WGIntimacy
+
+- type: consentToggle
   id: WGIntimacyVoice
   name: Vocal reactions
   description: Allow occasional sighs from your character during interactions. Discreet mode silences them.

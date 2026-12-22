@@ -4,6 +4,7 @@ using Content.Shared._WG.Intimacy;
 using Content.Shared.GameTicking;
 using Content.Shared.Popups;
 using Robust.Client.GameObjects;
+using Robust.Client.UserInterface;
 using Robust.Shared.Configuration;
 using Robust.Shared.Prototypes;
 
@@ -13,6 +14,7 @@ namespace Content.Client._WG.Intimacy;
 public sealed partial class IntimacySystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _cfg = default!;
+    [Dependency] private IUserInterfaceManager _ui = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private IPrototypeManager _proto = default!;
 
@@ -31,6 +33,11 @@ public sealed partial class IntimacySystem : EntitySystem
         UpdatesAfter.Add(typeof(AppearanceSystem));
         UpdatesBefore.Add(typeof(WGPixelShiftVisualsSystem));
         SubscribeNetworkEvent<IntimacyView>(OnView);
+        SubscribeNetworkEvent<NearbyInteractionLine>(line =>
+        {
+            if (WolfgateCVars.AllowsAnatomy(_cfg) && _cfg.GetCVar(WolfgateCVars.IntimacyEnabled))
+                IntimacyWindow.NearbyLine(_ui, line);
+        });
         _overlays.AddOverlay(_effects = new InteractionOverlay(() => _window?.SelectedVessel));
         SubscribeNetworkEvent<InteractionCue>(OnCue);
         SubscribeNetworkEvent<InteractionResidue>(OnResidue);

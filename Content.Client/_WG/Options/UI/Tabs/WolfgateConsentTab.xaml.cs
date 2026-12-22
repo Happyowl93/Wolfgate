@@ -172,7 +172,7 @@ public sealed partial class WolfgateConsentTab : Control
         return id.Id switch
         {
             "GenitalMarkings" or "WGUndergarmentStrip" or "WGAnatomySurgery" => anatomy,
-            "WGIntimacy" or "WGIntimacyNearby" or "WGIntimacyVoice" => interactions,
+            "WGIntimacy" or "WGIntimacyNearby" or "WGIntimacyNearbyChat" or "WGIntimacyVoice" => interactions,
             "WGIntimacyStrongHolds" => interactions && _configManager.GetCVar(WolfgateCVars.IntimacyPositions)
                 && _configManager.GetCVar(WolfgateCVars.IntimacyPairing),
             "WGUrination" or "WGUrinationAccidents" => WolfgateCVars.AllowsUrination(_configManager),

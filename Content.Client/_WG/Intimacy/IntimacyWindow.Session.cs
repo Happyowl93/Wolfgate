@@ -82,10 +82,13 @@ internal sealed partial class IntimacyWindow
     {
         var actor = partnerLeads ? view.Partner : view.Viewer;
         var target = partnerLeads ? view.Viewer : view.Partner;
-        return Loc.GetString(key, ("actor", actor),
-            ("target", view.Solo ? Loc.GetString("wg-intimacy-self-target") : target),
-            ("whose", view.Solo ? Loc.GetString("wg-intimacy-own") : Loc.GetString("wg-intimacy-possessive", ("name", target))));
+        return Describe(key, actor, target, view.Solo);
     }
+
+    private static string Describe(string key, string actor, string target, bool solo) =>
+        Loc.GetString(key, ("actor", actor),
+            ("target", solo ? Loc.GetString("wg-intimacy-self-target") : target),
+            ("whose", solo ? Loc.GetString("wg-intimacy-own") : Loc.GetString("wg-intimacy-possessive", ("name", target))));
 
     /// <summary>Only server-confirmed transitions have a notice. Periodic views never repeat the line.</summary>
     private string? Narrative(IntimacyView view)
@@ -104,14 +107,17 @@ internal sealed partial class IntimacyWindow
         return null;
     }
 
-    /// <summary>Render locally from the private view. Keep the text out of chat packets and speech bubbles.</summary>
-    private void PrivateLine(string text)
+    /// <summary>Observers only receive a line and never open the interaction window.</summary>
+    internal static void NearbyLine(IUserInterfaceManager ui, NearbyInteractionLine line) =>
+        ChatLine(ui, Describe(line.Key, line.Actor, line.Target, line.Solo), "wg-intimacy-chat-nearby");
+
+    private static void ChatLine(IUserInterfaceManager ui, string text, string labelKey)
     {
-        var label = Loc.GetString("wg-intimacy-chat-private");
+        var label = Loc.GetString(labelKey);
         var line = Loc.GetString("wg-intimacy-chat-line", ("label", label), ("line", text));
         var message = new ChatMessage(ChatChannel.Emotes, label, FormattedMessage.EscapeText(line),
             NetEntity.Invalid, null, colorOverride: Lilac);
-        UserInterfaceManager.GetUIController<ChatUIController>().ProcessChatMessage(message, speechBubble: false);
+        ui.GetUIController<ChatUIController>().ProcessChatMessage(message, speechBubble: false);
     }
 
     private void UpdateHistory(IntimacyView view)
@@ -124,7 +130,10 @@ internal sealed partial class IntimacyWindow
         }
         var narrative = Narrative(view);
         if (narrative != null && _view?.Revision != view.Revision)
-            PrivateLine(narrative);
+        {
+            var sharing = !view.Discreet && view.MineShareNearby && (view.Solo || view.PartnerShareNearby);
+            ChatLine(UserInterfaceManager, narrative, sharing ? "wg-intimacy-share-active" : "wg-intimacy-chat-private");
+        }
         // Reserve the fixed banner for feedback that is not already in chat.
         var banner = view.Notice != null && (narrative == null || view.Notice == "wg-intimacy-stopped")
             ? Loc.GetString(view.Notice) : string.Empty;

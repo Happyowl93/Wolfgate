@@ -53,6 +53,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
     private readonly Button _block = new() { Name = "BlockRound", MinHeight = 34, Modulate = Rose };
     private readonly Button _exit = new() { Name = "EndSession", MinHeight = 34 };
     private IntimacyView? _view;
+    private readonly CheckBox _share = new() { Name = "ShareNearby" };
     private readonly CheckBox _discreet = new() { Name = "Discreet", Text = Loc.GetString("wg-intimacy-discreet") };
     private float _remaining;
     private float _duration;
@@ -81,6 +82,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         var header = Row(9);
         header.AddChild(Icon("lock", Muted));
         header.AddChild(_partner);
+        header.AddChild(_share);
         header.AddChild(_discreet);
         header.AddChild(_phase);
         header.AddChild(Icon("clock", Muted));
@@ -125,6 +127,8 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         bottom.AddChild(_footer);
         _exit.Text = Loc.GetString("wg-intimacy-end");
         _exit.OnPressed += _ => Close();
+        _share.OnPressed += _ => _send(new IntimacyRequest(Revision, _view?.MineShareNearby == true
+            ? IntimacyCommand.UnshareNearby : IntimacyCommand.ShareNearby));
         _discreet.OnPressed += _ => _send(new IntimacyRequest(Revision, IntimacyCommand.Discreet));
         _block.Text = Loc.GetString("wg-intimacy-block");
         _block.ToolTip = Loc.GetString("wg-intimacy-block-hint");
@@ -265,6 +269,12 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         _view = view;
         _block.Visible = !view.Solo;
         _discreet.Visible = view.Phase is IntimacyPhase.Idle or IntimacyPhase.Active or IntimacyPhase.Attached;
+        _share.Pressed = view.MineShareNearby;
+        _share.Disabled = view.Discreet;
+        _share.Text = Loc.GetString(view.MineShareNearby
+            ? view.Solo || view.PartnerShareNearby ? "wg-intimacy-share-active" : "wg-intimacy-share-wait"
+            : view.PartnerShareNearby ? "wg-intimacy-share-offer" : "wg-intimacy-share");
+        _share.ToolTip = Loc.GetString(view.Solo ? "wg-intimacy-share-solo" : "wg-intimacy-share-hint");
         _discreet.Pressed = view.MineDiscreet;
         _discreet.ToolTip = Loc.GetString("wg-intimacy-discreet-hint");
         _remaining = view.SecondsLeft;
