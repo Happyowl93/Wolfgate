@@ -116,6 +116,7 @@ wg-trade-navy-tsf = the TSF
 wg-trade-navy-pdv = the PDV
 wg-trade-war-effort = War effort: {$navy} adds {$credits} credits.
 wg-trade-defector-warrant = Sold war goods to {$navy} in wartime.
+wg-trade-defector-warrant-paid = Defector warrant on { $name } claimed. { $amount } thlr paid to you.
 
 ## Contraband
 
@@ -166,6 +167,7 @@ wg-market-tab-alerts-count = Alerts ({$count})
 wg-market-filter = Filter goods...
 wg-market-price-amount = {$amount}
 wg-market-price-stock = {$stock} left
+wg-market-price-wanted = takes {$count}
 wg-market-price-weight = {$tonnes}t · {$perTonne}/t
 wg-market-station-best = ★ best for {$count}
 wg-market-sell-heading = SELL HERE

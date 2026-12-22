@@ -2,7 +2,7 @@
 
 Anvilhold Drydock, whose docks take visiting ships though it can't be piloted (`WGVisitorDocks`), is a POI station
 (`WGDrydock`, `Resources/Maps/_WG/Drydock/drydock.yml`) that repairs and refits
-ships parked in its four berths, North, East, South and West. A pilot either pulls up to a berth console or hails the
+ships parked in its five berths: North, South, Small North, Small South and the EVA dock's. A pilot either pulls up to a berth console or hails the
 dockmaster from their helm (Hailing module) and books a berth. A ship sold with a mobile drydock console also works as one, paying in
 materials instead of credits. A `WGDrydockRepairVoucher` on the payer, in hand, a worn slot or a cyborg's put-away tool module, pays for one whole
 repair at a console that takes credits; it is used up when the work starts and handed back if the job aborts
@@ -110,8 +110,13 @@ plastitanium wall in place with its durasteel wall (ShipArmor module), at 1,000 
 plastitanium units per wall at a mobile drydock (about 20 plastitanium sheets for a Luda). It is the only way to get durasteel. Each swap is recorded in the
 ship's repair snapshot, so the ship repair tool and drydock repairs rebuild durasteel, with no refit charge.
 
-A refit buys the next tier any unit falls short of, for every unit of the line, and is recorded once its job finishes
-with nothing skipped. A repair then brings each owned line back to tier, rebuilt machines included: units the ship paid
+A refit buys the next tier any unit falls short of, for every unit of the line, and is recorded once its job finishes.
+If the cranes skipped something, the ship owns the highest tier every unit reaches, never less than it owned before. Clicking a mark lamp on the console picks a higher tier instead: the cost line and the key follow
+the pick, and the job takes every unit straight to it, paying each tier's step on the way. At a
+mobile drydock, a stock part of the picked tier taken from the parts silo covers its unit's materials for every step.
+A pick is dropped when another ship takes the berth. The console state lists each
+buyable tier's price, bill and parts (`WGDrydockUpgradeEntry.Steps`), and the upgrade message and a booking carry the
+tier, 0 meaning the next. A repair then brings each owned line back to tier, rebuilt machines included: units the ship paid
 for cost `refitRepairShare` (20%) of their tiers, and units past that coverage, such as machines added later, pay in
 full. Refit costs sit outside the repair cap. The ship repair tool rebuilds machines stock.
 
@@ -213,6 +218,9 @@ lists everything the parts silos hold and the chemicals in the chemical silos; n
 repair quote, the salvage preview and each refit's cost) list one row per material, red where the cranes hold too
 little.
 
+Bolting down a mobile crane or console links it to the only unlinked partner on the same ship
+(`WGDrydockAutoLinkSystem`). With no such partner, or more than one, it waits for a multitool, which always works.
+
 ### Hull breaking
 
 Over the salvage bill the console says whose ship it is (a player, a player company, a faction by name or nobody) and
@@ -281,8 +289,24 @@ usual prices, and each viewer is sent their own (`WGDrydockQuoteMessage`); a ter
 window are built per viewer and carry theirs in the state (`WGDrydockConsoleState.Quote`). A chop shop values a ship
 bought at a bargain less its discount, as a shipyard does.
 
+A ship bought with a voucher breaks for `voucherShare` (40%) of what its voucher's materials are worth, if that is less
+than its usual share, whoever breaks it (`WGDrydockSystem.VoucherShips.cs`). A voucher good for several ships counts a
+share of its cost for each, the cheapest printed voucher for the ship counts, and a ship no lathe prints a voucher for
+pays nothing. The share stays under half, because a faction can move plastitanium into its stock by buying and reselling
+it at a loss of half its value. A mobile drydock pays in materials from the parts themselves and has no such rule.
+
+A ship that breaks up has one payout between its hull and its pieces, divided by their tiles at each split
+(`WGChopShareComponent`, `WGDrydockSystem.ChopShares.cs`). Tiles shot off a hull don't lower its pay, and a piece that is
+destroyed or joined back on gives its share back to the hull, as does every piece once a drydock finishes repairing the
+hull. Pieces of a voucher ship, and of a hull a chop shop has started on, get none of it, and the hull keeps it all. Two
+berths breaking one hull print out of the same payout.
+
+What chop shops paid for a ship or its pieces comes off what a shipyard pays for the rest of it (`WGLessBroken`), and a
+sold ship's pieces have nothing left to claim. A ship off a used lot breaks for its share of the lot's price at most
+(`WGChopShareComponent.LotPrice`), whatever it was bought with before.
+
 A console that charges materials also shows a credit estimate for the same repair ("Repair estimate") and for each
-refit's next tier ("Refit estimate"), as a reference (#1291). The figure is what Anvilhold would charge, but the UI doesn't
+refit tier ("Refit estimate"), as a reference (#1291). The figure is what Anvilhold would charge, but the UI doesn't
 name it. `WGDrydockSystem.Anvilhold.cs` prices the work with an Anvilhold berth
 console's own settings (a credits console on the unbreakable drydock station) and the yard's live service price, and
 keeps each ship's quote for 10 s while its damage stays the same. With no Anvilhold in the sector the line is hidden.
@@ -296,6 +320,8 @@ keeps each ship's quote for 10 s while its damage stays the same. With no Anvilh
 
 - [`Content.Server/_WG/Drydock/WGBluespaceEventGridComponent.cs`](WGBluespaceEventGridComponent.cs)
 - [`Content.Server/_WG/Drydock/WGBreakableEventGridsComponent.cs`](WGBreakableEventGridsComponent.cs)
+- [`Content.Server/_WG/Drydock/WGChopShareComponent.cs`](WGChopShareComponent.cs)
+- [`Content.Server/_WG/Drydock/WGDrydockAutoLinkSystem.cs`](WGDrydockAutoLinkSystem.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockBerth.cs`](WGDrydockBerth.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockBookingComponent.cs`](WGDrydockBookingComponent.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockChopShopComponent.cs`](WGDrydockChopShopComponent.cs)
@@ -307,6 +333,7 @@ keeps each ship's quote for 10 s while its damage stays the same. With no Anvilh
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Blockers.cs`](WGDrydockSystem.Blockers.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Booking.cs`](WGDrydockSystem.Booking.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Break.cs`](WGDrydockSystem.Break.cs)
+- [`Content.Server/_WG/Drydock/WGDrydockSystem.ChopShares.cs`](WGDrydockSystem.ChopShares.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.ChopShop.cs`](WGDrydockSystem.ChopShop.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Construction.cs`](WGDrydockSystem.Construction.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.cs`](WGDrydockSystem.cs)
@@ -321,6 +348,7 @@ keeps each ship's quote for 10 s while its damage stays the same. With no Anvilh
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Upgrades.cs`](WGDrydockSystem.Upgrades.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Visits.cs`](WGDrydockSystem.Visits.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Vouchers.cs`](WGDrydockSystem.Vouchers.cs)
+- [`Content.Server/_WG/Drydock/WGDrydockSystem.VoucherShips.cs`](WGDrydockSystem.VoucherShips.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockUnbreakableComponent.cs`](WGDrydockUnbreakableComponent.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockWorkItem.cs`](WGDrydockWorkItem.cs)
 - [`Content.Server/_WG/Drydock/WGHulkComponent.cs`](WGHulkComponent.cs)
@@ -379,6 +407,7 @@ keeps each ship's quote for 10 s while its damage stays the same. With no Anvilh
 - [`Content.IntegrationTests/Tests/_WG/Drydock/DrydockMachineFrameTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/DrydockMachineFrameTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Drydock/DrydockTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/DrydockTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Drydock/LupercalDockmasterTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/LupercalDockmasterTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Drydock/MobileDrydockAutoLinkTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/MobileDrydockAutoLinkTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Drydock/MobileDrydockBerthTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/MobileDrydockBerthTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Drydock/MobileDrydockBreakTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/MobileDrydockBreakTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Drydock/MobileDrydockClientTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/MobileDrydockClientTest.cs)
@@ -387,6 +416,7 @@ keeps each ship's quote for 10 s while its damage stays the same. With no Anvilh
 - [`Content.IntegrationTests/Tests/_WG/Drydock/MobileDrydockUpgradeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/MobileDrydockUpgradeTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Drydock/RecordFitTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/RecordFitTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Drydock/ShipbreakerWarrantTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/ShipbreakerWarrantTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Drydock/WGDrydockConsoleWindowTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/WGDrydockConsoleWindowTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Drydock/WGDrydockTerminalTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/WGDrydockTerminalTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Drydock/WGSalvagedFlatpackPriceTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/WGSalvagedFlatpackPriceTest.cs)
 
@@ -435,6 +465,7 @@ keeps each ship's quote for 10 s while its damage stays the same. With no Anvilh
   - an entity deleted while tinted has no sprite to restore
   - gives an entity back its own colour, once
 - [`Content.Server/_Crescent/Hardpoint/HardpointSystem.cs`](../../_Crescent/Hardpoint/HardpointSystem.cs): a queued grid with no fire control (a station, debris) returned instead of skipping,
+- [`Content.Server/_NF/Shipyard/Systems/ShipyardSystem.Consoles.cs`](../../_NF/Shipyard/Systems/ShipyardSystem.Consoles.cs): less what a chop shop paid for parts of the ship
 - [`Content.Server/_NF/StationEvents/Events/BluespaceErrorRule.cs`](../../_NF/StationEvents/Events/BluespaceErrorRule.cs)
   - scrap derelict events stay breakable
   - drydocks refuse to break event grids and their pieces

@@ -13679,3 +13679,182 @@ Entries:
   id: 100835
   time: '2026-12-22T09:22:29.0000000+00:00'
   url: https://github.com/VanguardControl/Wolfgate/pull/1287
+- author: ImogenOC
+  changes:
+    - type: Tweak
+      message: >-
+        Pressure, temperature, pain and world loading no longer all land on the
+        same moment, so there are fewer small hitches.
+  id: 100836
+  time: '2026-12-22T12:02:49.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1269
+- author: ImogenOC
+  changes:
+    - type: Fix
+      message: Contracts held for you are always listed first and marked on the chart.
+    - type: Fix
+      message: >-
+        The bounty on war goods defectors pays their killer and leaves the
+        board.
+    - type: Fix
+      message: >-
+        The TSF story's orders are now a "draft orders parcel", separate from
+        your own sealed envelope.
+    - type: Fix
+      message: >-
+        A job opens again when its holder's body goes into cryosleep, even after
+        the player has left it.
+    - type: Fix
+      message: Reavers and other NPC crews no longer revive the enemies they shot.
+    - type: Fix
+      message: Random battles no longer appear behind rifts.
+    - type: Fix
+      message: The EG-1 Taro found in the ancient temple comes with its power cell.
+    - type: Tweak
+      message: >-
+        Vouchers say that they don't add to standing discounts, and Rook's
+        chameleon prizes say what they are.
+  id: 100837
+  time: '2026-12-22T13:13:59.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1270
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: All large faction bases have safety deposit terminals.
+    - type: Add
+      message: Hokkaido has a station shield.
+    - type: Add
+      message: Halcyon's southern civilian dock can buy and sell goods.
+    - type: Add
+      message: Zeta Node has a contract board.
+    - type: Tweak
+      message: Halcyon's automatic turrets have a more honest name.
+    - type: Add
+      message: A TSF gunboat patrols the Stellar Blessing.
+    - type: Add
+      message: >-
+        Central has a new cryosleep pod, cone dispenser, service techfab and
+        lobster memorial.
+    - type: Add
+      message: >-
+        The Calypso has flares, the Hornet has a shield and the Zhuangzi has a
+        radiation suit.
+    - type: Add
+      message: Fifty more ships carry a fire extinguisher.
+    - type: Tweak
+      message: >-
+        Lantern Post has more starting materials, a reagent grinder and a tidier
+        bathroom.
+    - type: Tweak
+      message: The Lamplighter's lab has a reagent grinder.
+    - type: Tweak
+      message: The Dread's description matches the ship.
+    - type: Tweak
+      message: The Hornet and Zhuangzi cost slightly more.
+    - type: Fix
+      message: >-
+        The research servers at Sevastopol and the Anomalous Lab can't be broken
+        or removed.
+  id: 100838
+  time: '2026-12-22T13:14:18.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1294
+- author: ImogenOC
+  changes:
+    - type: Fix
+      message: >-
+        a damaged ship in several pieces now has one payout between them,
+        divided by size. Tiles lost in a fight don't lower the hull's pay. A
+        voucher ship's hull keeps its whole payout. A finished drydock repair
+        makes the hull whole again.
+    - type: Fix
+      message: >-
+        what the Chop-Shop has paid for a ship comes off its sale price at a
+        shipyard. Two berths breaking one ship share its payout.
+    - type: Tweak
+      message: >-
+        Half of the plastitanium and composite sold at a faction station goes
+        into its ship stock.
+    - type: Tweak
+      message: The Chop-Shop pays far less for ships bought with a voucher.
+    - type: Tweak
+      message: The Chop-Shop pays for a used ship by what you paid for it.
+    - type: Fix
+      message: >-
+        The Chop-Shop's payout for damaged ships is now correct, and shipyards
+        take it into account.
+  id: 100839
+  time: '2026-12-22T13:36:40.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1306
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: >-
+        You can give your loadout items their own name and description in the
+        loadout window.
+    - type: Add
+      message: Examining a person lists the custom items they wear or hold in view.
+    - type: Add
+      message: Custom item names are logged at spawn, and an Admin verb clears them.
+  id: 100840
+  time: '2026-12-22T13:50:58.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1300
+- author: ImogenOC
+  changes:
+    - type: Remove
+      message: >-
+        Armour-piercing rounds, flechettes and plasteel crossbow bolts for
+        handheld guns are gone. Saved ones become ordinary ammunition.
+    - type: Remove
+      message: The Plasteel Core Ammunition technology is gone.
+    - type: Tweak
+      message: Guns and loot that used armour-piercing rounds now use ordinary ones.
+    - type: Tweak
+      message: >-
+        Ordinary 9x19mm, .45, 5.56x45mm and 6.8x52mm rounds no longer bounce off
+        the Juggernaut suit. They do very little damage to its wearer.
+  id: 100841
+  time: '2026-12-22T14:49:17.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1290
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: >-
+        Shuttle consoles have an Engines page that shows every engine and
+        switches them one at a time, by group or all at once.
+    - type: Tweak
+      message: >-
+        Thrusters and gyroscopes can no longer be switched by hand or by linked
+        buttons and switches, only from the Engines page of a shuttle console.
+    - type: Fix
+      message: >-
+        An engine without power no longer stops a ship with enough lift from
+        taking off or entering the atmosphere.
+  id: 100842
+  time: '2026-12-22T15:14:08.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1277
+- author: Happyowl93
+  changes:
+    - type: Tweak
+      message: Increased medical multitool surgery speed from 0.5x to 0.9x.
+  id: 100843
+  time: '2026-12-22T16:49:38.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1323
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: Stilted speech and No contractions speech traits.
+    - type: Add
+      message: Plushies and small toys now show in your hand, and many can be worn.
+    - type: Add
+      message: >-
+        Jingling bell and cowbell collars and four oversized sweatshirts in the
+        contractor loadout.
+    - type: Add
+      message: A Drinker trait for characters who need a drink.
+    - type: Tweak
+      message: The fake cap gun now fires caps only and is gone from the uplink.
+    - type: Fix
+      message: Kitsune ears now sit on the same layer as other ears.
+  id: 100844
+  time: '2026-12-22T19:17:19.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1313

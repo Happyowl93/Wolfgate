@@ -241,6 +241,7 @@ public sealed partial class StationSpawningSystem : SharedStationSpawningSystem
                         bankBalance -= int.Max(0, loadoutProto.Price); // Treat negatives as zero.
                         EquipStartingGear(entity.Value, loadoutProto, raiseEvent: false);
                         ApplyWGGagsColors(entity.Value, loadoutProto, items); // WOLFGATE(Gags): the colours picked in the loadout window
+                        ApplyWGCustomText(entity.Value, loadoutProto, items); // WOLFGATE(CustomItems): the name and description written there
                         equippedItems.Add(loadoutProto.ID);
 
                         // Add support for IPC encryption keys from loadout headsets
@@ -310,6 +311,7 @@ public sealed partial class StationSpawningSystem : SharedStationSpawningSystem
             if (hasBalance)
             {
                 // also spend long-term currency on this
+                using (_wgLedger.Reason(Content.Shared._WG.BankLedger.WGBankLedgerKind.Loadout)) // WOLFGATE(BankLedger): one ledger row for the loadout's charge
                 _bank.TryBankWithdraw(session!, prefs!, profile!, (int)(initialBankBalance - bankBalance), out var newBalance, true);
             }
             /// End Frontier: overwriting EquipRoleLoadout
