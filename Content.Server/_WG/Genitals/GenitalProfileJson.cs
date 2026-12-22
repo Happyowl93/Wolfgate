@@ -83,6 +83,7 @@ public static class GenitalProfileJson
             CanKnot = profile.CanKnot,
             CanBeKnotted = profile.CanBeKnotted,
             LayEggs = profile.LayEggs,
+            EggColor = profile.EggColor.ToString(),
             Fertile = profile.Fertile,
             Chance = profile.PregnancyChance,
             Routes = profile.Routes.ToString(),
@@ -213,6 +214,14 @@ public static class GenitalProfileJson
             failures.Add("ejaculate");
         }
 
+        var eggColor = EggColor.White;
+        if (root.TryGetProperty("eggColor", out var shell)
+            && (shell.ValueKind != JsonValueKind.String || !TryParseEnum(shell.GetString(), EggColor.White, out eggColor)))
+        {
+            eggColor = EggColor.White;
+            failures.Add("eggColor");
+        }
+
         var womb = ReadToggle("womb");
         var fertile = ReadToggle("fertile");
         var chance = 100;
@@ -295,6 +304,7 @@ public static class GenitalProfileJson
             })
             .WithKnotting(ReadToggle("canKnot"), ReadToggle("canBeKnotted"))
             .WithOviposition(ReadToggle("layEggs"))
+            .WithEggColor(eggColor)
             .WithFertility(fertile, chance, routes)
             .WithBreasts(breasts)
             .WithNsfwText(nsfw)
@@ -405,7 +415,7 @@ public static class GenitalProfileJson
     private static bool IsUntouched(GenitalProfile profile)
     {
         return profile.IsEmpty && profile.Ejaculate == EjaculateType.Cum && profile.Physiology == new InteractionPhysiology()
-               && !profile.CanKnot && !profile.CanBeKnotted && !profile.LayEggs && !profile.Fertile && profile.PregnancyChance == 100
+               && !profile.CanKnot && !profile.CanBeKnotted && !profile.LayEggs && profile.EggColor == EggColor.White && !profile.Fertile && profile.PregnancyChance == 100
                && profile.Routes == ConceptionRoute.None && profile.RevealMode == GenitalRevealMode.UndergarmentRemoval
                && string.IsNullOrEmpty(profile.NsfwText)
                && string.IsNullOrEmpty(profile.NsfwHeadshotUrl)
@@ -484,6 +494,7 @@ public static class GenitalProfileJson
         [JsonPropertyName("canKnot")] public bool CanKnot { get; init; }
         [JsonPropertyName("canBeKnotted")] public bool CanBeKnotted { get; init; }
         [JsonPropertyName("layEggs")] public bool LayEggs { get; init; }
+        [JsonPropertyName("eggColor")] public string? EggColor { get; init; }
         [JsonPropertyName("fertile")] public bool Fertile { get; init; }
         [JsonPropertyName("chance")] public int Chance { get; init; }
         [JsonPropertyName("routes")] public string Routes { get; init; } = string.Empty;

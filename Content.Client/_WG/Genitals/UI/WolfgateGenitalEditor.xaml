@@ -93,6 +93,10 @@
                 <BoxContainer Name="PregnancySettings" Orientation="Vertical" SeparationOverride="6">
                     <CheckBox Name="LayEggsCheck" Text="{Loc 'wg-intimacy-lay-eggs'}" />
                     <RichTextLabel Name="EggHint" />
+                    <BoxContainer Name="EggColorRow" SeparationOverride="8">
+                        <Label Text="{Loc 'wg-intimacy-egg-color'}" StyleClasses="CreatorFieldLabel" VAlign="Center" MinWidth="150" />
+                        <OptionButton Name="EggColorChoice" MinWidth="180" />
+                    </BoxContainer>
                     <BoxContainer SeparationOverride="8">
                         <Label Text="{Loc 'wg-intimacy-chance'}" StyleClasses="CreatorFieldLabel" VAlign="Center" MinWidth="150" />
                         <Slider Name="ChanceSlider" MinValue="0" MaxValue="100" Rounded="True" HorizontalExpand="True" VerticalAlignment="Center" />

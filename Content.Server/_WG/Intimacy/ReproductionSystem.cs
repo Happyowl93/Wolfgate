@@ -5,11 +5,13 @@ using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Genitals.Components;
 using Content.Shared._WG.Genitals.Systems;
 using Content.Shared._WG.Intimacy;
+using Content.Shared.Interaction;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Nutrition.EntitySystems;
 using Content.Shared.Popups;
 using Robust.Shared.Configuration;
+using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
@@ -31,11 +33,16 @@ public sealed partial class ReproductionSystem : EntitySystem
     [Dependency] private MovementSpeedModifierSystem _movement = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private SharedContainerSystem _containers = default!;
+    [Dependency] private SharedInteractionSystem _interaction = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
 
     private static readonly ProtoId<ConsentTogglePrototype> Toggle = "WGReproduction";
     private static readonly ProtoId<ConsentTogglePrototype> Share = "WGSharePregnancy";
     private static readonly ProtoId<ConsentTogglePrototype> Symptoms = "WGPregnancySymptoms";
-    private static readonly EntProtoId Egg = "WGInertEgg";
+
+    /// <summary>Far enough that the body doesn't draw over the egg.</summary>
+    private const float EggDistance = 0.7f;
     private TimeSpan _nextCheck;
 
     public override void Initialize()
@@ -197,13 +204,38 @@ public sealed partial class ReproductionSystem : EntitySystem
             || !_mobs.IsAlive(body) || Transform(body).MapID == MapId.Nullspace)
             return false;
 
-        SpawnNextToOrDrop(Egg, body);
+        LayEgg(body);
         pregnancy.Remaining--;
         pregnancy.NextEgg = _time.CurTime + TimeSpan.FromSeconds(pregnancy.Plan.IntervalSeconds);
         var notice = pregnancy.Remaining == 0 ? Loc.GetString("wg-intimacy-egg-last")
             : Loc.GetString("wg-intimacy-egg-laid", ("count", pregnancy.Remaining));
-        _popup.PopupEntity(notice, body, Filter.SinglePlayer(actor.PlayerSession), false);
+        _popup.PopupEntity(notice, body, Filter.SinglePlayer(actor.PlayerSession), false, PopupType.Medium);
         return pregnancy.Remaining == 0;
+    }
+
+    /// <summary>The egg prototype for a shell colour. White is the base egg.</summary>
+    internal static EntProtoId EggPrototype(EggColor color) =>
+        color == EggColor.White ? "WGInertEgg" : $"WGInertEgg{color}";
+
+    /// <summary>Place the egg behind the body, or on another free side. Items draw under mobs, so one at its centre is hidden.</summary>
+    private void LayEgg(EntityUid body)
+    {
+        var color = Comp<GenitalsComponent>(body).SourceProfile?.EggColor ?? EggColor.White;
+        var egg = SpawnNextToOrDrop(EggPrototype(color), body);
+        if (_containers.IsEntityInContainer(egg))
+            return;
+
+        var origin = _transform.GetMapCoordinates(body);
+        var behind = _transform.GetWorldRotation(body).Opposite();
+        for (var side = 0; side < 4; side++)
+        {
+            var spot = origin.Offset((behind + Angle.FromDegrees(90 * side)).ToWorldVec() * EggDistance);
+            if (!_interaction.InRangeUnobstructed(body, spot, EggDistance + 0.1f))
+                continue;
+
+            _transform.SetMapCoordinates(egg, spot);
+            return;
+        }
     }
 
     /// <summary>Only the examiner receives the result of an authorized scan.</summary>

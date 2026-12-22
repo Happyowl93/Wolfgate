@@ -64,6 +64,10 @@ public sealed partial class GenitalProfile
     [DataField]
     public bool LayEggs { get; private set; }
 
+    /// <summary>Shell colour of the eggs this character lays.</summary>
+    [DataField]
+    public EggColor EggColor { get; private set; }
+
     /// <summary>Whether the character can cause or carry a pregnancy.</summary>
     [DataField]
     public bool Fertile { get; private set; }
@@ -119,6 +123,7 @@ public sealed partial class GenitalProfile
             CanKnot = CanKnot,
             CanBeKnotted = CanBeKnotted,
             LayEggs = LayEggs,
+            EggColor = Enum.IsDefined(EggColor) ? EggColor : EggColor.White,
             Fertile = Fertile,
             PregnancyChance = PregnancyChance,
             Routes = Routes,
@@ -145,6 +150,7 @@ public sealed partial class GenitalProfile
                && CanKnot == other.CanKnot
                && CanBeKnotted == other.CanBeKnotted
                && LayEggs == other.LayEggs
+               && EggColor == other.EggColor
                && Fertile == other.Fertile
                && PregnancyChance == other.PregnancyChance
                && Routes == other.Routes
@@ -243,6 +249,14 @@ public sealed partial class GenitalProfile
         return copy;
     }
 
+    /// <summary>Choose from known shell colours only.</summary>
+    public GenitalProfile WithEggColor(EggColor color)
+    {
+        var copy = Edit();
+        copy.EggColor = Enum.IsDefined(color) ? color : EggColor.White;
+        return copy;
+    }
+
     /// <summary>Replace reproductive preferences independently of the current organ preset.</summary>
     public GenitalProfile WithFertility(bool fertile, int chance, ConceptionRoute routes)
     {
@@ -305,6 +319,7 @@ public sealed partial class GenitalProfile
     {
         if (version == Version
             && Enum.IsDefined(Ejaculate)
+            && Enum.IsDefined(EggColor)
             && Physiology == Physiology.Normalized()
             && PregnancyChance is >= 0 and <= 100
             && (Routes & ~ConceptionRoute.All) == 0
@@ -333,6 +348,7 @@ public sealed partial class GenitalProfile
             CanKnot = CanKnot,
             CanBeKnotted = CanBeKnotted,
             LayEggs = LayEggs,
+            EggColor = Enum.IsDefined(EggColor) ? EggColor : EggColor.White,
             Fertile = Fertile,
             PregnancyChance = Math.Clamp(PregnancyChance, 0, 100),
             Routes = Routes & ConceptionRoute.All,
@@ -361,6 +377,7 @@ public sealed partial class GenitalProfile
             CanKnot = CanKnot,
             CanBeKnotted = CanBeKnotted,
             LayEggs = LayEggs,
+            EggColor = Enum.IsDefined(EggColor) ? EggColor : EggColor.White,
             Fertile = Fertile,
             PregnancyChance = PregnancyChance,
             Routes = Routes,

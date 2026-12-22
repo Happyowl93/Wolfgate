@@ -348,6 +348,8 @@ egg preference until the recipient changes it. The game never silently substitut
 By default the first egg appears after five minutes, followed by two more at one-minute intervals.
 Admins can set the initial delay to 1–1440 minutes, count to 1–12, and interval to 1–3600 seconds.
 Each clutch keeps its starting settings. The four stages span incubation and ease as eggs are laid.
+Egg color in the NSFW tab picks the shell from `EggColor`, each with a `WGInertEgg` prototype. An egg lands just
+behind the body, or on another free side, because items draw under characters.
 Eggs wait for the owner to be present and alive. Personal interactions shows the countdown and lets
 the owner cancel the rest. The last egg clears the effects. Already laid eggs remain ordinary pickup
 items with no food, hatch or parent data.

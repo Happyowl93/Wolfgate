@@ -116,6 +116,9 @@ public sealed class PregnancyTest
             WGButtonTestInput.Toggle(editor.FindControl<CheckBox>("CanKnotCheck"), true);
             WGButtonTestInput.Toggle(editor.FindControl<CheckBox>("CanBeKnottedCheck"), true);
             WGButtonTestInput.Toggle(editor.FindControl<CheckBox>("LayEggsCheck"), true);
+            var shells = editor.FindControl<OptionButton>("EggColorChoice");
+            Assert.That(shells.VisibleInTree, Is.True);
+            Assert.That(shells.ItemCount, Is.EqualTo(Enum.GetValues<EggColor>().Length));
             var choice = editor.FindControl<OptionButton>("FluidChoice");
             Assert.That(choice.VisibleInTree, Is.True);
             Assert.That(choice.ItemCount, Is.EqualTo(2));
@@ -166,6 +169,9 @@ public sealed class PregnancyTest
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
         var server = pair.Server;
+        foreach (var color in Enum.GetValues<EggColor>())
+            Assert.That(server.ProtoMan.HasIndex(ReproductionSystem.EggPrototype(color)), Is.True, color.ToString());
+
         var cfg = server.CfgMan;
         var em = server.EntMan;
         var player = await GenitalConsentTestHelpers.AttachToNewBody(pair);
@@ -180,7 +186,7 @@ public sealed class PregnancyTest
             var query = em.EntityQueryEnumerator<MetaDataComponent, TransformComponent>();
             while (query.MoveNext(out var uid, out var meta, out var transform))
             {
-                if (meta.EntityPrototype?.ID == "WGInertEgg" && transform.MapID == player.Map.MapId)
+                if (meta.EntityPrototype?.ID == "WGInertEggBlue" && transform.MapID == player.Map.MapId)
                     eggs.Add(uid);
             }
             return eggs;
@@ -199,7 +205,8 @@ public sealed class PregnancyTest
                 var donor = SetMirror(em, source, penis: new GenitalOrganState { Shape = PenisHuman }, testicles: new GenitalOrganState());
                 donor.SourceProfile = GenitalProfile.Empty.WithFertility(true, 100, ConceptionRoute.None);
                 var recipient = SetMirror(em, body, vagina: new GenitalOrganState { Shape = VaginaHuman }, womb: true);
-                recipient.SourceProfile = GenitalProfile.Empty.WithFertility(true, 100, ConceptionRoute.Vaginal).WithOviposition(true);
+                recipient.SourceProfile = GenitalProfile.Empty.WithFertility(true, 100, ConceptionRoute.Vaginal)
+                    .WithOviposition(true).WithEggColor(EggColor.Blue);
                 Assert.That(system.CanConceive(source, body), Is.False, "No silent fallback to regular pregnancy.");
                 cfg.SetCVar(WolfgateCVars.OvipositionEnabled, true);
                 Assert.That(system.Conceive(source, body, ConceptionRoute.Anal), Is.False);
@@ -220,6 +227,12 @@ public sealed class PregnancyTest
                 await server.WaitAssertion(() =>
                 {
                     Assert.That(Eggs(), Has.Count.EqualTo(laid));
+                    var transforms = em.System<SharedTransformSystem>();
+                    foreach (var egg in Eggs())
+                    {
+                        var distance = (transforms.GetWorldPosition(egg) - transforms.GetWorldPosition(body)).Length();
+                        Assert.That(distance, Is.InRange(0.5f, 1f), "The body must not cover the egg.");
+                    }
                     if (laid == 3)
                         return;
 
