@@ -181,12 +181,13 @@ removes WGUrine from existing solutions without removing other reagents.
 Enable `wg.aphrodisiacs_enabled` alongside anatomy and private interactions. Shake the following
 ingredients in a bartender's shaker. Each recipe makes four units. The recipes stop consuming
 ingredients when the feature is disabled. Turning off a prerequisite removes servings and extracts.
-Drinks, injections and forced doses all metabolize from the blood at 0.05 units per second. One unit in the
-blood is a light dose, 4 a medium one and 8 a strong one, so the effect weakens as it wears off.
+Tablets are standard pills containing 4 units. Drinks, tablets and injections use the same reagent metabolism
+at 0.01 units per second. Effects start at 1 unit, rise at 4 and 8, and end below 1 without a grace period.
+At normal clearance a 4-unit dose lasts about five minutes and a full 10-unit glass about fifteen minutes.
 Heat four units of a drink with one sugar to 345 K for two units of double-strength extract.
-Use a tablet in hand for a medium dose, or a cartridge on a neuroware host or port for a strong dose.
-Both act at once for a minute and are used up only if they work. The WGPrivateDose WolfChem profile supplies the thresholds
-and local overlay strength. The effect stays private.
+Use a cartridge in hand on a neuroware host or port. It adds 8 levels and follows WolfChem program decay
+at 0.012 levels per second, about 9 minutes 43 seconds above threshold without tolerance. The WGPrivateDose
+profile supplies the thresholds, program decay and private overlay strength.
 Roseglow adds rose midtones and edges. Sunbright warms highlights and adds saturation.
 Both fade as the dose changes. Disabling the feature clears the colour immediately. Reduced Motion keeps the static drink colour.
 Show private screen effects disables both drink and pleasure visuals independently of normal intoxication.

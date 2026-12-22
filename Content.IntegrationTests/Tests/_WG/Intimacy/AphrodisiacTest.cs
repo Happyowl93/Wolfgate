@@ -2,8 +2,11 @@ using System.Linq;
 using Content.Client._WG.DisplayOptions;
 using Content.Client._WG.WolfChem.Narcotics;
 using Content.IntegrationTests.Tests._WG.Genitals;
+using Content.IntegrationTests.Tests._WG.Wolfmed.Scenarios;
 using Content.Client.UserInterface.Systems.Chat;
 using Content.Server._WG.Intimacy;
+using Content.Server._WG.WolfChem.Neuroware;
+using Content.Server.Atmos.EntitySystems;
 using Content.Server.Body.Systems;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals.Components;
@@ -74,6 +77,8 @@ public sealed class AphrodisiacTest
     [TestCase("rose")]
     [TestCase("sun")]
     [TestCase("tablet")]
+    [TestCase("cartridge")]
+    [TestCase("purge")]
     [TestCase("fade")]
     [TestCase("withdraw")]
     [TestCase("disable")]
@@ -116,6 +121,7 @@ public sealed class AphrodisiacTest
             await pair.Client.WaitPost(() => ended = Lines("wg-intimacy-dose-end"));
             await server.WaitPost(() =>
             {
+                em.System<AtmosphereSystem>().SetMapAtmosphere(player.Map.MapUid, false, WolfmedScenario.Air());
                 server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, true);
                 server.CfgMan.SetCVar(WolfgateCVars.AphrodisiacsEnabled, true);
                 server.CfgMan.SetCVar(WolfgateCVars.IntimacyPhysiology, true);
@@ -176,20 +182,31 @@ public sealed class AphrodisiacTest
                     .Sum(i => Lines($"wg-intimacy-dose-Roseglow-0-{i}")), Is.Positive, "Status lines keep coming."));
                 return;
             }
-            if (ending == "tablet")
+            if (ending is "tablet" or "cartridge")
             {
                 await server.WaitAssertion(() =>
                 {
-                    var tablet = em.SpawnAttachedTo("WGSunbrightTablet", player.Map.GridCoords);
-                    Assert.That(em.System<SharedHandsSystem>().TryPickupAnyHand(uid, tablet), Is.True);
-                    em.EventBus.RaiseLocalEvent(tablet, new UseInHandEvent(uid));
-                    Assert.That(em.IsQueuedForDeletion(tablet), Is.True);
-                    Assert.That(system.Sensitivity(uid), Is.EqualTo(175));
+                    var cartridge = ending == "cartridge";
+                    if (cartridge)
+                        em.EnsureComponent<WGNeurowarePortComponent>(uid);
+                    var item = em.SpawnAttachedTo(cartridge ? "WGSunbrightProgram" : "WGSunbrightTablet", player.Map.GridCoords);
+                    Assert.That(em.System<SharedHandsSystem>().TryPickupAnyHand(uid, item), Is.True);
+                    em.EventBus.RaiseLocalEvent(item, new UseInHandEvent(uid));
+                    Assert.That(system.Sensitivity(uid), Is.EqualTo(cartridge ? 200 : 100));
+                    if (cartridge)
+                        Assert.That(em.IsQueuedForDeletion(item), Is.True);
+                });
+                // Allow the standard stomach digestion delay before checking the tablet.
+                await pair.RunTicksSync(server.Timing.TickRate * (ending == "tablet" ? 25 : 5));
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(Alert("WGSunbright"), Is.True);
+                    Assert.That(system.Sensitivity(uid), Is.EqualTo(ending == "cartridge" ? 175 : 150));
                 });
                 return;
             }
 
-            await server.WaitPost(() => Inject("WGSunbright", ending == "fade" ? 1.2f : 3.5f));
+            await server.WaitPost(() => Inject("WGSunbright", ending == "fade" ? 1.08f : 3.5f));
             await GenitalConsentTestHelpers.WaitFor(pair, () => Alert("WGSunbright"), "dose in the blood");
             await server.WaitAssertion(() =>
             {
@@ -262,6 +279,17 @@ public sealed class AphrodisiacTest
                         client.CfgMan.SetCVar(Content.Shared.CCVar.CCVars.ReducedMotion, false);
                     }
                 });
+            }
+            if (ending == "purge")
+            {
+                await server.WaitPost(() => em.System<BloodstreamSystem>().FlushChemicals(uid, "", 100));
+                await pair.RunTicksSync(server.Timing.TickRate);
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(Alert("WGSunbright"), Is.False);
+                    Assert.That(system.Sensitivity(uid), Is.EqualTo(100));
+                });
+                return;
             }
             if (ending == "withdraw")
                 await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, "WGIntimacy");
