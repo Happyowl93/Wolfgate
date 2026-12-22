@@ -17,6 +17,7 @@ anatomy_enabled = true
 intimacy_enabled = true
 intimacy_positions = true
 intimacy_physiology = true
+aphrodisiacs_enabled = true
 climax_enabled = true
 reproduction_enabled = true
 oviposition_enabled = true
@@ -65,6 +66,30 @@ limit among the server and both characters applies. A zero character limit uses 
 | Production | 0–60 units/min | 20 |
 | Reserve capacity | 0–100 units | 50 |
 | Maximum knot duration | 0–300 seconds | 0 |
+
+### Aphrodisiac drinks
+
+Enable `wg.aphrodisiacs_enabled` alongside anatomy and private interactions. Shake the following
+ingredients in a bartender's shaker. Each recipe makes four units. The recipes stop consuming
+ingredients when the feature is disabled. Existing drinks keep their ordinary juice properties.
+
+| Drink | Ingredients in parts | Optional effect for one minute |
+| --- | --- | --- |
+| Roseglow | 2 berry juice, 1 cherry juice, 1 soda water | 4 arousal after five seconds, then every ten seconds, up to 24 |
+| Sunbright | 2 pineapple juice, 1 apple juice, 1 soda water | Multiply personal sensitivity by 1.5, capped at 200% |
+
+Enable Aphrodisiacs in Consent. A voluntary sip containing at least one unit of either drink gives
+the drinker a private choice for 20 seconds. Choose one effect or decline. Closing the window declines
+a pending choice or ends an active effect. Further sips do not stack or refresh it. After it ends,
+there is a ten-second pause before another offer. Forced drinks, ingestion through food, injection
+and spills cannot trigger a prompt. There is no automatic action, invitation or climax.
+
+Roseglow skips pulses during recovery. Stopping leaves any gains already applied. Sunbright affects
+only the drinker's own gain during accepted actions and preserves zero sensitivity. It uses the normal
+100% base if character physiology is off. Neither effect edits the saved profile. The server checks
+the body, player, consent and adult gates throughout. The drink window is excluded from replay events.
+
+### Interaction settings
 
 Pace and intensity are part of the proposal. Slow, steady and quick apply effects every 2, 1 or 0.8 seconds.
 Gentle subtracts one point per tick (minimum one), normal keeps the listed gain and strong adds one.
@@ -132,18 +157,21 @@ The age check uses the character's age. Deploy only on a server with adult-only 
 
 - [`Content.Server/_WG/Intimacy/HealthAnalyzerSystem.Pregnancy.cs`](HealthAnalyzerSystem.Pregnancy.cs)
 - [`Content.Server/_WG/Intimacy/IntimacyFluidSystem.cs`](IntimacyFluidSystem.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.Aphrodisiacs.cs`](IntimacySystem.Aphrodisiacs.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.cs`](IntimacySystem.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Positions.cs`](IntimacySystem.Positions.cs)
 - [`Content.Server/_WG/Intimacy/ReproductionSystem.cs`](ReproductionSystem.cs)
 
 ### Shared
 
+- [`Content.Shared/_WG/Intimacy/Aphrodisiacs.cs`](../../../Content.Shared/_WG/Intimacy/Aphrodisiacs.cs)
 - [`Content.Shared/_WG/Intimacy/InteractionPhysiology.cs`](../../../Content.Shared/_WG/Intimacy/InteractionPhysiology.cs)
 - [`Content.Shared/_WG/Intimacy/IntimacyMessages.cs`](../../../Content.Shared/_WG/Intimacy/IntimacyMessages.cs)
 - [`Content.Shared/_WG/Intimacy/PregnancyStageComponent.cs`](../../../Content.Shared/_WG/Intimacy/PregnancyStageComponent.cs)
 
 ### Client
 
+- [`Content.Client/_WG/Intimacy/AphrodisiacSystem.cs`](../../../Content.Client/_WG/Intimacy/AphrodisiacSystem.cs)
 - [`Content.Client/_WG/Intimacy/HumanoidProfileEditor.Nsfw.cs`](../../../Content.Client/_WG/Intimacy/HumanoidProfileEditor.Nsfw.cs)
 - [`Content.Client/_WG/Intimacy/IntimacySystem.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.cs)
 - [`Content.Client/_WG/Intimacy/IntimacySystem.Motion.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.Motion.cs)
@@ -152,6 +180,7 @@ The age check uses the character's age. Deploy only on a server with adult-only 
 
 ### Integration tests
 
+- [`Content.IntegrationTests/Tests/_WG/Intimacy/AphrodisiacTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/AphrodisiacTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/IntimacyTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/IntimacyTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/PregnancyTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/PregnancyTest.cs)
 
@@ -163,6 +192,7 @@ The age check uses the character's age. Deploy only on a server with adult-only 
 ### Prototypes
 
 - [`Resources/Prototypes/_WG/Intimacy/actions.yml`](../../../Resources/Prototypes/_WG/Intimacy/actions.yml)
+- [`Resources/Prototypes/_WG/Intimacy/aphrodisiacs.yml`](../../../Resources/Prototypes/_WG/Intimacy/aphrodisiacs.yml)
 - [`Resources/Prototypes/_WG/Intimacy/consent.yml`](../../../Resources/Prototypes/_WG/Intimacy/consent.yml)
 - [`Resources/Prototypes/_WG/Intimacy/eggs.yml`](../../../Resources/Prototypes/_WG/Intimacy/eggs.yml)
 - [`Resources/Prototypes/_WG/Intimacy/fluids.yml`](../../../Resources/Prototypes/_WG/Intimacy/fluids.yml)
@@ -186,6 +216,7 @@ The age check uses the character's age. Deploy only on a server with adult-only 
   - update creator tabs on live server changes
   - release creator tab subscriptions
 - [`Content.Server/Medical/HealthAnalyzerSystem.cs`](../../Medical/HealthAnalyzerSystem.cs): privately report authorized pregnancy scans
+- [`Content.Server/Nutrition/EntitySystems/DrinkSystem.cs`](../../Nutrition/EntitySystems/DrinkSystem.cs): distinguish voluntary sips from forced drinking
 - [`Content.Shared/Chemistry/Reagent/ReagentPrototype.cs`](../../../Content.Shared/Chemistry/Reagent/ReagentPrototype.cs): use a neutral chemical name outside opted-in clients
 - [`Content.Shared/Damage/Systems/StaminaSystem.cs`](../../../Content.Shared/Damage/Systems/StaminaSystem.cs)
   - use the effective decay for both the meter and recovery ticks

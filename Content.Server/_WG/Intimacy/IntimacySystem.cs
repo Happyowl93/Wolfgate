@@ -99,6 +99,7 @@ public sealed partial class IntimacySystem : EntitySystem
         base.Initialize();
         SubscribeLocalEvent<GenitalsComponent, GetVerbsEvent<InteractionVerb>>(OnVerbs);
         SubscribeNetworkEvent<IntimacyRequest>(OnRequest);
+        InitializeAphrodisiacs();
         SubscribeLocalEvent<GenitalsComponent, DamageChangedEvent>(OnDamage);
         SubscribeLocalEvent<RoundRestartCleanupEvent>(_ =>
         {
@@ -108,6 +109,8 @@ public sealed partial class IntimacySystem : EntitySystem
             _sessions.Clear();
             _inviteAfter.Clear();
             _recoverUntil.Clear();
+            _drinks.Clear();
+            _nextOffer.Clear();
         });
         Subs.CVar(_cfg, WolfgateCVars.NsfwEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.AnatomyEnabled, OnFlag);
@@ -122,9 +125,13 @@ public sealed partial class IntimacySystem : EntitySystem
 
     private void OnDamage(Entity<GenitalsComponent> body, ref DamageChangedEvent args)
     {
-        if (args.DamageIncreased && args.Origin is { } attacker && attacker != body.Owner
-            && _sessions.TryGetValue(body.Owner, out var session))
+        if (!args.DamageIncreased || args.Origin is not { } attacker || attacker == body.Owner)
+            return;
+
+        if (_sessions.TryGetValue(body.Owner, out var session))
             End(session);
+        if (_drinks.TryGetValue(body.Owner, out var drink))
+            StopDrink(body.Owner, drink);
     }
 
     private void OnFlag(bool enabled)
@@ -488,6 +495,7 @@ public sealed partial class IntimacySystem : EntitySystem
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
+        UpdateDrinks();
         UpdateDecay();
         var now = _time.CurTime;
         if (_sessions.Count == 0 || now < _nextCheck)
@@ -530,7 +538,7 @@ public sealed partial class IntimacySystem : EntitySystem
         if (_recoverUntil.GetValueOrDefault(who.Body) > _time.CurTime)
             return;
 
-        var scaled = who.GainRemainder + gain * Settings(who.Body).Sensitivity;
+        var scaled = who.GainRemainder + gain * Sensitivity(who.Body);
         who.GainRemainder = scaled % 100;
         if (scaled >= 100)
             _arousal.TryAdjustArousal((who.Body, null), scaled / 100, Toggle, source.Body);
@@ -631,7 +639,7 @@ public sealed partial class IntimacySystem : EntitySystem
             view.Solo = s.Solo;
             var settings = Settings(who.Body);
             view.PreferredIntensity = settings.PreferredIntensity;
-            view.Sensitivity = settings.Sensitivity;
+            view.Sensitivity = Sensitivity(who.Body);
             if (s.Phase != IntimacyPhase.Invitation && _cfg.GetCVar(WolfgateCVars.IntimacyPositions))
                 DescribePosition(s, who, view);
             view.CanAccept = who != s.Proposer;

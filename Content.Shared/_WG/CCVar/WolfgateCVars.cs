@@ -62,6 +62,16 @@ public sealed class WolfgateCVars
     public static readonly CVarDef<bool> IntimacyPhysiology =
         CVarDef.Create("wg.intimacy_physiology", false, CVar.SERVER | CVar.REPLICATED);
 
+    /// <summary>Allow optional aphrodisiac effects for consenting adults.</summary>
+    public static readonly CVarDef<bool> AphrodisiacsEnabled =
+        CVarDef.Create("wg.aphrodisiacs_enabled", false, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Shared prerequisites for mixing and using aphrodisiacs.</summary>
+    public static bool AllowsAphrodisiacs(IConfigurationManager cfg)
+    {
+        return AllowsAnatomy(cfg) && cfg.GetCVar(IntimacyEnabled) && cfg.GetCVar(AphrodisiacsEnabled);
+    }
+
     /// <summary>Allow climax and ejaculation within an active interaction.</summary>
     public static readonly CVarDef<bool> ClimaxEnabled =
         CVarDef.Create("wg.climax_enabled", false, CVar.SERVER | CVar.REPLICATED);

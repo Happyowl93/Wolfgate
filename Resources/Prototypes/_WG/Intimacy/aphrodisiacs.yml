@@ -1,0 +1,45 @@
+- type: reagent
+  id: WGRoseglow
+  parent: BaseJuice
+  name: wg-intimacy-roseglow
+  desc: wg-intimacy-roseglow-desc
+  physicalDesc: reagent-physical-desc-sweet
+  flavor: cherry
+  color: "#D64678"
+  recognizable: true
+
+- type: reaction
+  id: WGRoseglow
+  requiredMixerCategories: [ Shake ]
+  reactants:
+    JuiceBerry:
+      amount: 2
+    JuiceCherry:
+      amount: 1
+    SodaWater:
+      amount: 1
+  products:
+    WGRoseglow: 4
+
+- type: reagent
+  id: WGSunbright
+  parent: BaseJuice
+  name: wg-intimacy-sunbright
+  desc: wg-intimacy-sunbright-desc
+  physicalDesc: reagent-physical-desc-tropical
+  flavor: pineapple
+  color: "#FFB553"
+  recognizable: true
+
+- type: reaction
+  id: WGSunbright
+  requiredMixerCategories: [ Shake ]
+  reactants:
+    JuicePineapple:
+      amount: 2
+    JuiceApple:
+      amount: 1
+    SodaWater:
+      amount: 1
+  products:
+    WGSunbright: 4

@@ -256,7 +256,8 @@ internal sealed partial class IntimacyWindow : DefaultWindow
             if (old?.Phase != view.Phase)
                 _scroll.SetScrollValue(Vector2.Zero);
         }
-        else if (old.CanClimax == view.CanClimax && old.CanRequestPregnancy == view.CanRequestPregnancy
+        else if (old.Sensitivity == view.Sensitivity && old.CanClimax == view.CanClimax
+            && old.CanRequestPregnancy == view.CanRequestPregnancy
             && old.PregnancyStage == view.PregnancyStage && old.CanRequestInternal == view.CanRequestInternal
             && old.CanRequestExternal == view.CanRequestExternal && old.DepositsFluid == view.DepositsFluid
             && old.InternalUnits == view.InternalUnits && old.ExternalUnits == view.ExternalUnits
