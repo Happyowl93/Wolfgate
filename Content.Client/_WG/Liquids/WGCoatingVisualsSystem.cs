@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Client._WG.EnergyShield;
+using Content.Client._WG.Genitals;
 using Content.Shared._WG.Liquids;
 using Content.Shared._WG.Wolfmed.Gore;
 using Content.Shared.Humanoid;
@@ -16,6 +17,7 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
 {
     [Dependency] private SpriteSystem _sprites = default!;
     [Dependency] private WGEnergyShieldSkinSystem _placement = default!;
+    [Dependency] private GenitalsVisualizerSystem _genitals = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IGameTiming _time = default!;
     [Dependency] private IOverlayManager _overlays = default!;
@@ -176,7 +178,9 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
 
         var comp = CompOrNull<WGCoatingComponent>(ent.Owner);
         var stain = comp?.Visible ?? default;
-        var local = _local.TryGetValue(ent.Owner, out var marks);
+        // A picture for other players shows no viewer-only marks.
+        (WGStain Body, WGStain Face) marks = default;
+        var local = !_genitals.PlainView && _local.TryGetValue(ent.Owner, out marks);
         _placement.PlaceSprite(ent.Owner, args, entitySpace: stain.Impacts != null, localPixels: local);
         if (comp?.BootBlood.A > 0)
             args.Shader.SetParameter("boot_up", args.Sprite.Rotation.RotateVec(Vector2.UnitY));

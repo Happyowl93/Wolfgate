@@ -135,6 +135,16 @@ wg-intimacy-reagent-desc = A pale, opaque biological secretion.
 
 ent-WGInertEgg = inert egg
     .desc = A smooth egg. It will never hatch.
+ent-WGInertEggCream = { ent-WGInertEgg }
+    .desc = { ent-WGInertEgg.desc }
+ent-WGInertEggBlue = { ent-WGInertEgg }
+    .desc = { ent-WGInertEgg.desc }
+ent-WGInertEggGreen = { ent-WGInertEgg }
+    .desc = { ent-WGInertEgg.desc }
+ent-WGInertEggPurple = { ent-WGInertEgg }
+    .desc = { ent-WGInertEgg.desc }
+ent-WGInertEggRed = { ent-WGInertEgg }
+    .desc = { ent-WGInertEgg.desc }
 wg-intimacy-lay-eggs = Lay eggs instead of regular pregnancy
 wg-intimacy-egg-hint = A successful attempt produces a clutch of inert eggs. Each egg appears beside you and can be picked up.
 wg-intimacy-egg-color = Egg color

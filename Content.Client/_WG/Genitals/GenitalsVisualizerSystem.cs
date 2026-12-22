@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Client._Common.Consent;
 using Content.Client._WG.BodyRig;
+using Content.Client._WG.CustomMarkings;
 using Content.Client.Humanoid;
 using Content.Shared._Common.Consent;
 using Content.Shared._WG.BodyRig;
@@ -40,6 +41,7 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private IResourceCache _resourceCache = default!;
     [Dependency] private BodyRigSystem _bodyRig = default!;
+    [Dependency] private CustomMarkingSystem _customMarkings = default!;
     [Dependency] private ClientGenitalConsentSystem _consent = default!;
     [Dependency] private GenitalCoverageSystem _coverage = default!;
     [Dependency] private HumanoidAppearanceSystem _humanoid = default!;
@@ -77,6 +79,20 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
         "wg-gen-over-penis",
     };
 
+    /// <summary>
+    /// Keyed layers under every garment, bottom to top, indexed by <see cref="Part"/>. Only a body that shows anatomy
+    /// under its clothes has them (<see cref="PlaceBelowClothing"/>).
+    /// </summary>
+    private static readonly string[] BelowKeys =
+    {
+        "wg-gen-below-vagina",
+        "wg-gen-below-testicles",
+        "wg-gen-below-breasts",
+        "wg-gen-below-sheath-outer",
+        "wg-gen-below-sheath-inner",
+        "wg-gen-below-penis",
+    };
+
     private const int BehindBreasts = 0;
     private const int BehindTesticles = 1;
     private const int BehindPenis = 2;
@@ -110,10 +126,13 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
     /// <summary>The local entity and its adult gate at the last frame; a change redraws every body (CanViewerSee).</summary>
     private (EntityUid? Entity, bool Adult) _viewer = (null, true);
 
+    /// <summary>How many pictures are being taken now that others will see. Until it is 0 again no anatomy is drawn.</summary>
+    private int _plainHolds;
+
     /// <summary>Fired after any visual refresh of an entity; the Anatomy panel listens for the local entity.</summary>
     public event Action<EntityUid>? AnatomyChanged;
 
-    /// <summary>Parts on the Under and Over sets; the values index <see cref="UnderKeys"/> and <see cref="OverKeys"/>.</summary>
+    /// <summary>Parts on the Under, Over and BelowClothing sets; the values index each set's keys.</summary>
     private enum Part : byte
     {
         Vagina,
@@ -222,7 +241,7 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
     public MarkingPrototype? PregnancyOverlay(EntityUid uid)
     {
         if (!TryComp<GenitalsComponent>(uid, out var genitals) || genitals.LifeStage > ComponentLifeStage.Running
-            || !_consent.CanViewerSee(uid))
+            || !Shows(uid))
             return null;
 
         var stage = StageFor(uid, genitals);
@@ -259,6 +278,48 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
     }
 
     /// <summary>
+    /// Draws every body as a viewer with Adult content off sees it, until <see cref="ReleasePlainView"/>. For a picture that
+    /// goes to other players, who have settings of their own.
+    /// </summary>
+    public void HoldPlainView()
+    {
+        if (_plainHolds++ == 0)
+            RedrawSeen();
+    }
+
+    /// <summary>Draws the anatomy again at once, after the last <see cref="HoldPlainView"/> is released.</summary>
+    public void ReleasePlainView()
+    {
+        if (_plainHolds > 0 && --_plainHolds == 0)
+            RedrawSeen();
+    }
+
+    /// <summary>Redraws the bodies whose anatomy the viewer may see. It can run while a frame is drawn, so no window is told.</summary>
+    private void RedrawSeen()
+    {
+        var query = AllEntityQuery<GenitalsComponent, SpriteComponent>();
+        while (query.MoveNext(out var uid, out var genitals, out var sprite))
+        {
+            if (!_consent.CanViewerSee(uid))
+                continue;
+
+            Draw(uid, genitals, sprite);
+            // A custom body put on anew has lost the glow of its organs' front layers (UpdateUndergarments).
+            if (_bodyRig.IsWorn(uid))
+                Draw(uid, genitals, sprite);
+        }
+    }
+
+    /// <summary>Whether a picture for others is being taken, so private effects stay out of it too.</summary>
+    internal bool PlainView => _plainHolds > 0;
+
+    /// <summary>Whether this body's anatomy is drawn now: the viewer may see it, and no picture for others is being taken.</summary>
+    private bool Shows(EntityUid uid)
+    {
+        return _plainHolds == 0 && _consent.CanViewerSee(uid);
+    }
+
+    /// <summary>
     /// Whether an undergarment marking is drawn as removed for the local viewer: its removal flag is set, or the entity
     /// is a creator doll in Nude mode, and the viewer passes the anatomy gate. Used by the humanoid marking hook.
     /// </summary>
@@ -269,7 +330,7 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
             || genitals.LifeStage > ComponentLifeStage.Running)
             return false;
 
-        return (GetHiddenUndergarments(genitals) & UndergarmentSlots.RemovedFlag(slot)) != 0 && _consent.CanViewerSee(uid);
+        return (GetHiddenUndergarments(genitals) & UndergarmentSlots.RemovedFlag(slot)) != 0 && Shows(uid);
     }
 
     private void UpdateVisuals(EntityUid uid, GenitalsComponent genitals, SpriteComponent? sprite)
@@ -277,17 +338,22 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
         if (!Resolve(uid, ref sprite, false))
             return;
 
+        Draw(uid, genitals, sprite);
+        AnatomyChanged?.Invoke(uid);
+    }
+
+    private void Draw(EntityUid uid, GenitalsComponent genitals, SpriteComponent sprite)
+    {
         EnsureLayers(uid, sprite);
 
         // Kill switch and the viewer's consent, then the target's consent and presence.
-        var gate = genitals.LifeStage <= ComponentLifeStage.Running && _consent.CanViewerSee(uid);
+        var gate = genitals.LifeStage <= ComponentLifeStage.Running && Shows(uid);
         if (gate)
             DrawOrgans(uid, genitals, sprite);
         else
             HideAll(uid, sprite);
 
         UpdateUndergarments(uid, genitals, gate ? GetHiddenUndergarments(genitals) : UndergarmentFlags.None);
-        AnatomyChanged?.Invoke(uid);
     }
 
     private void DrawOrgans(EntityUid uid, GenitalsComponent genitals, SpriteComponent sprite)
@@ -304,6 +370,9 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
         if (humanoid != null)
             settings.SpeciesOffsets.TryGetValue(humanoid.Species, out offsets);
 
+        if (ShowsBelowClothing(genitals.Visibility))
+            PlaceBelowClothing(uid, sprite);
+
         DrawOrgan(uid, sprite, ent, GenitalSlot.Breasts, genitals.Breasts, Part.Breasts, BehindKeys[BehindBreasts],
             coverage, false, GetOffset(ent, GenitalSlot.Breasts, offsets));
         DrawOrgan(uid, sprite, ent, GenitalSlot.Testicles, genitals.Testicles, Part.Testicles, BehindKeys[BehindTesticles],
@@ -318,20 +387,19 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
         GenitalOrganState? state, Part part, string? behindKey, in GenitalCoverage coverage, bool aroused, Vector2 offset)
     {
         var exposure = _coverage.GetExposure(ent, slot, coverage);
-        if (!exposure.Exposed
+        if (exposure.Layer == GenitalLayerSet.Hidden
             || state is not { } organ
             || organ.Shape is not { } shapeId
             || !_proto.TryIndex(shapeId, out var shape))
         {
-            HideLayer(uid, sprite, UnderKeys[(int) part]);
-            HideLayer(uid, sprite, OverKeys[(int) part]);
+            HidePart(uid, sprite, part);
             if (behindKey != null)
                 HideLayer(uid, sprite, behindKey);
             return;
         }
 
-        HideLayer(uid, sprite, Key(Other(exposure.Layer), part));
-        ShowShape(uid, sprite, slot, Key(exposure.Layer, part), shape, organ.Step, aroused, false, organ.Color, offset);
+        HidePart(uid, sprite, part, exposure.Layer);
+        ShowShape(uid, sprite, slot, Key(exposure.Layer, part), shape, organ.Step, aroused, false, organ.Color, offset, MayFront(exposure));
         if (behindKey != null)
             ShowShape(uid, sprite, slot, behindKey, shape, organ.Step, aroused, true, organ.Color, offset);
     }
@@ -341,15 +409,14 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
         ArousalState arousal, GenitalSettingsPrototype settings, Vector2 offset)
     {
         var exposure = _coverage.GetExposure(ent, GenitalSlot.Penis, coverage);
-        if (!exposure.Exposed
+        if (exposure.Layer == GenitalLayerSet.Hidden
             || ent.Comp.Penis is not { } organ
             || organ.Shape is not { } shapeId
             || !_proto.TryIndex(shapeId, out var shape))
         {
             foreach (var part in PenisParts)
             {
-                HideLayer(uid, sprite, UnderKeys[(int) part]);
-                HideLayer(uid, sprite, OverKeys[(int) part]);
+                HidePart(uid, sprite, part);
             }
 
             HideLayer(uid, sprite, BehindKeys[BehindPenis]);
@@ -357,9 +424,10 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
         }
 
         var set = exposure.Layer;
+        var front = MayFront(exposure);
         foreach (var part in PenisParts)
         {
-            HideLayer(uid, sprite, Key(Other(set), part));
+            HidePart(uid, sprite, part, set);
         }
 
         var erect = GenitalSpriteResolver.UsesArousedArt(GenitalSlot.Penis, arousal, settings);
@@ -371,17 +439,17 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
             HideLayer(uid, sprite, Key(set, Part.Penis));
             HideLayer(uid, sprite, BehindKeys[BehindPenis]);
             var (outer, inner) = GenitalSpriteResolver.GetSheathStates(sheath, arousal);
-            SetLayer(uid, sprite, GenitalSlot.Penis, Key(set, Part.SheathOuter), sheath.Sprite, outer, organ.SheathColor, offset);
-            SetLayer(uid, sprite, GenitalSlot.Penis, Key(set, Part.SheathInner), sheath.Sprite, inner, organ.Color, offset);
+            SetLayer(uid, sprite, GenitalSlot.Penis, Key(set, Part.SheathOuter), sheath.Sprite, outer, organ.SheathColor, offset, front: front);
+            SetLayer(uid, sprite, GenitalSlot.Penis, Key(set, Part.SheathInner), sheath.Sprite, inner, organ.Color, offset, front: front);
             return;
         }
 
-        ShowShape(uid, sprite, GenitalSlot.Penis, Key(set, Part.Penis), shape, organ.Step, erect, false, organ.Color, offset);
+        ShowShape(uid, sprite, GenitalSlot.Penis, Key(set, Part.Penis), shape, organ.Step, erect, false, organ.Color, offset, front);
         ShowShape(uid, sprite, GenitalSlot.Penis, BehindKeys[BehindPenis], shape, organ.Step, erect, true, organ.Color, offset);
 
         // Erect: a sheath stays visible at the base (ErectOuter); a slit is not drawn.
         if (sheath != null && sheath.ErectOuter is { } erectOuter)
-            SetLayer(uid, sprite, GenitalSlot.Penis, Key(set, Part.SheathOuter), sheath.Sprite, erectOuter, organ.SheathColor, offset);
+            SetLayer(uid, sprite, GenitalSlot.Penis, Key(set, Part.SheathOuter), sheath.Sprite, erectOuter, organ.SheathColor, offset, front: front);
         else
             HideLayer(uid, sprite, Key(set, Part.SheathOuter));
 
@@ -418,10 +486,10 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
     }
 
     private void ShowShape(EntityUid uid, SpriteComponent sprite, GenitalSlot slot, string key, GenitalShapePrototype shape, int step,
-        bool aroused, bool behind, Color color, Vector2 offset)
+        bool aroused, bool behind, Color color, Vector2 offset, bool front = true)
     {
         if (GetState(shape, step, aroused, behind) is { } state)
-            SetLayer(uid, sprite, slot, key, shape.Sprite, state, color, offset, behind);
+            SetLayer(uid, sprite, slot, key, shape.Sprite, state, color, offset, behind, front);
         else
             HideLayer(uid, sprite, key);
     }
@@ -443,8 +511,9 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
     /// Shows a keyed layer with the given art; hides it when the state is null or missing from the RSI. On a custom body it
     /// goes where the body has the organ, whatever the species' offset.
     /// </summary>
+    /// <param name="front">Whether it may be drawn over clothing with a part of a custom body that is.</param>
     private void SetLayer(EntityUid uid, SpriteComponent sprite, GenitalSlot slot, string key, ResPath rsiPath, string? state, Color color,
-        Vector2 offset, bool behind = false)
+        Vector2 offset, bool behind = false, bool front = true)
     {
         if (!_sprite.TryGetLayer((uid, sprite), key, out var layer, false))
             return;
@@ -460,7 +529,7 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
         var glows = Glows(uid, slot);
         if (_bodyRig.IsWorn(uid))
         {
-            if (!_bodyRig.ShowOrgan(uid, key, AnchorOf(slot), GenitalSpriteResolver.RsiPath(rsiPath), state, behind, color))
+            if (!_bodyRig.ShowOrgan(uid, key, AnchorOf(slot), GenitalSpriteResolver.RsiPath(rsiPath), state, behind, color, front))
             {
                 HideLayer(uid, sprite, key);
                 return;
@@ -535,16 +604,108 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
         {
             HideLayer(uid, sprite, key);
         }
+
+        foreach (var key in BelowKeys)
+        {
+            HideLayer(uid, sprite, key);
+        }
     }
 
     private static string Key(GenitalLayerSet set, Part part)
     {
-        return set == GenitalLayerSet.Over ? OverKeys[(int) part] : UnderKeys[(int) part];
+        var keys = set switch
+        {
+            GenitalLayerSet.Over => OverKeys,
+            GenitalLayerSet.BelowClothing => BelowKeys,
+            _ => UnderKeys,
+        };
+
+        return keys[(int) part];
     }
 
-    private static GenitalLayerSet Other(GenitalLayerSet set)
+    /// <summary>Hides a part on every layer set but one.</summary>
+    private void HidePart(EntityUid uid, SpriteComponent sprite, Part part, GenitalLayerSet except = GenitalLayerSet.Hidden)
     {
-        return set == GenitalLayerSet.Over ? GenitalLayerSet.Under : GenitalLayerSet.Over;
+        foreach (var set in new[] { GenitalLayerSet.Under, GenitalLayerSet.Over, GenitalLayerSet.BelowClothing })
+        {
+            if (set != except)
+                HideLayer(uid, sprite, Key(set, part));
+        }
+    }
+
+    /// <summary>
+    /// Whether an organ may be drawn over clothing with the part of a custom body it is on. One shown under clothing
+    /// isn't while something covers it.
+    /// </summary>
+    private static bool MayFront(GenitalExposure exposure)
+    {
+        return exposure.Layer != GenitalLayerSet.BelowClothing || exposure.Exposed;
+    }
+
+    private static bool ShowsBelowClothing(GenitalVisibilitySet visibility)
+    {
+        return visibility.Penis == GenitalVisibility.ShowUnderClothing
+               || visibility.Testicles == GenitalVisibility.ShowUnderClothing
+               || visibility.Vagina == GenitalVisibility.ShowUnderClothing
+               || visibility.Breasts == GenitalVisibility.ShowUnderClothing;
+    }
+
+    /// <summary>
+    /// Has the BelowClothing layers sit on the body and under every garment. On a species' body that is right over the
+    /// Genital layer, which each species draws after its limbs and before underwear. A custom body is drawn where the
+    /// lowest garment starts, so there they go just under that, and are moved whenever the body was put on anew. With no
+    /// such place they are taken off, and nothing is drawn.
+    /// </summary>
+    private void PlaceBelowClothing(EntityUid uid, SpriteComponent sprite)
+    {
+        var worn = _bodyRig.IsWorn(uid);
+        if (BelowClothingIndex(uid, sprite, worn) is { } at)
+        {
+            var first = worn ? at - BelowKeys.Length : at;
+            var placed = true;
+            for (var i = 0; i < BelowKeys.Length && placed; i++)
+            {
+                placed = _sprite.LayerMapTryGet((uid, sprite), BelowKeys[i], out var index, false) && index == first + i;
+            }
+
+            if (placed)
+                return;
+        }
+
+        foreach (var key in BelowKeys)
+        {
+            _sprite.RemoveLayer((uid, sprite), key, false);
+        }
+
+        // Read again: what was taken off may have been below it.
+        if (BelowClothingIndex(uid, sprite, worn) is not { } start)
+            return;
+
+        for (var i = 0; i < BelowKeys.Length; i++)
+        {
+            var layer = _sprite.AddBlankLayer((uid, sprite), start + i);
+            _sprite.LayerMapSet((uid, sprite), BelowKeys[i], start + i);
+            _sprite.LayerSetVisible(layer, false);
+        }
+    }
+
+    /// <summary>The index a layer has to be put in at to be over the body and under every garment; null for none.</summary>
+    private int? BelowClothingIndex(EntityUid uid, SpriteComponent sprite, bool worn)
+    {
+        if (!worn)
+            return _sprite.LayerMapTryGet((uid, sprite), HumanoidVisualLayers.Genital, out var anchor, false) ? anchor + 1 : null;
+
+        if (!_bodyRig.TryGetTop((uid, sprite), BodyRigSystem.BodyKey, out var body))
+            return null;
+
+        int? lowest = _sprite.LayerMapTryGet((uid, sprite), "jumpsuit", out var jumpsuit, false) ? jumpsuit : null;
+        foreach (var garment in new[] { _bodyRig.UnderwearIndex((uid, sprite)), _customMarkings.UnderwearIndex((uid, sprite)) })
+        {
+            if (garment is { } index && (lowest == null || index < lowest))
+                lowest = index;
+        }
+
+        return lowest > body ? lowest : null;
     }
 
     /// <summary>Creates the keyed layers directly above each anchor, once. A missing anchor draws nothing for its set.</summary>
@@ -602,7 +763,7 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
     /// <summary>Rebuilds the markings when the undergarments this viewer sees as removed change.</summary>
     private void UpdateUndergarments(EntityUid uid, GenitalsComponent genitals, UndergarmentFlags hidden)
     {
-        var stage = _consent.CanViewerSee(uid) ? StageFor(uid, genitals) : (byte) 0;
+        var stage = Shows(uid) ? StageFor(uid, genitals) : (byte) 0;
         if (hidden == genitals.LastHiddenUndergarments && stage == genitals.LastPregnancyStage)
             return;
 
@@ -709,7 +870,7 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
         if (_refreshing)
             return;
 
-        ent.Comp.LastHiddenUndergarments = ent.Comp.LifeStage <= ComponentLifeStage.Running && _consent.CanViewerSee(ent.Owner)
+        ent.Comp.LastHiddenUndergarments = ent.Comp.LifeStage <= ComponentLifeStage.Running && Shows(ent.Owner)
             ? GetHiddenUndergarments(ent.Comp)
             : UndergarmentFlags.None;
         QueueVisuals(ent.Owner);
