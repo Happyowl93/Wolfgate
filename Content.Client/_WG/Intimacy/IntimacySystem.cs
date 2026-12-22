@@ -144,7 +144,7 @@ public sealed partial class IntimacySystem : EntitySystem
 
         if (_window == null)
         {
-            var window = new IntimacyWindow(_proto, _cfg, EntityManager, _player, request => RaiseNetworkEvent(request));
+            var window = new IntimacyWindow(_proto, _cfg, EntityManager, _player, _timing, request => RaiseNetworkEvent(request));
             _window = window;
             window.OnClose += () =>
             {

@@ -176,8 +176,8 @@ public sealed partial class IntimacySystem
             return false;
         }
 
-        var before = Comp<GenitalsComponent>(lead.Body).Arousal;
-        var partnerBefore = Comp<GenitalsComponent>(other.Body).Arousal;
+        var before = lead.Pleasure.Value;
+        var partnerBefore = other.Pleasure.Value;
         Spend(lead.Body, cost);
         Spend(other.Body, second);
         Gain(lead, other, action.GainAt(s.Intensity, !s.Solo), action.Intimate);

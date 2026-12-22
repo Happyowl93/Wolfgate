@@ -190,7 +190,7 @@ public sealed class AphrodisiacTest
                     });
                     await GenitalConsentTestHelpers.WaitFor(pair, () => panel.IsOpen, "private panel");
                     await server.WaitPost(() => sessions.Handle(player.Session, new IntimacyRequest(panel.Revision,
-                        IntimacyCommand.Propose, "WGManualShaft", intensity: InteractionIntensity.Strong)));
+                        IntimacyCommand.Start, "WGManualShaft", intensity: InteractionIntensity.Strong)));
                     await pair.RunTicksSync(server.Timing.TickRate / 2);
                     await GenitalConsentTestHelpers.WaitFor(pair,
                         () => em.GetComponent<GenitalsComponent>(uid).Arousal > 0, "Sunbright contact");

@@ -35,7 +35,7 @@ public sealed partial class IntimacySystem
         return InteractionPosture.Standing;
     }
 
-    /// <summary>Turn once on acceptance. Seated and prone players keep their orientation.</summary>
+    /// <summary>Turn once when an action starts. Seated and prone players keep their orientation.</summary>
     private void Face(EntityUid uid, EntityUid partner)
     {
         if (Posture(uid) is InteractionPosture.Standing or InteractionPosture.Elevated && _blocker.CanMove(uid))

@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Numerics;
+using Content.Client._WG.ChatFont;
 using Content.Client._WG.FontAwesome;
 using Content.Client._WG.UserInterface.Controls;
 using Content.Shared._WG.Genitals;
@@ -12,10 +13,11 @@ using Robust.Client.UserInterface.CustomControls;
 using Robust.Shared.Configuration;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
+using Robust.Shared.Utility;
 
 namespace Content.Client._WG.Intimacy;
 
-/// <summary>Private status, action previews and a fixed exit row shared by every phase.</summary>
+/// <summary>One scene panel for every phase. The catalogue opens below it and the exits stay in the bottom row.</summary>
 internal sealed partial class IntimacyWindow : DefaultWindow
 {
     private static readonly Color Rose = Color.FromHex("#FFA4BF");
@@ -24,6 +26,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
     private readonly IPrototypeManager _proto;
     private readonly Action<IntimacyRequest> _send;
     private readonly Label _partner = Heading();
+    private readonly Label _mood = new() { Name = "PartnerMood", Modulate = Lilac, ToolTip = Loc.GetString("wg-intimacy-mood-hint") };
     private readonly Label _phase = new() { Modulate = Rose };
     private readonly Label _clock = new() { MinWidth = 56 };
     private readonly Label _heart = Icon("heart-pulse", Rose, 16);
@@ -36,14 +39,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
     private readonly Label _climaxTimer = new() { Name = "ClimaxCountdown", Modulate = Rose };
     private float _climaxRemaining;
     private readonly Label _reserve = new() { Modulate = Mint };
-    private readonly BoxContainer _postureRow = Row(8);
-    private readonly BoxContainer _holds = Row(6);
-    private readonly OptionButton _layer = new() { Name = "SpriteOrder", MinWidth = 144 };
-    private readonly Button _releaseStance = new() { Name = "ReleaseStance", Text = Loc.GetString("wg-intimacy-release-stance") };
-
     internal bool IsAttached => _view?.Phase == IntimacyPhase.Attached;
-    private readonly Label _posture = new() { HorizontalExpand = true, ClipText = true, VerticalAlignment = VAlignment.Center };
-    private readonly OptionButton _positions = new() { Name = "Position", MinWidth = 160 };
     private readonly RichTextLabel _notice = new() { Modulate = Mint };
     private readonly ProgressBar _arousalBar = Meter(Lilac);
     private readonly ProgressBar _staminaBar = Meter(Mint);
@@ -52,11 +48,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
     private readonly BoxContainer _vitals = Row(14);
     private readonly BoxContainer _body = Column(7);
     private readonly ScrollContainer _scroll = Pane("ActionList");
-    private readonly ScrollContainer _details = Pane("ActionDetails");
-    private readonly BoxContainer _side = Column(6);
-    private readonly BoxContainer _submit = Column(0);
     private readonly BoxContainer _footer = Row(8);
-    private readonly BoxContainer _preview = Column(6);
     private readonly BoxContainer _status = Column(3);
     private readonly Button _block = new() { Name = "BlockRound", MinHeight = 34, Modulate = Rose };
     private readonly Button _exit = new() { Name = "EndSession", MinHeight = 34 };
@@ -71,20 +63,22 @@ internal sealed partial class IntimacyWindow : DefaultWindow
     public int Revision => _view?.Revision ?? 0;
 
     private readonly IConfigurationManager _config;
+    private readonly IGameTiming _timing;
 
     public IntimacyWindow(IPrototypeManager proto, IConfigurationManager config, IEntityManager entities,
-        IPlayerManager player, Action<IntimacyRequest> send)
+        IPlayerManager player, IGameTiming timing, Action<IntimacyRequest> send)
     {
         _entities = entities;
         _player = player;
+        _timing = timing;
         _proto = proto;
         _send = send;
         _config = config;
         _favorites.UnionWith(config.GetCVar(InteractionPreferences.Favorites).Split(',', StringSplitOptions.RemoveEmptyEntries));
         Name = "PrivateInteraction";
         Title = Loc.GetString("wg-intimacy-title");
-        MinSize = new Vector2(600, 440);
-        SetSize = new Vector2(748, 590);
+        MinSize = new Vector2(600, 660);
+        SetSize = new Vector2(680, 720);
 
         var page = Column(6);
         page.Margin = new Thickness(10);
@@ -92,12 +86,13 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         var header = Row(9);
         header.AddChild(Icon("lock", Muted));
         header.AddChild(_partner);
+        header.AddChild(_mood);
         header.AddChild(_share);
         header.AddChild(_discreet);
-        header.AddChild(_phase);
         header.AddChild(Icon("clock", Muted));
         header.AddChild(_clock);
         page.AddChild(header);
+        _timeBar.Name = "TimeLeft";
         page.AddChild(_timeBar);
         _arousal.ToolTip = Loc.GetString("wg-intimacy-arousal-hint");
         _pleasure.ToolTip = Loc.GetString("wg-intimacy-pleasure-hint");
@@ -110,41 +105,23 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         reserves.AddChild(_recovery);
         _status.AddChild(reserves);
         _status.AddChild(_stage);
-        _status.AddChild(_climaxTimer);
-        _postureRow.AddChild(_posture);
-        _postureRow.AddChild(_positions);
-        _postureRow.AddChild(_releaseStance);
-        _releaseStance.OnPressed += _ => _send(new IntimacyRequest(Revision, IntimacyCommand.ReleaseStance));
-        _postureRow.AddChild(_layer);
-        _layer.ToolTip = Loc.GetString("wg-intimacy-layer-hint");
-        foreach (var layer in Enum.GetValues<InteractionLayer>())
-            _layer.AddItem(Loc.GetString($"wg-intimacy-layer-{layer}"), (int) layer);
-        _layer.OnItemSelected += args =>
-        {
-            if (_view?.Layer != null)
-                _send(new IntimacyRequest(Revision, IntimacyCommand.SetLayer, layer: (InteractionLayer) args.Id));
-        };
-        _positions.OnItemSelected += args =>
-        {
-            if (_view?.Phase == IntimacyPhase.Idle && args.Id >= 0)
-                _send(new IntimacyRequest(Revision, IntimacyCommand.Position, position: (PositionChange) args.Id));
-        };
-        _status.AddChild(_postureRow);
-        _status.AddChild(_holds);
         page.AddChild(Plate(_status));
-        page.AddChild(_notice);
+        // A fixed height keeps the controls below from moving when a reaction arrives.
+        var notices = new Control { MinHeight = 36, MaxHeight = 36, RectClipContent = true };
+        notices.AddChild(_notice);
+        page.AddChild(notices);
+        BuildScene();
+        var finish = Column(4);
+        finish.AddChild(_climaxTimer);
+        finish.AddChild(_finishRow);
+        _finishPlate = Plate(finish, Lilac);
+        page.AddChild(Plate(_scene, Rose));
+        page.AddChild(_finishPlate);
         BuildBrowser();
         page.AddChild(_tabs);
         page.AddChild(_filters);
         _scroll.AddChild(_body);
-        _details.AddChild(_preview);
-        _side.AddChild(_details);
-        _side.AddChild(_submit);
-        var panes = Row(10);
-        panes.VerticalExpand = true;
-        panes.AddChild(_scroll);
-        panes.AddChild(_side);
-        page.AddChild(panes);
+        page.AddChild(_scroll);
 
         var bottom = Row(8);
         _footer.HorizontalExpand = true;
@@ -156,6 +133,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         _discreet.OnPressed += _ => _send(new IntimacyRequest(Revision, IntimacyCommand.Discreet));
         _block.Text = Loc.GetString("wg-intimacy-block");
         _block.ToolTip = Loc.GetString("wg-intimacy-block-hint");
+        // One press on purpose, unlike other actions that can't be undone: this is a safety control.
         _block.OnPressed += _ => _send(new IntimacyRequest(Revision, IntimacyCommand.Block));
         bottom.AddChild(_block);
         bottom.AddChild(_exit);
@@ -238,7 +216,8 @@ internal sealed partial class IntimacyWindow : DefaultWindow
                 ShowCountdown(_view, next);
             _climaxRemaining = next;
         }
-        _remaining = Math.Max(0, _remaining - args.DeltaSeconds);
+        if (!_view.Paused)
+            _remaining = Math.Max(0, _remaining - args.DeltaSeconds);
         _timeBar.Value = Math.Clamp(100 * _remaining / _duration, 0, 100);
         var second = (int) Math.Ceiling(_remaining);
         if (second != _lastSecond)
@@ -247,91 +226,94 @@ internal sealed partial class IntimacyWindow : DefaultWindow
             _lastSecond = second;
         }
 
-        if (_delay > 0)
+        _delay = Math.Max(0, _delay - args.DeltaSeconds);
+        if (_delay == 0 && !_view.Paused && _queued is { } queued)
         {
-            _delay = Math.Max(0, _delay - args.DeltaSeconds);
-            if (_delay == 0 && _offer != null)
-                _offer.Disabled = false;
+            _queued = null;
+            Start(queued);
         }
+
+        AdvanceTuning(args.DeltaSeconds);
 
         if (_view.Phase == IntimacyPhase.Active && !_view.Paused)
         {
-            var beats = (_duration - _remaining) * 1000 / _view.IntervalMs;
+            var beats = Math.Max(0f, (float) (_timing.CurTime - _view.Started).TotalMilliseconds) / _view.IntervalMs;
             _heart.Modulate = Rose.WithAlpha(0.65f + 0.35f * MathF.Cos(beats * MathF.Tau));
             _beat.Value = (beats - MathF.Floor(beats)) * 100;
         }
     }
 
-    /// <summary>Keep search, scroll position and warning confirmations intact across status updates.</summary>
+    /// <summary>Each section rebuilds only when its own contents change, so open menus and armed warnings survive updates.</summary>
     public void UpdateView(IntimacyView view)
     {
         var old = _view;
+        var choices = view.Choices ??= old?.Choices ?? Array.Empty<string>();
         if (old == null)
             _intensity = view.PreferredIntensity;
-        _reserve.Visible = view.Capacity >= 0;
-        _reserve.Text = Loc.GetString("wg-intimacy-reserve", ("value", view.Reserve), ("max", view.Capacity));
-        _postureRow.Visible = view.Posture != null;
-        _layer.Visible = view.Layer != null;
-        if (view.Layer is { } layer)
-            _layer.SelectId((int) layer);
-        _releaseStance.Visible = view.Phase != IntimacyPhase.Active && view.Posed;
-        if (_releaseStance.Visible)
-            _releaseStance.ToolTip = PoseLabel(view.Stance);
-        if (view.Posture is { } posture)
+
+        // Pace, pose, sharing and pause changes leave the catalogue and a queued start alone.
+        var switched = old == null || old.Phase != view.Phase || old.Action != view.Action;
+        if (switched)
         {
-            var self = Loc.GetString($"wg-intimacy-posture-{posture}");
-            _posture.Text = view.Solo ? self : Loc.GetString("wg-intimacy-positions",
-                ("self", self), ("partner", Loc.GetString($"wg-intimacy-posture-{view.PartnerPosture}")));
-            _posture.ToolTip = _posture.Text;
-            _positions.Visible = view.Positions.Length > 0;
-            if (_positions.Visible && (old == null || !old.Positions.SequenceEqual(view.Positions)))
+            _queued = null;
+            if (_changing)
             {
-                _positions.Clear();
-                _positions.AddItem(Loc.GetString("wg-intimacy-position"), -1);
-                _positions.SetItemDisabled(0, true);
-                foreach (var change in view.Positions)
-                    _positions.AddItem(Loc.GetString($"wg-intimacy-position-{change}"), (int) change);
+                _changing = false;
+                _page = Page.Actions;
             }
+            if (view.Phase == IntimacyPhase.Active && view.Action is { } id && !view.PartnerInitiated)
+                Remember(id);
+            _heart.Modulate = Rose;
         }
-        if (old == null || old.Hold != view.Hold || old.StartedHold != view.StartedHold
-            || !old.Holds.SequenceEqual(view.Holds))
-            HoldControls(view);
-        var holdChanged = old != null && (old.Hold != view.Hold || old.Layer != view.Layer)
-            && old.Phase == view.Phase && old.Action == view.Action;
-        if (old?.Revision != view.Revision && _changing && !holdChanged)
-        {
-            _changing = false;
-            _selected = null;
-            _page = Page.Actions;
-        }
+
         UpdateHistory(view);
         _view = view;
         if (_page == Page.Anatomy && _tabs.Visible)
             RefreshAnatomy();
+        _remaining = view.SecondsLeft;
+        if (switched || _remaining > _duration)
+            _duration = Math.Max(1, _remaining);
+        _delay = view.StartDelay;
+        UpdateStatus(view);
+        UpdateScene(view, old == null || !ReferenceEquals(old.Choices, choices));
+        UpdateFinish(view);
+
+        var key = BodyKey(view);
+        var history = _page == Page.Recent && view.Notice != null;
+        if (key == _bodyKey && !history && ReferenceEquals(old?.Choices, choices))
+            return;
+        _bodyKey = key;
+        if (switched)
+            _scroll.SetScrollValue(Vector2.Zero);
+        RenderSession(view);
+    }
+
+    private string _bodyKey = string.Empty;
+
+    private static string BodyKey(IntimacyView v) => string.Join('|', new object?[] { v.Phase, v.Action, v.Paused, v.MyPause,
+        v.Continuity, v.Pace, v.Intensity, v.PartnerInitiated, v.Discreet, v.Focus, v.PartnerFocus, v.NextFocus,
+        v.NextPartnerFocus, v.Sensitivity, v.ArousalSensitivity, v.CanSwitchKnot, v.SkipKnot,
+        v.Phase == IntimacyPhase.Attached ? 0 : v.KnotSeconds, v.CanHoldHands, v.MutualTouch, v.Equipment, v.WornBelt,
+        v.LockedBelt, v.HoldingKey, v.CanUnlockPartner, v.CanWipe, v.CanReleaseFluid, v.PregnancyStage,
+        v.EggsRemaining, v.WaitSeconds > 0, string.Join(',', v.Blocked) });
+
+    private void UpdateStatus(IntimacyView view)
+    {
+        _reserve.Visible = view.Capacity >= 0;
+        _reserve.Text = Loc.GetString("wg-intimacy-reserve", ("value", view.Reserve), ("max", view.Capacity));
         _block.Visible = !view.Solo;
-        _discreet.Visible = view.Phase is IntimacyPhase.Idle or IntimacyPhase.Active or IntimacyPhase.Attached;
+        _discreet.Pressed = view.MineDiscreet;
+        _discreet.ToolTip = Loc.GetString("wg-intimacy-discreet-hint");
         _share.Pressed = view.MineShareNearby;
         _share.Disabled = view.Discreet;
         _share.Text = Loc.GetString(view.MineShareNearby
             ? view.Solo || view.PartnerShareNearby ? "wg-intimacy-share-active" : "wg-intimacy-share-wait"
             : view.PartnerShareNearby ? "wg-intimacy-share-offer" : "wg-intimacy-share");
         _share.ToolTip = Loc.GetString(view.Solo ? "wg-intimacy-share-solo" : "wg-intimacy-share-hint");
-        _discreet.Pressed = view.MineDiscreet;
-        _discreet.ToolTip = Loc.GetString("wg-intimacy-discreet-hint");
-        _remaining = view.SecondsLeft;
-        _climaxRemaining = view.ClimaxIn;
-        _climaxTimer.Visible = _climaxRemaining > 0 && _climaxRemaining < _remaining;
-        if (_climaxTimer.Visible)
-            ShowCountdown(view, _climaxRemaining);
-        _delay = view.OfferDelay;
-        if (_offer != null)
-            _offer.Disabled = _delay > 0;
         _partner.Text = _partner.ToolTip = view.Partner;
-        _phase.Modulate = view.Paused ? Muted : Rose;
-        _phase.Text = view.Paused ? Loc.GetString("wg-intimacy-phase-paused")
-            : view.Reactions && view.Phase == IntimacyPhase.Active
-            ? Loc.GetString($"wg-intimacy-rhythm-{view.Motion.Stage}")
-            : Loc.GetString($"wg-intimacy-phase-{view.Phase}");
+        _mood.Visible = view.PartnerMood != null;
+        if (view.PartnerMood is { } mood)
+            _mood.Text = Loc.GetString($"wg-intimacy-mood-{mood}");
         _arousal.Text = Loc.GetString("wg-intimacy-arousal", ("value", view.Arousal));
         _arousalBar.Value = view.Arousal;
         _pleasure.Text = Loc.GetString("wg-intimacy-pleasure", ("value", view.Pleasure));
@@ -345,55 +327,15 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         _stage.Text = view.EggsRemaining > 0
             ? Loc.GetString("wg-intimacy-egg-status", ("count", view.EggsRemaining), ("seconds", view.NextEggSeconds))
             : Loc.GetString("wg-intimacy-stage", ("stage", view.PregnancyStage));
-        if (old?.Revision != view.Revision)
-        {
-            if (!holdChanged)
-                _duration = Math.Max(1, _remaining);
-            _heart.Modulate = Rose;
-            if (view.Phase == IntimacyPhase.Active && view.Action is { } id && !view.PartnerInitiated)
-                Remember(id);
-            if (old?.Phase != view.Phase)
-                _scroll.SetScrollValue(Vector2.Zero);
-        }
-        else if (old.Stances.SequenceEqual(view.Stances) && old.NextFocus == view.NextFocus
-            && old.NextPartnerFocus == view.NextPartnerFocus && old.Sensitivity == view.Sensitivity
-            && old.ArousalSensitivity == view.ArousalSensitivity && old.CanClimax == view.CanClimax
-            && old.Routes == view.Routes
-            && old.HoldingKey == view.HoldingKey
-            && old.HoldingMaterial == view.HoldingMaterial
-            && old.CanUnlockPartner == view.CanUnlockPartner
-            && old.WornBelt == view.WornBelt
-            && old.LockedBelt == view.LockedBelt
-            && old.Equipment == view.Equipment
-            && old.CanRequestFace == view.CanRequestFace
-            && old.CanSelfFace == view.CanSelfFace && old.FloorUnits == view.FloorUnits
-            && old.CanWipe == view.CanWipe && old.CanReleaseFluid == view.CanReleaseFluid && old.CanTune == view.CanTune
-            && old.CanSwitchKnot == view.CanSwitchKnot
-            && old.Focus == view.Focus && old.PartnerFocus == view.PartnerFocus
-            && old.FinishRoutes == view.FinishRoutes && old.Vessels.SequenceEqual(view.Vessels)
-            && old.PregnancyStage == view.PregnancyStage && old.CanRequestInternal == view.CanRequestInternal
-            && old.CanRequestExternal == view.CanRequestExternal && old.DepositsFluid == view.DepositsFluid
-            && (view.Phase == IntimacyPhase.Attached || old.KnotSeconds == view.KnotSeconds)
-            && old.EggsRemaining == view.EggsRemaining && old.Choices.SequenceEqual(view.Choices))
-            return;
-
-        if (view.Phase != IntimacyPhase.Active || !view.CanClimax || old?.Revision != view.Revision && !holdChanged)
-            _destination = null;
-        RenderSession(view);
     }
 
     private void RenderSession(IntimacyView view)
     {
-        _tabs.Visible = view.Phase == IntimacyPhase.Idle;
+        _tabs.Visible = view.Phase == IntimacyPhase.Idle || _changing;
         _filters.Visible = false;
-        _beat.Orphan();
-        _side.Visible = false;
-        _submit.RemoveAllChildren();
-        _preview.RemoveAllChildren();
         _body.RemoveAllChildren();
-        _footer.RemoveAllChildren();
-        _offer = null;
-        if (view.Phase == IntimacyPhase.Idle || _changing)
+        Footer(view);
+        if (_tabs.Visible)
         {
             Browse();
             return;
@@ -402,55 +344,54 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         if (view.Action != null)
         {
             var action = _proto.Index<IntimacyActionPrototype>(view.Action);
-            var card = Summary(action, view.Pace, view.Intensity);
-            if (view.Phase == IntimacyPhase.Active && !view.Paused && action.Gain > 0)
-                card.AddChild(_beat);
-            _body.AddChild(Plate(card, Rose));
+            var description = new RichTextLabel { Name = "ActionDescription", Modulate = Lilac };
+            var text = Describe(view, $"wg-intimacy-describe-{action.ID}", view.PartnerInitiated);
+            description.SetMessage(FormattedMessage.FromMarkupOrThrow(IntensityMarkup(text,
+                action.Gain > 0 ? view.Intensity : InteractionIntensity.Normal)), WGChatFontTags.Allowed);
+            _body.AddChild(description);
+            _body.AddChild(new Label { Text = Effects(action, view.PartnerInitiated), Modulate = Muted });
             if (view.Focus != GenitalSlotFlags.None)
                 Note("wg-intimacy-my-focus", ("site", SiteName(view.Focus)));
             if (view.PartnerFocus != GenitalSlotFlags.None)
                 Note("wg-intimacy-other-focus", ("site", SiteName(view.PartnerFocus)));
-            if (view.PartnerInitiated)
-                Note("wg-intimacy-direction", ("name", view.Partner));
         }
 
         if (view.Discreet)
             Note("wg-intimacy-discreet-on");
-        if (view.KnotSeconds > 0 && view.Phase == IntimacyPhase.Active)
-            Note("wg-intimacy-knot-preview", ("seconds", view.KnotSeconds));
+        if (view.Paused)
+            Note(view.MyPause ? "wg-intimacy-my-pause" : "wg-intimacy-other-pause");
+        if (view.Phase == IntimacyPhase.Active && !view.Paused)
+        {
+            if (view.KnotSeconds > 0)
+                Note("wg-intimacy-knot-preview", ("seconds", view.KnotSeconds));
+            if (view.CanSwitchKnot)
+                ControlButton(view.SkipKnot ? "wg-intimacy-enable-knot" : "wg-intimacy-skip-knot",
+                    IntimacyCommand.ToggleKnot);
+        }
+        if (view.Phase != IntimacyPhase.Attached)
+            return;
 
-        Review(view);
+        Note("wg-intimacy-tethered");
+        if (!view.CanHoldHands)
+            return;
+        Note(view.MutualTouch ? "wg-intimacy-mutual" : "wg-intimacy-mutual-hint");
+        ControlButton(view.MutualTouch ? "wg-intimacy-rest-hands" : "wg-intimacy-join-hands",
+            view.MutualTouch ? IntimacyCommand.AttachedRest : IntimacyCommand.AttachedTouch);
     }
 
-    /// <summary>Keep Stop and Release outside the scroll area.</summary>
-    private void Review(IntimacyView view)
+    /// <summary>Pause and both ways to end an action stay outside the scroll area, even while browsing.</summary>
+    private void Footer(IntimacyView view)
     {
-        switch (view.Phase)
-        {
-            case IntimacyPhase.Attached:
-                Note("wg-intimacy-tethered");
-                if (view.CanHoldHands)
-                {
-                    Note(view.MutualTouch ? "wg-intimacy-mutual" : "wg-intimacy-mutual-hint");
-                    ControlButton(view.MutualTouch ? "wg-intimacy-rest-hands" : "wg-intimacy-join-hands",
-                        view.MutualTouch ? IntimacyCommand.AttachedRest : IntimacyCommand.AttachedTouch);
-                }
-                Decision("wg-intimacy-release", IntimacyCommand.Stop);
-                break;
-            case IntimacyPhase.Active:
-                PauseControl(view);
-                SessionControls(view);
-                if (view.Paused)
-                {
-                    Decision("wg-intimacy-stop", IntimacyCommand.Stop);
-                    break;
-                }
-                if (view.CanClimax)
-                    Destinations(view);
-                LiveControls(view);
-                Decision("wg-intimacy-stop", IntimacyCommand.Stop);
-                break;
-        }
+        _footer.RemoveAllChildren();
+        if (view.Phase == IntimacyPhase.Attached)
+            Decision("wg-intimacy-release", IntimacyCommand.Stop);
+        if (view.Phase != IntimacyPhase.Active)
+            return;
+
+        PauseControl(view);
+        if (!view.Solo)
+            Decision("wg-intimacy-settle", IntimacyCommand.Settle, Color.White, "wg-intimacy-settle-hint");
+        Decision("wg-intimacy-stop", IntimacyCommand.Stop, tip: view.Solo ? null : "wg-intimacy-stop-hint");
     }
 
     private void Note(string key, params (string, object)[] args)
@@ -460,26 +401,25 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         _body.AddChild(label);
     }
 
-    private void Decision(string key, IntimacyCommand command)
+    private void Decision(string key, IntimacyCommand command, Color? color = null, string? tip = null)
     {
-        var request = new IntimacyRequest(Revision, command);
         var button = new Button
         {
             Name = $"Decision{command}",
             Text = Loc.GetString(key),
+            ToolTip = tip == null ? null : Loc.GetString(tip),
             HorizontalExpand = true,
             MinHeight = 34,
-            Modulate = Rose,
+            Modulate = color ?? Rose,
         };
-        button.OnPressed += _ => _send(request);
+        button.OnPressed += _ => _send(new IntimacyRequest(Revision, command));
         _footer.AddChild(button);
     }
 
-    private void Warn(string key, string warning, IntimacyCommand command, ConceptionRoute route = ConceptionRoute.None)
+    private void Warn(string key, string warning, IntimacyCommand command)
     {
-        var request = new IntimacyRequest(Revision, command, route: route);
         var button = new WGWarnButton { Text = Loc.GetString(key), Warning = Loc.GetString(warning) };
-        button.OnConfirmed += _ => _send(request);
+        button.OnConfirmed += _ => _send(new IntimacyRequest(Revision, command));
         _body.AddChild(button);
     }
 }

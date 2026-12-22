@@ -15,62 +15,11 @@ internal sealed partial class IntimacyWindow
 
     private static string PoseLabel(PairPose pose) => Loc.GetString($"wg-intimacy-pair-{pose}");
 
-    /// <summary>Keep release accessible in the catalogue, while paused and during action changes.</summary>
-    private void HoldControls(IntimacyView view)
-    {
-        _holds.RemoveAllChildren();
-        _holds.Visible = view.Hold != PartnerHold.None || view.Holds.Length > 0;
-        if (!_holds.Visible)
-            return;
-
-        var role = view.StartedHold ? "lead" : "follow";
-        _holds.AddChild(new Label
-        {
-            Name = "HoldStatus",
-            Text = Loc.GetString(view.Hold == PartnerHold.None
-                ? "wg-intimacy-hold-options" : $"wg-intimacy-hold-{role}-{view.Hold}"),
-            HorizontalExpand = true,
-            Modulate = Mint,
-        });
-        foreach (var hold in view.Holds)
-        {
-            var button = new Button
-            {
-                Name = $"Hold{hold}",
-                Text = Loc.GetString($"wg-intimacy-hold-action-{hold}"),
-                ToolTip = Describe(view, $"wg-intimacy-pose-{hold}") + "\n" + Loc.GetString("wg-intimacy-hold-hint"),
-            };
-            button.OnPressed += _ => _send(new IntimacyRequest(Revision, IntimacyCommand.SetHold, hold: hold));
-            _holds.AddChild(button);
-        }
-
-        if (view.Hold == PartnerHold.None)
-            return;
-        var release = new Button
-        {
-            Name = "ReleaseHold",
-            Text = Loc.GetString("wg-intimacy-hold-release"),
-            ToolTip = Describe(view, $"wg-intimacy-release-{view.Hold}", !view.StartedHold)
-                + "\n" + Loc.GetString("wg-intimacy-hold-release-hint"),
-            Modulate = Rose,
-        };
-        release.OnPressed += _ => _send(new IntimacyRequest(Revision, IntimacyCommand.ReleaseHold));
-        _holds.AddChild(release);
-    }
-
     private void SwitchBrowser(bool open)
     {
         _changing = open;
-        _selected = null;
         _page = Page.Actions;
-        _filters.Visible = open;
-        _destination = null;
-        if (open)
-        {
-            ClearFilters();
-            Browse(true);
-            return;
-        }
+        ClearFilters();
         _scroll.SetScrollValue(System.Numerics.Vector2.Zero);
         RenderSession(_view!);
     }
@@ -100,6 +49,8 @@ internal sealed partial class IntimacyWindow
         if (key.StartsWith("wg-intimacy-describe-", StringComparison.Ordinal)
             || key.StartsWith("wg-intimacy-stance-", StringComparison.Ordinal)
             || key.StartsWith("wg-intimacy-move-", StringComparison.Ordinal))
+            return Describe(view, key, view.NoticeFromPartner);
+        if (key == "wg-intimacy-together")
             return Describe(view, key, view.NoticeFromPartner);
         if (key is "wg-intimacy-hold-released" or "wg-intimacy-hold-lost" or "wg-intimacy-stopped"
             && _view is { Hold: not PartnerHold.None } old && view.Hold == PartnerHold.None)
@@ -145,7 +96,7 @@ internal sealed partial class IntimacyWindow
         if (view.Notice == null && view.PartnerEmote == null)
         {
             if (_view?.Revision != view.Revision)
-                _notice.Visible = false;
+                _notice.SetMessage(string.Empty);
             return;
         }
         var narrative = Narrative(view);
@@ -162,9 +113,7 @@ internal sealed partial class IntimacyWindow
             ? Loc.GetString(view.Notice) : string.Empty;
         var emote = view.PartnerEmote == null ? string.Empty
             : Loc.GetString(view.PartnerEmote, ("partner", view.Partner));
-        _notice.Visible = banner.Length > 0 || emote.Length > 0;
-        if (_notice.Visible)
-            _notice.SetMessage((banner + " " + emote).Trim());
+        _notice.SetMessage((banner + " " + emote).Trim());
         var line = ((narrative ?? banner) + " " + emote).Trim();
         if (!view.Continuity)
             return;
@@ -190,7 +139,7 @@ internal sealed partial class IntimacyWindow
             entries.AddChild(entry);
         }
         entries.Name = "SessionHistory";
-        _preview.AddChild(Plate(entries));
+        _body.AddChild(Plate(entries));
     }
 
     private void PauseControl(IntimacyView view)
@@ -204,58 +153,7 @@ internal sealed partial class IntimacyWindow
             Text = Loc.GetString(view.MyPause ? "wg-intimacy-resume" : "wg-intimacy-pause"),
             MinHeight = 34, Modulate = view.MyPause ? Mint : Color.White,
         };
-        button.OnPressed += _ => _send(new IntimacyRequest(view.Revision, command));
+        button.OnPressed += _ => _send(new IntimacyRequest(Revision, command));
         _footer.AddChild(button);
-    }
-
-    private void SessionControls(IntimacyView view)
-    {
-        if (view.Paused)
-        {
-            Note(view.MyPause ? "wg-intimacy-my-pause" : "wg-intimacy-other-pause");
-            return;
-        }
-        if (view.Stance != PairPose.Free || view.Embrace)
-            Note(view.Embrace ? "wg-intimacy-held-position" : "wg-intimacy-position-now", ("pose", PoseLabel(view.Stance)));
-        if (view.Stances.Length > 0)
-        {
-            var row = Row(6);
-            var menu = new OptionButton { Name = "PairPosition", HorizontalExpand = true };
-            foreach (var value in view.Stances)
-                menu.AddItem(PoseLabel(value), (int) value);
-            menu.SelectId((int) view.Stance);
-            var hold = new CheckBox { Text = Loc.GetString("wg-intimacy-hold"), Pressed = view.Embrace };
-            var offer = new Button { Text = Loc.GetString("wg-intimacy-offer-pose"), Name = "OfferPose" };
-            void Refresh()
-            {
-                var pose = (PairPose) menu.SelectedId;
-                hold.Disabled = !view.AllowEmbrace || pose is PairPose.Kneeling or PairPose.AllFours
-                    or PairPose.Leaning or PairPose.Embrace;
-                if (hold.Disabled)
-                    hold.Pressed = pose == PairPose.Embrace;
-                menu.ToolTip = Describe(view, $"wg-intimacy-stance-{pose}", view.PartnerInitiated);
-                offer.Disabled = pose == view.Stance && hold.Pressed == view.Embrace;
-            }
-            menu.OnItemSelected += args =>
-            {
-                menu.SelectId(args.Id);
-                Refresh();
-            };
-            hold.OnPressed += _ => Refresh();
-            offer.OnPressed += _ => _send(new IntimacyRequest(view.Revision, IntimacyCommand.Arrange,
-                stance: (PairPose) menu.SelectedId, embrace: hold.Pressed));
-            Refresh();
-            row.AddChild(Field("wg-intimacy-pose", menu));
-            hold.VerticalAlignment = VAlignment.Bottom;
-            offer.VerticalAlignment = VAlignment.Bottom;
-            row.AddChild(hold);
-            row.AddChild(offer);
-            _body.AddChild(row);
-        }
-        if (view.Choices.Length == 0 || !view.Continuity)
-            return;
-        var change = new Button { Name = "SwitchAction", Text = Loc.GetString("wg-intimacy-change-action") };
-        change.OnPressed += _ => SwitchBrowser(true);
-        _footer.AddChild(change);
     }
 }

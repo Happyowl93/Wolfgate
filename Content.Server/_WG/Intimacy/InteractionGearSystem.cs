@@ -7,7 +7,6 @@ using Robust.Shared.Timing;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.Inventory;
 using Content.Shared.Inventory.Events;
-using Content.Shared.Stacks;
 using Robust.Shared.Player;
 
 namespace Content.Server._WG.Intimacy;
@@ -22,7 +21,7 @@ public sealed partial class WGInteractionGearComponent : Component
     internal ICommonSession? WearerSession;
 }
 
-/// <summary>Manage crafting, worn equipment and belt ownership independently of open panels.</summary>
+/// <summary>Manage worn equipment and belt ownership independently of open panels.</summary>
 public sealed partial class InteractionGearSystem : EntitySystem
 {
     [Dependency] private IGameTiming _time = default!;
@@ -32,7 +31,6 @@ public sealed partial class InteractionGearSystem : EntitySystem
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private ActionBlockerSystem _blocker = default!;
     [Dependency] private InventorySystem _inventory = default!;
-    [Dependency] private SharedStackSystem _stacks = default!;
     private TimeSpan _gearCheck;
 
     public override void Initialize()
@@ -132,16 +130,6 @@ public sealed partial class InteractionGearSystem : EntitySystem
         return null;
     }
 
-    private EntityUid? Plastic(EntityUid body)
-    {
-        foreach (var item in _hands.EnumerateHeld(body))
-        {
-            if (TryComp<StackComponent>(item, out var stack) && stack.StackTypeId == "Plastic" && stack.Count > 0)
-                return item;
-        }
-        return null;
-    }
-
     internal bool GearMatches(EntityUid actor, EntityUid target, InteractionGear gear)
     {
         if (gear == InteractionGear.None)
@@ -160,7 +148,6 @@ public sealed partial class InteractionGearSystem : EntitySystem
         view.LockedBelt = Locked(body);
         var key = Held(body, InteractionGear.Key);
         view.HoldingKey = key != null && (!view.LockedBelt || Belt(body)?.Key == key);
-        view.HoldingMaterial = body == partner && Plastic(body) != null;
         view.CanUnlockPartner = body != partner && Belt(partner) is { Key: { } otherKey } other
             && Bound(other) && _hands.IsHolding(body, otherKey);
     }
@@ -171,34 +158,23 @@ public sealed partial class InteractionGearSystem : EntitySystem
         if (!UsesGear(body) || !_blocker.CanInteract(body, body))
             return false;
 
-        if (ev.Command == IntimacyCommand.Craft)
-        {
-            if (body != partner || !Enum.IsDefined(ev.Gear) || ev.Gear == InteractionGear.None
-                || Plastic(body) is not { } plastic || !_stacks.Use(plastic, 1))
-                return false;
-            var made = SpawnAtPosition($"WGInteraction{ev.Gear}", Transform(body).Coordinates);
-            _hands.TryPickupAnyHand(body, made);
-        }
-        else
-        {
-            if (ev.Command == IntimacyCommand.UnlockPartner && body == partner)
-                return false;
+        if (ev.Command == IntimacyCommand.UnlockPartner && body == partner)
+            return false;
 
-            var wearer = ev.Command == IntimacyCommand.UnlockPartner ? partner : body;
-            if (Belt(wearer) is not { } belt || !UsesGear(wearer))
-                return false;
-            if (ev.Command == IntimacyCommand.Lock && belt.Key == null && Held(body, InteractionGear.Key) is { } key)
-            {
-                belt.Key = key;
-                belt.Wearer = body;
-                belt.WearerSession = player;
-            }
-            else if (belt.Key is { } bound && (ev.Command == IntimacyCommand.SafetyRelease
-                || ev.Command is IntimacyCommand.Unlock or IntimacyCommand.UnlockPartner && _hands.IsHolding(body, bound)))
-                Unfasten(belt);
-            else
-                return false;
+        var wearer = ev.Command == IntimacyCommand.UnlockPartner ? partner : body;
+        if (Belt(wearer) is not { } belt || !UsesGear(wearer))
+            return false;
+        if (ev.Command == IntimacyCommand.Lock && belt.Key == null && Held(body, InteractionGear.Key) is { } key)
+        {
+            belt.Key = key;
+            belt.Wearer = body;
+            belt.WearerSession = player;
         }
+        else if (belt.Key is { } bound && (ev.Command == IntimacyCommand.SafetyRelease
+            || ev.Command is IntimacyCommand.Unlock or IntimacyCommand.UnlockPartner && _hands.IsHolding(body, bound)))
+            Unfasten(belt);
+        else
+            return false;
         return true;
     }
 }

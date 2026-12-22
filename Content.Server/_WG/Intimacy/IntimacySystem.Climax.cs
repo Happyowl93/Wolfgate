@@ -66,29 +66,109 @@ public sealed partial class IntimacySystem
             return false;
 
         var who = firstDue ? lead : other;
-        var (partner, route) = AutomaticTarget(s, who);
-        var conceive = route != ConceptionRoute.None && (Routes(s, who) & route) != 0
-            && _reproduction.AllowsRoute(who.Body, s.Other(who).Body, route);
         if (firstDue && secondDue)
-            Finish(s, other, partner: AutomaticTarget(s, other).Partner, deferPhase: true);
-        Finish(s, who, route, partner: partner, conceive: conceive);
+            Resolve(s, other, deferPhase: true);
+        Resolve(s, who);
         return true;
     }
 
-    /// <summary>Resolve once, after a fresh check of the actor and any requested outcome.</summary>
-    private void Finish(Session s, Participant who, ConceptionRoute route = ConceptionRoute.None,
-        EntityUid? vessel = null, int transferred = 0, bool floor = false, bool partner = false, bool conceive = false,
-        bool deferPhase = false)
+    /// <summary>Fall back to the player's own body if the world rejects the planned destination.</summary>
+    private void Resolve(Session s, Participant who, bool deferPhase = false)
     {
+        if (!Finish(s, who, Planned(s, who), deferPhase))
+            Finish(s, who, new InteractionFinish(IntimacyCommand.Climax), deferPhase);
+    }
+
+    /// <summary>The saved preference while it is possible, otherwise the automatic target.</summary>
+    private InteractionFinish Planned(Session s, Participant who)
+    {
+        if (who.Finish.Command != IntimacyCommand.None && MayFinish(s, who, who.Finish))
+            return who.Finish;
+
+        var (partner, route) = AutomaticTarget(s, who);
+        if (route != ConceptionRoute.None)
+        {
+            var conceive = new InteractionFinish(IntimacyCommand.FinishConceive, route);
+            return MayFinish(s, who, conceive) ? conceive : new InteractionFinish(IntimacyCommand.FinishInternal, route);
+        }
+        return new InteractionFinish(partner ? IntimacyCommand.FinishExternal : IntimacyCommand.Climax);
+    }
+
+    /// <summary>Check a destination without spending anything. Pleasure is checked separately.</summary>
+    private bool MayFinish(Session s, Participant who, InteractionFinish choice)
+    {
+        if (!MayClimax(s, who))
+            return false;
+
         var body = who.Body;
-        var anatomy = Comp<GenitalsComponent>(body);
-        var ejaculated = Ejaculates(body);
-        var target = s.Other(who).Body;
-        var inside = route != ConceptionRoute.None;
-        if (!_arousal.SetArousal((body, anatomy), (byte) (anatomy.Arousal / 2)))
+        return choice.Command switch
+        {
+            IntimacyCommand.Climax => true,
+            IntimacyCommand.SelfFace => Accessible(body, ContactSite.Mouth) && _fluids.CanDeposit(body, body),
+            IntimacyCommand.FinishOnFloor => _fluids.FloorUnits(body, spill: false) > 0,
+            IntimacyCommand.FillVessel => Ejaculates(body) && TryGetEntity(choice.Vessel, out var vessel)
+                && ReachableVessel(body, vessel.Value) && _fluids.TransferUnits(body, vessel.Value, false) > 0,
+            IntimacyCommand.FinishExternal => !s.Solo && CanExternal(s, who),
+            IntimacyCommand.FinishFace => !s.Solo && CanExternal(s, who) && Accessible(s.Other(who).Body, ContactSite.Mouth),
+            IntimacyCommand.FinishInternal => CanFinishInside(s, who, choice.Route),
+            IntimacyCommand.FinishConceive => (Routes(s, who) & choice.Route) != 0
+                && _reproduction.AllowsRoute(body, s.Other(who).Body, choice.Route),
+            _ => false,
+        };
+    }
+
+    private const int HoldBackSeconds = 5;
+
+    /// <summary>Each delay in a row costs more stamina.</summary>
+    private static int HoldBackCost(Participant who) => 10 + 5 * who.HeldBack;
+
+    private void HoldBack(Session s, Participant who)
+    {
+        var now = _time.CurTime;
+        if (who.ClimaxAt is not { } deadline || now < who.NextHoldBack || !HasEnergy(who.Body, HoldBackCost(who)))
             return;
 
-        _recoverUntil[body] = _time.CurTime + TimeSpan.FromSeconds(Settings(body).RecoverySeconds);
+        Spend(who.Body, HoldBackCost(who));
+        who.HeldBack++;
+        who.NextHoldBack = now + TimeSpan.FromSeconds(1);
+        who.ClimaxAt = deadline + TimeSpan.FromSeconds(HoldBackSeconds);
+        Send(s, who, "wg-intimacy-held-back");
+    }
+
+    /// <summary>Resolve once, after a fresh check of the actor and the destination. False changes nothing.</summary>
+    private bool Finish(Session s, Participant who, InteractionFinish choice, bool deferPhase = false)
+    {
+        if (!CanClimax(s, who) || !MayFinish(s, who, choice))
+            return false;
+
+        var body = who.Body;
+        var other = s.Other(who);
+        var target = other.Body;
+        var anatomy = Comp<GenitalsComponent>(body);
+        if (!_arousal.CanBeAroused((body, anatomy)))
+            return false;
+
+        var floor = choice.Command == IntimacyCommand.FinishOnFloor;
+        EntityUid? vessel = choice.Command == IntimacyCommand.FillVessel ? GetEntity(choice.Vessel) : null;
+        var transferred = floor ? _fluids.FloorUnits(body, spill: true)
+            : vessel is { } container ? _fluids.TransferUnits(body, container, true) : 0;
+        if ((floor || vessel != null) && transferred <= 0)
+            return false;
+
+        var ejaculated = Ejaculates(body);
+        var conceive = choice.Command == IntimacyCommand.FinishConceive;
+        var inside = conceive || choice.Command == IntimacyCommand.FinishInternal;
+        var route = inside ? choice.Route : ConceptionRoute.None;
+        var partner = inside || choice.Command is IntimacyCommand.FinishExternal or IntimacyCommand.FinishFace;
+        s.Face = choice.Command is IntimacyCommand.SelfFace or IntimacyCommand.FinishFace;
+
+        var now = _time.CurTime;
+        var together = !s.Solo && other.LastClimax is { } last && now - last <= TimeSpan.FromSeconds(5);
+        _arousal.SetArousal((body, anatomy), (byte) (anatomy.Arousal / 2));
+        _recoverUntil[body] = now + TimeSpan.FromSeconds(Settings(body).RecoverySeconds);
+        who.LastClimax = now;
+        who.ClimaxAt = null;
+        who.HeldBack = 0;
         who.GainRemainder = 0;
         who.Pleasure.Adjust(-10000);
         who.Released = true;
@@ -105,7 +185,7 @@ public sealed partial class IntimacySystem
             : inside ? InteractionEffect.Dribble : InteractionEffect.Pour;
         Cue(s, body, destination, effect, transferred, route, floor);
 
-        if (inside && WantsKnot(s, who))
+        if (inside && s.Joint == null && WantsKnot(s, who))
         {
             s.Finisher = body;
             s.KnotSeconds = KnotDuration(body, target);
@@ -113,10 +193,26 @@ public sealed partial class IntimacySystem
         }
 
         if (deferPhase)
-            return;
+            return true;
 
-        SetPhase(s, s.Joint == null ? IntimacyPhase.Idle : IntimacyPhase.Attached,
-            who, floor ? "wg-intimacy-floor-finished" : vessel != null ? "wg-intimacy-vessel-filled" :
-                ejaculated ? "wg-intimacy-ejaculation" : "wg-intimacy-finished", outcome, keepStance: true);
+        var notice = floor ? "wg-intimacy-floor-finished" : vessel != null ? "wg-intimacy-vessel-filled"
+            : ejaculated ? "wg-intimacy-ejaculation" : "wg-intimacy-finished";
+        if (together)
+        {
+            notice = "wg-intimacy-together";
+            if (!conceive || !ejaculated)
+                outcome = notice;
+            ShareLine(s, who, notice);
+        }
+
+        // One climax leaves the action running for the partner. A shared one closes the scene.
+        if (s.Solo || together || s.Joint != null)
+            SetPhase(s, s.Joint == null ? IntimacyPhase.Idle : IntimacyPhase.Attached, who, notice, outcome, keepStance: true);
+        else
+        {
+            s.Revision = ++_revision;
+            Publish(s, who, notice, outcome);
+        }
+        return true;
     }
 }

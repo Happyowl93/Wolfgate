@@ -1,12 +1,11 @@
 using System.Linq;
 using System.Numerics;
-using Content.Client._WG.ChatFont;
 using Content.Client._WG.FontAwesome;
+using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Intimacy;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
-using Robust.Shared.Utility;
 
 namespace Content.Client._WG.Intimacy;
 
@@ -26,11 +25,8 @@ internal sealed partial class IntimacyWindow
     private readonly HashSet<string> _favorites = new();
     private readonly List<string> _recent = new();
     private Page _page;
-    private string? _selected;
     private string? _singleMatch;
-    private InteractionPace _pace;
-    private InteractionIntensity _intensity;
-    private Button? _offer;
+    private string? _queued;
 
     /// <summary>The browser survives meter updates. Only the recent history expires when the panel closes.</summary>
     private void BuildBrowser()
@@ -47,8 +43,7 @@ internal sealed partial class IntimacyWindow
         {
             if (_singleMatch == null || !_filters.Visible)
                 return;
-            _selected = _singleMatch;
-            Browse(true);
+            Start(_singleMatch);
         };
         _filters.AddChild(Icon("magnifying-glass", Muted));
         _filters.AddChild(_search);
@@ -91,7 +86,6 @@ internal sealed partial class IntimacyWindow
             if (page != _page)
             {
                 ClearFilters();
-                _selected = null;
                 _page = page;
             }
             Browse(true);
@@ -168,31 +162,17 @@ internal sealed partial class IntimacyWindow
             return;
 
         if (resetScroll)
-        {
             _scroll.SetScrollValue(Vector2.Zero);
-            _details.SetScrollValue(Vector2.Zero);
-        }
         _body.RemoveAllChildren();
-        _footer.RemoveAllChildren();
-        _preview.RemoveAllChildren();
-        _submit.RemoveAllChildren();
-        _offer = null;
         _tabs.Visible = true;
-        _filters.Visible = _side.Visible = _page is Page.Actions or Page.Favorites or Page.Recent;
+        _filters.Visible = _page is Page.Actions or Page.Favorites or Page.Recent;
         _pages[Page.Boundaries].Visible = !_changing;
         _pages[Page.Care].Visible = !_changing;
         foreach (var (page, button) in _pages)
             button.StyleBoxOverride = page == _page ? Highlight() : null;
 
         if (_changing)
-        {
-            var back = new Button { Name = "BackToAction", Text = Loc.GetString("wg-intimacy-back") };
-            back.OnPressed += _ => SwitchBrowser(false);
-            _footer.AddChild(back);
-            PauseControl(view);
-            Decision("wg-intimacy-stop", IntimacyCommand.Stop);
-            Note("wg-intimacy-changing");
-        }
+            Note(view.Paused ? view.MyPause ? "wg-intimacy-my-pause" : "wg-intimacy-other-pause" : "wg-intimacy-changing");
         if (_page == Page.Anatomy)
         {
             Anatomy();
@@ -211,7 +191,8 @@ internal sealed partial class IntimacyWindow
 
         var words = _search.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         _reset.Disabled = _search.Text.Length == 0 && _region.SelectedId == 0 && _group.SelectedId == 0;
-        var actions = view.Choices.Select(id => _proto.Index<IntimacyActionPrototype>(id));
+        var offered = view.Choices ?? Array.Empty<string>();
+        var actions = offered.Select(id => _proto.Index<IntimacyActionPrototype>(id));
         if (_page == Page.Favorites)
             actions = actions.Where(a => _favorites.Contains(a.ID));
         else if (_page == Page.Recent)
@@ -226,31 +207,28 @@ internal sealed partial class IntimacyWindow
             && Matches(a, words)).ToArray();
         _singleMatch = choices.Length == 1 ? choices[0].ID : null;
         _matches.Text = Loc.GetString("wg-intimacy-results", ("count", choices.Length), ("total", available.Length));
-        if (choices.All(a => a.ID != _selected))
-            _selected = null;
-
-        if (choices.Length == 0)
+        if (choices.Length == 0 && view.WaitSeconds == 0 && !view.Paused)
         {
-            Note(view.Choices.Length == 0 ? "wg-intimacy-no-actions"
+            Note(offered.Length == 0 ? "wg-intimacy-no-actions"
                 : _page == Page.Favorites && _favorites.Count == 0 ? "wg-intimacy-no-favorites"
                 : _page == Page.Recent && _recent.Count == 0 ? "wg-intimacy-no-recent"
                 : available.Length == 0 ? "wg-intimacy-unavailable" : "wg-intimacy-no-match");
         }
 
         IntimacyGroup? previous = null;
+        GridContainer? grid = null;
         foreach (var action in choices)
         {
-            if (_page != Page.Recent && action.Group != previous)
+            if (grid == null || _page != Page.Recent && action.Group != previous)
             {
-                _body.AddChild(new Label { Text = GroupName(action.Group), Modulate = Rose });
+                if (_page != Page.Recent)
+                    _body.AddChild(new Label { Text = GroupName(action.Group), Modulate = Rose });
                 previous = action.Group;
+                grid = new GridContainer { Columns = 2, HorizontalExpand = true };
+                _body.AddChild(grid);
             }
-            _body.AddChild(Choice(action));
+            grid.AddChild(Choice(action));
         }
-        if (_selected != null)
-            Preview(view, _proto.Index<IntimacyActionPrototype>(_selected));
-        else if (_page != Page.Recent || _history.Count == 0)
-            Shortcuts(available);
         History();
     }
 
@@ -276,65 +254,16 @@ internal sealed partial class IntimacyWindow
         return box;
     }
 
-    /// <summary>Show only categories that can be used on this tab, even after a search returns no results.</summary>
-    private void Shortcuts(IntimacyActionPrototype[] actions)
-    {
-        var card = Column(6);
-        var title = Heading();
-        title.Text = Loc.GetString("wg-intimacy-quick-filter");
-        card.AddChild(title);
-        if (actions.Length == 0)
-        {
-            var all = Key("ShowActions", "layer-group", Loc.GetString("wg-intimacy-page-Actions"));
-            all.OnPressed += _ =>
-            {
-                _page = Page.Actions;
-                ClearFilters();
-                Browse(true);
-            };
-            card.AddChild(all);
-        }
-        foreach (var group in actions.GroupBy(a => a.Group))
-        {
-            var id = (int) group.Key + 1;
-            var button = Key($"Group{group.Key}", GroupIcon(group.Key),
-                Loc.GetString("wg-intimacy-shortcut", ("group", GroupName(group.Key)), ("count", group.Count())), Rose);
-            button.OnPressed += _ =>
-            {
-                var active = _group.SelectedId == id;
-                ClearFilters();
-                if (!active)
-                    _group.SelectId(id);
-                Browse(true);
-            };
-            if (_group.SelectedId == id)
-                button.StyleBoxOverride = Highlight();
-            card.AddChild(button);
-        }
-        _preview.AddChild(Plate(card, Rose));
-        if (actions.Length > 0)
-        {
-            var help = new RichTextLabel { Modulate = Muted };
-            help.SetMessage(Loc.GetString(_singleMatch == null ? "wg-intimacy-select" : "wg-intimacy-enter-preview"));
-            _preview.AddChild(help);
-        }
-    }
-
     private BoxContainer Choice(IntimacyActionPrototype action)
     {
         var row = Row(2);
         row.HorizontalExpand = true;
         var choose = Key(action.ID, GroupIcon(action.Group), Loc.GetString(action.Name), Rose);
-        choose.ToolTip = Describe(_view!, $"wg-intimacy-describe-{action.ID}");
+        choose.ToolTip = Details(action);
         choose.MinHeight = 34;
-        if (_selected == action.ID)
+        if (_queued == action.ID)
             choose.StyleBoxOverride = Highlight();
-        choose.OnPressed += _ =>
-        {
-            _selected = _selected == action.ID ? null : action.ID;
-            _details.SetScrollValue(Vector2.Zero);
-            Browse();
-        };
+        choose.OnPressed += _ => Start(action.ID);
         row.AddChild(choose);
 
         var starred = _favorites.Contains(action.ID);
@@ -357,121 +286,55 @@ internal sealed partial class IntimacyWindow
             _config.SetCVar(InteractionPreferences.Favorites, string.Join(",", _favorites.OrderBy(id => id)));
             _config.SaveToFile();
             Browse();
+            Suggest(_view!);
         };
         row.AddChild(star);
         return row;
     }
 
-    /// <summary>One summary drives the sender's preview, the recipient's review and the active action.</summary>
-    private BoxContainer Summary(IntimacyActionPrototype action, InteractionPace pace, InteractionIntensity intensity)
+    /// <summary>What the action does for this player at the chosen pace and intensity.</summary>
+    private string Effects(IntimacyActionPrototype action, bool receiving = false)
     {
-        var summary = Column(4);
-        var receiving = !_changing && _view is { PartnerInitiated: true, Phase: not IntimacyPhase.Idle };
         var lead = !receiving && _view?.Solo == false;
-        var title = Row(9);
-        title.AddChild(Icon(GroupIcon(action.Group), Rose, 16));
-        var heading = Heading();
-        heading.Text = Loc.GetString(action.Name);
-        title.AddChild(heading);
-        heading.ToolTip = heading.Text;
-        summary.AddChild(title);
-        var description = new RichTextLabel { Name = "ActionDescription", Modulate = Lilac };
-        var text = Describe(_view!, $"wg-intimacy-describe-{action.ID}", receiving);
-        var markup = IntensityMarkup(text, action.Gain > 0 ? intensity : InteractionIntensity.Normal);
-        description.SetMessage(FormattedMessage.FromMarkupOrThrow(markup), WGChatFontTags.Allowed);
-        summary.AddChild(description);
-        summary.AddChild(new Label
-        {
-            Text = Loc.GetString("wg-intimacy-target", ("group", GroupName(action.Group)),
-                ("area", RegionName(TargetRegion(action)))),
-            Modulate = Muted,
-        });
-        if (action.Stance != PairPose.Free)
-            summary.AddChild(new Label { Text = PoseLabel(action.Stance), Modulate = Mint });
-        var effect = new RichTextLabel { Modulate = Mint };
-        var gain = action.GainAt(intensity, lead);
-        effect.SetMessage(gain == 0 ? Loc.GetString("wg-intimacy-neutral")
+        var gain = action.GainAt(_intensity, lead);
+        var text = gain == 0 ? Loc.GetString("wg-intimacy-neutral")
             : Loc.GetString(action.Intimate ? "wg-intimacy-effect-pleasure" : "wg-intimacy-effect",
-                ("pace", Loc.GetString($"wg-intimacy-pace-{pace}")),
-                ("strength", Loc.GetString($"wg-intimacy-intensity-{intensity}")),
                 ("amount", (gain * (_view?.ArousalSensitivity ?? 100) / 100f).ToString("0.##")),
                 ("pleasure", (gain * (_view?.Sensitivity ?? 100) / 100f).ToString("0.##")),
-                ("seconds", (action.Interval(pace) / 1000f).ToString("0.##"))));
-        summary.AddChild(effect);
-        if (action.Cost(intensity, receiving) > 0)
-            summary.AddChild(new Label
-            {
-                Text = Loc.GetString("wg-intimacy-effort", ("cost", action.Cost(intensity, receiving).ToString("0.##"))),
-                Modulate = Muted,
-            });
-        return summary;
+                ("seconds", (action.Interval(_pace) / 1000f).ToString("0.##")));
+        var cost = action.Cost(_intensity, receiving);
+        return cost > 0 ? text + "\n" + Loc.GetString("wg-intimacy-effort", ("cost", cost.ToString("0.##"))) : text;
     }
 
-    private static BoxContainer Field(string key, OptionButton selector)
+    private string Details(IntimacyActionPrototype action)
     {
-        var field = Column(3);
-        field.AddChild(new Label { Text = Loc.GetString(key), Modulate = Muted });
-        field.AddChild(selector);
-        return field;
+        var area = Loc.GetString("wg-intimacy-target", ("group", GroupName(action.Group)), ("area", RegionName(TargetRegion(action))));
+        if (action.Stance != PairPose.Free)
+            area += " / " + PoseLabel(action.Stance);
+        return Loc.GetString(action.Name) + "\n" + Describe(_view!, $"wg-intimacy-describe-{action.ID}") + "\n" + area
+            + "\n" + Effects(action);
     }
 
-    /// <summary>Local edits replace just the preview and its pending request, keeping the catalogue in place.</summary>
-    private void RefreshPreview()
+    /// <summary>Start at once with the current rhythm, or as soon as the short delay between starts is over.</summary>
+    private void Start(string id)
     {
-        if (_view == null || _selected == null || !_side.Visible)
+        if (_view is not { } view || view.Choices?.Contains(id) != true)
             return;
-        _preview.RemoveAllChildren();
-        _submit.RemoveAllChildren();
-        Preview(_view, _proto.Index<IntimacyActionPrototype>(_selected));
-        History();
-    }
-
-    private void Preview(IntimacyView view, IntimacyActionPrototype action)
-    {
-        var card = Summary(action, _pace, _intensity);
-        if (action.Gain > 0)
+        if (_delay > 0)
         {
-            var controls = Row(8);
-            var pace = new OptionButton { Name = "Pace", HorizontalExpand = true };
-            foreach (var value in Enum.GetValues<InteractionPace>())
-                pace.AddItem(Loc.GetString($"wg-intimacy-pace-{value}"), (int) value);
-            pace.SelectId((int) _pace);
-            pace.OnItemSelected += args =>
-            {
-                _pace = (InteractionPace) args.Id;
-                RefreshPreview();
-            };
-            controls.AddChild(Field("wg-intimacy-pace", pace));
-            var intensity = new OptionButton { Name = "Intensity", HorizontalExpand = true };
-            foreach (var value in Enum.GetValues<InteractionIntensity>())
-                intensity.AddItem(Loc.GetString($"wg-intimacy-intensity-{value}"), (int) value);
-            intensity.SelectId((int) _intensity);
-            intensity.OnItemSelected += args =>
-            {
-                _intensity = (InteractionIntensity) args.Id;
-                RefreshPreview();
-            };
-            controls.AddChild(Field("wg-intimacy-intensity", intensity));
-            card.AddChild(controls);
+            _queued = id;
+            if (_tabs.Visible)
+                Browse();
+            return;
         }
-        var focus = action.Source == ContactSite.Groin || view.Solo && action.Target == ContactSite.Groin
-            ? FocusPicker(card, _changing ? view.NextFocus : view.Focus, false) : default;
-        var partnerFocus = !view.Solo && action.Target == ContactSite.Groin
-            ? FocusPicker(card, _changing ? view.NextPartnerFocus : view.PartnerFocus, true) : default;
-        _preview.AddChild(Plate(card, Rose));
-        _offer = new Button
-        {
-            Name = "OfferAction",
-            Text = Loc.GetString("wg-intimacy-start"),
-            MinHeight = 34,
-            HorizontalExpand = true,
-            Modulate = Mint,
-            Disabled = _delay > 0,
-        };
-        var request = new IntimacyRequest(view.Revision, IntimacyCommand.Propose, action.ID,
-            pace: _pace, intensity: _intensity, focus: focus, partnerFocus: partnerFocus);
-        _offer.OnPressed += _ => _send(request);
-        _submit.AddChild(_offer);
+
+        _queued = null;
+        var action = _proto.Index<IntimacyActionPrototype>(id);
+        var mine = action.Source == ContactSite.Groin || view.Solo && action.Target == ContactSite.Groin;
+        var partner = !view.Solo && action.Target == ContactSite.Groin;
+        _send(new IntimacyRequest(Revision, IntimacyCommand.Start, id, pace: _pace, intensity: _intensity,
+            focus: mine ? Focus(view, false) : GenitalSlotFlags.None,
+            partnerFocus: partner ? Focus(view, true) : GenitalSlotFlags.None));
     }
 
     private void Boundaries(IntimacyView view)

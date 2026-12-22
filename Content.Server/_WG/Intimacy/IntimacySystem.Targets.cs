@@ -39,7 +39,7 @@ public sealed partial class IntimacySystem
         _ => false,
     };
 
-    /// <summary>Infer a single available site. Ambiguous offers require an explicit choice.</summary>
+    /// <summary>Infer a single available site. Ambiguous starts require an explicit choice.</summary>
     private bool ChooseFocus(EntityUid body, bool needed, GenitalSlotFlags requested, out GenitalSlotFlags focus)
     {
         focus = requested;
@@ -51,14 +51,14 @@ public sealed partial class IntimacySystem
         return focus != GenitalSlotFlags.None && ValidFocus(body, focus);
     }
 
-    /// <summary>Ordinary internal requests never opt the recipient into reproduction.</summary>
+    /// <summary>An ordinary internal finish never opt the recipient into reproduction.</summary>
     private ConceptionRoute FinishRoutes(Session s, Participant who)
     {
         var recipient = s.Other(who);
-        if (s.Solo || recipient.Blocks(IntimacyGroup.Internal) || !CanClimax(s, who))
+        if (s.Solo || recipient.Blocks(IntimacyGroup.Internal) || !MayClimax(s, who))
             return ConceptionRoute.None;
 
-        // Preserve the accepted contact's non-fluid outcome when physical deposits are unavailable.
+        // Preserve the action's non-fluid outcome when physical deposits are unavailable.
         if (!CanDeposit(s, who))
             return (who == s.Initiator) != s.Action!.Reverse ? s.Action.Route : ConceptionRoute.None;
 

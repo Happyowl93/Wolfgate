@@ -61,7 +61,7 @@ public sealed partial class IntimacySystem
     private void Arrange(Session s, IntimacyRequest ev)
     {
         var hold = ev.Embrace || ev.Stance == PairPose.Embrace;
-        if (s.Paused || _time.CurTime < s.NextTune || s.Stance == ev.Stance && s.Embrace == hold
+        if (s.Paused || _time.CurTime < s.NextArrange || s.Stance == ev.Stance && s.Embrace == hold
             || !CanArrange(s, ev.Stance, hold))
             return;
 
@@ -70,23 +70,32 @@ public sealed partial class IntimacySystem
             : $"wg-intimacy-stance-{ev.Stance}";
         s.Stance = ev.Stance;
         s.Embrace = hold;
-        s.NextTune = _time.CurTime + TimeSpan.FromSeconds(1);
+        s.NextArrange = _time.CurTime + TimeSpan.FromSeconds(1);
         s.Revision = ++_revision;
         Publish(s, s.Initiator, notice, notice);
         ShareLine(s, s.Initiator, notice);
     }
 
+    /// <summary>Pause as pleasure crosses the player's own limit.</summary>
     private void CheckThreshold(Participant who, byte before)
     {
         var threshold = Preferences(who.Body).PauseAt;
-        if (before < threshold && Comp<GenitalsComponent>(who.Body).Arousal >= threshold)
+        if (before < threshold && who.Pleasure.Value >= threshold)
             who.Paused = true;
     }
 
     /// <summary>No accumulated gains on resume. A participant may clear only their own pause.</summary>
     private void InterruptRhythm(Session s)
     {
-        s.Started = _time.CurTime;
+        var now = _time.CurTime;
+        if (s.Paused)
+            s.PausedAt ??= now;
+        else if (s.PausedAt is { } since)
+        {
+            s.Deadline += now - since;
+            s.PausedAt = null;
+        }
+        s.Started = now;
         s.NextEffect = s.Started + s.Period;
         s.NextCue = s.NextEffect;
         s.NextReaction = s.Started + TimeSpan.FromSeconds(4);
@@ -112,17 +121,46 @@ public sealed partial class IntimacySystem
         }
         if (!Continuity || s.Paused)
             return;
-        view.OfferDelay = MathF.Round(Math.Max(0, (float) (s.NextInput - _time.CurTime).TotalSeconds), 2);
-        view.Choices = Choices(s, who).Where(id => id != s.Action?.ID).ToArray();
-        if (view.Choices.Any(id => _proto.Index<IntimacyActionPrototype>(id).Source == ContactSite.Groin
-            || s.Solo && _proto.Index<IntimacyActionPrototype>(id).Target == ContactSite.Groin))
-            view.NextFocus = FocusOptions(who.Body);
-        if (!s.Solo && view.Choices.Any(id => _proto.Index<IntimacyActionPrototype>(id).Target == ContactSite.Groin))
-            view.NextPartnerFocus = FocusOptions(s.Other(who).Body);
+        view.StartDelay = MathF.Round(Math.Max(0, (float) (s.NextInput - _time.CurTime).TotalSeconds), 2);
+        (view.NextFocus, view.NextPartnerFocus) = FocusFor(s, who);
     }
 
-    private IEnumerable<string> Choices(Session s, Participant who) =>
-        _proto.EnumeratePrototypes<IntimacyActionPrototype>()
-            .Where(a => MayStart(s, who, a))
-            .OrderBy(a => a.Group).ThenBy(a => a.Gain).ThenBy(a => a.ID).Select(a => a.ID);
+    /// <summary>Recheck the catalogue once a second or on a new revision, and send it only when it changes.</summary>
+    private string[] Choices(Session s, Participant who)
+    {
+        if (s.Phase != IntimacyPhase.Idle && (s.Phase != IntimacyPhase.Active || !Continuity || s.Paused))
+            return Array.Empty<string>();
+
+        var now = _time.CurTime;
+        if (who.ChoicesFrom.Revision == s.Revision && now < who.ChoicesFrom.At + TimeSpan.FromSeconds(1))
+            return who.Choices;
+
+        who.ChoicesFrom = (s.Revision, now);
+        return who.Choices = _proto.EnumeratePrototypes<IntimacyActionPrototype>()
+            .Where(a => a.ID != s.Action?.ID && MayStart(s, who, a))
+            .OrderBy(a => a.Group).ThenBy(a => a.Gain).ThenBy(a => a.ID).Select(a => a.ID).ToArray();
+    }
+
+    private void SendChoices(Session s, Participant who, IntimacyView view)
+    {
+        var choices = Choices(s, who);
+        if (who.SentChoices != null && who.SentChoices.SequenceEqual(choices))
+            return;
+        who.SentChoices = view.Choices = choices;
+    }
+
+    /// <summary>Anatomy the player can pick for an available action.</summary>
+    private (GenitalSlotFlags Mine, GenitalSlotFlags Partner) FocusFor(Session s, Participant who)
+    {
+        var mine = false;
+        var partner = false;
+        foreach (var id in Choices(s, who))
+        {
+            var action = _proto.Index<IntimacyActionPrototype>(id);
+            mine |= action.Source == ContactSite.Groin || s.Solo && action.Target == ContactSite.Groin;
+            partner |= !s.Solo && action.Target == ContactSite.Groin;
+        }
+        return (mine ? FocusOptions(who.Body) : GenitalSlotFlags.None,
+            partner ? FocusOptions(s.Other(who).Body) : GenitalSlotFlags.None);
+    }
 }

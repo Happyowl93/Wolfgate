@@ -73,11 +73,11 @@ public sealed class InteractionFeaturesTest
         EntityUid Spawn(string id) => em.SpawnAttachedTo(id, player.Map.GridCoords);
         IntimacyActionPrototype Action(string id) => prototypes.Index<IntimacyActionPrototype>(id);
 
-        async Task Command(IntimacyCommand command, string action = null, InteractionGear gear = InteractionGear.None)
+        async Task Command(IntimacyCommand command, string action = null)
         {
             var revision = panel.Revision;
             await server.WaitPost(() => sessions.Handle(player.Session, new IntimacyRequest(revision, command, action,
-                pace: InteractionPace.Quick, intensity: InteractionIntensity.Strong, gear: gear)));
+                pace: InteractionPace.Quick, intensity: InteractionIntensity.Strong)));
             await GenitalConsentTestHelpers.WaitFor(pair, () => panel.Revision > revision, command.ToString());
         }
 
@@ -348,7 +348,7 @@ public sealed class InteractionFeaturesTest
                 await server.WaitAssertion(() =>
                     Assert.That(em.System<Content.Shared._WG.Genitals.Systems.SharedArousalSystem>()
                         .SetArousal((body, em.GetComponent<GenitalsComponent>(body)), 100), Is.True));
-                await Command(IntimacyCommand.Propose, "WGManualShaft");
+                await Command(IntimacyCommand.Start, "WGManualShaft");
                 var revision = panel.Revision;
                 await server.WaitPost(() => sessions.Handle(player.Session, new IntimacyRequest(revision, IntimacyCommand.Climax)));
                 await pair.RunTicksSync(server.Timing.TickRate * 2);
@@ -369,7 +369,7 @@ public sealed class InteractionFeaturesTest
                     Assert.That(em.System<Content.Shared._WG.Genitals.Systems.SharedArousalSystem>()
                         .SetArousal((body, em.GetComponent<GenitalsComponent>(body)), 100), Is.True));
                 await server.WaitPost(() => sessions.Pleasure(body)!.Adjust(9400));
-                await Command(IntimacyCommand.Propose, "WGManualShaft");
+                await Command(IntimacyCommand.Start, "WGManualShaft");
                 await pair.RunTicksSync(server.Timing.TickRate / 2);
                 await GenitalConsentTestHelpers.WaitFor(pair,
                     () => sessions.Pleasure(body)!.Value == 100, "contact reaching full pleasure");
@@ -467,17 +467,11 @@ public sealed class InteractionFeaturesTest
                 EntityUid belt = default;
                 await server.WaitAssertion(() =>
                 {
-                    var plastic = Spawn("SheetPlastic1");
-                    Assert.That(hands.TryPickupAnyHand(body, plastic), Is.True);
+                    key = Spawn("WGInteractionKey");
+                    Assert.That(hands.TryPickupAnyHand(body, key), Is.True);
                     belt = Spawn("WGInteractionBelt");
                     Assert.That(inventory.TryEquip(body, belt, "belt", silent: true), Is.True);
                     Assert.That(em.System<InteractionGearSystem>().Locked(body), Is.False);
-                });
-                await Command(IntimacyCommand.Craft, gear: InteractionGear.Key);
-                await server.WaitAssertion(() =>
-                {
-                    key = hands.EnumerateHeld(body).Single(item => em.HasComponent<WGInteractionGearComponent>(item));
-                    Assert.That(em.GetComponent<WGInteractionGearComponent>(key).Kind, Is.EqualTo(InteractionGear.Key));
                 });
                 await Command(IntimacyCommand.Lock);
                 await server.WaitAssertion(() =>
@@ -523,13 +517,13 @@ public sealed class InteractionFeaturesTest
                 await client.WaitPost(() => client.EntMan.EntityInitialized += OnAudio);
                 try
                 {
-                    await Command(IntimacyCommand.Propose, "WGManualShaft");
+                    await Command(IntimacyCommand.Start, "WGManualShaft");
                     await client.WaitAssertion(() => Assert.That(played, Does.Contain("/Audio/_WG/Intimacy/fap.ogg")));
                     await Command(IntimacyCommand.Stop);
                     await pair.RunTicksSync(server.Timing.TickRate * 2 + 1);
                     await Command(IntimacyCommand.Discreet);
                     await client.WaitPost(played.Clear);
-                    await Command(IntimacyCommand.Propose, "WGManualShaft");
+                    await Command(IntimacyCommand.Start, "WGManualShaft");
                     await pair.RunTicksSync(server.Timing.TickRate);
                     await client.WaitAssertion(() => Assert.That(played, Does.Not.Contain("/Audio/_WG/Intimacy/fap.ogg")));
                     await Command(IntimacyCommand.Stop);
@@ -571,7 +565,7 @@ public sealed class InteractionFeaturesTest
                     Assert.That(hands.TryPickupAnyHand(body, tool), Is.True);
                     Assert.That(sessions.Available(body, body, Action("WGWandContact")), Is.True);
                 });
-                await Command(IntimacyCommand.Propose, "WGWandContact");
+                await Command(IntimacyCommand.Start, "WGWandContact");
                 await pair.RunTicksSync(3);
                 await pair.Client.WaitAssertion(() =>
                 {

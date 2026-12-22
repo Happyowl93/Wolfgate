@@ -6,11 +6,15 @@ and selected outcomes take effect without a partner prompt. Set incoming limits 
 > Boundaries before pairing. Either player can stop, close the panel or block the other player for the round.
 A solo session also lets the owner clear a pregnancy.
 
-Closing the panel prevents the other player reopening it for two minutes. Stop returns to the catalogue
-and gives the player who stopped two minutes to restart first. A round block follows the accounts across
-body changes and reconnects. Admin logs under `WGAnatomy` record paired starts, stops, blocks and ends
+Closing the panel prevents the other player reopening it for two minutes. Wrap up ends the action, keeps the
+pose and lets either player start another at once. Stop also releases poses and gives the player who stopped two
+minutes to restart first. The other player sees the remaining wait. The interaction verb is disabled while you
+are in a session and hidden on someone who is. A round block follows the accounts across
+body changes and reconnects. Block for the round works on one press, unlike other actions that can't be
+undone, because it is a safety control. Admin logs under `WGAnatomy` record paired starts, stops, blocks and ends
 with player names. They omit action, destination and character settings. Active actions return to the
-catalogue after three minutes. Idle panels close after ten minutes.
+catalogue after three minutes. Pausing stops that clock. A pause ends the action after ten minutes.
+Idle panels close after ten minutes.
 
 The server-wide `wg.nsfw_enabled` switch defaults to true for existing anatomy servers. Set it to false
 to disable all adult mechanics, including the existing anatomy and adult examine content. The existing
@@ -67,26 +71,31 @@ a vagina for vaginal conception and an unblocked mouth for oral conception. Thes
 The recipient enables routes in character settings and keeps their percentage private. A manual pregnancy
 attempt is a separate choice from an ordinary internal destination. The server rolls once per attempt.
 
-The private window shows your own arousal, pleasure, stamina, recovery and the phase countdown. Search by action,
-target area or pose. Combine words in any order. Reset clears the search and both filters. The category
-shortcuts show how many actions are available on the current tab. Select an action to preview it on the
-right, or press Enter in search when only one result remains. Use Start action to proceed. The star
-saves favorites on this device. Recent holds your last six actions this session. Change action keeps
-Favorites, Recent, Pause and Stop within reach while the current action continues. Personal holds
-cleanup and cancellation controls. Boundaries saves incoming categories on this device. The client
+The private window shows your own arousal, pleasure, stamina, recovery and the phase countdown. The scene panel
+below holds the current action, its rhythm, the position menu and five suggested next actions, chosen on the
+client from the pose, held equipment, favorites and mood. Pace and intensity apply as soon as you press them, and
+also set the rhythm of the next action. One press on an action starts it. Hover over it for its description,
+gains and effort. More actions opens the full catalogue while the current action continues, and it stays open
+when the partner changes the pace, the pose or a sharing choice. Search by action, target area or pose, and
+combine words in any order. Enter starts the only match. Reset clears the search and both filters. The star
+saves favorites on this device. Recent holds your last six actions this session. Personal holds
+cleanup and cancellation controls. The position menu covers posture, partner poses, holds and draw order.
+Boundaries saves incoming categories on this device. The client
 shares the blocked category mask with the server, which checks discovery and execution.
 
 Open Anatomy in the private panel to change your own reveal mode or visibility per organ. During an
-action, open Change action to reach the same tab. Show Through Clothing makes that organ available
+action, open More actions to reach the same tab. Show Through Clothing makes that organ available
 through covering layers. Always Hidden keeps it unavailable even when undressed. Gear locks, opt-ins
 and boundaries still apply. The rear remains subject to clothing and undergarment coverage.
 
 When an action supports either genital type, select the anatomy for each applicable participant in
-the preview. Both participants see the selection during the action. At full pleasure, Climax destination
-offers your own face or body, the floor at your feet, your partner's face or body, accessible partner
+the scene panel. Both participants see the selection during the action. Climax destination can be set at any
+time during an intimate action and stays set for the session. Automatic is the default, and also applies when the
+saved choice isn't possible. It offers
+your own face or body, the floor at your feet, your partner's face or body, accessible partner
 routes and open refillable items in hand or within 1.5 tiles. A green ring marks the selected container.
 Deposits require Physical fluids and available production. The floor option shows the available amount
-on tiles that can hold a puddle. Confirming creates public, cleanable chemistry even in Discreet mode.
+on tiles that can hold a puddle. Using it creates public, cleanable chemistry even in Discreet mode.
 The recipient's Internal boundary applies to internal destinations and pregnancy attempts. Intimate covers
 external deposits. A failed floor or container transfer leaves the action running.
 
@@ -101,15 +110,19 @@ corners past 15% pleasure. Soft focus builds above 75%. Release restores focus a
 colour saturation over 2.4 seconds. Reduced Motion disables the effect. The local preference
 `wg.interaction_screen_effects` defaults to true. The effect leaves menus and chat clear.
 
-During an eligible action, each player at 100% pleasure has 10 seconds to choose a destination.
-The private countdown previews the automatic destination and warns of a possible pregnancy roll.
+During an eligible action, each player at 100% pleasure has 10 seconds before climax.
+The private countdown names the destination and warns of a possible pregnancy roll. Climax now skips the wait.
+Hold back spends 10 stamina to add five seconds, and each further use before that climax costs 5 more.
 Pause, Stop, changing action or dropping below 100% clears the timer. Set `wg.automatic_climax_seconds`
 to change the grace period or use zero for manual control only.
 
-At expiry, the penetrating participant uses the current permitted route, including in receiver-led
+A paired action continues after one player's climax, so the partner can go on. It ends if the two climax within
+five seconds of each other, which both see as climaxing together, or if a knot forms. A solo action ends.
+
+Without a preset destination, the penetrating participant uses the current permitted route, including in receiver-led
 actions. The server rechecks consent, fertility, anatomy and route settings before rolling for pregnancy.
 Direct external genital contact can target the partner's body if allowed. Other cases default to
-the player's own body. Floor and container destinations always require a manual choice.
+the player's own body. Floor and container destinations are only used when chosen.
 
 Participants see world effects and hear local sound variations. Nearby interaction effects also lets
 adult viewers within four tiles and clear sight receive them. Vocal reactions lets a character sigh
@@ -117,7 +130,7 @@ occasionally. Discreet silences the session for both participants and suppresses
 player can keep it on. Private panels and decisions stay between participants. Only spills, opt-in
 leakage and container transfers create public chemistry.
 
-With `wg.intimacy_positions`, choose Change posture while idle to lie down, stand up, use a nearby
+With `wg.intimacy_positions`, use the position menu while idle to lie down, stand up, use a nearby
 chair, couch or bed, unbuckle or climb a table. Only your own character moves. The panel and normal
 drag-to-climb both use the same one-tile limit from your character to the center of the surface.
 The server checks reach again at completion. Seats and beds retain their 1.5-tile search range. A posture change is visible to bystanders
@@ -126,7 +139,7 @@ Only participants see synchronized character and furniture motion. Either partic
 time. Combat mode, incoming hits, incapacitation or separation ends the session even during attachment.
 
 With `wg.intimacy_physiology`, the NSFW tab saves a preferred starting intensity and these settings.
-The preview shows personal arousal gain and maximum pleasure gain per tick. The server carries fractional gains across ticks.
+The tooltip shows personal arousal gain and maximum pleasure gain per tick. The server carries fractional gains across ticks.
 Decay pauses during actions and attachment. The shortest nonzero attachment
 limit among the server and both characters applies. A zero character limit uses the server setting.
 
@@ -220,7 +233,7 @@ line and one popup for each participant. Nearby chat follows the same sharing ru
 
 With `wg.intimacy_reactions`, set expressiveness, voice frequency, movement and reaction style in
 the character creator's NSFW tab. Vocal reactions still requires separate consent. The panel shows
-your own stage and reactions. Sharing occasional gestures with a partner is optional and starts off.
+your own stage and reactions. Sharing your mood and occasional gestures with a partner is optional and starts off.
 Discreet suppresses shared gestures and changes in partner motion based on your stage.
 `IntimacySystem.Reactions` considers the action, effort, posture, liquid contact and recent messages.
 
@@ -242,7 +255,7 @@ resting characters can nestle together regardless of size.
 
 `IntimacySystem.Holds` keeps the roles and wall independent of action changes and timing. Poses move
 whole sprites for participants only. They cause no injury, stun, restraint or movement changes.
-Climax ends the action but keeps a valid stance and partner pose, including through a knot and its
+Climax keeps a valid stance and partner pose, including through a knot and its
 timer. Either participant can use Release stance or Release pose independently. A new action with a
 required position replaces the previous stance. Me in front and Partner in front set the draw order
 for both participants, even while idle. Auto layering, Discreet and closing restore normal depth.
@@ -250,7 +263,7 @@ Release pose keeps the action going and gives the releasing player two minutes t
 Stop clears both. Changing size, standing up from a lap pose or losing the wall drops the pose.
 Release blends back into the current action over 0.48 seconds. Discreet mode suppresses the motion and sound.
 
-Action previews, pose tooltips and private chat use the localized lines in `descriptions.ftl`.
+Action tooltips and private chat use the localized lines in `descriptions.ftl`.
 Each action needs a `wg-intimacy-describe-<prototype ID>` entry. The client adds one purple line
 to the Emotes channel for a confirmed action, posture change, pose or release. Only participants
 receive the session view. Their Private lines remain in local chat history, including in Discreet
@@ -258,7 +271,7 @@ mode, with no speech bubble or public chat broadcast.
 
 Share nearby starts off each session. Both participants must check it (just the player for solo).
 The chat prefix changes to Sharing nearby while enabled and observers see Nearby.
-The preview and purple lines reflect intensity. Gentle is smaller, Normal uses the usual size,
+The panel and purple lines reflect intensity. Gentle is smaller, Normal uses the usual size,
 and Strong is larger and bold. Chat respects each reader's text size setting.
 Either can withdraw immediately. Discreet clears both choices. To read Nearby lines, enable
 Nearby interaction messages under Wolfgate > Consent. Nearby interaction effects is independent.
@@ -266,22 +279,22 @@ The server checks adult eligibility, round blocks, clear sight to both participa
 from either body for each new line. It sends a viewer-specific description without replay recording,
 session details or any earlier messages. Disabling sharing stops future messages. Existing lines remain in local chat history.
 
-Enable `wg.intimacy_pairing` with `wg.intimacy_positions` for ten paired positions. Choose Apply
-position during an action and optionally add an embrace.
+Enable `wg.intimacy_pairing` with `wg.intimacy_positions` for ten paired positions. Choose one in the
+position menu during an action and optionally hold each other.
 The action leader takes the lead role even when the partner changes position. For lap positions
 the other participant needs a seat. Spooning requires both participants to lie down. Leaning needs
 a wall or an elevated surface. The server rechecks the requirements as the action runs.
 
 With `wg.intimacy_continuity`, either participant can pause. Each must clear their own pause.
-The NSFW tab also offers an automatic pause when an action crosses a personal arousal threshold.
-Zero disables it. Change action opens the catalogue during an action. Choose Aftercare for six rest and check-in actions. Recent shows the last 16 notices
+The NSFW tab also offers an automatic pause when an action crosses a personal pleasure threshold.
+Zero disables it. Choose Aftercare for six rest and check-in actions. Recent shows the last 16 notices
 and gestures in this window. Closing the window discards the history.
 
 ### Personal equipment
 
-Enable `wg.intimacy_equipment` and opt into Interaction equipment in Consent. Hold one plastic sheet
-and use Personal in a solo panel to craft a wand, feather brush, beads, collar, belt, key, paddle,
-flogger, bullet massager, probe or roller. Hold the
+Enable `wg.intimacy_equipment` and opt into Interaction equipment in Consent. The Lust vendor is the only
+source of the wand, feather brush, beads, collar, belt, key, paddle, flogger, bullet massager, probe and
+roller, so enable `wg.lust_vendor` too. Hold the
 tool to reveal its actions. Partners must also opt in. Wear the collar in the neck slot for the bell
 dance and chimes. The existing Meridian bell collar also works. A belt only restricts access once
 its wearer chooses to lock it with a held key. The wearer can hand that exact key to a partner to
@@ -316,8 +329,8 @@ keep the current mixture private. Viewers need Physical fluids to see residue. T
 are neutral for other clients. Disabling fluids removes both reagents from managed solutions without
 discarding unrelated chemicals. No exposure alone can cause pregnancy or egg laying.
 
-The recipient can select Lay eggs instead of regular pregnancy in the NSFW tab. Select Try for
-pregnancy at climax. The same fertility, womb, consent and chance checks apply. A disabled oviposition switch blocks a saved
+The recipient can select Lay eggs instead of regular pregnancy in the NSFW tab. Choose the
+pregnancy destination for climax. The same fertility, womb, consent and chance checks apply. A disabled oviposition switch blocks a saved
 egg preference until the recipient changes it. The game never silently substitutes regular pregnancy.
 
 By default the first egg appears after five minutes, followed by two more at one-minute intervals.
@@ -414,6 +427,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Controls.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Controls.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.cs)
+- [`Content.Client/_WG/Intimacy/IntimacyWindow.Scene.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Scene.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Session.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Session.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs)
 - [`Content.Client/_WG/Intimacy/LustVendorSystem.cs`](../../../Content.Client/_WG/Intimacy/LustVendorSystem.cs)

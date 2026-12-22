@@ -64,7 +64,7 @@ public enum InteractionPose : byte
     Any, Seated, Resting, Standing, Elevated, SeatedPartner, RestingPartner,
 }
 
-/// <summary>Gear required by an interaction or requested from the personal crafting menu.</summary>
+/// <summary>Gear required by an interaction.</summary>
 [Serializable, NetSerializable]
 public enum InteractionGear : byte
 {
@@ -207,15 +207,20 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     };
 }
 
-/// <summary>Stop, End and Block can also use an earlier revision from the same session.</summary>
+/// <summary>A climax outcome. None keeps the automatic destination.</summary>
+[Serializable, NetSerializable]
+public readonly record struct InteractionFinish(IntimacyCommand Command,
+    ConceptionRoute Route = ConceptionRoute.None, NetEntity Vessel = default);
+
+/// <summary>Stop, Settle, End and Block can also use an earlier revision from the same session.</summary>
 [Serializable, NetSerializable]
 public enum IntimacyCommand : byte
 {
-    End = 1, Propose, Stop, Climax, RequestPregnancy, ClearPregnancy,
-    RequestInternal, RequestExternal, Wipe, ReleaseFluid, Position = 13, FillVessel,
-    Tune, Discreet = 18, ToggleKnot, RequestFace, Craft, Lock, Unlock, UnlockPartner, SafetyRelease,
-    AttachedTouch, AttachedRest, SelfFace, Pause, Resume, Arrange, FinishOnFloor = 34, Block, SetHold, ReleaseHold,
-    ShareNearby, UnshareNearby, SetLayer, ReleaseStance,
+    None = 0, End, Block, Start, Settle, Stop, Pause, Resume, Tune, Arrange, Position,
+    SetHold, ReleaseHold, ReleaseStance, SetLayer, Discreet, ShareNearby, UnshareNearby,
+    Climax, SelfFace, FinishOnFloor, FillVessel, FinishExternal, FinishFace, FinishInternal, FinishConceive,
+    SetFinish, HoldBack, ToggleKnot, AttachedTouch, AttachedRest,
+    Wipe, ReleaseFluid, ClearPregnancy, Lock, Unlock, UnlockPartner, SafetyRelease,
 }
 
 /// <summary>Which participant draws in front on both clients, relative to the viewer.</summary>
@@ -253,8 +258,9 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
     InteractionIntensity intensity = InteractionIntensity.Normal,
     PositionChange position = PositionChange.Stand, GenitalSlotFlags focus = GenitalSlotFlags.None,
     GenitalSlotFlags partnerFocus = GenitalSlotFlags.None, NetEntity vessel = default,
-    InteractionGear gear = InteractionGear.None, PairPose stance = PairPose.Free, bool embrace = false,
-    PartnerHold hold = PartnerHold.None, InteractionLayer layer = InteractionLayer.Automatic) : EntityEventArgs
+    PairPose stance = PairPose.Free, bool embrace = false,
+    PartnerHold hold = PartnerHold.None, InteractionLayer layer = InteractionLayer.Automatic,
+    InteractionFinish finish = default) : EntityEventArgs
 {
     public readonly int Revision = revision;
     public readonly IntimacyCommand Command = command;
@@ -266,11 +272,11 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
     public readonly GenitalSlotFlags Focus = focus;
     public readonly GenitalSlotFlags PartnerFocus = partnerFocus;
     public readonly NetEntity Vessel = vessel;
-    public readonly InteractionGear Gear = gear;
     public readonly PairPose Stance = stance;
     public readonly bool Embrace = embrace;
     public readonly PartnerHold Hold = hold;
     public readonly InteractionLayer Layer = layer;
+    public readonly InteractionFinish Finish = finish;
 }
 
 /// <summary>Phases of a private session as seen by one participant.</summary>
@@ -292,7 +298,10 @@ public sealed class IntimacyView : EntityEventArgs
     public bool Solo;
     public bool PartnerInitiated;
     public string? Action;
-    public string[] Choices = Array.Empty<string>();
+    /// <summary>Null when the list is the same as in the previous snapshot.</summary>
+    public string[]? Choices;
+    /// <summary>Seconds until this player may start again after their partner stopped.</summary>
+    public int WaitSeconds;
     public byte Arousal;
     public byte Pleasure;
     public bool Released;
@@ -310,14 +319,21 @@ public sealed class IntimacyView : EntityEventArgs
     public NetEntity PartnerBody;
     public TimeSpan Started;
     public float SecondsLeft;
-    public float OfferDelay;
+    public float StartDelay;
     public InteractionPace Pace;
     public InteractionIntensity Intensity;
     public IntimacyGroup[] Blocked = Array.Empty<IntimacyGroup>();
     public bool CanClimax;
     public float ClimaxIn;
-    public bool AutomaticPartner;
-    public ConceptionRoute AutomaticRoute;
+    /// <summary>Climax outcomes are available for this action, before or at full pleasure.</summary>
+    public bool MayClimax;
+    /// <summary>The player's saved preference, and the outcome it currently resolves to.</summary>
+    public InteractionFinish Finish;
+    public InteractionFinish Planned;
+    /// <summary>Stamina price of delaying the countdown, or zero when unavailable.</summary>
+    public int HoldBackCost;
+    /// <summary>The partner's stage, only when they share reactions.</summary>
+    public ReactionStage? PartnerMood;
     public bool Discreet;
     public bool MineDiscreet;
     public bool MineShareNearby;
@@ -333,7 +349,6 @@ public sealed class IntimacyView : EntityEventArgs
     public bool WornBelt;
     public bool LockedBelt;
     public bool HoldingKey;
-    public bool HoldingMaterial;
     public bool CanUnlockPartner;
     public int IntervalMs = 1000;
     public bool Continuity;
@@ -356,14 +371,13 @@ public sealed class IntimacyView : EntityEventArgs
     public bool Reactions;
     public GenitalSlotFlags NextFocus;
     public GenitalSlotFlags NextPartnerFocus;
-    public bool CanRequestInternal;
     public GenitalSlotFlags Focus;
     public GenitalSlotFlags PartnerFocus;
     public ConceptionRoute FinishRoutes;
     public InteractionVessel[] Vessels = Array.Empty<InteractionVessel>();
-    public bool CanRequestExternal;
+    public bool CanFinishExternal;
     public NetEntity Furniture;
-    public bool CanRequestFace;
+    public bool CanFinishFace;
     public bool CanSelfFace;
     public int FloorUnits;
     public bool DepositsFluid;
