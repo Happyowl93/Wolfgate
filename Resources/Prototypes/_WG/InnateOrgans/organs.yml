@@ -45,6 +45,9 @@
     alert: LowNitrogen
   - type: Metabolizer
     metabolizerTypes: [ Vox ]
+  - type: WGInnateOrgan
+    grants:
+    - type: WGBreathHold
   - type: StaticPrice
     price: 0
 
@@ -69,6 +72,9 @@
     alert: WGLowPlasma
   - type: Metabolizer
     metabolizerTypes: [ WGPlasma ]
+  - type: WGInnateOrgan
+    grants:
+    - type: WGBreathHold
   - type: StaticPrice
     price: 0
 

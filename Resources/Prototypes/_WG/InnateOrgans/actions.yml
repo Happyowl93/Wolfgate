@@ -8,3 +8,16 @@
     useDelay: 6
     icon: /Textures/_WG/FontAwesome/Solid/skull-crossbones.svg.192dpi.png
     event: !type:WGReadyStrikeActionEvent {}
+
+- type: entity
+  id: WGActionHoldBreath
+  name: Hold breath
+  description: Stop breathing for as long as your stamina lasts, about 20 seconds when rested. Use it before you take your mask off. Use it again to breathe.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    useDelay: 1
+    icon:
+      sprite: Mobs/Species/Human/organs.rsi
+      state: lung-l
+    event: !type:WGHoldBreathActionEvent {}

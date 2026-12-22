@@ -21,6 +21,9 @@ public sealed partial class RespiratorSystem
     /// <summary>Pause the breath cycle without adding oxygen or drawing a test breath from a tank.</summary>
     private bool WgHoldBreath(EntityUid uid, RespiratorComponent respirator, BodyComponent body)
     {
+        if (WgHoldBreathByChoice(uid, respirator))
+            return true;
+
         // A seated passenger can be exposed even when the movement cache has no contact.
         if (Transform(uid).GridUid is not { } grid ||
             !HasComp<WGSwimBelowComponent>(grid) && !HasComp<WGLiquidSurfaceComponent>(grid))

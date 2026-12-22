@@ -1,13 +1,13 @@
 # Organs players can pick in the character studio (wgOrganOption).
 wg-organ-nitrogen-lungs = Nitrogen lungs
 wg-organ-nitrogen-lungs-desc = You breathe nitrogen, and carbon dioxide doesn't hurt you.
-wg-organ-nitrogen-lungs-limit = Oxygen is toxic to you, so you need a mask and a nitrogen tank in ordinary air.
+wg-organ-nitrogen-lungs-limit = Oxygen is toxic to you, so you need a mask and a nitrogen tank in ordinary air. You can hold your breath to eat.
 wg-organ-verdant-lungs = Verdant lungs
 wg-organ-verdant-lungs-desc = You breathe carbon dioxide as well as oxygen.
 wg-organ-verdant-lungs-limit = None beyond the points.
 wg-organ-plasma-lungs = Plasma lungs
 wg-organ-plasma-lungs-desc = You breathe plasma, and it doesn't poison you.
-wg-organ-plasma-lungs-limit = Oxygen is toxic to you, and only plasma keeps you alive. You need a mask and a plasma tank everywhere, and a double tank lasts about 15 minutes.
+wg-organ-plasma-lungs-limit = Oxygen is toxic to you, and only plasma keeps you alive. You need a mask and a plasma tank everywhere, and a double tank lasts about 15 minutes. You can hold your breath to eat.
 wg-organ-small-stomach = Small stomach
 wg-organ-small-stomach-desc = Your stomach holds half as much.
 wg-organ-small-stomach-limit = You have to eat and drink little and often.
@@ -60,6 +60,11 @@ wg-organ-loadout-restriction = Your character breathes something else.
 # In play.
 wg-winged-flight-hardsuit = Your wings can't move in a hardsuit.
 wg-winged-flight-wingless = You have no wings to fly with.
+wg-hold-breath-start = You hold your breath.
+wg-hold-breath-stop = You breathe again.
+wg-hold-breath-gave-out = You can't hold your breath any longer!
+wg-hold-breath-cant = You are too short of breath to hold it.
+
 wg-strike-empty = Your venom gland is empty.
 wg-strike-blocked-bite = You can't bite with your mouth covered.
 wg-strike-blocked-claw = Your gloves cover your claws.

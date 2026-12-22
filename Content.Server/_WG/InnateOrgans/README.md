@@ -19,6 +19,8 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - **Strikes:** `StrikeGlandSystem`. The part a gland is in decides how it strikes and what clothing blocks it.
 - **Starting gear:** `BreathingGearSystem` starts nitrogen and plasma breathers with a double emergency tank of their gas
   at hand. `survival.yml` has the plasma tanks, box and loadouts.
+- **Holding breath:** `HoldBreathSystem` gives nitrogen and plasma lungs an action to stop breathing, so their owner can take
+  the mask off to eat. It costs the stamina a diver's held breath does. Any body with `WGBreathHold` can do it.
 - **Flight:** `WingedFlightSystem`. No winged flyer flies in a hardsuit. Moths, Harpies and Avali fly on flight muscles
   in their torso, so these can be lost too.
 - **Wing markings:** `wings.yml` lists which markings count as wings. A test fails for one that is named like a wing and
@@ -35,9 +37,11 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 ### Server
 
 - [`Content.Server/_WG/InnateOrgans/BreathingGearSystem.cs`](BreathingGearSystem.cs)
+- [`Content.Server/_WG/InnateOrgans/HoldBreathSystem.cs`](HoldBreathSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/InnateOrganJson.cs`](InnateOrganJson.cs)
 - [`Content.Server/_WG/InnateOrgans/InnateOrganSystem.cs`](InnateOrganSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/InnateOrganSystem.Grants.cs`](InnateOrganSystem.Grants.cs)
+- [`Content.Server/_WG/InnateOrgans/RespiratorSystem.HoldBreath.cs`](RespiratorSystem.HoldBreath.cs)
 - [`Content.Server/_WG/InnateOrgans/SolutionInjectOnCollideSystem.InnateOrgans.cs`](SolutionInjectOnCollideSystem.InnateOrgans.cs)
 - [`Content.Server/_WG/InnateOrgans/StrikeGlandSystem.cs`](StrikeGlandSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/WGInnateOrgansComponent.cs`](WGInnateOrgansComponent.cs)
@@ -55,6 +59,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Shared/_WG/InnateOrgans/SharedHumanoidAppearanceSystem.InnateOrgans.cs`](../../../Content.Shared/_WG/InnateOrgans/SharedHumanoidAppearanceSystem.InnateOrgans.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGApplyInnateOrgansEvent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGApplyInnateOrgansEvent.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGBreathesLoadoutEffect.cs`](../../../Content.Shared/_WG/InnateOrgans/WGBreathesLoadoutEffect.cs)
+- [`Content.Shared/_WG/InnateOrgans/WGBreathHoldComponent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGBreathHoldComponent.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGOrganOptionPrototype.cs`](../../../Content.Shared/_WG/InnateOrgans/WGOrganOptionPrototype.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGOrganPick.cs`](../../../Content.Shared/_WG/InnateOrgans/WGOrganPick.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGReadyStrikeActionEvent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGReadyStrikeActionEvent.cs)

@@ -12,6 +12,7 @@ proposal below it.
   so they don't fill a ship with plasma. The -2 points are an implementation choice.
 - **Nitrogen and plasma lungs are exclusive** (owner, 2026-12-22): oxygen poisons both, as it does a Vox. This made the proposed
   milder nitrogen lungs the same as the anaerobic ones, so they are one option. Suffocating shows the alert of the gas they need.
+- **Holding breath** (owner, 2026-12-22) lets these lungs' owners eat without a mask, instead of slow poison healing like a Vox's.
 - **Starting tank:** `BreathingGearSystem` gives every organic nitrogen or plasma breather, Vox and slimes included, one double
   emergency tank at hand. It takes the one in the survival box if there is one, and turns internals on where the air
   can't be breathed. EVA tank dispensers hold 10 double plasma tanks: limited, because plasma burns and sells.
