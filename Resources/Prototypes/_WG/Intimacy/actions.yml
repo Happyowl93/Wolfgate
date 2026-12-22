@@ -1308,3 +1308,147 @@
   group: Aftercare
   style: Hold
   ticks: 10
+
+- type: wgIntimacyAction
+  id: WGPaddlePat
+  name: wg-intimacy-act-PaddlePat
+  group: Intimate
+  gain: 3
+  target: Rear
+  intimate: true
+  gear: Paddle
+  solo: true
+  style: Tap
+  ticks: 6
+  effort: 2
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGPaddleBeat
+  name: wg-intimacy-act-PaddleBeat
+  group: Intimate
+  gain: 5
+  target: Rear
+  intimate: true
+  gear: Paddle
+  solo: true
+  style: Rock
+  ticks: 8
+  effort: 2
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGFloggerTrace
+  name: wg-intimacy-act-FloggerTrace
+  group: Touch
+  gain: 2
+  gear: Flogger
+  solo: true
+  style: Glide
+  ticks: 6
+  effort: 2
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGFloggerSnap
+  name: wg-intimacy-act-FloggerSnap
+  group: Intimate
+  gain: 4
+  target: Rear
+  intimate: true
+  gear: Flogger
+  solo: true
+  style: Tap
+  ticks: 5
+  effort: 2
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGBulletBuzz
+  name: wg-intimacy-act-BulletBuzz
+  group: Intimate
+  gain: 5
+  target: Groin
+  intimate: true
+  gear: Bullet
+  solo: true
+  style: Buzz
+  ticks: 4
+  effort: 1
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGBulletPulse
+  name: wg-intimacy-act-BulletPulse
+  group: Touch
+  gain: 3
+  target: Chest
+  gear: Bullet
+  solo: true
+  style: Pulse
+  ticks: 5
+  effort: 1
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGProbeVaginal
+  name: wg-intimacy-act-ProbeVaginal
+  group: Internal
+  gain: 5
+  target: Vagina
+  intimate: true
+  gear: Probe
+  solo: true
+  style: Glide
+  ticks: 6
+  effort: 1
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGProbeAnal
+  name: wg-intimacy-act-ProbeAnal
+  group: Internal
+  gain: 5
+  target: Rear
+  intimate: true
+  gear: Probe
+  solo: true
+  style: Rock
+  ticks: 7
+  effort: 1
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGRollerRelax
+  name: wg-intimacy-act-RollerRelax
+  group: Touch
+  gain: 2
+  gear: Roller
+  solo: true
+  style: Massage
+  ticks: 9
+  effort: 1
+  partnerEffort: 0
+  leadGain: 1
+
+- type: wgIntimacyAction
+  id: WGRollerPress
+  name: wg-intimacy-act-RollerPress
+  group: Touch
+  gain: 3
+  target: Chest
+  gear: Roller
+  solo: true
+  style: Stroke
+  ticks: 7
+  effort: 1
+  partnerEffort: 0
+  leadGain: 1

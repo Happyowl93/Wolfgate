@@ -39,6 +39,8 @@ intimacy_pairing = true
 intimacy_continuity = true
 intimacy_physiology = true
 intimacy_equipment = true
+lust_vendor = true
+urination_enabled = true
 intimacy_leaks = true
 aphrodisiacs_enabled = true
 climax_enabled = true
@@ -110,11 +112,41 @@ limit among the server and both characters applies. A zero character limit uses 
 | Reserve capacity | 0–100 units | 50 |
 | Maximum knot duration | 0–300 seconds | 0 |
 
+### Lust vendor
+
+With `wg.lust_vendor` enabled, right-click a powered Booze-O-Mat within reach and select Lust vendor.
+Buy a boutique vendor flatpack there with equipment enabled, unpack it and power the standalone
+machine to open the same catalogue by clicking it. Each Booze-O-Mat stocks one kit.
+Hold a stack of credits. Each purchase uses the largest held stack. Prices and remaining quantities are
+shown before confirmation. `LustVendorSystem` keeps independent stock per machine, outside the standard
+vending, damage and emag paths. Equipment and Meridian accessories require Interaction equipment,
+and drinks, tablets and cartridges require Aphrodisiacs. The shop closes when access is lost.
+
+### Bladder simulation
+
+Enable `wg.urination_enabled` and the normal physical fluid prerequisites, including climax.
+Opt into Physical fluids and Bladder simulation. `BladderSystem` counts voluntary sips up to 60 u.
+Right-click a toilet, an open refillable vessel or yourself for the floor option. The verb shows
+your current volume. Only the quantity accepted by a vessel leaves the bladder. Public spills and
+collected liquid use ordinary chemistry, with a neutral name for other viewers. Only eligible viewers
+with the bladder and nearby preferences receive incidental streams and sounds.
+
+Bladder accidents are separately opt-in. Staying full for 30 seconds after the warning wets up to
+20 u of the outer garment, then spills the remainder if the tile accepts it. Shower to rinse the
+worn garment. Stopping consent clears personal state. Turning off any server prerequisite also
+removes WGUrine from existing solutions without removing other reagents.
+
 ### Aphrodisiac drinks
 
 Enable `wg.aphrodisiacs_enabled` alongside anatomy and private interactions. Shake the following
 ingredients in a bartender's shaker. Each recipe makes four units. The recipes stop consuming
-ingredients when the feature is disabled. Existing drinks keep their ordinary juice properties.
+ingredients when the feature is disabled. Turning off a prerequisite removes servings and extracts.
+The table shows light doses. A sip containing 4 or 8 units gives a medium or strong dose.
+Heat four units of a drink with one sugar to 345 K for two units of double-strength extract.
+Use a tablet in hand for a medium dose, or a cartridge on a neuroware host or port for a strong dose.
+Both are single-use on acceptance. The WGPrivateDose WolfChem profile supplies the thresholds
+and local overlay strength. The effect stays private and never enters general blood metabolism.
+Roseglow adds 4, 6 or 8 per pulse. Sunbright adds 50%, 75% or 100% within the same cap.
 
 | Drink | Ingredients in parts | Optional effect for one minute |
 | --- | --- | --- |
@@ -134,7 +166,7 @@ the body, player, consent and adult gates throughout. The drink window is exclud
 
 ### Interaction settings
 
-The 109 actions in `actions.yml` include 45 solo options. Each sets a base duration in 200 ms ticks,
+The 119 actions in `actions.yml` include 55 solo options. Each sets a base duration in 200 ms ticks,
 a motion and sound family, and separate effort and gain for each role. The panel shows the viewer's
 own values. Slow doubles the duration. Quick shortens it to about 80%, rounded to a server tick.
 Gentle lowers positive gain by one and halves effort. Strong adds one and raises effort by 50%.
@@ -181,7 +213,8 @@ and gestures in this window. Closing the window discards the history.
 ### Personal equipment
 
 Enable `wg.intimacy_equipment` and opt into Interaction equipment in Consent. Hold one plastic sheet
-and use Personal in a solo panel to craft a wand, feather brush, beads, collar, belt or key. Hold the
+and use Personal in a solo panel to craft a wand, feather brush, beads, collar, belt, key, paddle,
+flogger, bullet massager, probe or roller. Hold the
 tool to reveal its actions. Partners must also opt in. Wear the collar in the neck slot for the bell
 dance and chimes. The existing Meridian bell collar also works. A belt only restricts access once
 its wearer chooses to lock it with a held key. The wearer can hand that exact key to a partner to
@@ -266,6 +299,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 
 ### Server
 
+- [`Content.Server/_WG/Intimacy/BladderSystem.cs`](BladderSystem.cs)
 - [`Content.Server/_WG/Intimacy/HealthAnalyzerSystem.Pregnancy.cs`](HealthAnalyzerSystem.Pregnancy.cs)
 - [`Content.Server/_WG/Intimacy/InteractionDrinkSystem.cs`](InteractionDrinkSystem.cs)
 - [`Content.Server/_WG/Intimacy/InteractionGearSystem.cs`](InteractionGearSystem.cs)
@@ -276,6 +310,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Positions.cs`](IntimacySystem.Positions.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Reactions.cs`](IntimacySystem.Reactions.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Targets.cs`](IntimacySystem.Targets.cs)
+- [`Content.Server/_WG/Intimacy/LustVendorSystem.cs`](LustVendorSystem.cs)
 - [`Content.Server/_WG/Intimacy/ReproductionSystem.cs`](ReproductionSystem.cs)
 
 ### Shared
@@ -284,6 +319,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Shared/_WG/Intimacy/InteractionPhysiology.cs`](../../../Content.Shared/_WG/Intimacy/InteractionPhysiology.cs)
 - [`Content.Shared/_WG/Intimacy/InteractionReactions.cs`](../../../Content.Shared/_WG/Intimacy/InteractionReactions.cs)
 - [`Content.Shared/_WG/Intimacy/IntimacyMessages.cs`](../../../Content.Shared/_WG/Intimacy/IntimacyMessages.cs)
+- [`Content.Shared/_WG/Intimacy/LustVendor.cs`](../../../Content.Shared/_WG/Intimacy/LustVendor.cs)
 - [`Content.Shared/_WG/Intimacy/PregnancyStageComponent.cs`](../../../Content.Shared/_WG/Intimacy/PregnancyStageComponent.cs)
 
 ### Client
@@ -298,6 +334,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Session.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Session.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs)
+- [`Content.Client/_WG/Intimacy/LustVendorSystem.cs`](../../../Content.Client/_WG/Intimacy/LustVendorSystem.cs)
 - [`Content.Client/_WG/Intimacy/WolfgateGenitalEditor.Reactions.cs`](../../../Content.Client/_WG/Intimacy/WolfgateGenitalEditor.Reactions.cs)
 
 ### Integration tests
@@ -306,6 +343,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/InteractionFeaturesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/InteractionFeaturesTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/IntimacyTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/IntimacyTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Intimacy/PregnancyTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/PregnancyTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Intimacy/PrivateServicesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Intimacy/PrivateServicesTest.cs)
 
 ### Unit tests
 

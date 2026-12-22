@@ -74,6 +74,7 @@ public sealed partial class WGDependenceSystem : EntitySystem
         SubscribeLocalEvent<WGDependenceComponent, WGDrugDecayEvent>(OnDecay);
         SubscribeLocalEvent<WGDependentStimulantComponent, ComponentStartup>((uid, comp, _) => ApplyTrait(uid, comp));
         SubscribeLocalEvent<WGDependentOpioidComponent, ComponentStartup>((uid, comp, _) => ApplyTrait(uid, comp));
+        SubscribeLocalEvent<WGDependentAlcoholComponent, ComponentStartup>((uid, comp, _) => ApplyTrait(uid, comp));
         SubscribeLocalEvent<WGDependentNicotineComponent, ComponentStartup>((uid, comp, _) => ApplyTrait(uid, comp));
         SubscribeLocalEvent<WGDependentEmpathogenComponent, ComponentStartup>((uid, comp, _) => ApplyTrait(uid, comp));
         SubscribeLocalEvent<WGDependentCannabinoidComponent, ComponentStartup>((uid, comp, _) => ApplyTrait(uid, comp));

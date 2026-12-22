@@ -21,6 +21,9 @@ public sealed partial class ClientGenitalConsentSystem : GenitalConsentSystem
 
     [Dependency] private IConfigurationManager _cfg = default!;
 
+    public override bool CanNameUrine() => WolfgateCVars.AllowsUrination(_cfg) && CanNameFluids()
+        && _consentManager.GetConsentSettings().Toggles.TryGetValue("WGUrination", out var state) && state == "on";
+
     public override bool CanNameFluids()
     {
         if (!WolfgateCVars.AllowsClimax(_cfg) || !_cfg.GetCVar(WolfgateCVars.IntimacyFluids)

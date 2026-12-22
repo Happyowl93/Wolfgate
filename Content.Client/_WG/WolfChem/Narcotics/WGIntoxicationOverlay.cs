@@ -51,6 +51,7 @@ public sealed partial class WGIntoxicationOverlay : Overlay
         [WGDrugFamily.Psychedelic] = (0.85f, 0.93f),
         [WGDrugFamily.Opioid] = (0.7f, 0.88f),
         [WGDrugFamily.Cannabinoid] = (0.6f, 0.85f),
+        [WGDrugFamily.Alcohol] = (0.35f, 0.65f),
         [WGDrugFamily.Empathogen] = (0.55f, 0.8f),
         [WGDrugFamily.Stimulant] = (0f, 0.65f),
     };
@@ -113,6 +114,16 @@ public sealed partial class WGIntoxicationOverlay : Overlay
                 if (_proto.TryIndex(profile, out var proto) && proto.Crash != null)
                     targetCrash = Math.Max(targetCrash, proto.Crash.Overlay);
             }
+        }
+
+        var privateDose = _entities.System<Content.Client._WG.Intimacy.AphrodisiacSystem>().Strength;
+        if (privateDose > targetIntensity && _player.LocalEntity is { } viewer)
+        {
+            _synthetic = _system.IsNeurowareHost(viewer);
+            _family = WGDrugFamily.Empathogen;
+            targetIntensity = privateDose;
+            phase = privateDose >= 0.3f ? WGDrugPhase.Heavy : WGDrugPhase.Light;
+            _pulseRate = 1.2f + privateDose;
         }
 
         if (phase > _phase && phase != WGDrugPhase.None)

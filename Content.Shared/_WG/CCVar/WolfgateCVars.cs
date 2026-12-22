@@ -82,6 +82,18 @@ public sealed class WolfgateCVars
     public static readonly CVarDef<bool> IntimacyEquipment =
         CVarDef.Create("wg.intimacy_equipment", false, CVar.SERVER | CVar.REPLICATED);
 
+    /// <summary>Allow eligible adults to access the private vending catalogue.</summary>
+    public static readonly CVarDef<bool> LustVendor =
+        CVarDef.Create("wg.lust_vendor", false, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Enable optional bladder simulation and release.</summary>
+    public static readonly CVarDef<bool> UrinationEnabled =
+        CVarDef.Create("wg.urination_enabled", false, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Require the same gates as physical interaction fluids.</summary>
+    public static bool AllowsUrination(IConfigurationManager cfg) =>
+        AllowsClimax(cfg) && cfg.GetCVar(IntimacyFluids) && cfg.GetCVar(UrinationEnabled);
+
     /// <summary>Enable periodic, separately opted-in public spills.</summary>
     public static readonly CVarDef<bool> IntimacyLeaks =
         CVarDef.Create("wg.intimacy_leaks", false, CVar.SERVER | CVar.REPLICATED);

@@ -1,4 +1,8 @@
 using System.Linq;
+using Content.Server._WG.WolfChem.Neuroware;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction.Events;
+using Content.Server.Popups;
 using Content.Shared._Common.Consent;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals.Components;
@@ -14,6 +18,14 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.Intimacy;
 
+/// <summary>A private serving, tablet or standalone neuroware cartridge.</summary>
+[RegisterComponent]
+public sealed partial class WGPrivateDoseComponent : Component
+{
+    [DataField] public Aphrodisiac Effect;
+    [DataField] public bool Synthetic;
+}
+
 /// <summary>Handle voluntary sips, private drink decisions and cancellable timed effects.</summary>
 public sealed partial class InteractionDrinkSystem : EntitySystem
 {
@@ -21,6 +33,9 @@ public sealed partial class InteractionDrinkSystem : EntitySystem
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private GenitalConsentSystem _consent = default!;
     [Dependency] private SharedArousalSystem _arousal = default!;
+    [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private PopupSystem _popup = default!;
     private IntimacySystem _sessions = default!;
 
     private static readonly ProtoId<ConsentTogglePrototype> DrinkConsent = "WGAphrodisiacs";
@@ -36,6 +51,9 @@ public sealed partial class InteractionDrinkSystem : EntitySystem
         public Aphrodisiac Choices = choices;
         public TimeSpan Deadline = deadline;
         public bool Active;
+        public int RoseTier;
+        public int SunTier;
+        public EntityUid? Item;
         public TimeSpan NextGain;
     }
 
@@ -49,6 +67,12 @@ public sealed partial class InteractionDrinkSystem : EntitySystem
             _nextOffer.Clear();
         });
         SubscribeLocalEvent<GenitalsComponent, WGDrankEvent>(OnDrank);
+        SubscribeLocalEvent<WGPrivateDoseComponent, UseInHandEvent>(OnUse);
+        SubscribeLocalEvent<WGPrivateDoseComponent, MapInitEvent>((uid, _, _) =>
+        {
+            if (!WolfgateCVars.AllowsAphrodisiacs(_cfg))
+                QueueDel(uid);
+        });
         SubscribeNetworkEvent<AphrodisiacReply>(OnDrinkReply);
         Subs.CVar(_cfg, WolfgateCVars.AphrodisiacsEnabled, OnDrinkFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyEnabled, OnDrinkFlag);
@@ -64,6 +88,11 @@ public sealed partial class InteractionDrinkSystem : EntitySystem
         foreach (var (uid, offer) in _drinks.ToArray())
             StopDrink(uid, offer);
         _nextOffer.Clear();
+        var items = AllEntityQuery<WGPrivateDoseComponent>();
+        while (items.MoveNext(out var item, out _))
+            QueueDel(item);
+        EntityManager.System<IntimacyFluidSystem>().ClearWorldFluid("WGRoseglow", "WGSunbright",
+            "WGRoseglowExtract", "WGSunbrightExtract");
     }
 
     private bool CanUseDrink(EntityUid uid, ICommonSession player)
@@ -78,20 +107,52 @@ public sealed partial class InteractionDrinkSystem : EntitySystem
     private void OnDrank(Entity<GenitalsComponent> body, ref WGDrankEvent args)
     {
         var uid = body.Owner;
+        if (!args.Forced && WolfgateCVars.AllowsUrination(_cfg))
+            EntityManager.System<BladderSystem>().Drink(uid, args.Drunk.Volume.Float());
+
         if (args.Forced || !_cfg.GetCVar(WolfgateCVars.AphrodisiacsEnabled) || _drinks.ContainsKey(uid)
             || _nextOffer.GetValueOrDefault(uid) > _time.CurTime)
             return;
 
-        var choices = Aphrodisiac.None;
-        if (args.Drunk.GetTotalPrototypeQuantity("WGRoseglow") >= 1)
-            choices |= Aphrodisiac.Roseglow;
-        if (args.Drunk.GetTotalPrototypeQuantity("WGSunbright") >= 1)
-            choices |= Aphrodisiac.Sunbright;
-        if (choices == Aphrodisiac.None || !TryComp<ActorComponent>(uid, out var actor)
+        var sip = args.Drunk;
+        Offer(uid, sip.GetTotalPrototypeQuantity("WGRoseglow").Float() + 2 * sip.GetTotalPrototypeQuantity("WGRoseglowExtract").Float(),
+            sip.GetTotalPrototypeQuantity("WGSunbright").Float() + 2 * sip.GetTotalPrototypeQuantity("WGSunbrightExtract").Float());
+    }
+
+    private void OnUse(Entity<WGPrivateDoseComponent> ent, ref UseInHandEvent args)
+    {
+        if (args.Handled || ent.Comp.Effect == Aphrodisiac.None || !_hands.IsHolding(args.User, ent)
+            || !TryComp<ActorComponent>(args.User, out var actor) || !CanUseDrink(args.User, actor.PlayerSession))
+            return;
+
+        args.Handled = true;
+        if (ent.Comp.Synthetic && !EntityManager.System<WGNeurowareSystem>().RunsPrograms(args.User))
+        {
+            _popup.PopupEntity(Loc.GetString("wg-intimacy-dose-host"), args.User, args.User);
+            return;
+        }
+
+        var amount = ent.Comp.Synthetic ? 8 : 4;
+        Offer(args.User, ent.Comp.Effect == Aphrodisiac.Roseglow ? amount : 0,
+            ent.Comp.Effect == Aphrodisiac.Sunbright ? amount : 0, ent.Owner);
+    }
+
+    private void Offer(EntityUid uid, float rose, float sun, EntityUid? item = null)
+    {
+        var profile = _proto.Index(AphrodisiacView.Profile);
+        var roseTier = profile.TierAt(rose);
+        var sunTier = profile.TierAt(sun);
+        var choices = (roseTier >= 0 ? Aphrodisiac.Roseglow : Aphrodisiac.None)
+            | (sunTier >= 0 ? Aphrodisiac.Sunbright : Aphrodisiac.None);
+        if (choices == Aphrodisiac.None || _drinks.ContainsKey(uid) || _nextOffer.GetValueOrDefault(uid) > _time.CurTime
+            || !TryComp<ActorComponent>(uid, out var actor)
             || !CanUseDrink(uid, actor.PlayerSession))
             return;
 
         var offer = new DrinkOffer(actor.PlayerSession, ++_drinkToken, choices, _time.CurTime + TimeSpan.FromSeconds(20));
+        offer.RoseTier = roseTier;
+        offer.SunTier = sunTier;
+        offer.Item = item;
         _drinks.Add(uid, offer);
         SendDrink(offer);
     }
@@ -113,6 +174,19 @@ public sealed partial class InteractionDrinkSystem : EntitySystem
             || (offer.Choices & reply.Choice) == 0)
             return;
 
+        if (offer.Item is { } item)
+        {
+            if (EntityManager.IsQueuedForDeletion(item) || !TryComp<WGPrivateDoseComponent>(item, out var dose)
+                || dose.Effect != reply.Choice || !_hands.IsHolding(uid, item)
+                || dose.Synthetic && !EntityManager.System<WGNeurowareSystem>().RunsPrograms(uid))
+            {
+                StopDrink(uid, offer);
+                return;
+            }
+
+            QueueDel(item);
+            offer.Item = null;
+        }
         offer.Active = true;
         offer.Choices = reply.Choice;
         offer.Deadline = _time.CurTime + TimeSpan.FromMinutes(1);
@@ -123,7 +197,7 @@ public sealed partial class InteractionDrinkSystem : EntitySystem
     private void SendDrink(DrinkOffer offer)
     {
         if (offer.Player.Status == SessionStatus.InGame)
-            RaiseNetworkEvent(new AphrodisiacView(offer.Token, offer.Choices, offer.Active, offer.Deadline),
+            RaiseNetworkEvent(new AphrodisiacView(offer.Token, offer.Choices, offer.Active, offer.Deadline, offer.RoseTier, offer.SunTier),
                 Filter.SinglePlayer(offer.Player), recordReplay: false);
     }
 
@@ -147,7 +221,7 @@ public sealed partial class InteractionDrinkSystem : EntitySystem
         var value = _sessions.Settings(uid).Sensitivity;
         if (_drinks.TryGetValue(uid, out var drink) && drink.Active && drink.Choices == Aphrodisiac.Sunbright
             && _time.CurTime < drink.Deadline && CanUseDrink(uid, drink.Player))
-            return Math.Min(200, value * 3 / 2);
+            return Math.Min(200, value * (100 + AphrodisiacView.Bonus(drink.SunTier)) / 100);
         return value;
     }
 
@@ -173,7 +247,7 @@ public sealed partial class InteractionDrinkSystem : EntitySystem
 
             drink.NextGain += TimeSpan.FromSeconds(10);
             if (!_sessions.Recovering(uid))
-                _arousal.TryAdjustArousal((uid, null), 4, DrinkConsent);
+                _arousal.TryAdjustArousal((uid, null), AphrodisiacView.Gain(drink.RoseTier), DrinkConsent);
         }
     }
 }

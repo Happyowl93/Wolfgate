@@ -52,19 +52,23 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
 
         Purge(true);
         PurgeReserves(true);
-        ClearWorldFluid();
+        ClearWorldFluid("WGCum", "WGClearFluid");
     }
 
     /// <summary>Remove only this reagent from existing puddles and containers on live shutdown.</summary>
-    private void ClearWorldFluid()
+    internal void ClearWorldFluid(params string[] ids)
     {
         var query = AllEntityQuery<SolutionComponent>();
         var affected = new List<Entity<SolutionComponent>>();
         while (query.MoveNext(out var uid, out var solution))
         {
-            if (solution.Solution.GetTotalPrototypeQuantity("WGCum") > 0
-                || solution.Solution.GetTotalPrototypeQuantity("WGClearFluid") > 0)
+            foreach (var id in ids)
+            {
+                if (solution.Solution.GetTotalPrototypeQuantity(id) <= 0)
+                    continue;
                 affected.Add((uid, solution));
+                break;
+            }
         }
 
         foreach (var entity in affected)
@@ -73,8 +77,8 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
                 continue;
 
             var solution = entity.Comp.Solution;
-            solution.RemoveReagent("WGCum", solution.Volume, ignoreReagentData: true);
-            solution.RemoveReagent("WGClearFluid", solution.Volume, ignoreReagentData: true);
+            foreach (var id in ids)
+                solution.RemoveReagent(id, solution.Volume, ignoreReagentData: true);
             _solutions.UpdateChemicals(entity, needsReactionsProcessing: false);
         }
     }
@@ -291,6 +295,7 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
     /// <summary>Clean showers and wiping only remove exposed fluid.</summary>
     public void Wash(EntityUid body)
     {
+        EntityManager.System<BladderSystem>().Wash(body);
         if (!TryComp<PrivateFluidComponent>(body, out var fluid))
             return;
 

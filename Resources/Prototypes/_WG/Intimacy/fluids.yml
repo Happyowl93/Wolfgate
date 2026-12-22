@@ -17,3 +17,13 @@
   color: "#C8E6FA"
   evaporationSpeed: 0.05
   pricePerUnit: 0
+
+- type: reagent
+  id: WGUrine
+  name: wg-intimacy-reagent-name
+  desc: wg-intimacy-urine-desc
+  group: Biological
+  physicalDesc: reagent-physical-desc-translucent
+  color: "#EDCA55"
+  evaporationSpeed: 0.12
+  pricePerUnit: 0

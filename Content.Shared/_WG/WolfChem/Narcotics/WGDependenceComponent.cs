@@ -90,3 +90,9 @@ public sealed partial class WGDependentCannabinoidComponent : WGDependentTraitCo
 {
     public override WGDrugFamily Family => WGDrugFamily.Cannabinoid;
 }
+
+[RegisterComponent]
+public sealed partial class WGDependentAlcoholComponent : WGDependentTraitComponent
+{
+    public override WGDrugFamily Family => WGDrugFamily.Alcohol;
+}

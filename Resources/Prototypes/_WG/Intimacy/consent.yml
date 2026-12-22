@@ -67,3 +67,17 @@
   description: Enable held toys, wearable bells and lockable belts. You can always release your own belt.
   sortKey: 0-adult-9-12
   requires: WGIntimacy
+
+- type: consentToggle
+  id: WGUrination
+  name: Bladder simulation
+  description: Drinks fill your bladder. Relieve yourself at toilets, in open vessels or on the floor. Spills and collected liquids are public.
+  sortKey: 0-adult-9-13
+  requires: WGIntimacyFluids
+
+- type: consentToggle
+  id: WGUrinationAccidents
+  name: Bladder accidents
+  description: At capacity, wet your outer clothing or spill onto the floor after a 30 second warning. Leave off for manual control.
+  sortKey: 0-adult-9-14
+  requires: WGUrination

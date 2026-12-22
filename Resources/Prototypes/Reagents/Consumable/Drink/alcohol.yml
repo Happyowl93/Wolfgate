@@ -170,6 +170,9 @@
     Alcohol:
       metabolismRate: 0.25 # WOLFGATE(WolfChem): drunk lasts while ethanol does, so it clears at half speed to keep the old duration
       effects:
+      # WOLFGATE(WolfChem): track alcohol tolerance and hangovers alongside the drunk timer
+      - !type:WGDose
+        profile: WGBarAlcohol
       - !type:HealthChange
         conditions:
         - !type:ReagentThreshold

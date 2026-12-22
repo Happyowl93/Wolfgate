@@ -87,6 +87,8 @@ public sealed partial class IntimacySystem
             && !_consent.CanNameFluids())
             return;
 
+        if (cue.Stream && !_consent.CanNameUrine())
+            return;
         _effects.Add(from.Value, to.Value, cue);
         if (_timing.CurTime < _nextSound && cue.Effect is InteractionEffect.Start or InteractionEffect.Beat)
             return;
@@ -339,6 +341,25 @@ public sealed partial class InteractionOverlay : Overlay
     {
         var pour = cue.Effect == InteractionEffect.Pour;
         var floor = cue.Surface == InteractionSurface.Floor || cue.Effect == InteractionEffect.Spill;
+        if (cue.Stream)
+        {
+            start -= up * 0.08f;
+            end -= up * (floor ? 0.46f : 0.12f);
+            if (floor)
+                end += right * 0.31f;
+            var gold = Color.FromHex("#F7D575").WithAlpha(0.78f);
+            for (var i = 0; i < 80; i++)
+            {
+                var t = age - i * 0.017f;
+                if (t is < 0 or > 0.44f)
+                    continue;
+                var aim = end + right * (0.025f * MathF.Sin(seed + i * 0.26f));
+                var point = FlightPoint(start, aim, up, t, 0.44f);
+                handle.DrawLine(FlightPoint(start, aim, up, Math.Max(0, t - 0.02f), 0.44f), point, gold);
+                handle.DrawCircle(point, 0.015f, gold);
+            }
+            return;
+        }
         var tint = cue.Clear ? ClearFluid : Pearl;
         var strength = cue.Intensity switch
         {

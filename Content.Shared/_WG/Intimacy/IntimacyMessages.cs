@@ -64,7 +64,7 @@ public enum InteractionPose : byte
 [Serializable, NetSerializable]
 public enum InteractionGear : byte
 {
-    None, Wand, Beads, Brush, Belt, Key, Bell,
+    None, Wand, Beads, Brush, Belt, Key, Bell, Paddle, Flogger, Bullet, Probe, Roller,
 }
 
 /// <summary>A selectable action and its server-side requirements.</summary>
@@ -358,7 +358,7 @@ public sealed class InteractionCue(NetEntity from, NetEntity to, InteractionEffe
     InteractionStyle style = InteractionStyle.Hold, InteractionIntensity intensity = InteractionIntensity.Normal,
     int voice = 0, InteractionSurface surface = InteractionSurface.None, bool bell = false, int bursts = 1, bool face = false,
     bool clear = false, InteractionSound sound = InteractionSound.Default,
-    SpeciesReaction species = SpeciesReaction.None, bool water = false) : EntityEventArgs
+    SpeciesReaction species = SpeciesReaction.None, bool water = false, bool stream = false) : EntityEventArgs
 {
     public readonly NetEntity From = from;
     public readonly NetEntity To = to;
@@ -370,6 +370,7 @@ public sealed class InteractionCue(NetEntity from, NetEntity to, InteractionEffe
     public readonly InteractionSound Sound = sound;
     public readonly SpeciesReaction Species = species;
     public readonly bool Water = water;
+    public readonly bool Stream = stream;
     public readonly bool Bell = bell;
     public readonly int Bursts = bursts;
     public readonly bool Face = face;

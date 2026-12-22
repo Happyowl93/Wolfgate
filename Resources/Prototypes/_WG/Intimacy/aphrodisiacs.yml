@@ -43,3 +43,141 @@
       amount: 1
   products:
     WGSunbright: 4
+
+# Read privately by InteractionDrinkSystem. A public blood dose would bypass the offer.
+- type: wgDrugProfile
+  id: WGPrivateDose
+  family: Empathogen
+  legal: true
+  quiet: true
+  tiers:
+  - min: 1
+    overlay: 0.12
+  - min: 4
+    overlay: 0.24
+  - min: 8
+    overlay: 0.38
+
+- type: reagent
+  id: WGRoseglowExtract
+  parent: WGRoseglow
+  name: wg-intimacy-roseglow-extract
+  color: "#D64579"
+
+- type: reaction
+  id: WGRoseglowExtract
+  minTemp: 345
+  reactants:
+    WGRoseglow:
+      amount: 4
+    Sugar:
+      amount: 1
+  products:
+    WGRoseglowExtract: 2
+
+- type: entity
+  id: WGRoseglowGlass
+  parent: DrinkGlass
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: WGPrivateDose
+  - type: SolutionContainerManager
+    solutions:
+      drink:
+        maxVol: 30
+        reagents:
+        - ReagentId: WGRoseglow
+          Quantity: 10
+
+- type: entity
+  id: WGRoseglowTablet
+  parent: BaseItem
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: WGPrivateDose
+    effect: Roseglow
+    synthetic: false
+  - type: Item
+    size: Tiny
+  - type: Sprite
+    sprite: _DV/Objects/Specific/Chemistry/pills.rsi
+    state: pill16
+
+- type: entity
+  id: WGRoseglowProgram
+  parent: BaseItem
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: WGPrivateDose
+    effect: Roseglow
+    synthetic: true
+  - type: Item
+    size: Tiny
+  - type: Sprite
+    sprite: _WG/WolfChem/Neuroware/Objects/stick.rsi
+    layers:
+    - state: body
+      color: "#D64579"
+    - state: plug
+
+- type: reagent
+  id: WGSunbrightExtract
+  parent: WGSunbright
+  name: wg-intimacy-sunbright-extract
+  color: "#FFBB56"
+
+- type: reaction
+  id: WGSunbrightExtract
+  minTemp: 345
+  reactants:
+    WGSunbright:
+      amount: 4
+    Sugar:
+      amount: 1
+  products:
+    WGSunbrightExtract: 2
+
+- type: entity
+  id: WGSunbrightGlass
+  parent: DrinkGlass
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: WGPrivateDose
+  - type: SolutionContainerManager
+    solutions:
+      drink:
+        maxVol: 30
+        reagents:
+        - ReagentId: WGSunbright
+          Quantity: 10
+
+- type: entity
+  id: WGSunbrightTablet
+  parent: BaseItem
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: WGPrivateDose
+    effect: Sunbright
+    synthetic: false
+  - type: Item
+    size: Tiny
+  - type: Sprite
+    sprite: _DV/Objects/Specific/Chemistry/pills.rsi
+    state: pill8
+
+- type: entity
+  id: WGSunbrightProgram
+  parent: BaseItem
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: WGPrivateDose
+    effect: Sunbright
+    synthetic: true
+  - type: Item
+    size: Tiny
+  - type: Sprite
+    sprite: _WG/WolfChem/Neuroware/Objects/stick.rsi
+    layers:
+    - state: body
+      color: "#FFBB56"
+    - state: plug

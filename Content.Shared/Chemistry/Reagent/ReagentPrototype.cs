@@ -35,10 +35,15 @@ namespace Content.Shared.Chemistry.Reagent
 
         [ViewVariables(VVAccess.ReadOnly)]
         // WOLFGATE(Intimacy) START: use a neutral chemical name outside opted-in clients
-        public string LocalizedName => ID is "WGCum" or "WGClearFluid"
+        public string LocalizedName => ID is "WGCum" or "WGClearFluid" or "WGUrine"
             && IoCManager.Resolve<IEntityManager>().TrySystem<GenitalConsentSystem>(out var consent)
-            && consent.CanNameFluids()
-            ? Loc.GetString(ID == "WGCum" ? "wg-intimacy-fluid-Cum" : "wg-intimacy-fluid-Clear")
+            && (ID == "WGUrine" ? consent.CanNameUrine() : consent.CanNameFluids())
+            ? Loc.GetString(ID switch
+            {
+                "WGUrine" => "wg-intimacy-urine",
+                "WGCum" => "wg-intimacy-fluid-Cum",
+                _ => "wg-intimacy-fluid-Clear",
+            })
             : Loc.GetString(Name);
         // WOLFGATE END
 

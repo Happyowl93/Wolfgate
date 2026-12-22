@@ -34,6 +34,11 @@ public sealed partial class IntimacySystem : EntitySystem
         _overlays.AddOverlay(_effects = new InteractionOverlay(() => _window?.SelectedVessel));
         SubscribeNetworkEvent<InteractionCue>(OnCue);
         SubscribeNetworkEvent<InteractionResidue>(OnResidue);
+        Subs.CVar(_cfg, WolfgateCVars.UrinationEnabled, enabled =>
+        {
+            if (!enabled)
+                _effects.Clear();
+        });
         Subs.CVar(_cfg, WolfgateCVars.IntimacyFluids, enabled =>
         {
             if (!enabled)

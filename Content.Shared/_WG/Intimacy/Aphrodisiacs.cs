@@ -1,4 +1,6 @@
 using Content.Shared._WG.CCVar;
+using Content.Shared._WG.WolfChem.Narcotics;
+using Robust.Shared.Prototypes;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Reaction;
 using Robust.Shared.Configuration;
@@ -17,11 +19,20 @@ public enum Aphrodisiac : byte
 
 /// <summary>Private offer or active effect. An empty offer closes the window.</summary>
 [Serializable, NetSerializable]
-public sealed class AphrodisiacView(int token, Aphrodisiac choices, bool active, TimeSpan deadline) : EntityEventArgs
+public sealed class AphrodisiacView(int token, Aphrodisiac choices, bool active, TimeSpan deadline, int roseTier, int sunTier) : EntityEventArgs
 {
+    public static readonly ProtoId<WGDrugProfilePrototype> Profile = "WGPrivateDose";
     public readonly int Token = token;
     public readonly Aphrodisiac Choices = choices;
     public readonly bool Active = active;
+    public readonly int RoseTier = roseTier;
+    public readonly int SunTier = sunTier;
+
+    /// <summary>Gain per pulse at the accepted dose.</summary>
+    public static int Gain(int tier) => 4 + 2 * tier;
+
+    /// <summary>Additional sensitivity in percent.</summary>
+    public static int Bonus(int tier) => 50 + 25 * tier;
     public readonly TimeSpan Deadline = deadline;
 }
 
@@ -46,7 +57,8 @@ public sealed partial class AphrodisiacMixingSystem : EntitySystem
 
     private void OnMix(Entity<SolutionComponent> ent, ref ReactionAttemptEvent args)
     {
-        if (args.Reaction.ID is "WGRoseglow" or "WGSunbright" && !WolfgateCVars.AllowsAphrodisiacs(_cfg))
+        if (args.Reaction.ID is "WGRoseglow" or "WGSunbright" or "WGRoseglowExtract" or "WGSunbrightExtract"
+            && !WolfgateCVars.AllowsAphrodisiacs(_cfg))
             args.Cancelled = true;
     }
 }

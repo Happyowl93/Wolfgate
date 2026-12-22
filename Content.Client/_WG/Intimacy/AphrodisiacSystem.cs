@@ -1,4 +1,8 @@
 using System.Numerics;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Audio;
+using Robust.Shared.Audio.Systems;
+using Robust.Shared.Player;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.GameTicking;
@@ -14,6 +18,12 @@ public sealed partial class AphrodisiacSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IGameTiming _timing = default!;
+
+    [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private SharedAudioSystem _audio = default!;
+
+    /// <summary>Visual strength for this client only, never on a public intoxication component.</summary>
+    internal float Strength { get; private set; }
 
     private DefaultWindow? _window;
     private Label? _countdown;
@@ -48,6 +58,7 @@ public sealed partial class AphrodisiacSystem : EntitySystem
         var window = _window;
         _window = null;
         _view = null;
+        Strength = 0f;
         _countdown = null;
         window?.Close();
     }
@@ -65,7 +76,7 @@ public sealed partial class AphrodisiacSystem : EntitySystem
         {
             Name = "AphrodisiacWindow",
             Title = Loc.GetString(view.Active ? "wg-intimacy-drink-active" : "wg-intimacy-drink-offer"),
-            SetSize = new Vector2(430, both ? 265 : 201),
+            SetSize = new Vector2(430, both ? 305 : 225),
             Resizable = false,
         };
         _window = window;
@@ -89,8 +100,21 @@ public sealed partial class AphrodisiacSystem : EntitySystem
                 continue;
 
             var rose = choice == Aphrodisiac.Roseglow;
+            var tier = rose ? view.RoseTier : view.SunTier;
+            var grade = tier switch { 0 => "low", 1 => "medium", _ => "high" };
+            body.AddChild(new Label { Text = Loc.GetString($"wg-intimacy-dose-{grade}"),
+                Modulate = Color.FromHex(rose ? "#FFA4BF" : "#FFCE83") });
+            if (view.Active)
+            {
+                Strength = _proto.Index(AphrodisiacView.Profile).Tiers[tier].Overlay;
+                _audio.PlayGlobal(new SoundPathSpecifier("/Audio/Effects/Fluids/glug.ogg"), Filter.Local(), false,
+                    AudioParams.Default.WithVolume(-15f).WithPitchScale(1.05f - 0.1f * tier));
+            }
+
             var description = new RichTextLabel { VerticalExpand = true };
-            description.SetMessage(Loc.GetString(rose ? "wg-intimacy-drink-rose" : "wg-intimacy-drink-sun"));
+            description.SetMessage(rose
+                ? Loc.GetString("wg-intimacy-drink-rose", ("gain", AphrodisiacView.Gain(tier)))
+                : Loc.GetString("wg-intimacy-drink-sun", ("bonus", AphrodisiacView.Bonus(tier))));
             body.AddChild(description);
             if (view.Active)
                 continue;

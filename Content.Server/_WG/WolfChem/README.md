@@ -6,6 +6,14 @@ for all three is [Docs/_WG/WolfChem/DESIGN.md](../../../Docs/_WG/WolfChem/DESIGN
 raise the thermobath's heating and cooling power (`WGThermoregulatorUpgradeSystem`). `Heating` lets a lit welder or
 lighter (`WGFlameHeater`) warm an open beaker, jug or glass it is used on by 10 K or 5 K, two seconds a use.
 
+## Bar alcohol
+
+Ethanol doses `WGBarAlcohol` alongside the existing drunk timer. Blood levels of 2, 6, 9 and 12
+progressively warm the view, change sound and speech, slow movement and ease pain. After 30 seconds
+above threshold, sobering up brings a short stamina and movement hangover. Regular use builds tolerance
+and dependence. The optional Alcohol dependence trait starts with beer or a neuroware equivalent.
+Normal alcohol is independent of adult features.
+
 ## Narcotics
 
 Street drugs and what they do to a body. Each drug doses a `wgDrugProfile` (tiers with speed, traits, popups and an
@@ -453,6 +461,7 @@ client partial of `WolfmedSyntheticHudOverlaySystem`. Sticks are in `Resources/P
   - held while it is being digested instead of piling up each tick
 - [`Resources/Prototypes/Reagents/Consumable/Drink/alcohol.yml`](../../../Resources/Prototypes/Reagents/Consumable/Drink/alcohol.yml)
   - drunk lasts while ethanol does, so it clears at half speed to keep the old duration
+  - track alcohol tolerance and hangovers alongside the drunk timer
   - halved since ethanol now stays twice as long above the threshold
   - drunkenness follows the ethanol left in the blood
 - [`Resources/Prototypes/Reagents/medicine.yml`](../../../Resources/Prototypes/Reagents/medicine.yml)

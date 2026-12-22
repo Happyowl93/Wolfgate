@@ -56,3 +56,14 @@
   - type: WGDependentNicotine
     gear: CigPackGreen
     hostGear: WGNeurowareStickSmoke
+
+- type: trait
+  id: WGDependentAlcohol
+  name: trait-wg-dependent-alcohol-name
+  description: trait-wg-dependent-alcohol-desc
+  category: Physical
+  cost: -2
+  components:
+  - type: WGDependentAlcohol
+    gear: DrinkBeerBottleFull
+    hostGear: WGNeurowareStickBooze

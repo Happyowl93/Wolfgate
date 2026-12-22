@@ -43,3 +43,6 @@ wg-nod-host-wake-3 = The frame buffer refills. You were somewhere else.
 wg-nod-host-emote-1 = stalls for a moment, optics dimming.
 wg-nod-host-emote-2 = goes still as its fans spin down.
 wg-nod-host-emote-3 = freezes mid-motion, then jerks back into it.
+
+trait-wg-dependent-alcohol-name = Alcohol dependence
+trait-wg-dependent-alcohol-desc = Start dependent on alcohol with a beer or an equivalent neuroware stick. Going without it causes withdrawal.
