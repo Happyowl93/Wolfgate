@@ -39,7 +39,7 @@
   parent: OrganHumanLungs
   id: WGOrganNitrogenLungs
   name: nitrogen lungs
-  description: Pale, ribbed lungs that live on nitrogen. Oxygen burns them.
+  description: Pale, ribbed lungs. They breathe nitrogen and burn in oxygen.
   components:
   - type: Lung
     alert: LowNitrogen
@@ -55,7 +55,7 @@
   parent: OrganHumanLungs
   id: WGOrganVerdantLungs
   name: verdant lungs
-  description: Lungs lined with green tissue that breathes carbon dioxide as well as oxygen.
+  description: Green on the inside. They breathe CO2 as well as oxygen.
   components:
   - type: Metabolizer
     metabolizerTypes: [ Plant ]
@@ -66,7 +66,7 @@
   parent: OrganHumanLungs
   id: WGOrganPlasmaLungs
   name: plasma lungs
-  description: Violet, glassy lungs that live on plasma. Oxygen burns them.
+  description: Purple and glassy. They breathe plasma and burn in oxygen.
   components:
   - type: Lung
     alert: WGLowPlasma
@@ -97,7 +97,7 @@
   parent: OrganHumanEyes
   id: WGOrganNightEyes
   name: night eyes
-  description: Eyes with a mirrored layer behind the retina. They see in the dark, and a flash dazzles them for longer.
+  description: They shine when the light hits them. Good in the dark, bad with flashes.
   components:
   - type: WGInnateOrgan
     grants:
@@ -114,7 +114,7 @@
   parent: WGBaseInnateOrgan
   id: WGOrganVenomGland
   name: venom gland
-  description: A taut sac of venom with a hollow barb.
+  description: A sac of venom with a barb on the end. Careful.
   components:
   - type: Organ
     slotId: wg_innate_venom
@@ -137,7 +137,7 @@
   parent: WGBaseInnateOrgan
   id: WGOrganSilkGland
   name: silk gland
-  description: A knot of glands and spinnerets, sticky to the touch.
+  description: Spins silk. Sticks to everything.
   components:
   - type: Organ
     slotId: wg_innate_silk
@@ -156,7 +156,7 @@
   parent: WGBaseInnateOrgan
   id: WGOrganFlightMuscles
   name: flight muscles
-  description: Dense bands of muscle that drive a pair of wings.
+  description: Thick muscle for flapping a pair of wings.
   components:
   - type: Organ
     slotId: wg_innate_flight

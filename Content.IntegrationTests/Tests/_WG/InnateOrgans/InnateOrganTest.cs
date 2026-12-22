@@ -13,6 +13,7 @@ using Content.Shared._Shitmed.Medical.Surgery;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.InnateOrgans;
 using Content.Shared._WG.Wolfmed.Body;
+using Content.Shared._WG.Wolfmed.Life;
 using Content.Shared.Actions;
 using Content.Shared.Alert;
 using Content.Shared.Atmos;
@@ -578,31 +579,41 @@ public sealed class InnateOrganTest
 
     #region Moved organs and surgery
 
-    /// <summary>A heart in an arm keeps the body alive, and is lost with the arm.</summary>
-    [Test]
-    public async Task HeartInAnArmTest()
+    /// <summary>A heart in a limb keeps the body alive, stops when the limb comes off, and beats again once it is back on.</summary>
+    [TestCase(WGAugmentSlot.LeftArm, BodyPartType.Arm)]
+    [TestCase(WGAugmentSlot.LeftFoot, BodyPartType.Foot)]
+    public async Task HeartInAnArmTest(WGAugmentSlot slot, BodyPartType type)
     {
         await using var pair = await PoolManager.GetServerClient();
         _server = pair.Server;
         var map = await pair.CreateTestMap();
         _at = map.GridCoords;
         EntityUid body = default;
+        Action attach = default!;
         await _server.WaitAssertion(() =>
         {
-            body = Spawn("MobHuman", Pick("WGMovedHeart", WGAugmentSlot.LeftArm));
-            Assert.That(PartOf(Organ(body, "heart")), Is.EqualTo(BodyPartType.Arm));
+            body = Spawn("MobHuman", Pick("WGMovedHeart", slot));
+            Assert.That(PartOf(Organ(body, "heart")), Is.EqualTo(type));
         });
         await pair.RunSeconds(5);
         await _server.WaitAssertion(() =>
         {
             Assert.That(_server.System<MobStateSystem>().IsAlive(body), Is.True);
-            Sever(Limb(body, BodyPartType.Arm));
+            attach = Sever(Limb(body, type));
             Assert.That(Organs(body, "heart"), Is.Empty);
         });
         await pair.RunSeconds(5);
         await _server.WaitAssertion(() =>
         {
             Assert.That(_server.System<MobStateSystem>().IsAlive(body), Is.False, "Nobody stands without a heart.");
+            Assert.That(_server.System<MobStateSystem>().IsDead(body), Is.False, "There is time to put it back.");
+            Assert.That(Ent.HasComponent<WolfmedCardiacArrestComponent>(body), Is.True);
+            attach();
+        });
+        await pair.RunSeconds(2);
+        await _server.WaitAssertion(() =>
+        {
+            Assert.That(Ent.HasComponent<WolfmedCardiacArrestComponent>(body), Is.False, "It beats again.");
             Ent.DeleteEntity(map.MapUid);
         });
         await pair.CleanReturnAsync();

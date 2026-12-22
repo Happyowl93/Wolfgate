@@ -90,7 +90,7 @@
   parent: WGBaseInnateOrgan
   id: WGOrganAphrodisiacGland
   name: rosy gland
-  description: A small, warm gland with a fine duct.
+  description: A small pink gland with a thin duct.
   categories: [ HideSpawnMenu ]
   components:
   - type: Organ
@@ -103,7 +103,7 @@
   parent: WGBaseInnateOrgan
   id: WGOrganPrehensileTail
   name: tail muscle
-  description: A long, limber band of muscle from a tail.
+  description: A long band of muscle out of a tail.
   categories: [ HideSpawnMenu ]
   components:
   - type: Organ
@@ -115,7 +115,7 @@
   parent: WGBaseInnateOrgan
   id: WGOrganTentacles
   name: tentacles
-  description: A bundle of smooth, muscular tentacles.
+  description: A bundle of tentacles. Still a bit slimy.
   categories: [ HideSpawnMenu ]
   components:
   - type: Organ
@@ -127,7 +127,7 @@
   parent: WGBaseInnateOrgan
   id: WGOrganLongTongue
   name: long tongue
-  description: It goes on for longer than you would think.
+  description: That's a lot of tongue.
   categories: [ HideSpawnMenu ]
   components:
   - type: Organ
@@ -141,7 +141,7 @@
   parent: WGBaseInnateOrgan
   id: WGOrganPheromoneGland
   name: scent gland
-  description: A soft gland with a heavy, sweet smell.
+  description: A soft gland. Smells strong and sweet.
   categories: [ HideSpawnMenu ]
   components:
   - type: Organ
@@ -154,7 +154,7 @@
   parent: WGBaseInnateOrgan
   id: WGOrganOvipositor
   name: ovipositor
-  description: A tapered, flexible tube that lays eggs.
+  description: A flexible tube for laying eggs.
   categories: [ HideSpawnMenu ]
   components:
   - type: Organ
@@ -165,7 +165,7 @@
 - type: entity
   id: WGActionReleasePheromones
   name: Let out pheromones
-  description: For 30 seconds your scent slowly arouses adults within two tiles who turned on Pheromones. Nobody else notices.
+  description: Slowly arouses adults within two tiles who have Pheromones turned on. Lasts 30 seconds. Nobody else notices.
   categories: [ HideSpawnMenu ]
   components:
   - type: InstantAction

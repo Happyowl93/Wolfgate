@@ -1,7 +1,7 @@
 - type: entity
   id: WGActionReadyStrike
   name: Ready venom
-  description: Bare your venom for a few seconds. The next unarmed hit in that time injects it. Everyone nearby can tell.
+  description: Your next unarmed hit within 5 seconds injects venom. People nearby will notice.
   categories: [ HideSpawnMenu ]
   components:
   - type: InstantAction
@@ -12,7 +12,7 @@
 - type: entity
   id: WGActionHoldBreath
   name: Hold breath
-  description: Stop breathing for as long as your stamina lasts, about 20 seconds when rested. Use it before you take your mask off. Use it again to breathe.
+  description: Stop breathing until your stamina runs out, about 20 seconds when rested. Do it before you take your mask off. Use it again to breathe.
   categories: [ HideSpawnMenu ]
   components:
   - type: InstantAction
