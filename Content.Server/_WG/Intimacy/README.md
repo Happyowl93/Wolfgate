@@ -306,7 +306,10 @@ The age check uses the character's age. Deploy only on a server with adult-only 
 
 The client plays sounds locally after server consent and range checks. Discreet suppresses session cues.
 The motion family and sound family are independent. Pace sets the beat interval and intensity changes
-the mix. Vocal layers require Vocal reactions. Only participants receive the specific internal finish sound.
+the mix. Actions play their contact or equipment sound immediately. Brushes, motors, bells, impacts,
+wing beats, gel and mechanical contacts each have distinct cues. Consecutive beats from the same source
+are limited to one every 0.3 seconds. Vocal layers require Vocal reactions and use an eligible speaker.
+Only participants receive the specific internal finish sound.
 The two bed damage clips are reserved for future furniture mechanics.
 
 Audio comes from [Ratwood 2.0 at 44d7cdf360](https://github.com/Rotwood-Vale/Ratwood-2.0/tree/44d7cdf360e23d3144821be5f1c69f8d78f0aefc/sound/misc/mat).

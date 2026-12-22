@@ -199,7 +199,10 @@ public sealed partial class IntimacySystem
         if (now >= s.NextCue)
         {
             Cue(s, lead.Body, other.Body, InteractionEffect.Beat);
-            s.NextCue = now + s.Period * (action.Sound == InteractionSound.Default ? 3 : 1);
+            // Space out sustained sounds so a single gesture does not become a constant loop.
+            var sparse = action.Sound is InteractionSound.Default or InteractionSound.Rub or InteractionSound.Brush
+                or InteractionSound.Wings or InteractionSound.Link or InteractionSound.Chime;
+            s.NextCue = now + s.Period * (sparse ? 3 : 1);
         }
 
         if (now >= s.NextReaction)

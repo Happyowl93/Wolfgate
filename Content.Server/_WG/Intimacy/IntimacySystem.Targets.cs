@@ -180,14 +180,21 @@ public sealed partial class IntimacySystem
         }
     }
 
-    private bool Vocal(Participant speaker)
+    private bool CanVocalize(Participant speaker) => _time.CurTime >= speaker.NextVoice
+        && _consent.HasStrictConsent(speaker.Body, "WGIntimacyVoice")
+        && Preferences(speaker.Body).Voice != VocalRate.Silent && !_food.IsMouthBlocked(speaker.Body);
+
+    /// <summary>Choose from eligible speakers before rolling the frequency once for this beat.</summary>
+    private bool Vocal(Session s, ref Participant speaker)
     {
-        var rate = Preferences(speaker.Body).Voice;
-        if (!Reactions && rate != VocalRate.Silent)
-            rate = VocalRate.Normal;
-        if (rate == VocalRate.Silent || _time.CurTime < speaker.NextVoice
-            || !_consent.HasStrictConsent(speaker.Body, "WGIntimacyVoice") || _food.IsMouthBlocked(speaker.Body))
-            return false;
+        if (!CanVocalize(speaker))
+        {
+            if (s.Solo || !CanVocalize(s.Other(speaker)))
+                return false;
+            speaker = s.Other(speaker);
+        }
+
+        var rate = Reactions ? Preferences(speaker.Body).Voice : VocalRate.Normal;
         var frequency = rate switch { VocalRate.Occasional => 6, VocalRate.Frequent => 2, _ => 3 };
         if (Reactions && Comp<GenitalsComponent>(speaker.Body).Arousal >= 80)
             frequency--;
@@ -220,7 +227,7 @@ public sealed partial class IntimacySystem
 
         var beat = effect == InteractionEffect.Beat;
         var speaker = s.Solo || _random.Next(2) == 0 ? s.First : s.Second;
-        var voice = beat && Vocal(speaker)
+        var voice = beat && Vocal(s, ref speaker)
             ? Comp<HumanoidAppearanceComponent>(speaker.Body).Sex == Sex.Female ? 2 : 1 : 0;
         var surface = floor ? InteractionSurface.Floor : beat ? Surface(from, to) : InteractionSurface.None;
         var sound = effect switch

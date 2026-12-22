@@ -18,7 +18,7 @@ public sealed partial class IntimacySystem
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private ClientGenitalConsentSystem _consent = default!;
     private InteractionOverlay _effects = default!;
-    private TimeSpan _nextSound;
+    private readonly Queue<(NetEntity Source, TimeSpan Until)> _recentBeats = new();
     [Dependency] private IRobustRandom _random = default!;
 
     private void OnResidue(InteractionResidue residue)
@@ -58,7 +58,8 @@ public sealed partial class IntimacySystem
         };
     }
 
-    private string Beat(InteractionCue cue) => cue.Sound switch
+    /// <summary>Start with the selected contact sound, even if the action ends before its first beat.</summary>
+    private string ActionSound(InteractionCue cue) => cue.Sound switch
     {
         InteractionSound.Kiss => Take("saliva", 3),
         InteractionSound.Oral => Take("oral", 7),
@@ -66,13 +67,18 @@ public sealed partial class IntimacySystem
         InteractionSound.Pulse => Bank + "fingering",
         InteractionSound.Inner => Contact(true, cue.Intensity),
         InteractionSound.Outer => Contact(false, cue.Intensity),
-        _ => cue.Style switch
-        {
-            InteractionStyle.Buzz => "Machines/buzz-two",
-            InteractionStyle.Chime => $"Effects/Footsteps/bells{_random.Next(1, 6)}",
-            InteractionStyle.Massage => "Items/Toys/toy_rustle",
-            _ => $"Effects/rustle{_random.Next(1, 6)}",
-        },
+        InteractionSound.Motor => "Machines/buzz-two",
+        InteractionSound.Chime => $"Effects/Footsteps/bells{_random.Next(1, 6)}",
+        InteractionSound.Paddle => "Effects/Emotes/clap-single",
+        InteractionSound.Lash => "_WG/Fauna/CitadelRP/towelwhip",
+        InteractionSound.Brush => "_NF/Items/Napkin/wipe",
+        InteractionSound.Rub => "Items/Toys/toy_rustle",
+        InteractionSound.Wings => "_Goobstation/Effects/moth_wings",
+        InteractionSound.Gel => "Voice/Slime/slime_squish",
+        InteractionSound.Link => "Machines/quickbeep",
+        InteractionSound.Click => "Voice/Arachnid/arachnid_click",
+        InteractionSound.Tap => $"Effects/Emotes/snap{_random.Next(1, 4)}",
+        _ => $"Effects/rustle{_random.Next(1, 6)}",
     };
 
     /// <summary>Local playback avoids broadcasting private sounds through the normal PVS.</summary>
@@ -90,17 +96,25 @@ public sealed partial class IntimacySystem
         if (cue.Stream && !_consent.CanNameUrine())
             return;
         _effects.Add(from.Value, to.Value, cue);
-        if (_timing.CurTime < _nextSound && cue.Effect is InteractionEffect.Start or InteractionEffect.Beat)
-            return;
+        // A nearby action must never mute a new start or another participant's beat.
+        if (cue.Effect == InteractionEffect.Beat)
+        {
+            var now = _timing.CurTime;
+            while (_recentBeats.TryPeek(out var oldest) && oldest.Until <= now)
+                _recentBeats.Dequeue();
+            foreach (var recent in _recentBeats)
+            {
+                if (recent.Source == cue.From)
+                    return;
+            }
+            _recentBeats.Enqueue((cue.From, now + TimeSpan.FromSeconds(0.3)));
+        }
 
-        _nextSound = _timing.CurTime + TimeSpan.FromSeconds(0.7);
         var sound = cue.Effect switch
         {
             InteractionEffect.Start when cue.Sound == InteractionSound.Inner => Take("insert", 2),
             InteractionEffect.Start when cue.Sound == InteractionSound.Outer => Bank + "segso",
-            InteractionEffect.Start when cue.Sound == InteractionSound.Kiss => Take("saliva", 3),
-            InteractionEffect.Start => $"Effects/rustle{_random.Next(1, 6)}",
-            InteractionEffect.Beat => Beat(cue),
+            InteractionEffect.Start or InteractionEffect.Beat => ActionSound(cue),
             InteractionEffect.Pour when cue.Sound == InteractionSound.OralFinish => Take("mouthend", 2),
             InteractionEffect.Pour when cue.Sound == InteractionSound.InternalFinish => Bank + "endin",
             InteractionEffect.Pour => Bank + "endout",

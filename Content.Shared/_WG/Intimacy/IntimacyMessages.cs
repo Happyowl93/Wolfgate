@@ -142,7 +142,19 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     /// <summary>Select a sound independently of movement. A shared pose does not imply the same contact.</summary>
     public InteractionSound Sound => this switch
     {
-        { Style: InteractionStyle.Buzz } or { Gear: InteractionGear.Brush } => InteractionSound.Default,
+        { Gear: InteractionGear.Paddle } => InteractionSound.Paddle,
+        { Gear: InteractionGear.Flogger, Style: InteractionStyle.Tap } => InteractionSound.Lash,
+        { Gear: InteractionGear.Brush or InteractionGear.Flogger } => InteractionSound.Brush,
+        { Gear: InteractionGear.Bullet or InteractionGear.Wand } or { Style: InteractionStyle.Buzz } => InteractionSound.Motor,
+        { Gear: InteractionGear.Probe or InteractionGear.Beads } => InteractionSound.Pulse,
+        { Gear: InteractionGear.Roller } => InteractionSound.Rub,
+        { Style: InteractionStyle.Chime } => InteractionSound.Chime,
+        { Source: ContactSite.Wings } or { Target: ContactSite.Feathers, Style: InteractionStyle.Hold or InteractionStyle.Tap }
+            => InteractionSound.Wings,
+        { Target: ContactSite.Slime } => InteractionSound.Gel,
+        { Source: ContactSite.Synthetic, Target: ContactSite.Synthetic } => InteractionSound.Link,
+        { Source: ContactSite.Mandibles, Target: ContactSite.Mandibles } => InteractionSound.Click,
+        { Style: InteractionStyle.Tap, Target: ContactSite.Horns or ContactSite.Antennae } => InteractionSound.Tap,
         { Route: ConceptionRoute.Oral } => InteractionSound.Oral,
         { Route: not ConceptionRoute.None } => InteractionSound.Inner,
         { Source: ContactSite.Mouth, Group: IntimacyGroup.Intimate } => InteractionSound.Oral,
@@ -152,6 +164,7 @@ public sealed partial class IntimacyActionPrototype : IPrototype
             or ContactSite.Penis or ContactSite.Vagina } => InteractionSound.Manual,
         { Group: IntimacyGroup.Intimate, Source: ContactSite.Groin or ContactSite.Penis
             or ContactSite.Vagina } => InteractionSound.Outer,
+        { Style: InteractionStyle.Massage } => InteractionSound.Rub,
         _ => InteractionSound.Default,
     };
 
@@ -362,6 +375,7 @@ public enum InteractionEffect : byte
 public enum InteractionSound : byte
 {
     Default, Kiss, Manual, Pulse, Outer, Inner, Oral, InternalFinish, OralFinish,
+    Motor, Chime, Paddle, Lash, Brush, Rub, Wings, Gel, Link, Click, Tap,
 }
 
 /// <summary>Optional environmental layer for a beat.</summary>

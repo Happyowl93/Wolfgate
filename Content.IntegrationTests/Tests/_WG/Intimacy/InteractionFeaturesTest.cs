@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Tests._WG.Genitals;
 using Content.Server._WG.Intimacy;
@@ -16,6 +17,7 @@ using Content.Shared.Inventory;
 using Content.Shared.Verbs;
 using Robust.Client.Graphics;
 using InteractionOverlay = Content.Client._WG.Intimacy.InteractionOverlay;
+using Robust.Shared.Audio.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Prototypes;
@@ -32,6 +34,7 @@ public sealed class InteractionFeaturesTest
     [TestCase("equipment")]
     [TestCase("fluids")]
     [TestCase("motion")]
+    [TestCase("audio")]
     public async Task PersonalInteraction(string scenario)
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
@@ -99,7 +102,20 @@ public sealed class InteractionFeaturesTest
                     Assert.That(IntimacySystem.EarMarking("EarsFox"), Is.True);
                     Assert.That(Action("WGKiss").Sound, Is.EqualTo(InteractionSound.Kiss));
                     Assert.That(Action("WGManualVulva").Sound, Is.EqualTo(InteractionSound.Manual));
-                    Assert.That(Action("WGWandContact").Sound, Is.EqualTo(InteractionSound.Default));
+                    Assert.That(Action("WGWandContact").Sound, Is.EqualTo(InteractionSound.Motor));
+                    Assert.That(Action("WGBulletPulse").Sound, Is.EqualTo(InteractionSound.Motor));
+                    Assert.That(Action("WGBellDance").Sound, Is.EqualTo(InteractionSound.Chime));
+                    Assert.That(Action("WGBrushGroin").Sound, Is.EqualTo(InteractionSound.Brush));
+                    Assert.That(Action("WGPaddleBeat").Sound, Is.EqualTo(InteractionSound.Paddle));
+                    Assert.That(Action("WGFloggerTrace").Sound, Is.EqualTo(InteractionSound.Brush));
+                    Assert.That(Action("WGFloggerSnap").Sound, Is.EqualTo(InteractionSound.Lash));
+                    Assert.That(Action("WGWingWrap").Sound, Is.EqualTo(InteractionSound.Wings));
+                    Assert.That(Action("WGGelRipple").Sound, Is.EqualTo(InteractionSound.Gel));
+                    Assert.That(Action("WGLinkPads").Sound, Is.EqualTo(InteractionSound.Link));
+                    Assert.That(Action("WGMandibleClick").Sound, Is.EqualTo(InteractionSound.Click));
+                    Assert.That(Action("WGHornMeet").Sound, Is.EqualTo(InteractionSound.Tap));
+                    Assert.That(Action("WGRollerPress").Sound, Is.EqualTo(InteractionSound.Rub));
+                    Assert.That(Action("WGProbeAnal").Sound, Is.EqualTo(InteractionSound.Pulse));
                     Assert.That(Action("WGAnalFinger").Sound, Is.EqualTo(InteractionSound.Pulse));
                     Assert.That(Action("WGGrind").Sound, Is.EqualTo(InteractionSound.Outer));
                     Assert.That(Action("WGReceiveOral").Sound, Is.EqualTo(InteractionSound.Oral));
@@ -261,6 +277,57 @@ public sealed class InteractionFeaturesTest
                     Assert.That(em.EntityExists(belt), Is.False);
                     Assert.That(em.EntityExists(key), Is.False);
                 });
+            }
+            if (scenario == "audio")
+            {
+                var client = pair.Client;
+                var played = new List<string>();
+                void OnAudio(Entity<MetaDataComponent> ent)
+                {
+                    if (client.EntMan.TryGetComponent<AudioComponent>(ent.Owner, out var audio))
+                        played.Add(audio.FileName);
+                }
+
+                await client.WaitPost(() => client.EntMan.EntityInitialized += OnAudio);
+                try
+                {
+                    await Command(IntimacyCommand.Propose, "WGManualShaft");
+                    await client.WaitAssertion(() => Assert.That(played, Does.Contain("/Audio/_WG/Intimacy/fap.ogg")));
+                    await Command(IntimacyCommand.Stop);
+                    await pair.RunTicksSync(server.Timing.TickRate * 2 + 1);
+                    await Command(IntimacyCommand.Discreet);
+                    await client.WaitPost(played.Clear);
+                    await Command(IntimacyCommand.Propose, "WGManualShaft");
+                    await pair.RunTicksSync(server.Timing.TickRate);
+                    await client.WaitAssertion(() => Assert.That(played, Does.Not.Contain("/Audio/_WG/Intimacy/fap.ogg")));
+                    await Command(IntimacyCommand.Stop);
+                    await Command(IntimacyCommand.Discreet);
+
+                    // Consecutive starts from the same endpoint must both play, even in one frame.
+                    await server.WaitPost(() =>
+                    {
+                        var net = em.GetNetEntity(body);
+                        foreach (var sound in new[] { InteractionSound.Motor, InteractionSound.Paddle, InteractionSound.Lash,
+                                     InteractionSound.Brush, InteractionSound.Wings, InteractionSound.Gel, InteractionSound.Chime })
+                            em.EntityNetManager!.SendSystemNetworkMessage(
+                                new InteractionCue(net, net, InteractionEffect.Start, sound: sound), pair.Player!.Channel);
+                    });
+                    await pair.RunTicksSync(4);
+                    await client.WaitAssertion(() =>
+                    {
+                        Assert.That(played, Does.Contain("/Audio/Machines/buzz-two.ogg"));
+                        Assert.That(played, Does.Contain("/Audio/Effects/Emotes/clap-single.ogg"));
+                        Assert.That(played, Does.Contain("/Audio/_WG/Fauna/CitadelRP/towelwhip.ogg"));
+                        Assert.That(played, Does.Contain("/Audio/_NF/Items/Napkin/wipe.ogg"));
+                        Assert.That(played, Does.Contain("/Audio/_Goobstation/Effects/moth_wings.ogg"));
+                        Assert.That(played, Does.Contain("/Audio/Voice/Slime/slime_squish.ogg"));
+                        Assert.That(played.Any(path => path.StartsWith("/Audio/Effects/Footsteps/bells", StringComparison.Ordinal)), Is.True);
+                    });
+                }
+                finally
+                {
+                    await client.WaitPost(() => client.EntMan.EntityInitialized -= OnAudio);
+                }
             }
             if (scenario == "motion")
             {

@@ -69,6 +69,7 @@ public sealed partial class IntimacySystem : EntitySystem
         if (!enabled)
         {
             _effects.Clear();
+            _recentBeats.Clear();
             Close();
         }
     }
