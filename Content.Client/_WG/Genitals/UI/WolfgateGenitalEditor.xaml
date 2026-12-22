@@ -62,6 +62,11 @@
                 </BoxContainer>
             </BoxContainer>
         </PanelContainer>
+        <PanelContainer Name="ReactionCard" StyleClasses="CreatorCard" HorizontalExpand="True" Visible="False">
+            <BoxContainer Name="ReactionRows" Orientation="Vertical" SeparationOverride="6">
+                <Label Text="{Loc 'wg-intimacy-reactions'}" StyleClasses="CreatorHeading" />
+            </BoxContainer>
+        </PanelContainer>
         <PanelContainer Name="FluidCard" StyleClasses="CreatorCard" HorizontalExpand="True" Visible="False">
             <BoxContainer SeparationOverride="12">
                 <Label Text="{Loc 'wg-intimacy-fluid-heading'}" StyleClasses="CreatorHeading" HorizontalExpand="True" VAlign="Center" />

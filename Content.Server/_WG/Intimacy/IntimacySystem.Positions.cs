@@ -49,13 +49,28 @@ public sealed partial class IntimacySystem
         view.PartnerPosture = Posture(partner);
         if (session.Phase == IntimacyPhase.Idle)
             view.Positions = Options(who.Body).Keys.OrderBy(p => p).ToArray();
-        if (session.Phase != IntimacyPhase.Active)
+        if (session.Phase is not (IntimacyPhase.Active or IntimacyPhase.Attached))
             return;
 
         view.Started = session.Started;
         view.Self = GetNetEntity(who.Body);
         view.PartnerBody = GetNetEntity(partner);
-        var seat = CompOrNull<BuckleComponent>(who.Body)?.BuckledTo ?? CompOrNull<BuckleComponent>(partner)?.BuckledTo;
+        var lead = session.Initiator.Body;
+        var other = session.Other(session.Initiator).Body;
+        var seat = CompOrNull<BuckleComponent>(lead)?.BuckledTo ?? CompOrNull<BuckleComponent>(other)?.BuckledTo;
+        if (seat == null && (view.Posture == InteractionPosture.Elevated || view.PartnerPosture == InteractionPosture.Elevated))
+        {
+            var surface = view.Posture == InteractionPosture.Elevated ? who.Body : partner;
+            foreach (var table in _lookup.GetEntitiesInRange<ClimbableComponent>(Transform(surface).Coordinates, 0.6f))
+            {
+                if (MetaData(table.Owner).EntityPrototype is { } prototype
+                    && _proto.EnumerateAllParents<EntityPrototype>(prototype.ID, includeSelf: true).Any(p => p.id == "TableBase"))
+                {
+                    seat = table.Owner;
+                    break;
+                }
+            }
+        }
         if (seat is { } furniture)
             view.Furniture = GetNetEntity(furniture);
     }

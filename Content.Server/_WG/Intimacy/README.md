@@ -25,6 +25,10 @@ nsfw_enabled = true
 anatomy_enabled = true
 intimacy_enabled = true
 intimacy_positions = true
+intimacy_reactions = true
+intimacy_species = true
+intimacy_pairing = true
+intimacy_continuity = true
 intimacy_physiology = true
 intimacy_equipment = true
 intimacy_leaks = true
@@ -116,7 +120,7 @@ the body, player, consent and adult gates throughout. The drink window is exclud
 
 ### Interaction settings
 
-The 60 actions in `actions.yml` include 23 solo options. Each sets a base duration in 200 ms ticks,
+The 109 actions in `actions.yml` include 45 solo options. Each sets a base duration in 200 ms ticks,
 a motion and sound family, and separate effort and gain for each role. The panel shows the viewer's
 own values. Slow doubles the duration. Quick shortens it to about 80%, rounded to a server tick.
 Gentle lowers positive gain by one and halves effort. Strong adds one and raises effort by 50%.
@@ -135,6 +139,31 @@ The recipient sees the exact duration. The server and both character limits appl
 can attach even if conception fails. While attached, either participant can offer a hand. Both must
 agree before the shared gestures start. Withdrawing a hand stops the gesture. Release now, closing the
 panel, combat, separation, consent withdrawal or disabling the feature ends the tether.
+
+### Reactions, positions and aftercare
+
+With `wg.intimacy_reactions`, set expressiveness, voice frequency, movement and reaction style in
+the character creator's NSFW tab. Vocal reactions still requires separate consent. The panel shows
+your own stage and reactions. Sharing occasional gestures with a partner is optional and starts off.
+Discreet suppresses shared gestures and changes in partner motion based on your stage.
+`IntimacySystem.Reactions` considers the action, effort, posture, liquid contact and recent messages.
+
+With `wg.intimacy_species`, 33 actions check the features each participant has, including markings
+such as horns, antennae and fins. With reactions enabled, characters can also opt into species
+movements and sounds. The client animates existing sprite layers on the shared server clock.
+An unavailable layer is skipped. Motion has no effect on collision or physical position.
+
+Enable `wg.intimacy_pairing` with `wg.intimacy_positions` for ten paired positions. Choose Suggest
+position during an action and optionally add an embrace. The partner must agree to a change.
+The action leader takes the lead role even when the partner suggests a position. For lap positions
+the other participant needs a seat. Spooning requires both participants to lie down. Leaning needs
+a wall or an elevated surface. The server rechecks the requirements as the action runs.
+
+With `wg.intimacy_continuity`, either participant can pause. Each must clear their own pause.
+The NSFW tab also offers an automatic pause when an action crosses a personal arousal threshold.
+Zero disables it. Change action opens the catalogue during an action. Paired changes need fresh
+acceptance. Choose Aftercare for six rest and check-in actions. Recent shows the last 16 notices
+and gestures in this window. Closing the window discards the history.
 
 ### Personal equipment
 
@@ -225,9 +254,11 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Server/_WG/Intimacy/IntimacyFluidSystem.cs`](IntimacyFluidSystem.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Actions.cs`](IntimacySystem.Actions.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Aphrodisiacs.cs`](IntimacySystem.Aphrodisiacs.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.Continuity.cs`](IntimacySystem.Continuity.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.cs`](IntimacySystem.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Gear.cs`](IntimacySystem.Gear.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Positions.cs`](IntimacySystem.Positions.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.Reactions.cs`](IntimacySystem.Reactions.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Targets.cs`](IntimacySystem.Targets.cs)
 - [`Content.Server/_WG/Intimacy/ReproductionSystem.cs`](ReproductionSystem.cs)
 
@@ -235,6 +266,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 
 - [`Content.Shared/_WG/Intimacy/Aphrodisiacs.cs`](../../../Content.Shared/_WG/Intimacy/Aphrodisiacs.cs)
 - [`Content.Shared/_WG/Intimacy/InteractionPhysiology.cs`](../../../Content.Shared/_WG/Intimacy/InteractionPhysiology.cs)
+- [`Content.Shared/_WG/Intimacy/InteractionReactions.cs`](../../../Content.Shared/_WG/Intimacy/InteractionReactions.cs)
 - [`Content.Shared/_WG/Intimacy/IntimacyMessages.cs`](../../../Content.Shared/_WG/Intimacy/IntimacyMessages.cs)
 - [`Content.Shared/_WG/Intimacy/PregnancyStageComponent.cs`](../../../Content.Shared/_WG/Intimacy/PregnancyStageComponent.cs)
 
@@ -244,11 +276,14 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Client/_WG/Intimacy/HumanoidProfileEditor.Nsfw.cs`](../../../Content.Client/_WG/Intimacy/HumanoidProfileEditor.Nsfw.cs)
 - [`Content.Client/_WG/Intimacy/InteractionOverlay.cs`](../../../Content.Client/_WG/Intimacy/InteractionOverlay.cs)
 - [`Content.Client/_WG/Intimacy/IntimacySystem.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.cs)
+- [`Content.Client/_WG/Intimacy/IntimacySystem.Layers.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.Layers.cs)
 - [`Content.Client/_WG/Intimacy/IntimacySystem.Motion.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.Motion.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Controls.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Controls.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.cs)
+- [`Content.Client/_WG/Intimacy/IntimacyWindow.Session.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Session.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs)
+- [`Content.Client/_WG/Intimacy/WolfgateGenitalEditor.Reactions.cs`](../../../Content.Client/_WG/Intimacy/WolfgateGenitalEditor.Reactions.cs)
 
 ### Integration tests
 

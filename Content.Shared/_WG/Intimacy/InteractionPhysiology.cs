@@ -11,7 +11,8 @@ public partial record struct InteractionPhysiology(
     int ProductionPerMinute,
     int Capacity,
     InteractionIntensity PreferredIntensity,
-    int KnotSeconds)
+    int KnotSeconds,
+    ReactionOptions Reactions = default)
 {
     /// <summary>Match legacy gain, recovery and a five-unit deposit every fifteen seconds.</summary>
     public InteractionPhysiology() : this(100, 0, 15, 20, 50, InteractionIntensity.Normal, 0) { }
@@ -24,5 +25,5 @@ public partial record struct InteractionPhysiology(
         Math.Clamp(ProductionPerMinute, 0, 60),
         Math.Clamp(Capacity, 0, 100),
         Enum.IsDefined(PreferredIntensity) ? PreferredIntensity : InteractionIntensity.Normal,
-        Math.Clamp(KnotSeconds, 0, 300));
+        Math.Clamp(KnotSeconds, 0, 300), Reactions.Normalized());
 }

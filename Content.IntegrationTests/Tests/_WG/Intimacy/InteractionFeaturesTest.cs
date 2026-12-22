@@ -86,7 +86,11 @@ public sealed class InteractionFeaturesTest
                 await server.WaitAssertion(() =>
                 {
                     var all = prototypes.EnumeratePrototypes<IntimacyActionPrototype>().ToArray();
-                    Assert.That(all.Length, Is.InRange(50, 60));
+                    Assert.That(all.Length, Is.InRange(100, 120));
+                    Assert.That(all.Count(a => a.SpeciesAction), Is.GreaterThanOrEqualTo(30));
+                    Assert.That(all.Count(a => a.Group == IntimacyGroup.Aftercare), Is.GreaterThanOrEqualTo(6));
+                    Assert.That(all.Where(a => a.Stance != PairPose.Free).Select(a => a.Stance).Distinct().Count(),
+                        Is.EqualTo(Enum.GetValues<PairPose>().Length - 1));
                     Assert.That(all.Count(a => a.Solo), Is.GreaterThanOrEqualTo(15));
                     Assert.That(all.Select(a => a.Style).Distinct().Count(), Is.EqualTo(Enum.GetValues<InteractionStyle>().Length));
                     Assert.That(Action("WGKiss").Sound, Is.EqualTo(InteractionSound.Kiss));
@@ -130,6 +134,30 @@ public sealed class InteractionFeaturesTest
                     Assert.That(sessions.Available(body, body, Action("WGWingMassage")), Is.True);
                     markings[MarkingCategories.Special] = new() { new Marking("CatEars", 1) };
                     Assert.That(sessions.Available(body, body, Action("WGEarRub")), Is.True);
+                    Assert.That(sessions.Available(body, body, Action("WGAntennaBrush")), Is.False);
+                    Assert.That(sessions.Available(body, body, Action("WGEarScratch")), Is.False);
+                    cfg.SetCVar(WolfgateCVars.IntimacySpecies, true);
+                    Assert.That(sessions.Available(body, body, Action("WGEarScratch")), Is.True);
+                    markings[MarkingCategories.HeadTop] = new() { new Marking("MothAntennasClassicAspen", 1) };
+                    Assert.That(sessions.Available(body, body, Action("WGAntennaBrush")), Is.True);
+                    Assert.That(sessions.Available(body, body, Action("WGHornPolish")), Is.False);
+                    markings[MarkingCategories.HeadTop] = new() { new Marking("LizardHornsAngler", 1) };
+                    Assert.That(sessions.Available(body, body, Action("WGHornPolish")), Is.True);
+                    var hidden = em.GetComponent<HumanoidAppearanceComponent>(body).PermanentlyHidden;
+                    hidden.Add(HumanoidVisualLayers.HeadTop);
+                    Assert.That(sessions.Available(body, body, Action("WGHornPolish")), Is.False);
+                    hidden.Remove(HumanoidVisualLayers.HeadTop);
+                    markings.Remove(MarkingCategories.HeadTop);
+                    Assert.That(sessions.Available(body, body, Action("WGBreathe")), Is.False);
+                    cfg.SetCVar(WolfgateCVars.IntimacyContinuity, true);
+                    Assert.That(sessions.Available(body, body, Action("WGBreathe")), Is.True);
+                    cfg.SetCVar(WolfgateCVars.IntimacyPairing, true);
+                    Assert.That(sessions.Fits(body, second, PairPose.Facing), Is.True);
+                    Assert.That(sessions.Fits(body, second, PairPose.Lap), Is.False);
+                    Assert.That(sessions.Fits(body, body, PairPose.Embrace), Is.False);
+                    cfg.SetCVar(WolfgateCVars.IntimacySpecies, false);
+                    cfg.SetCVar(WolfgateCVars.IntimacyContinuity, false);
+                    cfg.SetCVar(WolfgateCVars.IntimacyPairing, false);
                     markings.Remove(MarkingCategories.Special);
                     markings.Remove(MarkingCategories.Tail);
                     Assert.That(sessions.Available(body, body, Action("WGManualShaft")), Is.True);

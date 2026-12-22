@@ -799,3 +799,512 @@
   effort: 1
   partnerEffort: 1
   leadGain: 3
+
+- type: wgIntimacyAction
+  id: WGHornPolish
+  name: wg-intimacy-act-HornPolish
+  group: Touch
+  style: Massage
+  ticks: 8
+  target: Horns
+  solo: true
+  speciesAction: true
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGHornTouch
+  name: wg-intimacy-act-HornTouch
+  group: Touch
+  style: Stroke
+  ticks: 6
+  target: Horns
+  solo: true
+  speciesAction: true
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGHornMeet
+  name: wg-intimacy-act-HornMeet
+  group: Touch
+  style: Tap
+  ticks: 9
+  target: Horns
+  source: Horns
+  speciesAction: true
+  gain: 1
+
+- type: wgIntimacyAction
+  id: WGAntennaBrush
+  name: wg-intimacy-act-AntennaBrush
+  group: Touch
+  style: Stroke
+  ticks: 6
+  target: Antennae
+  solo: true
+  speciesAction: true
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGAntennaMeet
+  name: wg-intimacy-act-AntennaMeet
+  group: Touch
+  style: Glide
+  ticks: 9
+  target: Antennae
+  source: Antennae
+  speciesAction: true
+  gain: 2
+  effort: 1
+
+- type: wgIntimacyAction
+  id: WGAntennaTap
+  name: wg-intimacy-act-AntennaTap
+  group: Touch
+  style: Tap
+  ticks: 5
+  target: Antennae
+  source: Antennae
+  speciesAction: true
+  gain: 1
+
+- type: wgIntimacyAction
+  id: WGGroomFur
+  name: wg-intimacy-act-GroomFur
+  group: Touch
+  style: Massage
+  ticks: 8
+  target: Fur
+  solo: true
+  speciesAction: true
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGFluffFur
+  name: wg-intimacy-act-FluffFur
+  group: Touch
+  style: Tap
+  ticks: 6
+  target: Fur
+  solo: true
+  speciesAction: true
+  gain: 1
+
+- type: wgIntimacyAction
+  id: WGBrushFur
+  name: wg-intimacy-act-BrushFur
+  group: Touch
+  style: Stroke
+  ticks: 9
+  target: Fur
+  gear: Brush
+  solo: true
+  speciesAction: true
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGKnead
+  name: wg-intimacy-act-Knead
+  group: Touch
+  style: Pulse
+  ticks: 7
+  source: Fur
+  speciesAction: true
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGScalePolish
+  name: wg-intimacy-act-ScalePolish
+  group: Touch
+  style: Glide
+  ticks: 8
+  target: Scales
+  solo: true
+  speciesAction: true
+  gain: 2
+  effort: 1
+
+- type: wgIntimacyAction
+  id: WGScaleTrace
+  name: wg-intimacy-act-ScaleTrace
+  group: Touch
+  style: Stroke
+  ticks: 7
+  target: Scales
+  solo: true
+  speciesAction: true
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGScaleScratch
+  name: wg-intimacy-act-ScaleScratch
+  group: Touch
+  style: Massage
+  ticks: 5
+  target: Scales
+  solo: true
+  speciesAction: true
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGPreen
+  name: wg-intimacy-act-Preen
+  group: Touch
+  style: Stroke
+  ticks: 8
+  target: Feathers
+  solo: true
+  speciesAction: true
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGFluffPlumage
+  name: wg-intimacy-act-FluffPlumage
+  group: Touch
+  style: Tap
+  ticks: 5
+  target: Feathers
+  solo: true
+  speciesAction: true
+  gain: 1
+
+- type: wgIntimacyAction
+  id: WGFeatherNest
+  name: wg-intimacy-act-FeatherNest
+  group: Affection
+  style: Hold
+  ticks: 9
+  target: Feathers
+  speciesAction: true
+  gain: 1
+
+- type: wgIntimacyAction
+  id: WGFinBrush
+  name: wg-intimacy-act-FinBrush
+  group: Touch
+  style: Stroke
+  ticks: 6
+  target: Fins
+  solo: true
+  speciesAction: true
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGFinSpread
+  name: wg-intimacy-act-FinSpread
+  group: Touch
+  style: Glide
+  ticks: 8
+  target: Fins
+  source: Fins
+  speciesAction: true
+  gain: 2
+  effort: 1
+
+- type: wgIntimacyAction
+  id: WGMandibleGroom
+  name: wg-intimacy-act-MandibleGroom
+  group: Touch
+  style: Massage
+  ticks: 7
+  target: Mandibles
+  solo: true
+  speciesAction: true
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGMandibleClick
+  name: wg-intimacy-act-MandibleClick
+  group: Touch
+  style: Tap
+  ticks: 5
+  target: Mandibles
+  source: Mandibles
+  speciesAction: true
+  gain: 1
+
+- type: wgIntimacyAction
+  id: WGGelRipple
+  name: wg-intimacy-act-GelRipple
+  group: Touch
+  style: Pulse
+  ticks: 6
+  target: Slime
+  solo: true
+  speciesAction: true
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGGelTouch
+  name: wg-intimacy-act-GelTouch
+  group: Touch
+  style: Massage
+  ticks: 9
+  target: Slime
+  speciesAction: true
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGGelMerge
+  name: wg-intimacy-act-GelMerge
+  group: Touch
+  style: Glide
+  ticks: 8
+  target: Slime
+  source: Slime
+  speciesAction: true
+  gain: 2
+  effort: 1
+
+- type: wgIntimacyAction
+  id: WGChassisPolish
+  name: wg-intimacy-act-ChassisPolish
+  group: Touch
+  style: Stroke
+  ticks: 7
+  target: Synthetic
+  solo: true
+  speciesAction: true
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGServoMassage
+  name: wg-intimacy-act-ServoMassage
+  group: Touch
+  style: Buzz
+  ticks: 8
+  target: Synthetic
+  solo: true
+  speciesAction: true
+  gain: 2
+  effort: 1
+
+- type: wgIntimacyAction
+  id: WGLinkPads
+  name: wg-intimacy-act-LinkPads
+  group: Touch
+  style: Pulse
+  ticks: 10
+  target: Synthetic
+  source: Synthetic
+  speciesAction: true
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGTailLink
+  name: wg-intimacy-act-TailLink
+  group: Touch
+  style: Glide
+  ticks: 8
+  target: Tail
+  source: Tail
+  speciesAction: true
+  gain: 2
+  effort: 1
+
+- type: wgIntimacyAction
+  id: WGTailGroom
+  name: wg-intimacy-act-TailGroom
+  group: Touch
+  style: Massage
+  ticks: 9
+  target: Tail
+  solo: true
+  speciesAction: true
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGTailComb
+  name: wg-intimacy-act-TailComb
+  group: Touch
+  style: Stroke
+  ticks: 7
+  target: Tail
+  gear: Brush
+  solo: true
+  speciesAction: true
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGWingFan
+  name: wg-intimacy-act-WingFan
+  group: Touch
+  style: Glide
+  ticks: 6
+  source: Wings
+  speciesAction: true
+  gain: 2
+  effort: 1
+
+- type: wgIntimacyAction
+  id: WGWingNest
+  name: wg-intimacy-act-WingNest
+  group: Affection
+  style: Hold
+  ticks: 9
+  target: Wings
+  source: Wings
+  speciesAction: true
+  gain: 1
+
+- type: wgIntimacyAction
+  id: WGEarScratch
+  name: wg-intimacy-act-EarScratch
+  group: Touch
+  style: Massage
+  ticks: 5
+  target: Ears
+  solo: true
+  speciesAction: true
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGEarFlick
+  name: wg-intimacy-act-EarFlick
+  group: Touch
+  style: Tap
+  ticks: 6
+  target: Ears
+  source: Ears
+  speciesAction: true
+  gain: 1
+
+- type: wgIntimacyAction
+  id: WGFaceDance
+  name: wg-intimacy-act-FaceDance
+  group: Affection
+  style: Rock
+  ticks: 8
+  stance: Facing
+  gain: 2
+  effort: 1
+
+- type: wgIntimacyAction
+  id: WGBackHug
+  name: wg-intimacy-act-BackHug
+  group: Affection
+  style: Hold
+  ticks: 9
+  stance: Behind
+  gain: 1
+
+- type: wgIntimacyAction
+  id: WGArmLink
+  name: wg-intimacy-act-ArmLink
+  group: Affection
+  style: Glide
+  ticks: 7
+  stance: Alongside
+  gain: 2
+  effort: 1
+
+- type: wgIntimacyAction
+  id: WGStandingSway
+  name: wg-intimacy-act-StandingSway
+  group: Affection
+  style: Rock
+  ticks: 9
+  stance: Embrace
+  gain: 2
+  effort: 1
+
+- type: wgIntimacyAction
+  id: WGLapNest
+  name: wg-intimacy-act-LapNest
+  group: Affection
+  style: Hold
+  ticks: 8
+  stance: Lap
+  gain: 1
+
+- type: wgIntimacyAction
+  id: WGKneelHands
+  name: wg-intimacy-act-KneelHands
+  group: Affection
+  style: Hold
+  ticks: 7
+  stance: Kneeling
+  gain: 1
+
+- type: wgIntimacyAction
+  id: WGReclineRest
+  name: wg-intimacy-act-ReclineRest
+  group: Affection
+  style: Stroke
+  ticks: 9
+  stance: Reclining
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGCurlTogether
+  name: wg-intimacy-act-CurlTogether
+  group: Affection
+  style: Hold
+  ticks: 10
+  stance: Spooning
+  gain: 1
+
+- type: wgIntimacyAction
+  id: WGLeanClose
+  name: wg-intimacy-act-LeanClose
+  group: Affection
+  style: Kiss
+  ticks: 8
+  stance: Leaning
+  source: Mouth
+  target: Mouth
+  gain: 2
+
+- type: wgIntimacyAction
+  id: WGArchBack
+  name: wg-intimacy-act-ArchBack
+  group: Affection
+  style: Glide
+  ticks: 10
+  stance: AllFours
+  gain: 2
+  effort: 1
+
+- type: wgIntimacyAction
+  id: WGBreathe
+  name: wg-intimacy-act-Breathe
+  group: Aftercare
+  style: Hold
+  ticks: 10
+  solo: true
+
+- type: wgIntimacyAction
+  id: WGCoolDown
+  name: wg-intimacy-act-CoolDown
+  group: Aftercare
+  style: Glide
+  ticks: 9
+  solo: true
+
+- type: wgIntimacyAction
+  id: WGCheckIn
+  name: wg-intimacy-act-CheckIn
+  group: Aftercare
+  style: Hold
+  ticks: 9
+
+- type: wgIntimacyAction
+  id: WGReassure
+  name: wg-intimacy-act-Reassure
+  group: Aftercare
+  style: Pulse
+  ticks: 7
+
+- type: wgIntimacyAction
+  id: WGSoothe
+  name: wg-intimacy-act-Soothe
+  group: Aftercare
+  style: Massage
+  ticks: 8
+  solo: true
+
+- type: wgIntimacyAction
+  id: WGSettle
+  name: wg-intimacy-act-Settle
+  group: Aftercare
+  style: Hold
+  ticks: 10

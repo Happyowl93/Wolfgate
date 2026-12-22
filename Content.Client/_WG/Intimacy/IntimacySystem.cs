@@ -41,6 +41,10 @@ public sealed partial class IntimacySystem : EntitySystem
         Subs.CVar(_cfg, WolfgateCVars.IntimacyEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyPositions, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyPhysiology, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyReactions, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacySpecies, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyPairing, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyContinuity, OnFlag);
     }
 
     private void OnFlag(bool enabled)
@@ -76,8 +80,8 @@ public sealed partial class IntimacySystem : EntitySystem
             return;
         }
 
-        if (view.Phase == IntimacyPhase.Active && view.Posture != null && !view.Discreet
-            && _cfg.GetCVar(WolfgateCVars.IntimacyPositions))
+        if ((view.Phase == IntimacyPhase.Active || view.Phase == IntimacyPhase.Attached && view.MutualTouch)
+            && view.Posture != null && !view.Discreet && _cfg.GetCVar(WolfgateCVars.IntimacyPositions))
             _motion = view;
         else
             StopMotion();

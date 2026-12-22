@@ -54,6 +54,8 @@ public sealed class PregnancyTest
             WolfgateCVars.ClimaxEnabled, WolfgateCVars.ReproductionEnabled, WolfgateCVars.KnottingEnabled,
             WolfgateCVars.OvipositionEnabled, WolfgateCVars.IntimacyFluids, WolfgateCVars.AphrodisiacsEnabled,
             WolfgateCVars.IntimacyEquipment, WolfgateCVars.IntimacyLeaks,
+            WolfgateCVars.IntimacyReactions, WolfgateCVars.IntimacySpecies, WolfgateCVars.IntimacyPairing,
+            WolfgateCVars.IntimacyContinuity,
         };
         await server.WaitAssertion(() =>
         {
@@ -123,7 +125,19 @@ public sealed class PregnancyTest
             Assert.That(slider.VisibleInTree, Is.True);
             Assert.That(slider.Value, Is.EqualTo(100));
             slider.Value = 75;
+            foreach (var key in new[] { "expression", "voice", "motion", "style" })
+                Assert.That(Children(editor).OfType<OptionButton>().Single(o => o.Name == $"Reaction{key}").VisibleInTree, Is.True, key);
+            foreach (var key in new[] { "SpeciesReaction", "AutoEmotes" })
+            {
+                var toggle = Children(editor).OfType<CheckBox>().Single(o => o.Name == key);
+                Assert.That(toggle.VisibleInTree, Is.True, key);
+                Assert.That(toggle.Pressed, Is.False, key);
+                WGButtonTestInput.Toggle(toggle, true);
+            }
+            Children(editor).OfType<Slider>().Single(o => o.Name == "PauseAt").Value = 80;
             var anatomy = profile.Profile!.Genitals;
+            Assert.That(anatomy.Physiology.Reactions.Species && anatomy.Physiology.Reactions.Emotes, Is.True);
+            Assert.That(anatomy.Physiology.Reactions.PauseAt, Is.EqualTo(80));
             Assert.That(anatomy.Physiology.Sensitivity, Is.EqualTo(75));
             Assert.That(anatomy.CanKnot && anatomy.CanBeKnotted, Is.True);
             Assert.That(anatomy.LayEggs, Is.True);

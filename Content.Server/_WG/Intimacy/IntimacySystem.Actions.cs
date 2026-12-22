@@ -2,6 +2,7 @@ using System.Linq;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Intimacy;
+using Content.Shared._WG.Genitals.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Humanoid;
 using Content.Shared.Humanoid.Markings;
@@ -17,18 +18,47 @@ public sealed partial class IntimacySystem
     {
         if (!TryComp<HumanoidAppearanceComponent>(body, out var appearance))
             return false;
+        if (site > ContactSite.Wings && !_cfg.GetCVar(WolfgateCVars.IntimacySpecies))
+            return false;
 
-        var markings = appearance.MarkingSet.Markings;
-        bool Has(MarkingCategories category, string keyword) =>
-            markings.TryGetValue(category, out var parts)
-            && parts.Any(part => part.Visible && part.MarkingId.Contains(keyword, StringComparison.OrdinalIgnoreCase));
-        // Moth wings occupy the tail layer and cat ears use Special.
+        bool Has(MarkingCategories category, string keyword)
+        {
+            var layer = category switch
+            {
+                MarkingCategories.Tail => HumanoidVisualLayers.Tail,
+                MarkingCategories.Wings => HumanoidVisualLayers.Wings,
+                MarkingCategories.HeadTop => HumanoidVisualLayers.HeadTop,
+                MarkingCategories.HeadSide => HumanoidVisualLayers.HeadSide,
+                MarkingCategories.Special => HumanoidVisualLayers.Special,
+                MarkingCategories.Snout => HumanoidVisualLayers.Snout,
+                MarkingCategories.Head => HumanoidVisualLayers.Head,
+                _ => HumanoidVisualLayers.Chest,
+            };
+            return !appearance.PermanentlyHidden.Contains(layer) && !appearance.HiddenLayers.ContainsKey(layer)
+                && appearance.MarkingSet.Markings.TryGetValue(category, out var parts)
+                && parts.Any(part => part.Visible && part.MarkingId.Contains(keyword, StringComparison.OrdinalIgnoreCase));
+        }
+        bool Head(string key) => Has(MarkingCategories.HeadTop, key) || Has(MarkingCategories.HeadSide, key)
+            || Has(MarkingCategories.Special, key) || Has(MarkingCategories.Head, key);
+        var species = appearance.Species.Id;
         return site switch
         {
-            ContactSite.Ears => Has(MarkingCategories.HeadTop, "ear") || Has(MarkingCategories.HeadSide, "ear")
-                || Has(MarkingCategories.Special, "ear"),
+            ContactSite.Ears => Head("ear"),
             ContactSite.Tail => Has(MarkingCategories.Tail, "tail"),
             ContactSite.Wings => Has(MarkingCategories.Wings, "") || Has(MarkingCategories.Tail, "wing"),
+            ContactSite.Horns => Head("horn") || Head("antler"),
+            ContactSite.Antennae => Head("antenn"),
+            ContactSite.Fins => Head("fin") || Has(MarkingCategories.Tail, "fin"),
+            ContactSite.Mandibles => Has(MarkingCategories.Snout, "mandible") || Head("mandible")
+                || species is "Arachnid" or "Chitinid",
+            ContactSite.Feathers => HasComp<Content.Shared._WG.Avali.Feathers.PreenableComponent>(body)
+                || species is "Avali" or "Harpy" or "Resomi" or "Vox" || Head("feather")
+                || Has(MarkingCategories.Tail, "feather") || Has(MarkingCategories.Wings, "feather"),
+            ContactSite.Fur => species is "Felinid" or "WGCanine" or "Vulpkanin" or "Rodentia" or "Kitsune"
+                || Has(MarkingCategories.Chest, "fur"),
+            ContactSite.Scales => species == "Reptilian" || Has(MarkingCategories.Chest, "scale"),
+            ContactSite.Slime => species == "SlimePerson",
+            ContactSite.Synthetic => species == "IPC" || Has(MarkingCategories.Chassis, ""),
             _ => false,
         };
     }
@@ -153,11 +183,25 @@ public sealed partial class IntimacySystem
             return false;
         }
 
+        var before = Comp<GenitalsComponent>(lead.Body).Arousal;
+        var partnerBefore = Comp<GenitalsComponent>(other.Body).Arousal;
         Spend(lead.Body, cost);
         Spend(other.Body, second);
         Gain(lead, other, action.GainAt(s.Intensity, !s.Solo));
         if (!s.Solo)
             Gain(other, lead, action.GainAt(s.Intensity));
+
+        if (Continuity)
+        {
+            CheckThreshold(lead, before);
+            if (!s.Solo)
+                CheckThreshold(other, partnerBefore);
+            if (s.Paused)
+            {
+                InterruptRhythm(s);
+                return false;
+            }
+        }
 
         if (now >= s.NextCue)
         {
@@ -167,9 +211,7 @@ public sealed partial class IntimacySystem
 
         if (now >= s.NextReaction)
         {
-            var key = $"wg-intimacy-reaction-{action.Style}";
-            Publish(s, lead, key, key);
-            s.NextReaction = now + TimeSpan.FromSeconds(_random.Next(8, 15));
+            React(s, action, now);
             return false;
         }
         return true;

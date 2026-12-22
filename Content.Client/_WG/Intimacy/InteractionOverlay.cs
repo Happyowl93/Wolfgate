@@ -119,14 +119,26 @@ public sealed partial class IntimacySystem
         Play(sound, volume, pitch);
         if (cue.Voice != 0)
         {
-            var voice = cue.Sound == InteractionSound.Oral
-                ? cue.Voice == 2 ? Take("girlmouth", 2) : Take("guymouth", 5)
-                : cue.Voice == 2 ? "Voice/Human/female_sigh" : "Voice/Human/male_sigh";
+            var voice = cue.Species switch
+            {
+                SpeciesReaction.Feline => "Nyanotrasen/Voice/Felinid/cat_purr1",
+                SpeciesReaction.Canine => "_FarHorizons/Voice/Proto/Vulpkanin/yip",
+                SpeciesReaction.Moth => "Voice/Moth/moth_chitter",
+                SpeciesReaction.Reptile => "Animals/snake_hiss",
+                SpeciesReaction.Avian => "_DV/Voice/Harpy/chirp1",
+                SpeciesReaction.Slime => "Voice/Slime/slime_squish",
+                SpeciesReaction.Synthetic => "Machines/quickbeep",
+                SpeciesReaction.Insect => "Voice/Arachnid/arachnid_chitter",
+                _ when cue.Sound == InteractionSound.Oral => cue.Voice == 2 ? Take("girlmouth", 2) : Take("guymouth", 5),
+                _ => cue.Voice == 2 ? "Voice/Human/female_sigh" : "Voice/Human/male_sigh",
+            };
             Play(voice, volume - 3, pitch);
         }
         if (cue.Bell && cue.Style != InteractionStyle.Chime)
             Play($"Effects/Footsteps/bells{_random.Next(1, 6)}", volume - 4, pitch);
 
+        if (cue.Water)
+            Play("Effects/Fluids/watersplash", volume - 8, pitch);
         if (cue.Surface == InteractionSurface.Table)
             Play(Take("table", 4), volume - 6, pitch);
         else if (cue.Surface == InteractionSurface.Bed)
@@ -252,6 +264,18 @@ public sealed partial class InteractionOverlay : Overlay
                 if (t >= 1f)
                     continue;
 
+                if (cue.Water)
+                {
+                    var feet = (start + end) * 0.5f - up * 0.3f;
+                    var foam = Color.FromHex("#B2EAFF").WithAlpha(0.72f * (1 - t));
+                    handle.DrawCircle(feet, 0.09f + t * 0.55f, foam, false);
+                    for (var drop = -2; drop <= 2; drop++)
+                    {
+                        var flight = feet + right * (drop * 0.19f * t)
+                            + up * (t * (1f - t) * (1.45f - 0.29f * Math.Abs(drop)));
+                        handle.DrawCircle(flight, 0.022f * (1 - t), foam);
+                    }
+                }
                 var center = (start + end) / 2 + up * (0.32f + 0.36f * t);
                 var radius = (effect == InteractionEffect.Beat ? 0.18f : 0.32f) * MathF.Sqrt(t);
                 var tint = (effect is InteractionEffect.Tie or InteractionEffect.Untie

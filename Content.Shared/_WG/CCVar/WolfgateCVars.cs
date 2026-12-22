@@ -62,6 +62,22 @@ public sealed class WolfgateCVars
     public static readonly CVarDef<bool> IntimacyPhysiology =
         CVarDef.Create("wg.intimacy_physiology", false, CVar.SERVER | CVar.REPLICATED);
 
+    /// <summary>Enable reactions features within adult interactions.</summary>
+    public static readonly CVarDef<bool> IntimacyReactions =
+        CVarDef.Create("wg.intimacy_reactions", false, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Enable species features within adult interactions.</summary>
+    public static readonly CVarDef<bool> IntimacySpecies =
+        CVarDef.Create("wg.intimacy_species", false, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Enable pairing features within adult interactions.</summary>
+    public static readonly CVarDef<bool> IntimacyPairing =
+        CVarDef.Create("wg.intimacy_pairing", false, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Enable continuity features within adult interactions.</summary>
+    public static readonly CVarDef<bool> IntimacyContinuity =
+        CVarDef.Create("wg.intimacy_continuity", false, CVar.SERVER | CVar.REPLICATED);
+
     /// <summary>Interaction equipment, personal crafting and keyed accessories.</summary>
     public static readonly CVarDef<bool> IntimacyEquipment =
         CVarDef.Create("wg.intimacy_equipment", false, CVar.SERVER | CVar.REPLICATED);

@@ -9,7 +9,7 @@ namespace Content.Shared._WG.Intimacy;
 [Serializable, NetSerializable]
 public enum IntimacyGroup : byte
 {
-    Affection, Touch, Intimate, Internal,
+    Affection, Touch, Intimate, Internal, Aftercare,
 }
 
 /// <summary>Frequency of an accepted action's effects.</summary>
@@ -30,6 +30,7 @@ public enum InteractionIntensity : byte
 public enum ContactSite : byte
 {
     None, Mouth, Chest, Groin, Penis, Vagina, Rear, Ears, Tail, Wings,
+    Horns, Antennae, Fur, Scales, Feathers, Fins, Mandibles, Slime, Synthetic,
 }
 
 /// <summary>Motion and sound family shared by related actions.</summary>
@@ -109,6 +110,12 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     /// <summary>Required posture relative to the proposer.</summary>
     [DataField] public InteractionPose Pose;
 
+    /// <summary>A required paired stance, also shown before acceptance.</summary>
+    [DataField] public PairPose Stance;
+
+    /// <summary>Require the extended species interaction flag.</summary>
+    [DataField] public bool SpeciesAction;
+
     /// <summary>Held tool or worn accessory needed to perform this action.</summary>
     [DataField] public InteractionGear Gear;
 
@@ -176,7 +183,7 @@ public enum IntimacyCommand : byte
     Accept, End, Propose, Stop, Climax, RequestPregnancy, ClearPregnancy,
     RequestInternal, RequestExternal, Wipe, ReleaseFluid, Spill, ToggleBoundary, Position, FillVessel,
     Tune, AcceptTune, RejectTune, Discreet, ToggleKnot, RequestFace, Craft, Lock, Unlock, UnlockPartner, SafetyRelease,
-    AttachedTouch, AttachedRest, SelfFace,
+    AttachedTouch, AttachedRest, SelfFace, Pause, Resume, Arrange, AgreePose, RejectPose,
 }
 
 /// <summary>Self-directed transitions. Furniture is selected and checked on the server.</summary>
@@ -200,7 +207,7 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
     InteractionIntensity intensity = InteractionIntensity.Normal, IntimacyGroup group = IntimacyGroup.Affection,
     PositionChange position = PositionChange.Stand, GenitalSlotFlags focus = GenitalSlotFlags.None,
     GenitalSlotFlags partnerFocus = GenitalSlotFlags.None, NetEntity vessel = default,
-    InteractionGear gear = InteractionGear.None) : EntityEventArgs
+    InteractionGear gear = InteractionGear.None, PairPose stance = PairPose.Free, bool embrace = false) : EntityEventArgs
 {
     public readonly int Revision = revision;
     public readonly IntimacyCommand Command = command;
@@ -214,6 +221,8 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
     public readonly GenitalSlotFlags PartnerFocus = partnerFocus;
     public readonly NetEntity Vessel = vessel;
     public readonly InteractionGear Gear = gear;
+    public readonly PairPose Stance = stance;
+    public readonly bool Embrace = embrace;
 }
 
 /// <summary>Phases of a private session as seen by one participant.</summary>
@@ -276,6 +285,21 @@ public sealed class IntimacyView : EntityEventArgs
     public bool HoldingMaterial;
     public bool CanUnlockPartner;
     public int IntervalMs = 1000;
+    public bool Continuity;
+    public bool Paused;
+    public bool MyPause;
+    public bool Embrace;
+    public PairPose Stance;
+    public PairPose[] Stances = Array.Empty<PairPose>();
+    public PairPose? ProposedStance;
+    public bool ProposedEmbrace;
+    public bool MyPose;
+    public bool AllowEmbrace;
+    public MotionState Motion;
+    public MotionState PartnerMotion;
+    public bool Reactions;
+    public GenitalSlotFlags NextFocus;
+    public GenitalSlotFlags NextPartnerFocus;
     public bool CanRequestPregnancy;
     public bool CanRequestInternal;
     public GenitalSlotFlags Focus;
@@ -301,6 +325,7 @@ public sealed class IntimacyView : EntityEventArgs
     public int NextEggSeconds;
     public int PregnancyStage;
     public string? Notice;
+    public string? PartnerEmote;
 }
 
 /// <summary>One open, reachable refillable item.</summary>
@@ -333,7 +358,8 @@ public enum InteractionSurface : byte
 public sealed class InteractionCue(NetEntity from, NetEntity to, InteractionEffect effect,
     InteractionStyle style = InteractionStyle.Hold, InteractionIntensity intensity = InteractionIntensity.Normal,
     int voice = 0, InteractionSurface surface = InteractionSurface.None, bool bell = false, int bursts = 1, bool face = false,
-    bool clear = false, InteractionSound sound = InteractionSound.Default) : EntityEventArgs
+    bool clear = false, InteractionSound sound = InteractionSound.Default,
+    SpeciesReaction species = SpeciesReaction.None, bool water = false) : EntityEventArgs
 {
     public readonly NetEntity From = from;
     public readonly NetEntity To = to;
@@ -343,6 +369,8 @@ public sealed class InteractionCue(NetEntity from, NetEntity to, InteractionEffe
     public readonly int Voice = voice;
     public readonly InteractionSurface Surface = surface;
     public readonly InteractionSound Sound = sound;
+    public readonly SpeciesReaction Species = species;
+    public readonly bool Water = water;
     public readonly bool Bell = bell;
     public readonly int Bursts = bursts;
     public readonly bool Face = face;

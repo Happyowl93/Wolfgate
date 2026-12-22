@@ -309,6 +309,9 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         _cfg.OnValueChanged(WolfgateCVars.NsfwEnabled, OnAnatomyEnabledChanged);
         _cfg.OnValueChanged(WolfgateCVars.IntimacyEnabled, OnReproductionChanged);
         _cfg.OnValueChanged(WolfgateCVars.IntimacyPhysiology, OnReproductionChanged);
+        _cfg.OnValueChanged(WolfgateCVars.IntimacyReactions, OnReproductionChanged);
+        _cfg.OnValueChanged(WolfgateCVars.IntimacySpecies, OnReproductionChanged);
+        _cfg.OnValueChanged(WolfgateCVars.IntimacyContinuity, OnReproductionChanged);
         _cfg.OnValueChanged(WolfgateCVars.ClimaxEnabled, OnReproductionChanged);
         _cfg.OnValueChanged(WolfgateCVars.ReproductionEnabled, OnReproductionChanged);
         _cfg.OnValueChanged(WolfgateCVars.OvipositionEnabled, OnReproductionChanged);
@@ -326,6 +329,9 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         _cfg.UnsubValueChanged(WolfgateCVars.NsfwEnabled, OnAnatomyEnabledChanged);
         _cfg.UnsubValueChanged(WolfgateCVars.IntimacyEnabled, OnReproductionChanged);
         _cfg.UnsubValueChanged(WolfgateCVars.IntimacyPhysiology, OnReproductionChanged);
+        _cfg.UnsubValueChanged(WolfgateCVars.IntimacyReactions, OnReproductionChanged);
+        _cfg.UnsubValueChanged(WolfgateCVars.IntimacySpecies, OnReproductionChanged);
+        _cfg.UnsubValueChanged(WolfgateCVars.IntimacyContinuity, OnReproductionChanged);
         _cfg.UnsubValueChanged(WolfgateCVars.ClimaxEnabled, OnReproductionChanged);
         _cfg.UnsubValueChanged(WolfgateCVars.ReproductionEnabled, OnReproductionChanged);
         _cfg.UnsubValueChanged(WolfgateCVars.OvipositionEnabled, OnReproductionChanged);
@@ -361,6 +367,7 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
     private void WireControls()
     {
         WirePhysiology();
+        WireReactions();
         foreach (var fluid in Enum.GetValues<EjaculateType>())
             FluidChoice.AddItem(Loc.GetString($"wg-intimacy-fluid-{fluid}"), (int) fluid);
 
@@ -970,6 +977,10 @@ public sealed partial class WolfgateGenitalEditor : BoxContainer
         CanBeKnottedCheck.Pressed = _profile.CanBeKnotted;
         PhysiologyCard.Visible = WolfgateCVars.AllowsAnatomy(_cfg) && _cfg.GetCVar(WolfgateCVars.IntimacyEnabled)
             && _cfg.GetCVar(WolfgateCVars.IntimacyPhysiology);
+        ReactionCard.Visible = WolfgateCVars.AllowsAnatomy(_cfg) && _cfg.GetCVar(WolfgateCVars.IntimacyEnabled)
+            && (_cfg.GetCVar(WolfgateCVars.IntimacyReactions) || _cfg.GetCVar(WolfgateCVars.IntimacyContinuity));
+        if (ReactionCard.Visible)
+            _showReactions?.Invoke(_profile.Physiology.Reactions);
         if (PhysiologyCard.Visible)
         {
             PreferredIntensity.SelectId((int) _profile.Physiology.PreferredIntensity);

@@ -72,6 +72,13 @@ public static class GenitalProfileJson
             Capacity = profile.Physiology.Capacity,
             KnotSeconds = profile.Physiology.KnotSeconds,
             PreferredIntensity = profile.Physiology.PreferredIntensity.ToString(),
+            Expression = profile.Physiology.Reactions.Expression.ToString(),
+            Voice = profile.Physiology.Reactions.Voice.ToString(),
+            Motion = profile.Physiology.Reactions.Motion.ToString(),
+            ReactionStyle = profile.Physiology.Reactions.Style.ToString(),
+            SpeciesReactions = profile.Physiology.Reactions.Species,
+            AutoEmotes = profile.Physiology.Reactions.Emotes,
+            PauseAt = profile.Physiology.Reactions.PauseAt,
             Ejaculate = profile.Ejaculate.ToString(),
             CanKnot = profile.CanKnot,
             CanBeKnotted = profile.CanBeKnotted,
@@ -177,6 +184,16 @@ public static class GenitalProfileJson
             return fallback;
         }
 
+        T ReadChoice<T>(string key) where T : struct, Enum
+        {
+            if (!root.TryGetProperty(key, out var item))
+                return default;
+            if (item.ValueKind == JsonValueKind.String && TryParseEnum(item.GetString(), default(T), out var choice))
+                return choice;
+            failures.Add(key);
+            return default;
+        }
+
         var settings = new InteractionPhysiology();
         var intensity = settings.PreferredIntensity;
         if (root.TryGetProperty("preferredIntensity", out var preferred)
@@ -262,6 +279,9 @@ public static class GenitalProfileJson
                 Capacity = ReadNumber("capacity", settings.Capacity),
                 KnotSeconds = ReadNumber("knotSeconds", settings.KnotSeconds),
                 PreferredIntensity = intensity,
+                Reactions = new ReactionOptions(ReadChoice<Expression>("expression"), ReadChoice<VocalRate>("voice"),
+                    ReadChoice<MotionLevel>("motion"), ReadChoice<ReactionStyle>("reactionStyle"),
+                    ReadToggle("speciesReactions"), ReadToggle("autoEmotes"), ReadNumber("pauseAt", 0)).Normalized(),
             })
             .WithKnotting(ReadToggle("canKnot"), ReadToggle("canBeKnotted"))
             .WithOviposition(ReadToggle("layEggs"))
@@ -440,6 +460,13 @@ public static class GenitalProfileJson
         [JsonPropertyName("productionPerMinute")] public int ProductionPerMinute { get; init; }
         [JsonPropertyName("capacity")] public int Capacity { get; init; }
         [JsonPropertyName("knotSeconds")] public int KnotSeconds { get; init; }
+        [JsonPropertyName("expression")] public string? Expression { get; init; }
+        [JsonPropertyName("voice")] public string? Voice { get; init; }
+        [JsonPropertyName("motion")] public string? Motion { get; init; }
+        [JsonPropertyName("reactionStyle")] public string? ReactionStyle { get; init; }
+        [JsonPropertyName("speciesReactions")] public bool SpeciesReactions { get; init; }
+        [JsonPropertyName("autoEmotes")] public bool AutoEmotes { get; init; }
+        [JsonPropertyName("pauseAt")] public int PauseAt { get; init; }
         [JsonPropertyName("preferredIntensity")] public string? PreferredIntensity { get; init; }
         [JsonPropertyName("ejaculate")] public string? Ejaculate { get; init; }
         [JsonPropertyName("canKnot")] public bool CanKnot { get; init; }

@@ -9,7 +9,7 @@ namespace Content.Client._WG.Intimacy;
 internal sealed partial class IntimacyWindow
 {
     private enum Page : byte { Actions, Favorites, Recent, Boundaries, Care }
-    private enum Region : byte { All, Body, Face, Chest, Groin, Rear, Ears, Tail, Wings }
+    private enum Region : byte { All, Body, Face, Chest, Groin, Rear, Ears, Tail, Wings, Horns, Antennae, Fur, Scales, Feathers, Fins, Mandibles, Slime, Synthetic }
 
     private readonly BoxContainer _tabs = Row(4);
     private readonly BoxContainer _filters = Row(6);
@@ -102,6 +102,15 @@ internal sealed partial class IntimacyWindow
         ContactSite.Ears => Region.Ears,
         ContactSite.Tail => Region.Tail,
         ContactSite.Wings => Region.Wings,
+        ContactSite.Horns => Region.Horns,
+        ContactSite.Antennae => Region.Antennae,
+        ContactSite.Fur => Region.Fur,
+        ContactSite.Scales => Region.Scales,
+        ContactSite.Feathers => Region.Feathers,
+        ContactSite.Fins => Region.Fins,
+        ContactSite.Mandibles => Region.Mandibles,
+        ContactSite.Slime => Region.Slime,
+        ContactSite.Synthetic => Region.Synthetic,
         _ => Region.Body,
     };
 
@@ -116,7 +125,7 @@ internal sealed partial class IntimacyWindow
     /// <summary>Filter only server-offered actions. Never keep a selection after access is lost.</summary>
     private void Browse(bool resetScroll = false)
     {
-        if (_view is not { Phase: IntimacyPhase.Idle } view)
+        if (_view is not { } view || view.Phase != IntimacyPhase.Idle && !_changing)
             return;
 
         if (resetScroll)
@@ -125,6 +134,16 @@ internal sealed partial class IntimacyWindow
         _footer.RemoveAllChildren();
         _offer = null;
         _preview.Visible = false;
+        if (_changing)
+        {
+            var back = new Button { Name = "BackToAction", Text = Loc.GetString("wg-intimacy-back") };
+            back.OnPressed += _ => SwitchBrowser(view, false);
+            _footer.AddChild(back);
+            Decision("wg-intimacy-stop", IntimacyCommand.Stop);
+            Note("wg-intimacy-changing");
+        }
+        else
+            History();
         _filters.Visible = _page is Page.Actions or Page.Favorites or Page.Recent;
         _pages[Page.Boundaries].Visible = !view.Solo;
         foreach (var (page, button) in _pages)
@@ -216,7 +235,7 @@ internal sealed partial class IntimacyWindow
     private BoxContainer Summary(IntimacyActionPrototype action, InteractionPace pace, InteractionIntensity intensity)
     {
         var summary = Column(4);
-        var receiving = _view is { PartnerInitiated: true, Phase: not IntimacyPhase.Idle };
+        var receiving = !_changing && _view is { PartnerInitiated: true, Phase: not IntimacyPhase.Idle };
         var lead = !receiving && _view?.Solo == false;
         var title = Row(9);
         title.AddChild(Icon(GroupIcon(action.Group), Rose, 16));
@@ -230,6 +249,8 @@ internal sealed partial class IntimacyWindow
             Modulate = Muted,
         });
         summary.AddChild(title);
+        if (action.Stance != PairPose.Free)
+            summary.AddChild(new Label { Text = PoseLabel(action.Stance), Modulate = Mint });
         var effect = new RichTextLabel { Modulate = Mint };
         effect.SetMessage(action.Gain == 0 ? Loc.GetString("wg-intimacy-neutral")
             : Loc.GetString("wg-intimacy-effect", ("pace", Loc.GetString($"wg-intimacy-pace-{pace}")),
@@ -237,7 +258,7 @@ internal sealed partial class IntimacyWindow
                 ("amount", (action.GainAt(intensity, lead) * (_view?.Sensitivity ?? 100) / 100f).ToString("0.##")),
                 ("seconds", (action.Interval(pace) / 1000f).ToString("0.##"))));
         summary.AddChild(effect);
-        if (action.Effort > 0)
+        if (action.Cost(intensity, receiving) > 0)
             summary.AddChild(new Label
             {
                 Text = Loc.GetString("wg-intimacy-effort", ("cost", action.Cost(intensity, receiving).ToString("0.##"))),
@@ -279,9 +300,9 @@ internal sealed partial class IntimacyWindow
             card.AddChild(controls);
         }
         var focus = action.Source == ContactSite.Groin || view.Solo && action.Target == ContactSite.Groin
-            ? FocusPicker(card, view.Focus, false) : default;
+            ? FocusPicker(card, _changing ? view.NextFocus : view.Focus, false) : default;
         var partnerFocus = !view.Solo && action.Target == ContactSite.Groin
-            ? FocusPicker(card, view.PartnerFocus, true) : default;
+            ? FocusPicker(card, _changing ? view.NextPartnerFocus : view.PartnerFocus, true) : default;
         _preview.AddChild(Plate(card));
         _offer = new Button
         {

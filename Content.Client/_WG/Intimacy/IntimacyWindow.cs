@@ -190,7 +190,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
                 _offer.Disabled = false;
         }
 
-        if (_view.Phase == IntimacyPhase.Active)
+        if (_view.Phase == IntimacyPhase.Active && !_view.Paused)
         {
             var beats = (_duration - _remaining) * 1000 / _view.IntervalMs;
             _heart.Modulate = Rose.WithAlpha(0.65f + 0.35f * MathF.Cos(beats * MathF.Tau));
@@ -222,17 +222,9 @@ internal sealed partial class IntimacyWindow : DefaultWindow
                     _positions.AddItem(Loc.GetString($"wg-intimacy-position-{change}"), (int) change);
             }
         }
-        if (view.Notice != null)
-        {
-            _notice.Visible = true;
-            if (view.Action != null && view.Notice.StartsWith("wg-intimacy-start-", StringComparison.Ordinal))
-            {
-                var action = _proto.Index<IntimacyActionPrototype>(view.Action);
-                _notice.SetMessage(Loc.GetString(view.Notice, ("action", Loc.GetString(action.Name)), ("partner", view.Partner)));
-            }
-            else
-                _notice.SetMessage(Loc.GetString(view.Notice));
-        }
+        if (old?.Revision != view.Revision)
+            _changing = false;
+        UpdateHistory(view);
         _view = view;
         _discreet.Visible = view.Phase is IntimacyPhase.Idle or IntimacyPhase.Active or IntimacyPhase.Attached;
         _discreet.Pressed = view.MineDiscreet;
@@ -242,7 +234,9 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         if (_offer != null)
             _offer.Disabled = _delay > 0;
         _partner.Text = view.Partner;
-        _phase.Text = Loc.GetString($"wg-intimacy-phase-{view.Phase}");
+        _phase.Text = view.Reactions && view.Phase == IntimacyPhase.Active && !view.Paused
+            ? Loc.GetString($"wg-intimacy-rhythm-{view.Motion.Stage}")
+            : Loc.GetString($"wg-intimacy-phase-{view.Phase}");
         _arousal.Text = Loc.GetString("wg-intimacy-arousal", ("value", view.Arousal));
         _arousalBar.Value = view.Arousal;
         _vitals.GetChild(1).Visible = view.Stamina >= 0;
@@ -262,13 +256,14 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         {
             _duration = Math.Max(1, _remaining);
             _heart.Modulate = Rose;
-            _notice.Visible = view.Notice != null;
+            _notice.Visible = view.Notice != null || view.PartnerEmote != null;
             if (view.Phase == IntimacyPhase.Active && view.Action is { } id && !view.PartnerInitiated)
                 Remember(id);
             if (old?.Phase != view.Phase)
                 _scroll.SetScrollValue(Vector2.Zero);
         }
-        else if (old.Sensitivity == view.Sensitivity && old.CanClimax == view.CanClimax
+        else if (old.Stances.SequenceEqual(view.Stances) && old.NextFocus == view.NextFocus
+            && old.NextPartnerFocus == view.NextPartnerFocus && old.Sensitivity == view.Sensitivity && old.CanClimax == view.CanClimax
             && old.CanRequestPregnancy == view.CanRequestPregnancy
             && old.HoldingKey == view.HoldingKey
             && old.HoldingMaterial == view.HoldingMaterial
@@ -289,15 +284,20 @@ internal sealed partial class IntimacyWindow : DefaultWindow
             && old.EggsRemaining == view.EggsRemaining && old.Choices.SequenceEqual(view.Choices))
             return;
 
-        _tabs.Visible = view.Phase == IntimacyPhase.Idle;
         if (view.Phase != IntimacyPhase.Active || !view.CanClimax || old?.Revision != view.Revision)
             _destination = null;
+        RenderSession(view);
+    }
+
+    private void RenderSession(IntimacyView view)
+    {
+        _tabs.Visible = view.Phase == IntimacyPhase.Idle;
         _filters.Visible = false;
         _preview.Visible = false;
         _body.RemoveAllChildren();
         _footer.RemoveAllChildren();
         _offer = null;
-        if (view.Phase == IntimacyPhase.Idle)
+        if (view.Phase == IntimacyPhase.Idle || _changing)
         {
             Browse();
             return;
@@ -345,6 +345,12 @@ internal sealed partial class IntimacyWindow : DefaultWindow
                 Decision("wg-intimacy-release", IntimacyCommand.Stop);
                 break;
             case IntimacyPhase.Active:
+                SessionControls(view);
+                if (view.Paused)
+                {
+                    Decision("wg-intimacy-stop", IntimacyCommand.Stop);
+                    break;
+                }
                 if (view.Action != null && _proto.Index<IntimacyActionPrototype>(view.Action).Gain > 0)
                     _body.AddChild(_beat);
                 Note("wg-intimacy-running");
@@ -352,7 +358,8 @@ internal sealed partial class IntimacyWindow : DefaultWindow
                     Destinations(view);
                 if (view.CanRequestPregnancy)
                     Warn("wg-intimacy-request", "wg-intimacy-request-warning", IntimacyCommand.RequestPregnancy);
-                LiveControls(view);
+                if (view.ProposedStance == null)
+                    LiveControls(view);
                 Decision("wg-intimacy-stop", IntimacyCommand.Stop);
                 break;
             default:

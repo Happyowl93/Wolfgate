@@ -138,10 +138,18 @@ public sealed partial class IntimacySystem
 
     private bool Vocal(Participant speaker)
     {
-        if (_time.CurTime < speaker.NextVoice || !_consent.HasStrictConsent(speaker.Body, "WGIntimacyVoice")
-            || _food.IsMouthBlocked(speaker.Body) || _random.Next(3) != 0)
+        var rate = Preferences(speaker.Body).Voice;
+        if (!Reactions && rate != VocalRate.Silent)
+            rate = VocalRate.Normal;
+        if (rate == VocalRate.Silent || _time.CurTime < speaker.NextVoice
+            || !_consent.HasStrictConsent(speaker.Body, "WGIntimacyVoice") || _food.IsMouthBlocked(speaker.Body))
             return false;
-        speaker.NextVoice = _time.CurTime + TimeSpan.FromSeconds(_random.Next(7, 16));
+        var frequency = rate switch { VocalRate.Occasional => 6, VocalRate.Frequent => 2, _ => 3 };
+        if (Reactions && Comp<GenitalsComponent>(speaker.Body).Arousal >= 80)
+            frequency--;
+        if (_random.Next(frequency) != 0)
+            return false;
+        speaker.NextVoice = _time.CurTime + TimeSpan.FromSeconds(frequency * 2 + _random.Next(1, 7));
         return true;
     }
 
@@ -184,7 +192,8 @@ public sealed partial class IntimacySystem
         var production = effect == InteractionEffect.Pour
             ? IntimacyFluidSystem.Production(Comp<GenitalsComponent>(from)) : default;
         var cue = new InteractionCue(GetNetEntity(from), GetNetEntity(to), effect, style, s.Intensity,
-            voice, surface, bell, Math.Clamp((units + 2) / 3, 1, 3), s.Face, production.Id == "WGClearFluid", sound);
+            voice, surface, bell, Math.Clamp((units + 2) / 3, 1, 3), s.Face, production.Id == "WGClearFluid", sound,
+            voice == 0 ? SpeciesReaction.None : SpeciesFor(speaker.Body), beat && Reactions && (Wet(from) || Wet(to)));
         // The selected internal route is private even for viewers who can see the pour.
         var nearby = sound is InteractionSound.OralFinish or InteractionSound.InternalFinish
             ? new InteractionCue(cue.From, cue.To, effect, style, s.Intensity,
