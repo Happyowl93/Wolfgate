@@ -42,6 +42,7 @@
     - WGDependentEmpathogen
     - WGDependentCannabinoid
     - WGDependentNicotine
+    - WGDependentAphrodisiac
     - WGDependentAlcohol
   - name: wg-trait-group-light-sensitivity
     traits:

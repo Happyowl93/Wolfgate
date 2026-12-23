@@ -4,6 +4,7 @@
 // Time is frozen under reduced motion, the bend is gentler, and the kick is only a faint tint. Ghost trails are
 // blended into SCREEN_TEXTURE beforehand by the trail pass.
 // Each channel carries intensity, heavy phase, overdose phase and kick.
+
 uniform sampler2D SCREEN_TEXTURE;
 uniform highp vec4 stimulant;
 uniform highp vec4 opioid;
@@ -13,6 +14,7 @@ uniform highp vec4 cannabinoid;
 uniform highp vec4 combatDrug;
 uniform highp vec4 nicotine;
 uniform highp vec4 alcohol;
+uniform highp vec4 aphrodisiac;
 uniform highp float crash;
 uniform highp float motion;
 uniform highp vec2 pulseRates;
@@ -90,6 +92,10 @@ highp vec3 wgLook(highp int f, highp vec4 dose, highp float pulseRate, highp vec
         d *= 1.0 + 0.35 * bend * r * r;
     } else if (f == 7) {
         d = wgRotate(d, 0.027 * bend * sin(t * 0.85));
+    } else if (f == 8) {
+        // Aphrodisiac: the empathogen's slow waves, a little wider.
+        d.y += sin(d.x * 5.0 + t * 1.2) * 0.020 * bend;
+        d.x += sin(d.y * 4.1 + t * 0.9) * 0.010 * bend;
     }
 
     uv = centre + d / vec2(aspect, 1.0);
@@ -220,6 +226,20 @@ highp vec3 wgLook(highp int f, highp vec4 dose, highp float pulseRate, highp vec
         col.rgb *= 1.0 - smoothstep(radius + 0.15, radius + 0.5 - 0.15 * o, dist) * (0.4 + 0.35 * h + 0.25 * o) * i;
         highp float grain = wgHash(uv * 640.0 + vec2(floor(t * 24.0)));
         col.rgb = mix(col.rgb, vec3(grain * 0.6), outer * (0.1 * h + 0.45 * o));
+    } else if (f == 8) {
+        // Aphrodisiac: the empathogen's glow in magenta.
+        flash = vec3(1.0, 0.5, 0.9);
+        highp vec2 shimmer = vec2(sin(uv.y * 40.0 - t * 4.0), 0.0) * 0.005 * o;
+        col = sampleScreen(uv + shimmer);
+        highp vec3 glow = vec3(0.0);
+        for (int s = 0; s < 8; s++) {
+            highp float angle = float(s) * 0.785398;
+            glow += sampleScreen(uv + shimmer + vec2(cos(angle), sin(angle)) * 0.012).rgb;
+        }
+        glow = max(glow / 8.0 - (0.3 - 0.2 * o), 0.0) * 2.5;
+        col.rgb += glow * mix(vec3(1.0, 0.8, 0.95), vec3(1.0, 0.3, 0.8), o) * i * (0.45 + 0.8 * h);
+        col.rgb = mix(col.rgb, col.rgb * vec3(1.15, 0.6, 1.1) + vec3(0.05, 0.02, 0.04), i);
+        col.rgb = mix(col.rgb, col.rgb * vec3(1.4, 0.4, 0.8) + vec3(0.12, 0.04, 0.08), o * 0.8);
     }
 
     // The kick's flash, in the family's colour.
@@ -232,7 +252,7 @@ void fragment() {
     highp vec3 total = vec3(0.0);
     highp float weight = 0.0;
     // Evaluate only visible families, all against the same source. Blend once, then apply the crash.
-    for (int f = 0; f < 8; f++) {
+    for (int f = 0; f < 9; f++) {
         highp vec4 dose = stimulant;
         if (f == 1) dose = opioid;
         if (f == 2) dose = psychedelic;
@@ -241,6 +261,7 @@ void fragment() {
         if (f == 5) dose = combatDrug;
         if (f == 6) dose = nicotine;
         if (f == 7) dose = alcohol;
+        if (f == 8) dose = aphrodisiac;
         if (dose.x >= 0.005) {
             highp float pulse = f == 5 ? pulseRates.y : pulseRates.x;
             highp float share = dose.x * (1.0 + 0.25 * dose.z);

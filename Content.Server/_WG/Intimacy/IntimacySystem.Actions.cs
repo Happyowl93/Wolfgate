@@ -181,6 +181,19 @@ public sealed partial class IntimacySystem
             _stamina.TakeStaminaDamage(uid, cost, stamina, visual: false, damageLimit: stamina.CritThreshold - 1);
     }
 
+    private static readonly TimeSpan SingleGrace = TimeSpan.FromSeconds(10);
+
+    /// <summary>Ends an action that isn't repeated, unless someone at full pleasure is still to climax.</summary>
+    private bool FinishSingle(Session s, TimeSpan now)
+    {
+        if (!s.Once || s.Phase != IntimacyPhase.Active || s.Paused || CanClimax(s, s.First) || !s.Solo && CanClimax(s, s.Second))
+            return false;
+
+        s.FadeAfter = now + SingleGrace;
+        SetPhase(s, IntimacyPhase.Idle, s.Initiator, keepStance: true);
+        return true;
+    }
+
     /// <summary>Check both costs before spending anything. Solo actions apply one gain and one cost.</summary>
     private bool Perform(Session s, IntimacyActionPrototype action, TimeSpan now)
     {

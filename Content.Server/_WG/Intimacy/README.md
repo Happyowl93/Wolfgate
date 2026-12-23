@@ -74,7 +74,11 @@ attempt is a separate choice from an ordinary internal destination. The server r
 The private window shows your own arousal, pleasure, stamina, recovery and the phase countdown. The scene panel
 below holds the current action, its rhythm, the position menu and five suggested next actions, chosen on the
 client from the pose, held equipment, favorites and mood. Pace and intensity apply as soon as you press them, and
-also set the rhythm of the next action. One press on an action starts it. Hover over it for its description,
+also set the rhythm of the next action. One press on an action starts it.
+Repeat, on by default and saved on this device as `wg.interaction_repeat`, decides whether it goes on until stopped or ends
+after one beat (`FinishSingle`). Either player can change it for the running action. Off, an action still goes on while
+someone is at full pleasure, so the climax countdown can run, and pleasure only starts to fade 10 seconds after it ends.
+Short gestures and laying eggs end by themselves whatever it says. Hover over it for its description,
 gains and effort. More actions opens the full catalogue while the current action continues, and it stays open
 when the partner changes the pace, the pose or a sharing choice. Search by action, target area or pose, and
 combine words in any order. Enter starts the only match. Reset clears the search and both filters. The star

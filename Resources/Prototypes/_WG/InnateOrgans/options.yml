@@ -440,7 +440,7 @@
   moveCost: 1
   vital: true
   grants:
-  - type: WGColdBlooded
+  - type: WGNoShiver
   # Cold-blooded already, or made for a cold they never shiver in.
   speciesBlacklist: [ Reptilian, Asakim, Avali, Resomi, WGMoyo ]
   icon: temperature-arrow-down

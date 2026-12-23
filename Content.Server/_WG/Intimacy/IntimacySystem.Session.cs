@@ -75,6 +75,12 @@ public sealed partial class IntimacySystem
         public IntimacyActionPrototype? Action;
         public InteractionPace Pace;
         public InteractionIntensity Intensity;
+
+        /// <summary>Whether the action ends after its next beat.</summary>
+        public bool Once;
+
+        /// <summary>When pleasure starts to fade while idle, so that single actions can follow each other.</summary>
+        public TimeSpan FadeAfter;
         public TimeSpan Period => Phase == IntimacyPhase.Active
             ? TimeSpan.FromMilliseconds(Action!.Interval(Pace))
             : TimeSpan.FromSeconds(1);

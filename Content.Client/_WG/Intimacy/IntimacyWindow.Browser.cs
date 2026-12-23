@@ -341,7 +341,8 @@ internal sealed partial class IntimacyWindow
         var partner = !view.Solo && action.Target == ContactSite.Groin;
         _send(new IntimacyRequest(Revision, IntimacyCommand.Start, id, pace: _pace, intensity: _intensity,
             focus: mine ? Focus(view, false) : GenitalSlotFlags.None,
-            partnerFocus: partner ? Focus(view, true) : GenitalSlotFlags.None));
+            partnerFocus: partner ? Focus(view, true) : GenitalSlotFlags.None,
+            once: !_config.GetCVar(InteractionPreferences.Repeat)));
     }
 
     private void Boundaries(IntimacyView view)

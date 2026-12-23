@@ -44,6 +44,7 @@
 # Basic
 - type: loadout
   id: EmergencyOxygen
+  description: wg-loadout-holds-survival-oxygen
   effects:
   - !type:GroupLoadoutEffect
     proto: OxygenBreatherNF
@@ -53,6 +54,7 @@
 
 - type: loadout
   id: EmergencyNitrogen
+  description: wg-loadout-holds-survival-nitrogen
   effects:
   - !type:GroupLoadoutEffect
     proto: NitrogenBreatherNF
@@ -63,6 +65,7 @@
 # Clown
 - type: loadout
   id: EmergencyOxygenClown
+  description: wg-loadout-holds-survival-oxygen
   effects:
   - !type:GroupLoadoutEffect
     proto: OxygenBreatherNF
@@ -72,6 +75,7 @@
 
 - type: loadout
   id: EmergencyNitrogenClown
+  description: wg-loadout-holds-survival-nitrogen
   effects:
   - !type:GroupLoadoutEffect
     proto: NitrogenBreatherNF
@@ -82,6 +86,7 @@
 # Mime
 - type: loadout
   id: EmergencyOxygenMime
+  description: wg-loadout-holds-survival-oxygen-mime
   effects:
   - !type:GroupLoadoutEffect
     proto: OxygenBreatherNF
@@ -91,6 +96,7 @@
 
 - type: loadout
   id: EmergencyNitrogenMime
+  description: wg-loadout-holds-survival-nitrogen-mime
   effects:
   - !type:GroupLoadoutEffect
     proto: NitrogenBreatherNF
@@ -102,6 +108,7 @@
 # Engineering / Extended
 - type: loadout
   id: EmergencyOxygenExtended
+  description: wg-loadout-holds-survival-oxygen-extended
   effects:
   - !type:GroupLoadoutEffect
     proto: OxygenBreatherNF
@@ -111,6 +118,7 @@
 
 - type: loadout
   id: EmergencyNitrogenExtended
+  description: wg-loadout-holds-survival-nitrogen-extended
   effects:
   - !type:GroupLoadoutEffect
     proto: NitrogenBreatherNF
@@ -121,6 +129,7 @@
 # Medical
 - type: loadout
   id: EmergencyOxygenMedical
+  description: wg-loadout-holds-survival-oxygen-medical
   effects:
   - !type:GroupLoadoutEffect
     proto: OxygenBreatherNF
@@ -130,6 +139,7 @@
 
 - type: loadout
   id: EmergencyNitrogenMedical
+  description: wg-loadout-holds-survival-nitrogen-medical
   effects:
   - !type:GroupLoadoutEffect
     proto: NitrogenBreatherNF
@@ -140,6 +150,7 @@
 # Security
 - type: loadout
   id: EmergencyOxygenSecurity
+  description: wg-loadout-holds-survival-oxygen-security
   effects:
   - !type:GroupLoadoutEffect
     proto: OxygenBreatherNF
@@ -149,6 +160,7 @@
 
 - type: loadout
   id: EmergencyNitrogenSecurity
+  description: wg-loadout-holds-survival-nitrogen-security
   effects:
   - !type:GroupLoadoutEffect
     proto: NitrogenBreatherNF
@@ -159,6 +171,7 @@
 # Syndicate
 - type: loadout
   id: EmergencyOxygenSyndicate
+  description: wg-loadout-holds-survival-oxygen-syndicate
   effects:
   - !type:GroupLoadoutEffect
     proto: OxygenBreatherNF
@@ -168,6 +181,7 @@
 
 - type: loadout
   id: EmergencyNitrogenSyndicate
+  description: wg-loadout-holds-survival-nitrogen-syndicate
   effects:
   - !type:GroupLoadoutEffect
     proto: NitrogenBreatherNF

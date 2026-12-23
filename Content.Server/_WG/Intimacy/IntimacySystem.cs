@@ -250,14 +250,14 @@ public sealed partial class IntimacySystem : EntitySystem
                 continue;
 
             s.NextEffect = now + s.Period;
-            if (s.Phase == IntimacyPhase.Active && !s.Paused && s.Action is { } action
-                && (action.Gain > 0 || Reactions))
+            if (s.Phase == IntimacyPhase.Active && !s.Paused && s.Action is { } action)
             {
-                if (!Perform(s, action, now))
+                var performed = action.Gain <= 0 && !Reactions || Perform(s, action, now);
+                if (FinishSingle(s, now) || !performed)
                     continue;
             }
 
-            if (s.Phase == IntimacyPhase.Idle)
+            if (s.Phase == IntimacyPhase.Idle && now >= s.FadeAfter)
             {
                 s.First.Pleasure.Adjust(-200);
                 if (!s.Solo)

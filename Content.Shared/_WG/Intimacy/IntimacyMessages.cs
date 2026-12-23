@@ -20,6 +20,10 @@ public sealed class InteractionPreferences
     public static readonly CVarDef<bool> ScreenEffects =
         CVarDef.Create("wg.interaction_screen_effects", true, CVar.ARCHIVE | CVar.CLIENTONLY);
 
+    /// <summary>Whether actions this player starts go on until stopped, or end after one beat.</summary>
+    public static readonly CVarDef<bool> Repeat =
+        CVarDef.Create("wg.interaction_repeat", true, CVar.ARCHIVE | CVar.CLIENTONLY);
+
     /// <summary>Local list of starred prototype IDs.</summary>
     public static readonly CVarDef<string> Favorites =
         CVarDef.Create("wg.interaction_favorites", string.Empty, CVar.ARCHIVE | CVar.CLIENTONLY);
@@ -184,6 +188,9 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     /// <summary>Seconds before the action ends by itself. Short gestures use a few.</summary>
     [DataField] public int Duration = 180;
 
+    /// <summary>Whether it goes on until stopped. Shorter ones end by themselves, repeated or not.</summary>
+    public bool Sustained => Duration >= 180;
+
     /// <summary>Overrides the flavor derived from the group and style.</summary>
     [DataField("flavor")] public InteractionFlavor? FlavorOverride;
 
@@ -303,7 +310,7 @@ public readonly record struct InteractionFinish(IntimacyCommand Command,
 [Serializable, NetSerializable]
 public enum IntimacyCommand : byte
 {
-    None = 0, End, Block, Start, Settle, Stop, Pause, Resume, Tune, Arrange, Position,
+    None = 0, End, Block, Start, Settle, Stop, Pause, Resume, Tune, SetRepeat, Arrange, Position,
     SetHold, ReleaseHold, ReleaseStance, SetLayer, Discreet, ShareNearby, UnshareNearby,
     Climax, SelfFace, FinishOnFloor, FillVessel, FinishExternal, FinishFace, FinishInternal, FinishConceive,
     SetFinish, HoldBack, ToggleKnot, AttachedTouch, AttachedRest,
@@ -347,7 +354,7 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
     GenitalSlotFlags partnerFocus = GenitalSlotFlags.None, NetEntity vessel = default,
     PairPose stance = PairPose.Free, bool embrace = false,
     PartnerHold hold = PartnerHold.None, InteractionLayer layer = InteractionLayer.Automatic,
-    InteractionFinish finish = default) : EntityEventArgs
+    InteractionFinish finish = default, bool once = false) : EntityEventArgs
 {
     public readonly int Revision = revision;
     public readonly IntimacyCommand Command = command;
@@ -364,6 +371,7 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
     public readonly PartnerHold Hold = hold;
     public readonly InteractionLayer Layer = layer;
     public readonly InteractionFinish Finish = finish;
+    public readonly bool Once = once;
 }
 
 /// <summary>Phases of a private session as seen by one participant.</summary>
@@ -409,6 +417,9 @@ public sealed class IntimacyView : EntityEventArgs
     public float StartDelay;
     public InteractionPace Pace;
     public InteractionIntensity Intensity;
+
+    /// <summary>Whether the running action ends after its next beat.</summary>
+    public bool Once;
     public IntimacyGroup[] Blocked = Array.Empty<IntimacyGroup>();
     public bool CanClimax;
     public float ClimaxIn;

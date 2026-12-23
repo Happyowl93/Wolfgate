@@ -234,6 +234,58 @@ public sealed class IntimacyContactTest : IntimacySceneTest
         await CheckNothingLeft();
     });
 
+    /// <summary>Without Repeat an action ends after a beat and its pleasure stays a while, but never cuts off a climax.</summary>
+    [Test]
+    public Task SingleActions() => Run(new SceneSetup(), async () =>
+    {
+        IntimacyRequest Once() => new(Panel.Revision, IntimacyCommand.Start, Contact, once: true);
+        bool Active() => IntimacyTest.Descendants(Ui.WindowRoot.Children.Single(c => c.Name == "PrivateInteraction"))
+            .Any(c => c.Name == "DecisionStop");
+
+        await PartnerSends(Once());
+        await Pair.RunTicksSync(Second * 2);
+        byte built = 0;
+        await Pair.Client.WaitAssertion(() => Assert.That(Active(), Is.False, "It ended by itself."));
+        await Pair.Server.WaitAssertion(() =>
+        {
+            built = Sessions.Pleasure(Source)!.Value;
+            Assert.That(built, Is.GreaterThan(0));
+        });
+        await Pair.RunTicksSync(Second * 4);
+        await Pair.Server.WaitAssertion(() => Assert.That(Sessions.Pleasure(Source)!.Value, Is.EqualTo(built), "It fades later."));
+        await Pair.RunTicksSync(Second * 8);
+        await Pair.Server.WaitAssertion(() => Assert.That(Sessions.Pleasure(Source)!.Value, Is.LessThan(built)));
+
+        // Repeated by default, until the player clears the box in the panel.
+        await PartnerSends(IntimacyCommand.Start, Contact);
+        await Pair.RunTicksSync(Second * 4);
+        try
+        {
+            await Pair.Client.WaitAssertion(() =>
+            {
+                Assert.That(Active(), Is.True, "It goes on.");
+                Assert.That(Find<CheckBox>("Repeat").Pressed, Is.True);
+                WGButtonTestInput.Click(Find<CheckBox>("Repeat"));
+            });
+            await Pair.RunTicksSync(Second * 3);
+            await Pair.Client.WaitAssertion(() =>
+            {
+                Assert.That(Active(), Is.False, "Either player can end the repeating.");
+                Assert.That(Pair.Client.CfgMan.GetCVar(InteractionPreferences.Repeat), Is.False);
+            });
+        }
+        finally
+        {
+            await Pair.Client.WaitPost(() => Pair.Client.CfgMan.SetCVar(InteractionPreferences.Repeat, true));
+        }
+
+        await Pair.Server.WaitPost(() => Sessions.Pleasure(Source)!.Adjust(10000));
+        await PartnerSends(Once());
+        await Pair.RunTicksSync(Second * 4);
+        await Pair.Client.WaitAssertion(() => Assert.That(Active(), Is.True, "The climax countdown is still running."));
+        await PartnerSends(IntimacyCommand.Settle);
+    });
+
     [Test]
     public Task LiveRhythmChange() => Run(new SceneSetup(), async () =>
     {

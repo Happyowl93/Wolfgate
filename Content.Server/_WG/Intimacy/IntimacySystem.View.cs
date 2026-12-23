@@ -61,6 +61,7 @@ public sealed partial class IntimacySystem
 
             view.Pace = s.Pace;
             view.Intensity = s.Intensity;
+            view.Once = s.Once;
             view.Action = s.Action?.ID;
             view.Notice = notice;
             view.PartnerEmote = who.PartnerEmote;

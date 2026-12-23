@@ -36,10 +36,10 @@ public sealed partial class OrganDrawbackSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<WGColdBloodedComponent, ShiverAttemptEvent>(OnShiver);
+        SubscribeLocalEvent<WGNoShiverComponent, ShiverAttemptEvent>(OnShiver);
     }
 
-    private void OnShiver(Entity<WGColdBloodedComponent> ent, ref ShiverAttemptEvent args)
+    private void OnShiver(Entity<WGNoShiverComponent> ent, ref ShiverAttemptEvent args)
     {
         args.Cancelled = true;
     }

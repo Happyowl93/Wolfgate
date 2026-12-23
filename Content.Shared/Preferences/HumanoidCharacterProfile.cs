@@ -314,6 +314,7 @@ namespace Content.Shared.Preferences
             MarkingGlow = new(other.MarkingGlow); // WOLFGATE(MarkingGlow)
             CyborgDescription = other.CyborgDescription; // WOLFGATE(Cyborgs)
             LegStance = other.LegStance; // WOLFGATE(LegStyle)
+            Density = other.Density; // WOLFGATE(CharacterSize)
             Biotype = other.Biotype; // WOLFGATE(Biotype)
             Augments = new(other.Augments); // WOLFGATE(Augments)
             AugmentImplants = new(other.AugmentImplants); // WOLFGATE(Augments)
@@ -328,6 +329,8 @@ namespace Content.Shared.Preferences
             BloodColor = other.BloodColor; // WOLFGATE(BloodColour)
             BloodChemistry = other.BloodChemistry; // WOLFGATE(BloodChemistry)
             MessageSound = other.MessageSound; // WOLFGATE(EmoteVoices)
+            ExtraEmotes = new(other.ExtraEmotes); // WOLFGATE(EmoteVoices)
+            EmotePitch = other.EmotePitch; // WOLFGATE(EmoteVoices)
             SpeechVoice = other.SpeechVoice; // WOLFGATE(Voice)
             CombatMusic = new(other.CombatMusic); // WOLFGATE(CombatMusic)
         }
@@ -369,6 +372,7 @@ namespace Content.Shared.Preferences
             MarkingGlow = new(other.MarkingGlow); // WOLFGATE(MarkingGlow)
             CyborgDescription = other.CyborgDescription; // WOLFGATE(Cyborgs)
             LegStance = other.LegStance; // WOLFGATE(LegStyle)
+            Density = other.Density; // WOLFGATE(CharacterSize)
             Biotype = other.Biotype; // WOLFGATE(Biotype)
             Augments = new(other.Augments); // WOLFGATE(Augments)
             AugmentImplants = new(other.AugmentImplants); // WOLFGATE(Augments)
@@ -383,6 +387,8 @@ namespace Content.Shared.Preferences
             BloodColor = other.BloodColor; // WOLFGATE(BloodColour)
             BloodChemistry = other.BloodChemistry; // WOLFGATE(BloodChemistry)
             MessageSound = other.MessageSound; // WOLFGATE(EmoteVoices)
+            ExtraEmotes = new(other.ExtraEmotes); // WOLFGATE(EmoteVoices)
+            EmotePitch = other.EmotePitch; // WOLFGATE(EmoteVoices)
             SpeechVoice = other.SpeechVoice; // WOLFGATE(Voice)
             CombatMusic = new(other.CombatMusic); // WOLFGATE(CombatMusic)
         }
@@ -733,6 +739,7 @@ namespace Content.Shared.Preferences
             if (!MarkingGlowEqual(other)) return false; // WOLFGATE(MarkingGlow)
             if (CyborgDescription != other.CyborgDescription) return false; // WOLFGATE(Cyborgs)
             if (LegStance != other.LegStance) return false; // WOLFGATE(LegStyle)
+            if (Density != other.Density) return false; // WOLFGATE(CharacterSize)
             if (Biotype != other.Biotype) return false; // WOLFGATE(Biotype)
             if (!AugmentsEqual(other)) return false; // WOLFGATE(Augments)
             if (!WGOrganPick.Same(InnateOrgans, other.InnateOrgans)) return false; // WOLFGATE(InnateOrgans)
@@ -743,6 +750,7 @@ namespace Content.Shared.Preferences
             if (BloodChemistry != other.BloodChemistry) return false; // WOLFGATE(BloodChemistry)
             if (ScreamVoice != other.ScreamVoice || LaughVoice != other.LaughVoice) return false; // WOLFGATE(EmoteVoices)
             if (MessageSound != other.MessageSound) return false; // WOLFGATE(EmoteVoices)
+            if (!ExtraEmotesEqual(other)) return false; // WOLFGATE(EmoteVoices)
             if (!Equals(SpeechVoice, other.SpeechVoice)) return false; // WOLFGATE(Voice)
             if (!CombatMusicEqual(other)) return false; // WOLFGATE(CombatMusic)
             if (!Flags.SequenceEqual(other.Flags)) return false; // Mono
@@ -956,6 +964,7 @@ namespace Content.Shared.Preferences
             EnsureCustomMarkingsValid(configManager); // WOLFGATE(CustomMarkings)
             EnsureBodyRigValid(); // WOLFGATE(BodyRig)
             EnsureMarkingGlowValid(); // WOLFGATE(MarkingGlow)
+            Density = Content.Shared._WG.CharacterSize.WGBodyDensity.Validate(Density); // WOLFGATE(CharacterSize): keep the density within its limits
             EnsureCyborgDescriptionValid(); // WOLFGATE(Cyborgs)
             EnsureValidEmoteVoices(prototypeManager); // WOLFGATE(EmoteVoices)
             MessageSound = MessageSoundRules.Sanitize(MessageSound, prototypeManager); // WOLFGATE(EmoteVoices): an unknown message sound becomes the species' own
@@ -1035,7 +1044,8 @@ namespace Content.Shared.Preferences
                 if (!protoManager.TryIndex(trait, out var traitProto))
                     continue;
 
-                if (WGBiotypeGates.TraitBlocked(traitProto, this, protoManager)) // WOLFGATE(Biotype): a trait the effective biotype can't take is dropped
+                // WOLFGATE(Biotype): a trait the effective biotype can't take is dropped, but one barred later stays until the player edits the character
+                if (traitProto.BiotypeLostReason == null && WGBiotypeGates.TraitBlocked(traitProto, this, protoManager))
                     continue;
 
                 // WOLFGATE(Traits) START: drop a trait whose known conditions the character does not meet
@@ -1147,6 +1157,8 @@ namespace Content.Shared.Preferences
             hashCode.Add(ScreamVoice); // WOLFGATE(EmoteVoices)
             hashCode.Add(LaughVoice); // WOLFGATE(EmoteVoices)
             hashCode.Add(MessageSound); // WOLFGATE(EmoteVoices)
+            hashCode.Add(EmotePitch); // WOLFGATE(EmoteVoices)
+            foreach (var extra in ExtraEmotes) hashCode.Add(extra); // WOLFGATE(EmoteVoices)
             hashCode.Add(SpeechVoice); // WOLFGATE(Voice)
             foreach (var track in CombatMusic) hashCode.Add(track); // WOLFGATE(CombatMusic)
             return hashCode.ToHashCode();

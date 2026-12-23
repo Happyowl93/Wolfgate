@@ -132,6 +132,7 @@
   - type: ShowElectrocutionHUD
   - type: ActionGrant
     actions:
+    - WGActionAiHologram # WOLFGATE(Cyborgs): the AI picks its hologram
     - ActionJumpToCore
     - ActionSurvCameraLights
     - ActionAIViewLaws
@@ -144,6 +145,8 @@
         type: SiliconLawBoundUserInterface
       enum.RemoteDeviceUiKey.Key: # Corvax-Next-AiRemoteControl
         type: RemoteDevicesBoundUserInterface
+      enum.RadialSelectorUiKey.Key: # WOLFGATE(Cyborgs): the hologram menu
+        type: RadialSelectorMenuBUI
   - type: IntrinsicUI
     uis:
       enum.RadarConsoleUiKey.Key:
@@ -360,7 +363,8 @@
 
 - type: entity
   id: PlayerStationAiRedacted
-  parent: PlayerStationAiEmpty
+  # WOLFGATE(AiCores): ship and player-built cores can be destroyed
+  parent: [ WGBaseShipAiCore, PlayerStationAiEmpty ]
   suffix: Ghost Role, Remnant
   components:
   - type: ContainerComp
@@ -455,7 +459,8 @@
 
 - type: entity
   id: PlayerStationAiVessel
-  parent: PlayerStationAiEmpty
+  # WOLFGATE(AiCores): ship and player-built cores can be destroyed
+  parent: [ WGBaseShipAiCore, PlayerStationAiEmpty ]
   suffix: Ghost Role, Vessel
   components:
   - type: ContainerComp
@@ -1009,6 +1014,8 @@
         type: RemoteDevicesBoundUserInterface
       enum.SurveillanceCameraMonitorUiKey.Key:
         type: SurveillanceCameraMonitorBoundUserInterface
+      enum.RadialSelectorUiKey.Key:
+        type: RadialSelectorMenuBUI
   - type: IntrinsicUI
     uis:
       enum.RadarConsoleUiKey.Key:

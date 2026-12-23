@@ -4,6 +4,7 @@ using Content.Server.Chemistry.Components;
 using Content.Server.Chemistry.EntitySystems;
 using Content.Server.Nutrition.EntitySystems;
 using Content.Server.Power.EntitySystems;
+using Content.Server._WG.RaceReptilian;
 using Content.Server._WG.Synthetics;
 using Content.Shared._WG.InnateOrgans;
 using Content.Shared._WG.Synthetics;
@@ -218,7 +219,8 @@ public sealed partial class StrikeGlandSystem : EntitySystem
 
     private bool HasDrawnTail(EntityUid body)
     {
-        return TryComp<HumanoidAppearanceComponent>(body, out var humanoid)
+        return !HasComp<WGTailGoneComponent>(body)
+               && TryComp<HumanoidAppearanceComponent>(body, out var humanoid)
                && humanoid.BodyRig == null
                && InnateOrganRules.HasTail(humanoid.MarkingSet.Markings.Values.SelectMany(list => list).Select(marking => marking.MarkingId), _proto);
     }

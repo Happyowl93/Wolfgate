@@ -30,7 +30,7 @@ public sealed partial class IntimacySystem
         }
 
         // A short gesture simply finishes. Reaching the full limit is worth explaining.
-        var gesture = s.PausedAt == null && s.Action is { Duration: < 180 };
+        var gesture = s.PausedAt == null && s.Action is { Sustained: false };
         var notice = gesture ? "wg-intimacy-settled" : "wg-intimacy-timeout";
         SetPhase(s, IntimacyPhase.Idle, s.First, notice, notice, keepStance: gesture);
         return true;
@@ -99,6 +99,10 @@ public sealed partial class IntimacySystem
             case IntimacyCommand.Tune
                 when s.Phase == IntimacyPhase.Active && s.Action is { Tunable: true }:
                 Tune(s, ev);
+                break;
+            case IntimacyCommand.SetRepeat when s.Phase == IntimacyPhase.Active && s.Action is { Sustained: true } && s.Once != ev.Once:
+                s.Once = ev.Once;
+                Refresh(s);
                 break;
             case IntimacyCommand.ShareNearby when !s.Discreet && !who.ShareNearby:
                 who.ShareNearby = true;
@@ -295,6 +299,7 @@ public sealed partial class IntimacySystem
         s.PartnerFocus = partnerFocus;
         s.Pace = action.Tunable ? ev.Pace : InteractionPace.Steady;
         s.Intensity = action.Tunable ? ev.Intensity : InteractionIntensity.Normal;
+        s.Once = ev.Once && action.Sustained;
         s.Initiator = who;
         if (!s.Solo)
             _contactAfter.Remove((s.Other(who).Player.UserId, who.Player.UserId));

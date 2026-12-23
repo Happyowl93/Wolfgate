@@ -17,6 +17,7 @@ internal sealed partial class IntimacyWindow
     private readonly BoxContainer _rhythm = Row(14);
     private readonly Dictionary<InteractionPace, Button> _paces = new();
     private readonly Dictionary<InteractionIntensity, Button> _intensities = new();
+    private readonly CheckBox _repeat = new() { Name = "Repeat", VerticalAlignment = VAlignment.Center };
     private readonly BoxContainer _postureRow = Row(8);
     private readonly Label _posture = new() { HorizontalExpand = true, ClipText = true, VerticalAlignment = VAlignment.Center };
     private readonly Label _holdStatus = new() { Name = "HoldStatus", Modulate = Mint, VerticalAlignment = VAlignment.Center };
@@ -46,6 +47,16 @@ internal sealed partial class IntimacyWindow
             InteractionPace.Slow, InteractionPace.Steady, InteractionPace.Quick);
         Segments(_intensities, "Intensity", "wg-intimacy-intensity", value => _intensity = value,
             InteractionIntensity.Gentle, InteractionIntensity.Normal, InteractionIntensity.Strong);
+        _repeat.Text = Loc.GetString("wg-intimacy-repeat");
+        _repeat.ToolTip = Loc.GetString("wg-intimacy-repeat-hint");
+        _repeat.OnToggled += args =>
+        {
+            _config.SetCVar(InteractionPreferences.Repeat, args.Pressed);
+            _config.SaveToFile();
+            if (_view is { Phase: IntimacyPhase.Active })
+                _send(new IntimacyRequest(Revision, IntimacyCommand.SetRepeat, once: !args.Pressed));
+        };
+        _rhythm.AddChild(_repeat);
         _scene.AddChild(_rhythm);
 
         _postureRow.AddChild(_posture);
@@ -166,6 +177,11 @@ internal sealed partial class IntimacyWindow
         foreach (var button in _paces.Values.Concat(_intensities.Values))
             button.Disabled = view.Paused || active && action is not { Tunable: true };
         ShowRhythm();
+
+        // The running action's own, which the partner may have set, and this player's choice for the next one.
+        var sustained = active && action is { Sustained: true };
+        _repeat.Pressed = sustained ? !view.Once : _config.GetCVar(InteractionPreferences.Repeat);
+        _repeat.Disabled = view.Paused;
         UpdatePosition(view);
 
         var key = string.Join('|', new object?[] { view.Phase, view.Action, view.Paused, view.Continuity, view.Stance,

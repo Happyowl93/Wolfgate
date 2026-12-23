@@ -11,7 +11,7 @@ public sealed partial class WGThinBloodComponent : Component
 
 /// <summary>A body that doesn't shiver, so the cold gets into it and slows it down.</summary>
 [RegisterComponent]
-public sealed partial class WGColdBloodedComponent : Component;
+public sealed partial class WGNoShiverComponent : Component;
 
 /// <summary>A pump that loses hydraulic fluid, and makes none while there is enough left to lose.</summary>
 [RegisterComponent]

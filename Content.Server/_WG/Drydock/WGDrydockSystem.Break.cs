@@ -23,6 +23,7 @@ using Content.Shared.Damage.Prototypes;
 using Content.Shared.FixedPoint;
 using Content.Shared.Materials;
 using Content.Shared.Mobs.Components;
+using Content.Shared.Silicons.StationAi;
 using Content.Shared.Station.Components;
 using Robust.Server.Physics;
 using Robust.Shared.Player;
@@ -251,9 +252,19 @@ public sealed partial class WGDrydockSystem
             && CompOrNull<ActorComponent>(breaker)?.PlayerSession.UserId == ownership.OwnerUserId)
             return Loc.GetString("drydock-console-break-own-voucher");
 
-        return WGCompanyFamily.Same(CompOrNull<CompanyComponent>(ship)?.CompanyName.Id, CompOrNull<CompanyComponent>(breaker)?.CompanyName.Id)
+        return WGCompanyFamily.Same(CompOrNull<CompanyComponent>(ship)?.CompanyName.Id, BreakerCompany(breaker))
             ? Loc.GetString("drydock-console-break-own-faction")
             : null;
+    }
+
+    /// <summary>The company a breaker works for. An AI without one works for the ship its core is on.</summary>
+    private string? BreakerCompany(EntityUid breaker)
+    {
+        var own = CompOrNull<CompanyComponent>(breaker)?.CompanyName.Id;
+        if (WGCompanyFamily.Of(own).Length > 0 || !HasComp<StationAiHeldComponent>(breaker))
+            return own;
+
+        return CompOrNull<CompanyComponent>(Transform(breaker).GridUid)?.CompanyName.Id;
     }
 
     /// <summary>
@@ -566,6 +577,8 @@ public sealed partial class WGDrydockSystem
             AddTileYield(ship, grid, tile.Value.GridIndices, pay, total);
         }
 
+        AddLooseWallMountYield(ship, grid, pay, total);
+
         return total;
     }
 
@@ -645,7 +658,7 @@ public sealed partial class WGDrydockSystem
     }
 
     /// <summary>
-    /// Breaks one tile: packs its hardware for the crane, strips everything else anchored on it, credits the yield to
+    /// Breaks one tile: packs its hardware for the crane, strips everything else anchored or hung on it, credits the yield to
     /// the crane, reports the attack, then lifts the tile. Everyone and everything still aboard is set adrift before the
     /// last tile goes, so nothing is deleted with the hull.
     /// </summary>
@@ -668,11 +681,16 @@ public sealed partial class WGDrydockSystem
         var yield = new Dictionary<string, int>();
         var anchored = new List<EntityUid>();
         _map.GetAnchoredEntities((ship, grid), item.TileIndex, anchored);
-        foreach (var uid in anchored)
+        var firstLoose = anchored.Count;
+        AddLooseWallMounts(ship, grid, item.TileIndex, anchored);
+        for (var i = 0; i < anchored.Count; i++)
         {
+            var uid = anchored[i];
             if (TerminatingOrDeleted(uid))
                 continue;
 
+            if (i >= firstLoose)
+                SpillStorage(uid);
             ReleaseMobs(uid);
             if (!chop && IsSalvagedWhole(uid))
             {

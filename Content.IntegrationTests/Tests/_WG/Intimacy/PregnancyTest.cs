@@ -351,6 +351,12 @@ public sealed class PregnancyTest
         {
             Assert.That(visuals.PregnancyOverlay(clientBody)?.ID, Is.EqualTo("Pregnant-4"));
             Assert.That(Drawn(), Is.True);
+
+            // Photos and report screenshots go to other players.
+            visuals.HoldPlainView();
+            Assert.That(Drawn(), Is.False, "The belly is in the photo.");
+            visuals.ReleasePlainView();
+            Assert.That(Drawn(), Is.True);
         });
         await server.WaitAssertion(() =>
         {

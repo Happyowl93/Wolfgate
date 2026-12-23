@@ -229,6 +229,9 @@ public sealed partial class InteractionOverlay : Overlay
 
     protected override void Draw(in OverlayDrawArgs args)
     {
+        if (_entities.System<GenitalsVisualizerSystem>().PlainView)
+            return;
+
         var now = _time.CurTime;
         while (_cues.TryPeek(out var head) && (now - head.Born).TotalSeconds >= 2.2)
             _cues.Dequeue();

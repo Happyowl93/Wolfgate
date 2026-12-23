@@ -440,7 +440,7 @@ public sealed partial class CharacterStudioWindow
                 continue;
 
             if (DraftOf(marking) is { } key)
-                worn.Add(new CustomMarking(key, marking.Placement));
+                worn.Add(new CustomMarking(key, marking.Placement, marking.Sides));
         }
 
         humanoid.CustomMarkings = worn;
@@ -477,7 +477,8 @@ public sealed partial class CharacterStudioWindow
 
         foreach (var mount in wanted)
         {
-            Equip(inventory, doll, _entMan.Spawn(_proto.Index(mount.Type).Sample, MapCoordinates.Nullspace), mount.Slot);
+            if (_proto.Index(mount.Type).Sample is { } sample)
+                Equip(inventory, doll, _entMan.Spawn(sample, MapCoordinates.Nullspace), mount.Slot);
         }
     }
 

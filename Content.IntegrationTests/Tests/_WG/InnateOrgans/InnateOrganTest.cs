@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.Server._WG.InnateOrgans;
 using Content.Server._WG.Numob;
+using Content.Server._WG.RaceReptilian;
 using Content.Server._WG.Synthetics;
 using Content.Server._WG.Wolfmed.Life;
 using Content.Server.Atmos.EntitySystems;
@@ -799,6 +800,23 @@ public sealed class InnateOrganTest
     #endregion
 
     #region Strikes
+
+    /// <summary>A gland in a tail that is only drawn doesn't sting while a Reptilian has dropped that tail.</summary>
+    [Test]
+    public async Task DroppedTailDoesNotStingTest()
+    {
+        await Run(() =>
+        {
+            var strikes = _server.System<StrikeGlandSystem>();
+            var body = Spawn("MobReptilian", Pick("WGVenomGland"));
+            _server.System<HumanoidAppearanceSystem>().AddMarking(body, "LizardTailSmooth");
+            var gland = Organ(body, "wg_innate_venom");
+            Assert.That(strikes.Strike(gland, body), Is.EqualTo(WGStrike.Sting));
+
+            Ent.AddComponent<WGTailGoneComponent>(body);
+            Assert.That(strikes.Strike(gland, body), Is.EqualTo(WGStrike.Skin));
+        });
+    }
 
     /// <summary>Each part strikes its own way, and what covers it stops it.</summary>
     [TestCase(WGAugmentSlot.Head, WGStrike.Bite, "ClothingMaskGas", "mask")]

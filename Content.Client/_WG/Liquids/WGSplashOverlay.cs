@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._WG.Genitals;
 using Content.Shared._WG.Liquids;
 using Content.Shared._WG.Wolfmed.Gore;
 using Robust.Client.GameObjects;
@@ -199,8 +200,12 @@ public sealed partial class WGSplashOverlay : Overlay
             _drops.Dequeue();
 
         var up = (-(args.Viewport.Eye?.Rotation ?? Angle.Zero)).RotateVec(Vector2.UnitY);
-        foreach (var (grid, point, tint, born, _) in _drops)
+        var plain = _entities.System<GenitalsVisualizerSystem>().PlainView;
+        foreach (var (grid, point, tint, born, localSource) in _drops)
         {
+            if (plain && localSource != null)
+                continue;
+
             var age = (float) (now - born).TotalSeconds;
             if (age < 0 || floor != (age >= 0.38f) || age >= 6 ||
                 !_entities.TryGetComponent<TransformComponent>(grid, out var xf) || xf.MapID != args.MapId)
