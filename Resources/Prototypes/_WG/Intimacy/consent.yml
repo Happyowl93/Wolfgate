@@ -48,6 +48,13 @@
   requires: WGIntimacy
 
 - type: consentToggle
+  id: WGIntimateScents
+  name: Lingering scents
+  description: Sex leaves a scent on my character until it fades or they wash, unless the session was discreet. Only other players with this on can smell it, and my character can smell it on them.
+  sortKey: 0-adult-8-scent-lingering
+  requires: WGIntimacy
+
+- type: consentToggle
   id: WGHypnosis
   name: Hypnosis
   description: Characters with hypnotic eyes can put mine under. It lasts until one of us ends it, slows them to a crawl, turns them to face the hypnotist, clouds their sight, raises arousal up to half and lets the hypnotist put written thoughts in their head. I can snap out at any moment by clicking the alert.

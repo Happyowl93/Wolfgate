@@ -2,11 +2,15 @@ using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Genitals.Components;
 using Content.Shared._WG.Intimacy;
+using Robust.Shared.Prototypes;
+using Content.Shared._WG.Scents;
 
 namespace Content.Server._WG.Intimacy;
 
 public sealed partial class IntimacySystem
 {
+    private static readonly ProtoId<WGScentNotePrototype> SexScent = "WGScentSex";
+
     /// <summary>Session-local stimulation in hundredths of a point. Only its owner gets the meter.</summary>
     internal sealed class PleasureMeter
     {
@@ -172,6 +176,13 @@ public sealed partial class IntimacySystem
         who.GainRemainder = 0;
         who.Pleasure.Adjust(-10000);
         who.Released = true;
+        if (!s.Discreet)
+        {
+            _scents.Add(body, SexScent, 0.6f);
+            if (!s.Solo)
+                _scents.Add(target, SexScent, 0.6f);
+        }
+
         var outcome = "wg-intimacy-complete";
         if (conceive && ejaculated)
             outcome = _reproduction.Conceive(body, target, route)

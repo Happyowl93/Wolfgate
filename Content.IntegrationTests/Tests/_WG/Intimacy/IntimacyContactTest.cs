@@ -9,6 +9,7 @@ using Content.Client._WG.Intimacy;
 using Content.IntegrationTests.Tests._WG.CombatConsole;
 using Content.IntegrationTests.Tests._WG.Genitals;
 using Content.Server._WG.Intimacy;
+using Content.Server._WG.Scents;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Genitals.Components;
@@ -232,6 +233,26 @@ public sealed class IntimacyContactTest : IntimacySceneTest
             Assert.That(Fluids.Handle(Target, IntimacyCommand.Wipe), Is.True);
         });
         await CheckNothingLeft();
+    });
+
+    /// <summary>Sex leaves a scent on whoever opted in to it, and none after a discreet session.</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public Task LingeringScent(bool discreet) => Run(new SceneSetup
+    {
+        PartnerConsent = new[] { "WGIntimacy", "WGIntimacyFluids", "WGIntimacyGear", "WGIntimateScents" },
+    }, async () =>
+    {
+        if (discreet)
+            await PartnerSends(IntimacyCommand.Discreet);
+        await Start();
+        await Finish(drips: !discreet);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var scents = Em.System<WGBodyScentSystem>();
+            Assert.That(scents.Level(Source, "WGScentSex"), discreet ? Is.Zero : Is.GreaterThan(0.4f));
+            Assert.That(scents.Level(Target, "WGScentSex"), Is.Zero, "This player didn't opt in.");
+        });
     });
 
     /// <summary>Without Repeat an action ends after a beat and its pleasure stays a while, but never cuts off a climax.</summary>

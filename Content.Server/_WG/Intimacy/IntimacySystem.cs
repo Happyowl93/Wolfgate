@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Server.Nutrition.EntitySystems;
+using Content.Server._WG.Scents;
 using Content.Shared._Common.Consent;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals;
@@ -49,6 +50,7 @@ public sealed partial class IntimacySystem : EntitySystem
     [Dependency] private IntimacyFluidSystem _fluids = default!;
     [Dependency] private InteractionGearSystem _gear = default!;
     [Dependency] private InteractionDrinkSystem _drinkEffects = default!;
+    [Dependency] private WGBodyScentSystem _scents = default!;
     [Dependency] private SharedCombatModeSystem _combat = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
 

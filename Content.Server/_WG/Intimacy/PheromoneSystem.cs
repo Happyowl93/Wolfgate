@@ -1,10 +1,12 @@
 using Content.Server._WG.InnateOrgans;
+using Content.Server._WG.Scents;
 using Content.Server.Body.Systems;
 using Content.Shared._Common.Consent;
 using Content.Shared._WG.Genitals.Components;
 using Content.Shared._WG.Genitals.Systems;
 using Content.Shared._WG.InnateOrgans;
 using Content.Shared._WG.Intimacy;
+using Content.Shared._WG.Scents;
 using Content.Shared.Actions;
 using Content.Shared.Popups;
 using Robust.Shared.Player;
@@ -26,9 +28,11 @@ public sealed partial class PheromoneSystem : EntitySystem
     [Dependency] private SharedActionsSystem _actions = default!;
     [Dependency] private SharedArousalSystem _arousal = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private WGBodyScentSystem _scents = default!;
     [Dependency] private WingedFlightSystem _suits = default!;
 
     public static readonly ProtoId<ConsentTogglePrototype> Toggle = "WGPheromones";
+    private static readonly ProtoId<WGScentNotePrototype> Musk = "WGScentMusk";
 
     public override void Initialize()
     {
@@ -66,6 +70,7 @@ public sealed partial class PheromoneSystem : EntitySystem
         ent.Comp.Until = _time.CurTime + ent.Comp.Duration;
         ent.Comp.NextPulse = _time.CurTime;
         ent.Comp.Noticed.Clear();
+        _scents.Add(body, Musk, 1f);
         _popup.PopupEntity(Loc.GetString("wg-pheromones-released"), body, body);
     }
 
