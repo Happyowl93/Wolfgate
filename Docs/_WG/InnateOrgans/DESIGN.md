@@ -102,7 +102,8 @@ Costs are starting values for playtests.
 | Leaky pump | Changes pump (synthetics) | Torso | -2 | None | Loses 3 u of hydraulic fluid a minute and makes none; stops at 45% |
 | Hungry cell | Changes rad collector (synthetics) | Torso | -2 | None | Cell drains 50% faster |
 | Producer gland | Added, active | Any part | 2 | Spins silk, or makes milk or honey, as picked | Costs hunger |
-| Night eyes | Replaces eyes | Head | 3 | Toggled night vision | Lamp light blurs sight, flashes last longer |
+| Night eyes | Replaces eyes | Head | 3 | Toggled night vision | Lamp light glares and widens shots, sudden light whites out, flashes last longer |
+| Sonar dome | Replaces eyes, active | Head | 3 | Outlines by click and by noise within 14 metres, whatever the light | Blind to colour, faces, paper and screens; others hear it, needs air, loud gunfire deafens |
 | Venom gland | Added, active | Any part | 4 | Readies a venomous strike | Small reservoir, visible warning |
 | Echo ears | Added, active | Head | 3 | Shows creatures within 9 metres through walls | Others hear it, needs air, loud gunfire deafens |
 | Claws | Added | Arm or hand | 2 | The claws of a Reptilian | Worse aim and melee weapon damage as they grow |

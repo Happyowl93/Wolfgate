@@ -15,6 +15,7 @@ public sealed partial class EchoEarsSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IOverlayManager _overlays = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SonarViewSystem _sonar = default!;
 
     private EchoOverlay _overlay = default!;
 
@@ -36,6 +37,12 @@ public sealed partial class EchoEarsSystem : EntitySystem
 
     private void OnEcho(WGEchoMessage message)
     {
+        if (_sonar.Active)
+        {
+            _sonar.Click(GetCoordinates(message.Origin), message.Range);
+            return;
+        }
+
         var found = new List<EntityCoordinates>();
         foreach (var at in message.Found)
         {

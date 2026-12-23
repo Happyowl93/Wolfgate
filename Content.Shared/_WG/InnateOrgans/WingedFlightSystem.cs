@@ -5,6 +5,7 @@ using Content.Shared.Inventory;
 using Content.Shared.Inventory.Events;
 using Content.Shared.Popups;
 using Content.Shared.Tag;
+using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._WG.InnateOrgans;
@@ -16,6 +17,7 @@ namespace Content.Shared._WG.InnateOrgans;
 public sealed partial class WingedFlightSystem : EntitySystem
 {
     [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private INetManager _net = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private TagSystem _tags = default!;
@@ -62,6 +64,10 @@ public sealed partial class WingedFlightSystem : EntitySystem
     /// <summary>Ends the flight, and drops the flyer.</summary>
     private void Land(EntityUid uid)
     {
+        // The client has no flight system; the server tells it that they landed.
+        if (_net.IsClient)
+            return;
+
         // The flight system is abstract here, so it can't be a dependency.
         EntityManager.System<CESharedZFlightSystem>().DeactivateFlight(uid);
     }

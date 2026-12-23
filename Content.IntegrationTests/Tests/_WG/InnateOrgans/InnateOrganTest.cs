@@ -23,6 +23,7 @@ using Content.Shared._Mono.Traits.Physical;
 using Content.Shared._Onyx.Body.Systems;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Body.Components;
+using Content.Shared._Shitmed.Body.Organ;
 using Content.Shared._Shitmed.Medical.Surgery;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.BodyRig;
@@ -53,9 +54,11 @@ using Content.Shared.Drugs;
 using Content.Shared.DoAfter;
 using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.FixedPoint;
+using Content.Shared.Flash;
 using Content.Shared.Gravity;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Humanoid;
+using Content.Shared.IdentityManagement;
 using Content.Shared.Interaction;
 using Content.Shared.Inventory;
 using Content.Shared.Mobs.Systems;
@@ -71,9 +74,12 @@ using Content.Shared.Sericulture;
 using Content.Shared.Standing;
 using Content.Shared.Tag;
 using Content.Shared.Traits.Assorted;
+using Content.Shared.UserInterface;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Events;
+using Content.Shared.Weapons.Ranged.Components;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
@@ -678,7 +684,98 @@ public sealed class InnateOrganTest
         });
     }
 
-    /// <summary>Night eyes blur in the light of a lamp or two, and sunglasses stop it.</summary>
+    /// <summary>A client that watches a winged crew member put on a hardsuit has no flight system to land them with.</summary>
+    [Test]
+    public async Task ClientSeesFlyerSuitUpTest()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        _server = pair.Server;
+        var map = await pair.CreateTestMap();
+        _at = map.GridCoords;
+        EntityUid moth = default;
+        await _server.WaitPost(() =>
+        {
+            moth = Spawn("MobMoth");
+            var watcher = Ent.SpawnAttachedTo("MobObserver", _at);
+            _server.PlayerMan.SetAttachedEntity(pair.Player!, watcher);
+        });
+        await pair.RunTicksSync(10);
+        await _server.WaitPost(() => Equip(moth, "ClothingOuterHardsuitEngineering", "outerClothing"));
+        await pair.RunTicksSync(10);
+        await pair.Client.WaitAssertion(() =>
+        {
+            var seen = pair.Client.EntMan.GetEntity(Ent.GetNetEntity(moth));
+            Assert.That(pair.Client.System<WingedFlightSystem>().InHardsuit(seen), Is.True);
+        });
+        await _server.WaitPost(() => Ent.DeleteEntity(map.MapUid));
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Sonar replaces the eyes: its owner is blind and can't be flashed, read or recognise anyone, until it is cut out.</summary>
+    [TestCase("MobHuman", "WGSonarSight")]
+    [TestCase("MobIPC", "WGSonarArray")]
+    public async Task SonarSightTest(string mob, string option)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        _server = pair.Server;
+        var map = await pair.CreateTestMap();
+        _at = map.GridCoords;
+        EntityUid body = default;
+        WGSonarSightComponent sonar = default!;
+        await _server.WaitAssertion(() =>
+        {
+            body = Spawn(mob, Pick(option, WGAugmentSlot.Head));
+            sonar = Ent.GetComponent<WGSonarSightComponent>(body);
+            var ears = Ent.GetComponent<WGEchoEarsComponent>(body);
+            var other = Spawn("MobHuman");
+            var someone = _server.ResolveDependency<ILocalizationManager>().GetString("wg-sonar-someone");
+            Assert.Multiple(() =>
+            {
+                Assert.That(ears.Range, Is.EqualTo(14f));
+                Assert.That(ears.ActionEntity, Is.Not.Null);
+                Assert.That(sonar.SteadyActionEntity, Is.Not.Null);
+                Assert.That(Ent.GetComponent<BlindableComponent>(body).IsBlind, Is.True);
+                Assert.That(Identity.Name(other, Ent, body), Is.EqualTo(someone));
+                Assert.That(Identity.Name(body, Ent, body), Is.Not.EqualTo(someone));
+                Assert.That(Opens("Paper"), Is.False);
+                Assert.That(Opens("WGPhoto"), Is.False);
+                Assert.That(Opens("ComputerShuttle"), Is.True);
+            });
+
+            var flash = new FlashAttemptEvent(body, other, null);
+            Ent.EventBus.RaiseLocalEvent(body, ref flash);
+            Assert.That(flash.Cancelled, Is.True);
+
+            bool Opens(string id)
+            {
+                var attempt = new UserOpenActivatableUIAttemptEvent(body, Ent.SpawnAttachedTo(id, _at));
+                Ent.EventBus.RaiseLocalEvent(body, attempt);
+                return !attempt.Cancelled;
+            }
+        });
+        await pair.RunSeconds(1f);
+        await _server.WaitAssertion(() =>
+        {
+            Assert.That(sonar.Air, Is.False, "The test map has no air.");
+            Assert.That(_server.System<EchoEarsSystem>().TryClick((body, Ent.GetComponent<WGEchoEarsComponent>(body)), true), Is.False);
+
+            if (option != "WGSonarSight")
+                return;
+
+            // Damaged or cut out, it never gives sight back.
+            var organ = Organ(body, "eyes");
+            var disable = new OrganEnableChangedEvent(false);
+            Ent.EventBus.RaiseLocalEvent(organ, ref disable);
+            Assert.That(Ent.HasComponent<WGSonarSightComponent>(body), Is.False);
+            Bodies.RemoveOrgan(organ);
+            Assert.That(Ent.HasComponent<WGEchoEarsComponent>(body), Is.False);
+            Assert.That(Ent.GetComponent<BlindableComponent>(body).IsBlind, Is.True);
+        });
+        await _server.WaitPost(() => Ent.DeleteEntity(map.MapUid));
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Night eyes stand a dim light, are nearly blind and shoot wide under lamps, and sunglasses stop it.</summary>
     [Test]
     public async Task LightBlursNightEyesTest()
     {
@@ -696,27 +793,36 @@ public sealed class InnateOrganTest
         await pair.RunSeconds(1.5f);
         await _server.WaitAssertion(() =>
         {
-            Assert.That(eyes.Blur, Is.Zero, "It is dark.");
+            Assert.That(eyes.Glare, Is.Zero, "It is dark.");
+            var system = _server.System<LightBlindEyesSystem>();
+            Assert.That(system.GlareAt((body, eyes), 0.25f), Is.Zero);
+            Assert.That(system.GlareAt((body, eyes), 1f), Is.InRange(0.2f, 0.4f));
             for (var i = 0; i < 2; i++)
             {
                 var lamp = Ent.SpawnAttachedTo(null, _at);
                 var light = _server.System<SharedPointLightSystem>().EnsureLight(lamp);
                 _server.System<SharedPointLightSystem>().SetRadius(lamp, 10, light);
-                _server.System<SharedPointLightSystem>().SetEnergy(lamp, 1, light);
+                _server.System<SharedPointLightSystem>().SetEnergy(lamp, 4, light);
                 _server.System<SharedPointLightSystem>().SetEnabled(lamp, true, light);
             }
         });
         await pair.RunSeconds(1.5f);
         await _server.WaitAssertion(() =>
         {
-            Assert.That(eyes.Blur, Is.EqualTo(1f));
-            Assert.That(Ent.GetComponent<BlurryVisionComponent>(body).Magnitude, Is.EqualTo(1f));
+            Assert.That(eyes.Glare, Is.EqualTo(1f));
+            Assert.That(Ent.GetComponent<BlurryVisionComponent>(body).Magnitude, Is.EqualTo(eyes.MaxBlur));
+
+            var gun = Ent.SpawnAttachedTo("WeaponPistolMk58", _at);
+            var before = Ent.GetComponent<GunComponent>(gun).MaxAngleModified;
+            Assert.That(_server.System<SharedHandsSystem>().TryPickupAnyHand(body, gun), Is.True);
+            _server.System<GlareAimSystem>().RefreshGun(body);
+            Assert.That(Ent.GetComponent<GunComponent>(gun).MaxAngleModified.Theta, Is.GreaterThan(before.Theta));
             Equip(body, "ClothingEyesGlassesSunglasses", "eyes");
         });
         await pair.RunSeconds(1.5f);
         await _server.WaitAssertion(() =>
         {
-            Assert.That(eyes.Blur, Is.Zero, "Sunglasses shade them.");
+            Assert.That(eyes.Glare, Is.Zero, "Sunglasses shade them.");
 
             // They stop the night vision too, whichever comes first.
             var vision = Ent.GetComponent<NightVisionComponent>(body);

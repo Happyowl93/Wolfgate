@@ -41,6 +41,37 @@
     event: !type:WGEchoActionEvent {}
 
 - type: entity
+  id: WGActionSonarClick
+  name: Click
+  description: Click once and hear the shape of what is within 14 tiles and in the open. Others hear it too. It needs air to carry.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    useDelay: 1.5
+    itemIconStyle: NoItem
+    icon:
+      sprite: _WG/InnateOrgans/organ_actions.rsi
+      state: click
+    event: !type:WGEchoActionEvent {}
+
+- type: entity
+  id: WGActionSteadyClicks
+  name: Steady clicks
+  description: Click by yourself every 4 seconds, until you stop it.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    useDelay: 1
+    itemIconStyle: NoItem
+    icon:
+      sprite: _WG/InnateOrgans/organ_actions.rsi
+      state: steady
+    iconOn:
+      sprite: _WG/InnateOrgans/organ_actions.rsi
+      state: steady_on
+    event: !type:WGSteadyClicksActionEvent {}
+
+- type: entity
   id: WGActionToggleGlow
   name: Toggle glow
   description: Dim your glow, or let it shine again. It won't dim while you're hurt.

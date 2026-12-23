@@ -112,6 +112,21 @@
     price: 0
 
 - type: entity
+  parent: OrganHumanEyes
+  id: WGOrganSonarDome
+  name: sonar dome
+  description: A smooth, fatty lump that sits where the eyes would be.
+  components:
+  - type: WGInnateOrgan
+    grants:
+    - type: WGEchoEars
+      action: WGActionSonarClick
+      range: 14
+    - type: WGSonarSight
+  - type: StaticPrice
+    price: 0
+
+- type: entity
   parent: WGBaseInnateOrgan
   id: WGOrganEchoEars
   name: echo ears

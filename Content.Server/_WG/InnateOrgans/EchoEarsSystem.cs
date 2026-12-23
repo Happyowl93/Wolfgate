@@ -91,28 +91,35 @@ public sealed partial class EchoEarsSystem : EntitySystem
 
     private void OnEcho(Entity<WGEchoEarsComponent> ent, ref WGEchoActionEvent args)
     {
-        if (args.Handled)
-            return;
+        if (!args.Handled)
+            args.Handled = TryClick(ent);
+    }
 
+    /// <summary>Clicks and listens, unless they are deaf or in a vacuum. Says why it can't unless told to be quiet.</summary>
+    public bool TryClick(Entity<WGEchoEarsComponent> ent, bool quiet = false)
+    {
         if (ent.Comp.OverloadedUntil != null || HasComp<DeafComponent>(ent))
-        {
-            _popup.PopupEntity(Loc.GetString("wg-echo-deaf"), ent, ent, PopupType.SmallCaution);
-            return;
-        }
+            return Fail("wg-echo-deaf");
 
         if ((_atmosphere.GetContainingMixture(ent.Owner)?.Pressure ?? 0f) < ent.Comp.MinPressure)
-        {
-            _popup.PopupEntity(Loc.GetString("wg-echo-vacuum"), ent, ent, PopupType.SmallCaution);
-            return;
-        }
+            return Fail("wg-echo-vacuum");
 
-        args.Handled = true;
         _audio.PlayPvs(ent.Comp.Sound, ent);
-        var found = Listen(ent);
-        if (found.Count == 0)
+        // Sonar draws what is in the open by itself, so it isn't told who is behind a wall.
+        var sonar = HasComp<WGSonarSightComponent>(ent);
+        var found = sonar ? new List<NetCoordinates>() : Listen(ent);
+        if (!sonar && found.Count == 0)
             _popup.PopupEntity(Loc.GetString("wg-echo-nothing"), ent, ent);
 
         RaiseNetworkEvent(new WGEchoMessage(GetNetCoordinates(Transform(ent).Coordinates), ent.Comp.Range, found), ent);
+        return true;
+
+        bool Fail(string reason)
+        {
+            if (!quiet)
+                _popup.PopupEntity(Loc.GetString(reason), ent, ent, PopupType.SmallCaution);
+            return false;
+        }
     }
 
     /// <summary>Where the creatures in range are. One inside something, such as a locker, gives no echo.</summary>

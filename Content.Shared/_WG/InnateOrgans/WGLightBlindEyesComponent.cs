@@ -5,30 +5,43 @@ namespace Content.Shared._WG.InnateOrgans;
 /// <summary>
 /// Eyes that see worse the brighter it is. Something worn that stops flashes stops that, and their night vision with it.
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class WGLightBlindEyesComponent : Component
 {
-    /// <summary>Light the eyes stand before they blur. A lamp overhead gives about 1.</summary>
+    /// <summary>Light the eyes stand before it glares. A lit room gives about 1, a bright one 2 to 4.</summary>
     [DataField]
-    public float Threshold = 1f;
+    public float Threshold = 0.4f;
 
-    /// <summary>Blur for each unit of light above that.</summary>
+    /// <summary>Light at which they are as good as blind.</summary>
     [DataField]
-    public float BlurPerLight = 1f;
+    public float FullLight = 3f;
 
-    /// <summary>The most blur light gives, out of 6.</summary>
+    /// <summary>Glare on top of that while night vision is on.</summary>
     [DataField]
-    public float MaxBlur = 3f;
+    public float NightVisionGlare = 0.25f;
 
-    /// <summary>Blur on top of that while night vision is on.</summary>
+    /// <summary>The blur full glare gives, out of 6.</summary>
     [DataField]
-    public float NightVisionBlur = 1.5f;
+    public float MaxBlur = 4.5f;
+
+    /// <summary>How much wider full glare makes their shots spread. 1 doubles it.</summary>
+    [DataField]
+    public float MaxSpread = 2f;
+
+    /// <summary>The widest glare throws a shot, in degrees.</summary>
+    [DataField]
+    public float MaxAngle = 30f;
+
+    /// <summary>The rise in glare between two checks that sears their eyes, as when the lights come on.</summary>
+    [DataField]
+    public float SearJump = 0.4f;
 
     [DataField]
-    public TimeSpan Interval = TimeSpan.FromSeconds(1);
+    public TimeSpan Interval = TimeSpan.FromSeconds(0.5);
 
-    [ViewVariables]
-    public float Blur;
+    /// <summary>How much the light hurts now, from 0 to 1.</summary>
+    [DataField, AutoNetworkedField]
+    public float Glare;
 
     [ViewVariables]
     public TimeSpan NextCheck;

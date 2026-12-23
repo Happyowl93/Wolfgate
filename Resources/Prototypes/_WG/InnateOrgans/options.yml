@@ -101,6 +101,24 @@
   icon: ear-listen
 
 - type: wgOrganOption
+  id: WGSonarSight
+  name: wg-organ-sonar-sight
+  description: wg-organ-sonar-sight-desc
+  limit: wg-organ-sonar-sight-limit
+  note: wg-organ-note-sonar-sight
+  organ: WGOrganSonarDome
+  slot: eyes
+  hosts: [ Head ]
+  home: Head
+  group: Senses
+  order: 2
+  cost: 3
+  speciesBlacklist: [ WGMoyo ]
+  excludes: [ WGEchoEars ]
+  active: true
+  icon: eye-slash
+
+- type: wgOrganOption
   id: WGVenomGland
   name: wg-organ-venom-gland
   description: wg-organ-venom-gland-desc
@@ -314,6 +332,28 @@
   biotypes: [ Synthetic ]
   active: true
   icon: satellite-dish
+
+- type: wgOrganOption
+  id: WGSonarArray
+  name: wg-organ-sonar-array
+  description: wg-organ-sonar-array-desc
+  limit: wg-organ-sonar-array-limit
+  note: wg-organ-note-sonar-sight
+  slot: eyes
+  hosts: [ Head ]
+  home: Head
+  group: Senses
+  order: 2
+  cost: 3
+  biotypes: [ Synthetic ]
+  excludes: [ WGSonar ]
+  active: true
+  grants:
+  - type: WGEchoEars
+    action: WGActionSonarClick
+    range: 14
+  - type: WGSonarSight
+  icon: eye-slash
 
 - type: wgOrganOption
   id: WGRepairNanites

@@ -27,8 +27,19 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - **Echo ears:** `EchoEarsSystem`. The server sends the places of creatures in range to the one player, and `EchoOverlay`
   draws them. Loud shots within 8 metres add strain that wears off; 12 at once deafen and blur for 6 seconds. Ear
   protection stops it.
-- **Night eyes:** `LightBlindEyesSystem` blurs sight by the light of the lamps around, which leaves out daylight. Anything
-  worn that stops flashes stops it, and their night vision with it (`ShadedEyesSystem`).
+- **Night eyes:** `LightBlindEyesSystem` turns the light of the lamps around, which leaves out daylight, into `Glare` from 0
+  to 1: about 0.3 in an ordinary lit room, 0.7 in a bright one, 1 right under strong lamps. It blurs, widens
+  shots (`GlareAimSystem`) and is drawn by `GlareOverlay`, where a sudden rise whites the view out. Anything worn that stops
+  flashes stops it, and their night vision with it (`ShadedEyesSystem`).
+- **Sonar dome and array:** `WGSonarSight` replaces the eyes. Its owner counts as blind (`SonarSightSystem`), and it grants echo
+  ears with a longer reach, so clicks, air, deafness and gunfire work the same.
+  - `SonarViewSystem` makes a wave of each click and of every sound the client is playing in the world, as wide as the sound
+    is loud. `SonarOverlay` paints the view black and draws the outlines of what a wave has passed, creatures as blank shapes.
+    Walls still block it, but a noise behind one shows as a ring. Reduced motion takes away the ring and the static.
+  - `SonarWindowFilter` draws every window opened while its owner uses something as raised lines, so a new machine needs no
+    work. Paper and photos won't open. A camera monitor needs `ActivatableUIRequiresVision`, as for any blind person.
+  - `ShuttleNavControl.Sonar.cs` gives the helm a sweep with blips in place of the radar.
+  - It hides things only by not drawing them, so a modified client could still see.
 - **Liver, marrow and spleen:** these were traits. `InnateOrganRules.FormerTraits` lists which became what, and
   `WithTraitsAsOrgans` converts a character saved with one when it is loaded or imported.
 - **Hemophage tumor:** a heart that makes its owner a hemophage (MeridianTraits module). `nativeBlood` limits it to species
@@ -83,6 +94,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Server/_WG/InnateOrgans/PoweredSpinnerSystem.cs`](PoweredSpinnerSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/ProducerGlandSystem.cs`](ProducerGlandSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/SolutionInjectOnCollideSystem.InnateOrgans.cs`](SolutionInjectOnCollideSystem.InnateOrgans.cs)
+- [`Content.Server/_WG/InnateOrgans/SonarClicksSystem.cs`](SonarClicksSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/StrikeGlandSystem.cs`](StrikeGlandSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/WebSpinnerSystem.cs`](WebSpinnerSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/WGClawedComponent.cs`](WGClawedComponent.cs)
@@ -91,6 +103,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 
 ### Shared
 
+- [`Content.Shared/_WG/InnateOrgans/GlareAimSystem.cs`](../../../Content.Shared/_WG/InnateOrgans/GlareAimSystem.cs)
 - [`Content.Shared/_WG/InnateOrgans/HumanoidCharacterProfile.InnateOrgans.cs`](../../../Content.Shared/_WG/InnateOrgans/HumanoidCharacterProfile.InnateOrgans.cs)
 - [`Content.Shared/_WG/InnateOrgans/InnateOrganBody.cs`](../../../Content.Shared/_WG/InnateOrgans/InnateOrganBody.cs)
 - [`Content.Shared/_WG/InnateOrgans/InnateOrganComponents.cs`](../../../Content.Shared/_WG/InnateOrgans/InnateOrganComponents.cs)
@@ -112,13 +125,19 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Shared/_WG/InnateOrgans/WGOrganPick.cs`](../../../Content.Shared/_WG/InnateOrgans/WGOrganPick.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGProducerGlandComponent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGProducerGlandComponent.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGReadyStrikeActionEvent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGReadyStrikeActionEvent.cs)
+- [`Content.Shared/_WG/InnateOrgans/WGSonarSight.cs`](../../../Content.Shared/_WG/InnateOrgans/WGSonarSight.cs)
 - [`Content.Shared/_WG/InnateOrgans/WingedFlightSystem.cs`](../../../Content.Shared/_WG/InnateOrgans/WingedFlightSystem.cs)
 
 ### Client
 
 - [`Content.Client/_WG/InnateOrgans/EchoEarsSystem.cs`](../../../Content.Client/_WG/InnateOrgans/EchoEarsSystem.cs)
 - [`Content.Client/_WG/InnateOrgans/EchoOverlay.cs`](../../../Content.Client/_WG/InnateOrgans/EchoOverlay.cs)
+- [`Content.Client/_WG/InnateOrgans/GlareOverlay.cs`](../../../Content.Client/_WG/InnateOrgans/GlareOverlay.cs)
 - [`Content.Client/_WG/InnateOrgans/HumanoidProfileEditor.InnateOrgans.cs`](../../../Content.Client/_WG/InnateOrgans/HumanoidProfileEditor.InnateOrgans.cs)
+- [`Content.Client/_WG/InnateOrgans/ShuttleNavControl.Sonar.cs`](../../../Content.Client/_WG/InnateOrgans/ShuttleNavControl.Sonar.cs)
+- [`Content.Client/_WG/InnateOrgans/SonarOverlay.cs`](../../../Content.Client/_WG/InnateOrgans/SonarOverlay.cs)
+- [`Content.Client/_WG/InnateOrgans/SonarViewSystem.cs`](../../../Content.Client/_WG/InnateOrgans/SonarViewSystem.cs)
+- [`Content.Client/_WG/InnateOrgans/SonarWindowFilter.cs`](../../../Content.Client/_WG/InnateOrgans/SonarWindowFilter.cs)
 
 ### Integration tests
 
@@ -139,6 +158,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Resources/Prototypes/_WG/InnateOrgans/options.yml`](../../../Resources/Prototypes/_WG/InnateOrgans/options.yml)
 - [`Resources/Prototypes/_WG/InnateOrgans/organs.yml`](../../../Resources/Prototypes/_WG/InnateOrgans/organs.yml)
 - [`Resources/Prototypes/_WG/InnateOrgans/reagents.yml`](../../../Resources/Prototypes/_WG/InnateOrgans/reagents.yml)
+- [`Resources/Prototypes/_WG/InnateOrgans/shaders.yml`](../../../Resources/Prototypes/_WG/InnateOrgans/shaders.yml)
 - [`Resources/Prototypes/_WG/InnateOrgans/surgeries.yml`](../../../Resources/Prototypes/_WG/InnateOrgans/surgeries.yml)
 - [`Resources/Prototypes/_WG/InnateOrgans/survival.yml`](../../../Resources/Prototypes/_WG/InnateOrgans/survival.yml)
 - [`Resources/Prototypes/_WG/InnateOrgans/webs.yml`](../../../Resources/Prototypes/_WG/InnateOrgans/webs.yml)
@@ -151,6 +171,9 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 ### Textures
 
 - [`Resources/Textures/_WG/InnateOrgans/organ_actions.rsi/`](../../../Resources/Textures/_WG/InnateOrgans/organ_actions.rsi/)
+- [`Resources/Textures/_WG/InnateOrgans/Shaders/glare.swsl`](../../../Resources/Textures/_WG/InnateOrgans/Shaders/glare.swsl)
+- [`Resources/Textures/_WG/InnateOrgans/Shaders/sonar.swsl`](../../../Resources/Textures/_WG/InnateOrgans/Shaders/sonar.swsl)
+- [`Resources/Textures/_WG/InnateOrgans/Shaders/sonar_screen.swsl`](../../../Resources/Textures/_WG/InnateOrgans/Shaders/sonar_screen.swsl)
 - [`Resources/Textures/_WG/InnateOrgans/silk_web.rsi/`](../../../Resources/Textures/_WG/InnateOrgans/silk_web.rsi/)
 
 ### Docs
@@ -159,8 +182,13 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 
 ## Non-modular edits
 
+- [`Content.Client/_White/Overlays/ThermalVisionOverlay.cs`](../../../Content.Client/_White/Overlays/ThermalVisionOverlay.cs): sonar has no eyes to put them on
+- [`Content.Client/DoAfter/DoAfterOverlay.cs`](../../../Content.Client/DoAfter/DoAfterOverlay.cs): shows over the sonar view
+- [`Content.Client/Examine/ExamineSystem.cs`](../../../Content.Client/Examine/ExamineSystem.cs): sonar has no picture to show
+- [`Content.Client/Eye/Blinding/BlindOverlay.cs`](../../../Content.Client/Eye/Blinding/BlindOverlay.cs): sonar draws its own view
 - [`Content.Client/Lobby/UI/HumanoidProfileEditor.xaml`](../../../Content.Client/Lobby/UI/HumanoidProfileEditor.xaml): opens the studio on the organs (HumanoidProfileEditor.InnateOrgans.cs)
 - [`Content.Client/Lobby/UI/HumanoidProfileEditor.xaml.cs`](../../../Content.Client/Lobby/UI/HumanoidProfileEditor.xaml.cs)
+- [`Content.Client/Shuttles/UI/ShuttleNavControl.xaml.cs`](../../../Content.Client/Shuttles/UI/ShuttleNavControl.xaml.cs): a pilot who sees by sonar gets a sweep instead of all of this
 - [`Content.Server.Database/Model.cs`](../../../Content.Server.Database/Model.cs): the organs picked, as versioned JSON; empty for none.
 - [`Content.Server/_Onyx/Wounds/WoundBleedingSystem.cs`](../../_Onyx/Wounds/WoundBleedingSystem.cs): thin blood takes longer to clot
 - [`Content.Server/Database/ServerDbBase.cs`](../../Database/ServerDbBase.cs): rows saved before some traits became organs
@@ -173,6 +201,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
   - glass bones take a hit as a harder one
   - glass bones
 - [`Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs`](../../../Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs): puts the picked organs in the parts the body ends up with
+- [`Content.Shared/IdentityManagement/Identity.cs`](../../../Content.Shared/IdentityManagement/Identity.cs): sonar tells that someone is there, not who
 - [`Content.Shared/NightVision/SharedNightVisionSystem.cs`](../../../Content.Shared/NightVision/SharedNightVisionSystem.cs): night eyes don't see in the dark through sunglasses
 - [`Content.Shared/Preferences/HumanoidCharacterProfile.cs`](../../../Content.Shared/Preferences/HumanoidCharacterProfile.cs): after the augments and traits that fill organ slots, before the loadouts that go by the lungs
 - [`Content.Shared/Sericulture/SericultureSystem.cs`](../../../Content.Shared/Sericulture/SericultureSystem.cs): a synthetic spins with no hunger to spend

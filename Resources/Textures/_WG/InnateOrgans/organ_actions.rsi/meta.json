@@ -24,6 +24,15 @@
     },
     {
       "name": "webbed"
+    },
+    {
+      "name": "click"
+    },
+    {
+      "name": "steady"
+    },
+    {
+      "name": "steady_on"
     }
   ]
 }

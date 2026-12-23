@@ -7,10 +7,11 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.InnateOrgans;
 
-/// <summary>Blurs the sight of eyes made for the dark by how much light falls on them.</summary>
+/// <summary>Blinds eyes made for the dark by how much light falls on them. The client draws the glare itself.</summary>
 public sealed partial class LightBlindEyesSystem : EntitySystem
 {
     [Dependency] private BlurryVisionSystem _blur = default!;
+    [Dependency] private GlareAimSystem _aim = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private ShadekinSystem _light = default!;
     [Dependency] private ShadedEyesSystem _shade = default!;
@@ -25,13 +26,13 @@ public sealed partial class LightBlindEyesSystem : EntitySystem
 
     private void OnGetBlur(Entity<WGLightBlindEyesComponent> ent, ref GetBlurEvent args)
     {
-        args.Blur += ent.Comp.Blur;
+        args.Blur += BlurOf(ent);
     }
 
     private void OnShutdown(Entity<WGLightBlindEyesComponent> ent, ref ComponentShutdown args)
     {
         if (!TerminatingOrDeleted(ent))
-            SetBlur(ent, 0f);
+            SetGlare(ent, 0f);
     }
 
     public override void Update(float frameTime)
@@ -44,30 +45,43 @@ public sealed partial class LightBlindEyesSystem : EntitySystem
                 continue;
 
             eyes.NextCheck = _timing.CurTime + eyes.Interval;
-            SetBlur((uid, eyes), _shade.Shade(uid) ? 0f : BlurAt((uid, eyes), _light.GetLightExposure(uid)));
+            SetGlare((uid, eyes), _shade.Shade(uid) ? 0f : GlareAt((uid, eyes), _light.GetLightExposure(uid)));
         }
     }
 
-    /// <summary>The blur an amount of light gives, in half steps so that walking about doesn't change it all the time.</summary>
-    public float BlurAt(Entity<WGLightBlindEyesComponent> ent, float light)
+    /// <summary>The blur the glare gives, in half steps.</summary>
+    private static float BlurOf(Entity<WGLightBlindEyesComponent> ent)
     {
-        var over = MathF.Min((light - ent.Comp.Threshold) * ent.Comp.BlurPerLight, ent.Comp.MaxBlur);
-        if (over <= 0f)
-            return 0f;
-
-        var night = TryComp<NightVisionComponent>(ent, out var vision) && vision.Enabled ? ent.Comp.NightVisionBlur : 0f;
-        return MathF.Ceiling((over + night) * 2f) / 2f;
+        return MathF.Ceiling(ent.Comp.Glare * ent.Comp.MaxBlur * 2f) / 2f;
     }
 
-    private void SetBlur(Entity<WGLightBlindEyesComponent> ent, float blur)
+    /// <summary>The glare an amount of light gives, in tenths so that walking about doesn't change it all the time.</summary>
+    public float GlareAt(Entity<WGLightBlindEyesComponent> ent, float light)
     {
-        if (MathHelper.CloseTo(ent.Comp.Blur, blur))
+        if (light <= ent.Comp.Threshold)
+            return 0f;
+
+        var glare = (light - ent.Comp.Threshold) / (ent.Comp.FullLight - ent.Comp.Threshold);
+        if (TryComp<NightVisionComponent>(ent, out var vision) && vision.Enabled)
+            glare += ent.Comp.NightVisionGlare;
+        return MathF.Min(1f, MathF.Ceiling(glare * 10f) / 10f);
+    }
+
+    private void SetGlare(Entity<WGLightBlindEyesComponent> ent, float glare)
+    {
+        var before = ent.Comp.Glare;
+        if (MathHelper.CloseTo(before, glare))
             return;
 
-        if (ent.Comp.Blur == 0f)
+        if (glare - before >= ent.Comp.SearJump)
+            _popup.PopupEntity(Loc.GetString("wg-light-sear"), ent, ent, PopupType.MediumCaution);
+        else if (before == 0f)
             _popup.PopupEntity(Loc.GetString("wg-light-blind"), ent, ent, PopupType.SmallCaution);
 
-        ent.Comp.Blur = blur;
+        ent.Comp.Glare = glare;
+        if (ent.Comp.LifeStage <= ComponentLifeStage.Running)
+            Dirty(ent);
         _blur.UpdateBlurMagnitude(ent.Owner);
+        _aim.RefreshGun(ent);
     }
 }
