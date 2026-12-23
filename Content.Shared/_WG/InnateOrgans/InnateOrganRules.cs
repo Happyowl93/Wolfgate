@@ -18,7 +18,7 @@ public static class InnateOrganRules
     /// <summary>Traits that became organs, which saved characters may still have, and the options in their place.</summary>
     public static readonly (string Trait, string[] Options)[] FormerTraits =
     {
-        ("BionicSpinarette", new[] { "WGSilkGland" }),
+        ("BionicSpinarette", new[] { "WGProducerGland" }),
         ("LiquorLifeline", new[] { "WGDwarfLiver" }),
         ("AlcoholTolerance", new[] { "WGStrongLiver" }),
         ("PlateletFactories", new[] { "WGMendingMarrow" }),

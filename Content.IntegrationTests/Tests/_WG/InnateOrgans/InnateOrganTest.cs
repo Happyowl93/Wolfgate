@@ -37,6 +37,7 @@ using Content.Shared.DoAfter;
 using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.FixedPoint;
 using Content.Shared.Gravity;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Overlays;
@@ -69,14 +70,17 @@ public sealed class InnateOrganTest
 
     private static WGOrganPick Pick(string option, WGAugmentPlace? host = null) => new(option, host ?? WGAugmentSlot.Chest);
 
-    /// <summary>Runs a check on the server, on a map of its own.</summary>
-    private async Task Run(Action test)
+    /// <summary>Runs a check on the server, on a map of its own, and what follows it over time.</summary>
+    private async Task Run(Action test, Func<Task>? after = null)
     {
         await using var pair = await PoolManager.GetServerClient();
         _server = pair.Server;
         var map = await pair.CreateTestMap();
         _at = map.GridCoords;
         await _server.WaitAssertion(test);
+        if (after != null)
+            await after();
+
         await _server.WaitPost(() => Ent.DeleteEntity(map.MapUid));
         await pair.CleanReturnAsync();
     }
@@ -183,7 +187,7 @@ public sealed class InnateOrganTest
     {
         await Run(() =>
         {
-            var picks = new[] { Pick("WGSilkGland", WGAugmentSlot.LeftArm), Pick("WGNightEyes", WGAugmentSlot.Head), Pick("WGMovedStomach", WGAugmentSlot.LeftLeg) };
+            var picks = new[] { Pick("WGProducerGland", WGAugmentSlot.LeftArm), Pick("WGNightEyes", WGAugmentSlot.Head), Pick("WGMovedStomach", WGAugmentSlot.LeftLeg) };
             var body = Spawn("MobHuman", picks);
             var eyes = Organ(body, "eyes");
             Load(body, "Human", picks);
@@ -194,7 +198,7 @@ public sealed class InnateOrganTest
             Load(body, "Human", picks);
             Assert.That(Organs(body, "eyes"), Is.Empty);
             Assert.That(Organs(body, "stomach"), Is.Empty);
-            Assert.That(Organs(body, "wg_innate_silk"), Has.Count.EqualTo(1));
+            Assert.That(Organs(body, "wg_innate_producer"), Has.Count.EqualTo(1));
 
             Ent.EventBus.RaiseLocalEvent(body, new RejuvenateEvent());
             Assert.Multiple(() =>
@@ -346,7 +350,7 @@ public sealed class InnateOrganTest
             Assert.Multiple(() =>
             {
                 Assert.That(InnateOrganRules.Breathes("Human", new[] { Pick("WGNitrogenLungs") }, proto), Is.EqualTo(WGBreath.Nitrogen));
-                Assert.That(InnateOrganRules.Breathes("Human", new[] { Pick("WGSilkGland") }, proto), Is.EqualTo(WGBreath.Oxygen));
+                Assert.That(InnateOrganRules.Breathes("Human", new[] { Pick("WGProducerGland") }, proto), Is.EqualTo(WGBreath.Oxygen));
                 Assert.That(InnateOrganRules.Breathes("Vox", new[] { Pick("WGVerdantLungs") }, proto), Is.EqualTo(WGBreath.Oxygen));
                 Assert.That(InnateOrganRules.Breathes("Vox", [], proto), Is.EqualTo(WGBreath.Nitrogen));
                 Assert.That(InnateOrganRules.Breathes("Feroxi", [], proto), Is.EqualTo(WGBreath.Water));
@@ -364,7 +368,7 @@ public sealed class InnateOrganTest
     {
         await Run(() =>
         {
-            var body = Spawn("MobHuman", Pick("WGSilkGland", WGAugmentSlot.LeftArm), Pick("WGVenomGland", WGAugmentSlot.LeftArm));
+            var body = Spawn("MobHuman", Pick("WGProducerGland", WGAugmentSlot.LeftArm), Pick("WGVenomGland", WGAugmentSlot.LeftArm));
             var gland = Ent.GetComponent<WGStrikeGlandComponent>(Organ(body, "wg_innate_venom"));
             Assert.That(Ent.HasComponent<SericultureComponent>(body), Is.True);
             Assert.That(gland.ActionEntity, Is.Not.Null);
@@ -389,9 +393,9 @@ public sealed class InnateOrganTest
             void Insert(EntityUid body, BodyPartType limb, out EntityUid organ)
             {
                 var part = Limb(body, limb);
-                Bodies.TryCreateOrganSlot(part, "wg_innate_silk", out _);
-                organ = Ent.SpawnAttachedTo("WGOrganSilkGland", _at);
-                Assert.That(Bodies.InsertOrgan(part, organ, "wg_innate_silk"), Is.True);
+                Bodies.TryCreateOrganSlot(part, "wg_innate_producer", out _);
+                organ = Ent.SpawnAttachedTo("WGOrganProducerGland", _at);
+                Assert.That(Bodies.InsertOrgan(part, organ, "wg_innate_producer"), Is.True);
             }
 
             var arachnid = Spawn("MobArachnid");
@@ -414,14 +418,60 @@ public sealed class InnateOrganTest
     {
         await Run(() =>
         {
-            var body = Spawn("MobHuman", Pick("WGSilkGland"));
-            var gland = Organ(body, "wg_innate_silk");
+            var body = Spawn("MobHuman", Pick("WGProducerGland"));
+            var gland = Organ(body, "wg_innate_producer");
             var health = Ent.GetComponent<WolfmedOrganComponent>(gland);
             var system = _server.System<OrganHealthSystem>();
             system.SetHealth((gland, health), FixedPoint2.Zero);
             Assert.That(Ent.HasComponent<SericultureComponent>(body), Is.False);
             system.SetHealth((gland, health), health.MaxHealth);
             Assert.That(Ent.HasComponent<SericultureComponent>(body), Is.True);
+        });
+    }
+
+    #endregion
+
+    #region Producer gland
+
+    /// <summary>A gland for a liquid spins nothing, fills up on food and empties into the container in hand.</summary>
+    [TestCase("Milk")]
+    [TestCase("Honey")]
+    public async Task ProducerGlandFillsContainerTest(string product)
+    {
+        EntityUid body = default, gland = default, cup = default;
+        await Run(() =>
+        {
+            var spinner = Spawn("MobHuman", Pick("WGProducerGland").With("product", "Silk"));
+            Assert.That(Ent.HasComponent<SericultureComponent>(spinner), Is.True);
+
+            body = Spawn("MobHuman", Pick("WGProducerGland").With("product", product));
+            gland = Organ(body, "wg_innate_producer");
+            Assert.That(Ent.HasComponent<SericultureComponent>(body), Is.False);
+            Assert.That(Ent.GetComponent<WGProducerGlandComponent>(gland).ActionEntity, Is.Not.Null);
+
+            cup = Ent.SpawnAttachedTo("Beaker", _at);
+            Assert.That(_server.System<SharedHandsSystem>().TryPickupAnyHand(body, cup), Is.True);
+            Ent.EventBus.RaiseLocalEvent(gland, new WGFillContainerActionEvent { Performer = body });
+        }, async () =>
+        {
+            await _server.WaitRunTicks((int) (4 * _server.Timing.TickRate));
+            await _server.WaitAssertion(() =>
+            {
+                var solutions = _server.System<SharedSolutionContainerSystem>();
+                Assert.That(solutions.TryGetRefillableSolution(cup, out _, out var inCup), Is.True);
+                Assert.That(inCup!.GetTotalPrototypeQuantity(product), Is.EqualTo(FixedPoint2.New(30)));
+                Assert.That(solutions.TryGetSolution(gland, "product", out _, out var left), Is.True);
+                Assert.That(left!.Volume, Is.EqualTo(FixedPoint2.Zero));
+                Ent.GetComponent<WGProducerGlandComponent>(gland).NextRefill = TimeSpan.Zero;
+            });
+            await _server.WaitRunTicks(2);
+            await _server.WaitAssertion(() =>
+            {
+                _server.System<SharedSolutionContainerSystem>().TryGetSolution(gland, "product", out _, out var made);
+                Assert.That(made!.GetTotalPrototypeQuantity(product), Is.EqualTo(FixedPoint2.New(2)));
+                Bodies.RemoveOrgan(gland);
+                Assert.That(Ent.GetComponent<WGProducerGlandComponent>(gland).ActionEntity, Is.Null);
+            });
         });
     }
 
@@ -741,7 +791,7 @@ public sealed class InnateOrganTest
             Assert.That(PartOf(hive), Is.EqualTo(BodyPartType.Torso));
             Assert.That(Ent.HasComponent<PlateletFactoriesComponent>(to), Is.True);
 
-            var gland = Ent.SpawnAttachedTo("WGOrganSilkGland", _at);
+            var gland = Ent.SpawnAttachedTo("WGOrganProducerGland", _at);
             Assert.That(bays.TryInstall(to, gland, to), Is.False, "Flesh doesn't go in a chassis.");
         });
     }

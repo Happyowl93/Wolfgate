@@ -78,10 +78,6 @@ public sealed partial class WGStrikeGlandComponent : Component
     public TimeSpan NextRefill;
 }
 
-/// <summary>A gland that spins silk. Only marks the organ, for surgery.</summary>
-[RegisterComponent]
-public sealed partial class WGSilkGlandComponent : Component;
-
 /// <summary>Marrow that mends the body. Only marks the organ, for surgery.</summary>
 [RegisterComponent]
 public sealed partial class WGMarrowComponent : Component;

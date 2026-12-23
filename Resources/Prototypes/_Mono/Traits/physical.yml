@@ -180,7 +180,7 @@
     - type: Voracious
       consumptionSpeedMultiplier: 2.0
 
-# WOLFGATE(InnateOrgans): BionicSpinarette is the WGSilkGland organ now
+# WOLFGATE(InnateOrgans): BionicSpinarette is the WGProducerGland organ now
 
 # WOLFGATE(Traits) START: removed; its slow-on-damage is skipped because every species already has one, so it was free points.
 # - type: trait

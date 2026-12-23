@@ -182,13 +182,20 @@
 
 - type: entity
   parent: WGBaseInnateOrgan
-  id: WGOrganSilkGland
-  name: silk gland
-  description: Spins silk. Sticks to everything.
+  id: WGOrganProducerGland
+  name: producer gland
+  description: Turns food into something else. Sticks to everything.
   components:
   - type: Organ
-    slotId: wg_innate_silk
-  - type: WGSilkGland
+    slotId: wg_innate_producer
+  - type: SolutionContainerManager
+    solutions:
+      product:
+        maxVol: 30
+  - type: WGProducerGland
+    liquids:
+      Milk: Milk
+      Honey: Honey
   - type: WGInnateOrgan
     grants:
     - type: Sericulture

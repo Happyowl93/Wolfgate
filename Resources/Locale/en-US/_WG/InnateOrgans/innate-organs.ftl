@@ -23,9 +23,9 @@ wg-organ-claws-limit = Long claws ruin your aim and your grip on melee weapons. 
 wg-organ-venom-gland = Venom gland
 wg-organ-venom-gland-desc = Ready it, then land an unarmed hit within 5 seconds to inject venom.
 wg-organ-venom-gland-limit = Good for three strikes. Refills slowly, and only if you eat. People nearby can see and hear you ready it.
-wg-organ-silk-gland = Silk gland
-wg-organ-silk-gland-desc = Lets you spin silk.
-wg-organ-silk-gland-limit = Spinning makes you hungry.
+wg-organ-producer-gland = Producer gland
+wg-organ-producer-gland-desc = Makes silk, milk or honey. You pick which.
+wg-organ-producer-gland-limit = Makes you hungry. Milk and honey need a container. Arachnids can already spin silk.
 wg-organ-flight-muscles = Flight muscles
 wg-organ-flight-muscles-desc = Lets you fly between levels.
 wg-organ-flight-muscles-limit = Requires visible wings. Drains stamina and doesn't work in a hardsuit.
@@ -124,6 +124,16 @@ wg-organ-setting-venom-WGVenomSlow = Slow venom
 
 wg-reagent-venom-slow = slow venom
 wg-reagent-venom-slow-desc = Venom from a gland in a living body. It works slowly and hurts all the while.
+
+wg-organ-setting-product = Product
+wg-organ-setting-product-Silk = Silk
+wg-organ-setting-product-Milk = Milk
+wg-organ-setting-product-Honey = Honey
+
+wg-producer-no-container = Hold a container first.
+wg-producer-empty = Your gland is empty.
+wg-producer-full = It's full.
+wg-producer-filled = You put {$amount}u in {THE($container)}.
 
 wg-organ-setting-glow = Colour
 wg-organ-setting-glow-Blue = Blue

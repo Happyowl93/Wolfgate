@@ -5415,4 +5415,7 @@ Pellet12_gaugeSlugAP: Pellet12_gaugeSlug
 Pellet23x75mmFlechette: Pellet23x75mmBuckshot
 Pellet23x75mmFlechetteSpread: Pellet23x75mmBuckshotSpread
 Pellet23x75mmSlugAP: Pellet23x75mmSlug
+
+# 2026-12-23
+WGOrganSilkGland: WGOrganProducerGland
 # WOLFGATE END

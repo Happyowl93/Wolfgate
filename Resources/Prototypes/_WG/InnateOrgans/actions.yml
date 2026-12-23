@@ -10,6 +10,17 @@
     event: !type:WGReadyStrikeActionEvent {}
 
 - type: entity
+  id: WGActionFillContainer
+  name: Fill container
+  description: Empty your gland into the container in your hand.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    useDelay: 1
+    icon: /Textures/_WG/FontAwesome/Solid/flask.svg.192dpi.png
+    event: !type:WGFillContainerActionEvent {}
+
+- type: entity
   id: WGActionHoldBreath
   name: Hold breath
   description: Stop breathing until your stamina runs out, about 20 seconds when rested. Do it before you take your mask off. Use it again to breathe.

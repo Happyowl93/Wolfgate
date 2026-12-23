@@ -1,6 +1,7 @@
 using System.Linq;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.InnateOrgans;
+using Content.Shared._WG.Prototypes;
 using Robust.Shared.Configuration;
 using Robust.Shared.Prototypes;
 
@@ -20,10 +21,13 @@ public sealed partial class HumanoidCharacterProfile
     /// <summary>
     /// Gives a character saved before some traits became organs the organs in their place, after those it picked. For a
     /// trait with one for flesh and one for a synthetic it gets both, of which validation leaves the one it can have.
+    /// Moves its picks off renamed options too.
     /// </summary>
     public HumanoidCharacterProfile WithTraitsAsOrgans()
     {
-        var organs = InnateOrgans.ToList();
+        var organs = InnateOrgans
+            .Select(pick => new WGOrganPick(WGLegacyPrototypeIds.Resolve(WGLegacyPrototypeIds.OrganOptions, pick.Option.Id), pick.Host, pick.Settings))
+            .ToList();
         foreach (var (trait, options) in InnateOrganRules.FormerTraits)
         {
             if (_traitPreferences.Remove(trait))

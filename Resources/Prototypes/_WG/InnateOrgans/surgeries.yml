@@ -64,8 +64,8 @@
 
 - type: entity
   parent: SurgeryBase
-  id: WGSurgeryRemoveSilkGland
-  name: Remove Silk Gland
+  id: WGSurgeryRemoveProducerGland
+  name: Remove Producer Gland
   categories: [ HideSpawnMenu ]
   components:
   - type: Surgery
@@ -75,12 +75,12 @@
     - SurgeryStepRemoveOrgan
   - type: SurgeryOrganCondition
     organ:
-    - type: WGSilkGland
+    - type: WGProducerGland
 
 - type: entity
   parent: SurgeryBase
-  id: WGSurgeryInsertSilkGland
-  name: Insert Silk Gland
+  id: WGSurgeryInsertProducerGland
+  name: Insert Producer Gland
   categories: [ HideSpawnMenu ]
   components:
   - type: Surgery
@@ -89,10 +89,10 @@
     - SurgeryStepInsertOrgan
     - SurgeryStepSealOrganWound
   - type: SurgeryOrganSlotCondition
-    organSlot: wg_innate_silk
+    organSlot: wg_innate_producer
   - type: SurgeryOrganCondition
     organ:
-    - type: WGSilkGland
+    - type: WGProducerGland
     inverse: true
     reattaching: true
 

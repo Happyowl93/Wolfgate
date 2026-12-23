@@ -18,6 +18,9 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - **Building and grants:** `InnateOrganSystem`. An organ gives its components only while it works in a body, and takes
   back only what neither the species nor another organ gives.
 - **Strikes:** `StrikeGlandSystem`. The part a gland is in decides how it strikes and what clothing blocks it.
+- **Producer gland:** `ProducerGlandSystem`. Its `product` setting picks silk, spun as arachnids do, or a liquid that builds
+  up to 30 u on food and is let out into a container in hand. A new liquid is a line in the organ's `liquids`, one in the
+  option's setting and a string. Making it has to cost more hunger than eating it gives.
 - **Claws:** `ClawOrganSystem`. The organ grants the Reptilians' `Claws`, which grow and are clipped as theirs are, and sets
   the body's unarmed hit to a Reptilian's until they are lost.
 - **Echo ears:** `EchoEarsSystem`. The server sends the places of creatures in range to the one player, and `EchoOverlay`
@@ -69,6 +72,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Server/_WG/InnateOrgans/LightBlindEyesSystem.cs`](LightBlindEyesSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/OrganDrawbackSystem.cs`](OrganDrawbackSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/PoweredSpinnerSystem.cs`](PoweredSpinnerSystem.cs)
+- [`Content.Server/_WG/InnateOrgans/ProducerGlandSystem.cs`](ProducerGlandSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/RespiratorSystem.HoldBreath.cs`](RespiratorSystem.HoldBreath.cs)
 - [`Content.Server/_WG/InnateOrgans/SolutionInjectOnCollideSystem.InnateOrgans.cs`](SolutionInjectOnCollideSystem.InnateOrgans.cs)
 - [`Content.Server/_WG/InnateOrgans/StrikeGlandSystem.cs`](StrikeGlandSystem.cs)
@@ -97,6 +101,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Shared/_WG/InnateOrgans/WGLightBlindEyesComponent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGLightBlindEyesComponent.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGOrganOptionPrototype.cs`](../../../Content.Shared/_WG/InnateOrgans/WGOrganOptionPrototype.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGOrganPick.cs`](../../../Content.Shared/_WG/InnateOrgans/WGOrganPick.cs)
+- [`Content.Shared/_WG/InnateOrgans/WGProducerGlandComponent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGProducerGlandComponent.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGReadyStrikeActionEvent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGReadyStrikeActionEvent.cs)
 - [`Content.Shared/_WG/InnateOrgans/WingedFlightSystem.cs`](../../../Content.Shared/_WG/InnateOrgans/WingedFlightSystem.cs)
 
@@ -158,7 +163,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Resources/Prototypes/_DV/Loadouts/Miscellaneous/survival.yml`](../../../Resources/Prototypes/_DV/Loadouts/Miscellaneous/survival.yml): by the lungs picked for the character first, then by its species
 - [`Resources/Prototypes/_HL/Traits/shadekin.yml`](../../../Resources/Prototypes/_HL/Traits/shadekin.yml): PlateletFactories is an organ now, which rules this trait out itself
 - [`Resources/Prototypes/_Mono/Traits/physical.yml`](../../../Resources/Prototypes/_Mono/Traits/physical.yml)
-  - BionicSpinarette is the WGSilkGland organ now
+  - BionicSpinarette is the WGProducerGland organ now
   - LiquorLifeline is the WGDwarfLiver organ now
   - HardenedLymphocytes is the WGFilterSpleen organ now
   - AlcoholTolerance is the WGStrongLiver organ now

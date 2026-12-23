@@ -96,6 +96,12 @@ public static class WGLegacyPrototypeIds
         ["ContractorMosinLoadout"] = "WGContractorMosinLoadout",
     };
 
+    /// <summary>wgOrganOption ids stored in the profile organ JSON and in character exports.</summary>
+    public static readonly IReadOnlyDictionary<string, string> OrganOptions = new Dictionary<string, string>
+    {
+        ["WGSilkGland"] = "WGProducerGland",
+    };
+
     /// <summary>shipAlertCode ids stored in ShipAlertComponent.Code on saved grids.</summary>
     public static readonly IReadOnlyDictionary<string, string> ShipAlertCodes = new Dictionary<string, string>
     {

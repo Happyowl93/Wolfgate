@@ -119,18 +119,20 @@
   icon: skull-crossbones
 
 - type: wgOrganOption
-  id: WGSilkGland
-  name: wg-organ-silk-gland
-  description: wg-organ-silk-gland-desc
-  limit: wg-organ-silk-gland-limit
-  organ: WGOrganSilkGland
-  slot: wg_innate_silk
+  id: WGProducerGland
+  name: wg-organ-producer-gland
+  description: wg-organ-producer-gland-desc
+  limit: wg-organ-producer-gland-limit
+  organ: WGOrganProducerGland
+  slot: wg_innate_producer
   group: Glands
   order: 1
   cost: 2
   active: true
-  speciesBlacklist: [ Arachnid ]
-  icon: spider
+  settings:
+  - id: product
+    options: [ Silk, Milk, Honey ]
+  icon: jar
 
 - type: wgOrganOption
   id: WGFlightMuscles

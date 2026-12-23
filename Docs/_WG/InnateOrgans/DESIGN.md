@@ -101,7 +101,7 @@ Costs are starting values for playtests.
 | Noisy servos | Added (synthetics) | Leg | -1 | None | Loud steps whatever the shoes |
 | Leaky pump | Changes pump (synthetics) | Torso | -2 | None | Loses 3 u of hydraulic fluid a minute and makes none; stops at 45% |
 | Hungry cell | Changes rad collector (synthetics) | Torso | -2 | None | Cell drains 50% faster |
-| Silk gland | Added, active | Any part | 2 | Spins silk | Costs hunger |
+| Producer gland | Added, active | Any part | 2 | Spins silk, or makes milk or honey, as picked | Costs hunger |
 | Night eyes | Replaces eyes | Head | 3 | Toggled night vision | Lamp light blurs sight, flashes last longer |
 | Venom gland | Added, active | Any part | 4 | Readies a venomous strike | Small reservoir, visible warning |
 | Echo ears | Added, active | Head | 3 | Shows creatures within 9 metres through walls | Others hear it, needs air, loud gunfire deafens |
