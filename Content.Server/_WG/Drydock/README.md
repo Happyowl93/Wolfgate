@@ -15,6 +15,14 @@ service, bookings and guides, `.Materials.cs` for material bills), `WGShipRefitS
 tiers), and the client `WGDrydockCraneVisualSystem` (crane animation and rig) and `WGDrydockConsoleWindow` (the
 console deck).
 
+A repair credit card (`WGDrydockRepairCredit`, `WGRepairCreditComponent`, `WGDrydockSystem.Credit.cs`) holds thalers of
+repairs to one ship, which a finished ship combat contract gives in place of its cash (Contracts module). A whole-repair
+voucher is used before it. A repair takes what it costs off every card the payer carries for that ship and the rest from
+their bank, and what is left stays on the card. Work skipped or cut short gives back each share where it came from: the
+cash to the bank, the credit to a card. It isn't a voucher, so a card without a value and a ship is worth nothing; a copy
+saved apart from its ship has no ship. Deposit boxes refuse it. Booking a repair counts the vouchers and credit the caller
+carries.
+
 ## Berths and cranes
 
 A berth is the set of cranes linked to a `WGComputerDrydock` with a multitool, from its sender port to their receiver
@@ -44,7 +52,10 @@ sell work on the ship in their berth directly, and their berth lights button sho
 `BerthLightsTime` seconds.
 
 A job restores missing hull tiles and entities and heals damage, from the ship's repair snapshot
-(`ShipRepairDataComponent`). Cranes take the nearest item and skip any they can't reach within 10 s, refunding it. At
+(`ShipRepairDataComponent`). A machine of the ship's own lying unbolted on its floor is moved back to its place with all
+it holds and bolted down, for the labor alone (`WGDrydockSystem.Loose.cs`); damage on it is healed in the same
+job, once it is back in its place. One being pulled, carried, in a container or with someone strapped to it is left. One
+that is gone or can't be put back by the time its crane is done is refunded, not rebuilt. Cranes take the nearest item and skip any they can't reach within 10 s, refunding it. At
 full power a repair takes at most 6 minutes (`maxDuration`) and a refit 2 (`maxRefitDuration`), crane deploy and
 travel included; longer work is sped up to fit, and lost power adds the time it costs. When a job ends, the console
 announces it at the console and to a payer elsewhere; it can also use a radio channel (`noticeChannel`), which no
@@ -105,18 +116,31 @@ three times the power, so a fully converted ship hovers on the power it already 
 parts, so it stacks with the thruster line. A single-tier line can name its tier with `mark` (the keys' "to Mk II")
 and `lamp` (the lamp's numeral).
 
-The durasteel plating line is `WGHullPlatingRefit` (`WGHullPlatingRefitSystem`): one tier that replaces every
+Three lines are `WGHullPlatingRefit` (`WGHullPlatingRefitSystem`), each one tier that replaces walls in place: Reinforced
+walls (solid to reinforced, 1,000 cr a wall, so its plasteel can't be had cheaper than from cargo), Plastitanium walls (reinforced to plastitanium, 900) and Durasteel plating.
+A plating line can be bought for the whole ship or for its front, back, left or right as seen from the helm
+(`WGRefitSideOrder`, `WGDrydockSystem.Sides.cs`): the hull is cut corner to corner, so each wall is on one side, and a
+side costs what its walls cost. The order travels as a refit id, `<line>@<side>`. A ship doesn't own a plating line
+(`WGShipRefitEffect.Owned`): the line reads the walls as they stand, so sides can be bought one after another and
+repairs never plate a wall on their own.
+
+Durasteel plating replaces every
 plastitanium wall in place with its durasteel wall (ShipArmor module), at 1,000 cr per wall, or 15 plasteel and 5
 plastitanium units per wall at a mobile drydock (about 20 plastitanium sheets for a Luda). It is the only way to get durasteel. Each swap is recorded in the
 ship's repair snapshot, so the ship repair tool and drydock repairs rebuild durasteel, with no refit charge.
 
-A refit buys the next tier any unit falls short of, for every unit of the line, and is recorded once its job finishes.
-If the cranes skipped something, the ship owns the highest tier every unit reaches, never less than it owned before. Clicking a mark lamp on the console picks a higher tier instead: the cost line and the key follow
-the pick, and the job takes every unit straight to it, paying each tier's step on the way. At a
-mobile drydock, a stock part of the picked tier taken from the parts silo covers its unit's materials for every step.
-A pick is dropped when another ship takes the berth. The console state lists each
-buyable tier's price, bill and parts (`WGDrydockUpgradeEntry.Steps`), and the upgrade message and a booking carry the
-tier, 0 meaning the next. A repair then brings each owned line back to tier, rebuilt machines included: units the ship paid
+Any other refit buys the next tier any unit falls short of, for every unit of the line, and is recorded once its job
+finishes. If the cranes skipped something, the ship owns the highest tier every unit reaches, never less than it owned
+before.
+
+Clicking a mark lamp on the console picks a higher tier instead: the cost line and the key follow the pick, and the job
+takes every unit straight to it, paying each tier's step on the way. At a mobile drydock, a stock part of the picked tier
+taken from the parts silo covers its unit's materials for every step. A pick is dropped when another ship takes the berth.
+The console state lists each buyable tier's price, bill and parts (`WGDrydockUpgradeEntry.Steps`), and for a plating line
+each tier's walls, price and bill by side (`WGDrydockRefitStep.Sides`). The upgrade message and a booking carry the tier
+beside the refit id or side order, 0 meaning the next.
+
+A repair brings each owned line back to tier, rebuilt machines included: units the ship paid
 for cost `refitRepairShare` (20%) of their tiers, and units past that coverage, such as machines added later, pay in
 full. Refit costs sit outside the repair cap. The ship repair tool rebuilds machines stock.
 
@@ -337,13 +361,16 @@ keeps each ship's quote for 10 s while its damage stays the same. With no Anvilh
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.ChopShares.cs`](WGDrydockSystem.ChopShares.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.ChopShop.cs`](WGDrydockSystem.ChopShop.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Construction.cs`](WGDrydockSystem.Construction.cs)
+- [`Content.Server/_WG/Drydock/WGDrydockSystem.Credit.cs`](WGDrydockSystem.Credit.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.cs`](WGDrydockSystem.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Job.cs`](WGDrydockSystem.Job.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Linking.cs`](WGDrydockSystem.Linking.cs)
+- [`Content.Server/_WG/Drydock/WGDrydockSystem.Loose.cs`](WGDrydockSystem.Loose.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Materials.cs`](WGDrydockSystem.Materials.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Modules.cs`](WGDrydockSystem.Modules.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Record.cs`](WGDrydockSystem.Record.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Refits.cs`](WGDrydockSystem.Refits.cs)
+- [`Content.Server/_WG/Drydock/WGDrydockSystem.Sides.cs`](WGDrydockSystem.Sides.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Supplies.cs`](WGDrydockSystem.Supplies.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Terminal.cs`](WGDrydockSystem.Terminal.cs)
 - [`Content.Server/_WG/Drydock/WGDrydockSystem.Upgrades.cs`](WGDrydockSystem.Upgrades.cs)
@@ -357,6 +384,7 @@ keeps each ship's quote for 10 s while its damage stays the same. With no Anvilh
 - [`Content.Server/_WG/Drydock/WGHullPlatingRefitSystem.cs`](WGHullPlatingRefitSystem.cs)
 - [`Content.Server/_WG/Drydock/WGLandingThrusterRefitSystem.cs`](WGLandingThrusterRefitSystem.cs)
 - [`Content.Server/_WG/Drydock/WGPartRefitSystem.cs`](WGPartRefitSystem.cs)
+- [`Content.Server/_WG/Drydock/WGRepairCreditComponent.cs`](WGRepairCreditComponent.cs)
 - [`Content.Server/_WG/Drydock/WGSalvagedHardwareComponent.cs`](WGSalvagedHardwareComponent.cs)
 - [`Content.Server/_WG/Drydock/WGShipbreakerWarrantComponent.cs`](WGShipbreakerWarrantComponent.cs)
 - [`Content.Server/_WG/Drydock/WGShipbreakerWarrantSystem.cs`](WGShipbreakerWarrantSystem.cs)
@@ -383,6 +411,7 @@ keeps each ship's quote for 10 s while its damage stays the same. With no Anvilh
 - [`Content.Shared/_WG/Drydock/WGHullPlatingRefit.cs`](../../../Content.Shared/_WG/Drydock/WGHullPlatingRefit.cs)
 - [`Content.Shared/_WG/Drydock/WGLandingThrusterRefit.cs`](../../../Content.Shared/_WG/Drydock/WGLandingThrusterRefit.cs)
 - [`Content.Shared/_WG/Drydock/WGPartRatingRefit.cs`](../../../Content.Shared/_WG/Drydock/WGPartRatingRefit.cs)
+- [`Content.Shared/_WG/Drydock/WGRefitSide.cs`](../../../Content.Shared/_WG/Drydock/WGRefitSide.cs)
 - [`Content.Shared/_WG/Drydock/WGShipRefitEffect.cs`](../../../Content.Shared/_WG/Drydock/WGShipRefitEffect.cs)
 - [`Content.Shared/_WG/Drydock/WGShipRefitPrototype.cs`](../../../Content.Shared/_WG/Drydock/WGShipRefitPrototype.cs)
 
@@ -391,6 +420,7 @@ keeps each ship's quote for 10 s while its damage stays the same. With no Anvilh
 - [`Content.Client/_WG/Drydock/WGDrydockBerthPlot.cs`](../../../Content.Client/_WG/Drydock/WGDrydockBerthPlot.cs)
 - [`Content.Client/_WG/Drydock/WGDrydockConsoleBoundUserInterface.cs`](../../../Content.Client/_WG/Drydock/WGDrydockConsoleBoundUserInterface.cs)
 - [`Content.Client/_WG/Drydock/WGDrydockConsoleWindow.Modules.cs`](../../../Content.Client/_WG/Drydock/WGDrydockConsoleWindow.Modules.cs)
+- [`Content.Client/_WG/Drydock/WGDrydockConsoleWindow.Sides.cs`](../../../Content.Client/_WG/Drydock/WGDrydockConsoleWindow.Sides.cs)
 - [`Content.Client/_WG/Drydock/WGDrydockConsoleWindow.xaml`](../../../Content.Client/_WG/Drydock/WGDrydockConsoleWindow.xaml)
 - [`Content.Client/_WG/Drydock/WGDrydockConsoleWindow.xaml.cs`](../../../Content.Client/_WG/Drydock/WGDrydockConsoleWindow.xaml.cs)
 - [`Content.Client/_WG/Drydock/WGDrydockCraneVisualSystem.cs`](../../../Content.Client/_WG/Drydock/WGDrydockCraneVisualSystem.cs)
@@ -417,10 +447,15 @@ keeps each ship's quote for 10 s while its damage stays the same. With no Anvilh
 - [`Content.IntegrationTests/Tests/_WG/Drydock/MobileDrydockTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/MobileDrydockTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Drydock/MobileDrydockUpgradeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/MobileDrydockUpgradeTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Drydock/RecordFitTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/RecordFitTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Drydock/RepairCreditTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/RepairCreditTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Drydock/ShipbreakerWarrantTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/ShipbreakerWarrantTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Drydock/WGDrydockConsoleWindowTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/WGDrydockConsoleWindowTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Drydock/WGDrydockTerminalTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/WGDrydockTerminalTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Drydock/WGSalvagedFlatpackPriceTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drydock/WGSalvagedFlatpackPriceTest.cs)
+
+### Unit tests
+
+- [`Content.Tests/_WG/Drydock/WGRefitSideTest.cs`](../../../Content.Tests/_WG/Drydock/WGRefitSideTest.cs)
 
 ### Prototypes
 
@@ -448,6 +483,8 @@ keeps each ship's quote for 10 s while its damage stays the same. With no Anvilh
 - [`Resources/Locale/en-US/_WG/Drydock/drydock-crane.ftl`](../../../Resources/Locale/en-US/_WG/Drydock/drydock-crane.ftl)
 - [`Resources/Locale/en-US/_WG/Drydock/drydock-dockmaster.ftl`](../../../Resources/Locale/en-US/_WG/Drydock/drydock-dockmaster.ftl)
 - [`Resources/Locale/en-US/_WG/Drydock/drydock-terminal.ftl`](../../../Resources/Locale/en-US/_WG/Drydock/drydock-terminal.ftl)
+- [`Resources/Locale/en-US/_WG/Drydock/hull-steps.ftl`](../../../Resources/Locale/en-US/_WG/Drydock/hull-steps.ftl)
+- [`Resources/Locale/en-US/_WG/Drydock/repair-credit.ftl`](../../../Resources/Locale/en-US/_WG/Drydock/repair-credit.ftl)
 
 ### Textures
 

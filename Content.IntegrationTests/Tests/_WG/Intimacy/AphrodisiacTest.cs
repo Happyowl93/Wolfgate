@@ -259,6 +259,8 @@ public sealed class AphrodisiacTest
                     Assert.That(drugs.Intensity(WGDrugFamily.Alcohol), Is.Positive);
                     Assert.That(drugs.Intensity(WGDrugFamily.Opioid), Is.Positive);
                     Assert.That(drugs.Intensity(WGDrugFamily.Empathogen), Is.Zero);
+                    foreach (var family in System.Enum.GetValues<WGDrugFamily>())
+                        Assert.That(() => drugs.Intensity(family), Throws.Nothing, $"{family} has no overlay channel.");
                     Assert.That(drugs.Persistence, Is.InRange(0.1f, 0.93f));
                     Assert.That(mix.Focus, Is.InRange(0.9f, 1f));
                     Assert.That(mix.Highlights.X, Is.GreaterThan(mix.Highlights.Z));

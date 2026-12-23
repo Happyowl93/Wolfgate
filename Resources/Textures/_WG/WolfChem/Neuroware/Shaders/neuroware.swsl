@@ -4,6 +4,7 @@
 // organic high bends it. A kick flashes a frame in
 // the family's colour; a crash is a weak grey signal. Time is frozen under reduced motion.
 // Each channel carries intensity, heavy phase, overdose phase and kick.
+
 uniform sampler2D SCREEN_TEXTURE;
 uniform highp vec4 stimulant;
 uniform highp vec4 opioid;
@@ -13,6 +14,7 @@ uniform highp vec4 cannabinoid;
 uniform highp vec4 combatDrug;
 uniform highp vec4 nicotine;
 uniform highp vec4 alcohol;
+uniform highp vec4 aphrodisiac;
 uniform highp float crash;
 uniform highp float motion;
 uniform highp vec2 pulseRates;
@@ -96,6 +98,10 @@ highp vec3 wgLook(highp int f, highp vec4 dose, highp float pulseRate, highp vec
     } else if (f == 5) {
         // Combat: a tunnel lens.
         d *= 1.0 + 0.35 * bend * r * r;
+    } else if (f == 8) {
+        // Aphrodisiac: the empathogen's slow waves.
+        d.y += sin(d.x * 5.0 + t * 1.1) * 0.016 * bend;
+        d.x += sin(d.y * 4.0 + t * 0.9) * 0.008 * bend;
     }
 
     // The kick: a punch-in zoom that settles as it fades.
@@ -201,6 +207,23 @@ highp vec3 wgLook(highp int f, highp vec4 dose, highp float pulseRate, highp vec
         col += vec3(0.4, 0.05, 0.05) * step(0.47, max(cell.x, cell.y)) * outer * 0.4 * h;
         highp float snow = wgHash(pixel + vec2(floor(t * 24.0) * 7.0));
         col = mix(col, vec3(snow * 0.5, 0.0, 0.0), outer * 0.5 * o);
+    } else if (f == 8) {
+        // Aphrodisiac: the empathogen's bloom, over a magenta heat map in an overdose.
+        flash = vec3(1.0, 0.3, 0.9);
+        highp vec2 q = p + vec2(sin(uv.y * 40.0 - t * 4.0) * 0.004 * o, 0.0);
+        col = sampleScreen(q);
+        highp vec3 glow = vec3(0.0);
+        for (int s = 0; s < 8; s++) {
+            highp float angle = float(s) * 0.785398;
+            glow += sampleScreen(q + vec2(cos(angle), sin(angle)) * (0.01 + 0.012 * o));
+        }
+        glow = max(glow / 8.0 - 0.3, 0.0) * 2.5;
+        col += glow * vec3(1.0, 0.75, 0.9) * i * (0.3 + 0.6 * h);
+        col = mix(col, col * vec3(1.15, 0.92, 1.08) + vec3(0.04, 0.0, 0.03), i);
+        highp float heat = zGrayscale(col);
+        highp vec3 thermal = mix(vec3(0.25, 0.0, 0.2), vec3(1.0, 0.1, 0.45), smoothstep(0.1, 0.6, heat));
+        thermal = mix(thermal, vec3(1.0, 0.4, 0.8), smoothstep(0.6, 0.95, heat));
+        col = mix(col, thermal, 0.62 * o);
     }
 
     // Scanlines under every program, deeper with the phase.
@@ -221,7 +244,7 @@ void fragment() {
     highp vec3 total = vec3(0.0);
     highp float weight = 0.0;
     // Evaluate only visible families, all against the same source. Blend once, then apply the crash.
-    for (int f = 0; f < 8; f++) {
+    for (int f = 0; f < 9; f++) {
         highp vec4 dose = stimulant;
         if (f == 1) dose = opioid;
         if (f == 2) dose = psychedelic;
@@ -230,6 +253,7 @@ void fragment() {
         if (f == 5) dose = combatDrug;
         if (f == 6) dose = nicotine;
         if (f == 7) dose = alcohol;
+        if (f == 8) dose = aphrodisiac;
         if (dose.x >= 0.005) {
             highp float pulse = f == 5 ? pulseRates.y : pulseRates.x;
             highp float share = dose.x * (1.0 + 0.25 * dose.z);

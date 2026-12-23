@@ -48,6 +48,7 @@ public sealed partial class WGIntoxicationOverlay : Overlay
         [WGDrugFamily.Cannabinoid] = (0.6f, 0.85f),
         [WGDrugFamily.Alcohol] = (0.35f, 0.65f),
         [WGDrugFamily.Empathogen] = (0.55f, 0.8f),
+        [WGDrugFamily.Aphrodisiac] = (0.55f, 0.8f),
         [WGDrugFamily.Stimulant] = (0f, 0.65f),
     };
 
@@ -64,6 +65,7 @@ public sealed partial class WGIntoxicationOverlay : Overlay
     private static readonly string[] Channels =
     {
         "stimulant", "opioid", "psychedelic", "empathogen", "cannabinoid", "combatDrug", "nicotine", "alcohol",
+        "aphrodisiac",
     };
 
     private readonly WGDominantHigh?[] _targets = new WGDominantHigh?[Channels.Length];

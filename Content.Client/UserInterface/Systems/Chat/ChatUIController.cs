@@ -966,6 +966,9 @@ public sealed partial class ChatUIController : UIController
         WgApplyFilters(msg);
         // WOLFGATE END
         WgOnHighlights(msg, wgBeforeHighlights); // WOLFGATE(Notifications): sound and window flash on a highlight
+        WgAddMuteLink(msg); // WOLFGATE(ChatTabs): a mute button after an automated speaker's line
+
+        WgTakePortrait(msg); // WOLFGATE(ChatPortraits): asks for the speaker's headshot
 
         // Log all incoming chat to repopulate when filter is un-toggled
         if (!msg.HideChat)

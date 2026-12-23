@@ -189,7 +189,8 @@ public sealed partial class WGDrydockSystem
     }
 
     /// <summary>
-    /// Advances one crane slot: applies a finished item, gives up an unreachable one, and takes and works the next.
+    /// Advances one crane slot: applies a finished item, or refunds it if it could no longer be done, gives up an
+    /// unreachable one, and takes and works the next.
     /// Returns whether the job's queue changed.
     /// </summary>
     private bool TickSlot(EntityUid console, WGDrydockConsoleComponent comp, WGDrydockJobComponent job, WGDrydockJobSlot slot, TimeSpan curTime)
@@ -197,18 +198,16 @@ public sealed partial class WGDrydockSystem
         var changed = false;
         if (slot.Item is { } finished && curTime >= slot.Ends)
         {
-            if (ModuleRefused(finished))
-            {
-                ReturnItems(console, comp, job, new List<WGDrydockWorkItem> { finished });
-            }
-            else
-            {
-                if (finished.Kind == WGDrydockWorkKind.Break)
-                    ApplyBreak(console, job, slot, finished);
-                else
-                    ApplyItem(job.Ship, finished);
+            var applied = !ModuleRefused(finished);
+            if (finished.Kind == WGDrydockWorkKind.Break)
+                ApplyBreak(console, job, slot, finished);
+            else if (applied)
+                applied = ApplyItem(job.Ship, finished);
+
+            if (applied)
                 job.Done++;
-            }
+            else
+                ReturnItems(console, comp, job, new List<WGDrydockWorkItem> { finished });
 
             slot.Item = null;
             changed = true;
@@ -343,7 +342,7 @@ public sealed partial class WGDrydockSystem
         return kind switch
         {
             WGDrydockWorkKind.Tile or WGDrydockWorkKind.Break => comp.HullWorkSound,
-            WGDrydockWorkKind.Entity => comp.PartWorkSound,
+            WGDrydockWorkKind.Entity or WGDrydockWorkKind.Return => comp.PartWorkSound,
             WGDrydockWorkKind.Heal => comp.DamageWorkSound,
             _ => comp.RefitWorkSound,
         };
@@ -418,6 +417,7 @@ public sealed partial class WGDrydockSystem
             var refund = job.Voucher != null ? 0 : (int) MathF.Floor(returned.Sum(i => i.Cost) * job.RefundScale);
             job.SkippedRefund += refund;
             Refund(job, refund);
+            OweCredit(job, returned);
         }
         _audio.PlayPvs(comp.DenySound, console);
     }
@@ -503,10 +503,14 @@ public sealed partial class WGDrydockSystem
             : 1f;
     }
 
-    /// <summary>Order in which work is taken: by kind, with guns that mount on hardpoints after the other parts.</summary>
+    /// <summary>
+    /// Order in which work is taken: by kind, with guns that mount on hardpoints after the other parts, and heals of
+    /// loose machines after the returns.
+    /// </summary>
     private static int Rank(WGDrydockWorkItem item)
     {
-        return (int) item.Kind * 2 + (item.Mounted ? 1 : 0);
+        var kind = item.AfterReturn ? WGDrydockWorkKind.Return : item.Kind;
+        return (int) kind * 2 + (item.Mounted || item.AfterReturn ? 1 : 0);
     }
 
     /// <summary>
@@ -832,12 +836,14 @@ public sealed partial class WGDrydockSystem
             {
                 var refund = job.Voucher != null ? 0 : (int) MathF.Floor(unfinished.Sum(i => i.Cost) * job.RefundScale);
                 Refund(job, refund);
+                OweCredit(job, unfinished);
                 ReturnVoucher(job);
                 Notify(console, comp, job, Loc.GetString(powerLost ? "drydock-console-aborted-power" : "drydock-console-aborted", ("refund", refund)));
             }
             _audio.PlayPvs(comp.DenySound, console);
         }
 
+        ReturnCredit(job);
         if (!job.Break)
             RecordRefits(job, end);
 

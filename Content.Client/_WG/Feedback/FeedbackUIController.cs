@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Content.Client._WG.AdultContent;
 using Content.Client._WG.Genitals;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Feedback;
@@ -55,6 +56,7 @@ public sealed partial class FeedbackUIController : UIController, IOnSystemChange
     [Dependency] private ILogManager _logManager = default!;
 
     [UISystemDependency] private readonly GenitalsVisualizerSystem? _genitals = default;
+    [UISystemDependency] private readonly WGAdultContentClientSystem? _adult = default;
 
     private readonly FeedbackClientLog _log = new();
     private FeedbackSystem? _feedback;
@@ -269,7 +271,7 @@ public sealed partial class FeedbackUIController : UIController, IOnSystemChange
         leave?.Invoke();
     }
 
-    /// <summary>Staff who read the report have settings of their own, so the screenshot shows no anatomy.</summary>
+    /// <summary>Staff who read the report have settings of their own, so the screenshot shows no anatomy and only plain items.</summary>
     private void HoldPlainView()
     {
         if (_plainView)
@@ -277,6 +279,7 @@ public sealed partial class FeedbackUIController : UIController, IOnSystemChange
 
         _plainView = true;
         _genitals?.HoldPlainView();
+        _adult?.HoldPlainView();
     }
 
     private void ReleasePlainView()
@@ -286,6 +289,7 @@ public sealed partial class FeedbackUIController : UIController, IOnSystemChange
 
         _plainView = false;
         _genitals?.ReleasePlainView();
+        _adult?.ReleasePlainView();
     }
 
     private void OpenWindow()
@@ -297,6 +301,7 @@ public sealed partial class FeedbackUIController : UIController, IOnSystemChange
         _window.OnClose += () => _window = null;
         _window.Submitted += OnSubmitted;
         _window.HistoryRequested += () => _feedback?.RequestHistory();
+        _window.WithdrawRequested += (id, reason) => _feedback?.Withdraw(id, reason);
         _window.SetScreenshotReady(_screenshot != null);
         _window.OpenCentered();
     }
@@ -331,7 +336,7 @@ public sealed partial class FeedbackUIController : UIController, IOnSystemChange
 
     private void OnHistory(FeedbackHistoryEvent history)
     {
-        _window?.ShowHistory(history.Reports);
+        _window?.ShowHistory(history.Reports, history.Error);
     }
 
     /// <summary>Staff moved some reports on. The server keeps sending them until the notice has been closed.</summary>

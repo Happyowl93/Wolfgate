@@ -712,6 +712,7 @@ namespace Content.Client.Lobby.UI
             InitializeCompanyCard(); // WOLFGATE(Companies)
             InitializeMismatchedParts(); // WOLFGATE(Species)
             InitializeBiotype(); // WOLFGATE(Biotype)
+            InitializeLostTraits(); // WOLFGATE(Biotype)
             InitializeChatFont(); // WOLFGATE(ChatFont)
             InitializeVoiceColor(); // WOLFGATE(ChatFormatting)
             InitializeTypingBubble(); // WOLFGATE(TypingBubble)
@@ -798,7 +799,7 @@ namespace Content.Client.Lobby.UI
             TraitsTab.SetProfile(Profile);
             // WOLFGATE END
 
-            var traits = _prototypeManager.EnumeratePrototypes<TraitPrototype>().OrderBy(t => Loc.GetString(t.Name)).ToList();
+            var traits = _prototypeManager.EnumeratePrototypes<TraitPrototype>().Where(t => Content.Client._WG.AdultContent.WGAdultLists.Listed(t, _entManager)).OrderBy(t => Loc.GetString(t.Name)).ToList(); // WOLFGATE(AdultContent): no adult trait with Adult content off
             TabContainer.SetTabTitle(3, Loc.GetString("humanoid-profile-editor-traits-tab")); // WOLFGATE(Humanoid): shifted by the species tab
 
             // WOLFGATE(Traits) START: the flat list is hidden behind the card-based editor, so don't build it
@@ -2129,6 +2130,7 @@ namespace Content.Client.Lobby.UI
             _entManager.DeleteEntity(PreviewDummy);
             PreviewDummy = EntityUid.Invalid;
             _anatomySaveConfirm?.Close(); // WOLFGATE(Genitals): the editor left the lobby, so there is nothing left to save
+            ForgetLostTraits(); // WOLFGATE(Biotype): the notice goes with the editor
             StopEmoteVoicePreview(); // WOLFGATE(EmoteVoices): a closed editor stops its voice preview
             CloseVoiceColor(); // WOLFGATE(ChatFormatting): the picker goes with the editor
         }
@@ -2267,6 +2269,8 @@ namespace Content.Client.Lobby.UI
 
             if (toRemove.Count > 0)
                 SetDirty();
+
+            NoteLostTraits(toRemove); // WOLFGATE(Biotype): says why a trait the saved character still had is gone
         }
 
         private void SetName(string newName)
