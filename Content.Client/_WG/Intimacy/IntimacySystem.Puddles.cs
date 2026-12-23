@@ -20,7 +20,7 @@ public sealed partial class IntimacySystem
         if (!_consent.CanNameUrine() || !where.IsValid(EntityManager) || _timing.CurTime >= puddle.Until)
             return;
 
-        var uid = Spawn(PuddleSprite, where);
+        var uid = SpawnAttachedTo(PuddleSprite, where);
         // A longer one is a wider one.
         var size = Math.Clamp(0.45f + puddle.Units / 90f, 0.45f, 1.1f);
         _sprites.SetScale(uid, new System.Numerics.Vector2(size));

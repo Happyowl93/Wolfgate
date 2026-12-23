@@ -68,9 +68,9 @@ public sealed class BodyScentTest
         {
             var scents = server.System<WGBodyScentSystem>();
             var reactive = server.System<ReactiveSystem>();
-            var body = ent.SpawnEntity("WGTestScentBody", at);
-            var human = ent.SpawnEntity("MobHuman", at.Offset(new Vector2(1, 0)));
-            var nose = ent.SpawnEntity("MobVulpkanin", at.Offset(new Vector2(0, 1)));
+            var body = ent.SpawnAttachedTo("WGTestScentBody", at);
+            var human = ent.SpawnAttachedTo("MobHuman", at.Offset(new Vector2(1, 0)));
+            var nose = ent.SpawnAttachedTo("MobVulpkanin", at.Offset(new Vector2(0, 1)));
             string[] Smelled(EntityUid by) => scents.Smell(by, body).Select(pair => pair.Note.ID).ToArray();
 
             Assert.That(Smelled(human), Is.Empty);
@@ -103,7 +103,7 @@ public sealed class BodyScentTest
             Assert.That(Smelled(human), Is.Empty, "Too far.");
             Assert.That(Smelled(nose), Is.Not.Empty);
 
-            var lizard = ent.SpawnEntity("WGTestScentReptilian", at);
+            var lizard = ent.SpawnAttachedTo("WGTestScentReptilian", at);
             Assert.That(scents.Smell(nose, lizard).Single().Note.ID, Is.EqualTo("WGScentScales"));
 
             scents.Add(body, "WGScentSex", 1f);
@@ -122,13 +122,13 @@ public sealed class BodyScentTest
         await server.WaitAssertion(() =>
         {
             var scents = server.System<WGBodyScentSystem>();
-            var body = ent.SpawnEntity("WGTestScentBody", at);
-            var human = ent.SpawnEntity("MobHuman", at.Offset(new Vector2(1, 0)));
+            var body = ent.SpawnAttachedTo("WGTestScentBody", at);
+            var human = ent.SpawnAttachedTo("MobHuman", at.Offset(new Vector2(1, 0)));
             scents.Add(body, "WGScentRose", 1f);
             Assert.That(scents.Smell(human, body), Is.Not.Empty);
 
             var inventory = server.System<InventorySystem>();
-            var mask = ent.SpawnEntity("ClothingMaskGas", at);
+            var mask = ent.SpawnAttachedTo("ClothingMaskGas", at);
             Assert.That(inventory.TryEquip(human, mask, "mask", force: true), Is.True);
             Assert.That(scents.Smell(human, body), Is.Empty);
             Assert.That(inventory.TryUnequip(human, "mask", force: true), Is.True);
@@ -150,8 +150,8 @@ public sealed class BodyScentTest
         EntityUid body = default, bottle = default;
         await server.WaitAssertion(() =>
         {
-            body = ent.SpawnEntity("WGTestScentBody", at);
-            bottle = ent.SpawnEntity("WGPerfumeCitrus", at);
+            body = ent.SpawnAttachedTo("WGTestScentBody", at);
+            bottle = ent.SpawnAttachedTo("WGPerfumeCitrus", at);
             Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(body, bottle), Is.True);
             ent.EventBus.RaiseLocalEvent(bottle, new UseInHandEvent(body));
         });

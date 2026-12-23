@@ -250,8 +250,8 @@ public sealed class OrganDrawbackTest
         await client.WaitAssertion(() =>
         {
             var ent = client.EntMan;
-            var lungs = ent.SpawnEntity("WGOrganPlasmaLungs", MapCoordinates.Nullspace);
-            var heart = ent.SpawnEntity("OrganHumanHeart", MapCoordinates.Nullspace);
+            var lungs = ent.Spawn("WGOrganPlasmaLungs", MapCoordinates.Nullspace);
+            var heart = ent.Spawn("OrganHumanHeart", MapCoordinates.Nullspace);
             var panel = new WolfmedDiagnosticPanel();
             panel.Populate(new HealthAnalyzerScannedUserMessage(null, 0f, 0f, true, false, false, false, null)
             {

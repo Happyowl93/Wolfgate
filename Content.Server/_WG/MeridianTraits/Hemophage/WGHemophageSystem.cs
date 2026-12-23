@@ -532,7 +532,7 @@ public sealed partial class WGHemophageSystem : SharedWGHemophageSystem
     private void KeepMetabolism(EntityUid tumor, string slot, BodyComponent body)
     {
         if (_innate.Native(body, slot) is not { } heart
-            || !_proto.Index<EntityPrototype>(heart).TryGetComponent<MetabolizerComponent>(out var old, Factory)
+            || !_proto.Index<EntityPrototype>(heart).TryComp<MetabolizerComponent>(out var old, Factory)
             || old.MetabolizerTypes is not { } types
             || CompOrNull<MetabolizerComponent>(tumor)?.MetabolizerTypes is not { } tumorTypes)
             return;

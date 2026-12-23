@@ -93,7 +93,37 @@ public sealed partial class LulledBodySystem : EntitySystem
         args.Cancelled |= ent.Comp.Limp;
     }
 
-    private void OnCancel<T>(Entity<WGLulledComponent> ent, ref T args) where T : CancellableEntityEventArgs
+    private void OnCancel(Entity<WGLulledComponent> ent, ref UpdateCanMoveEvent args)
+    {
+        if (ent.Comp.Limp)
+            args.Cancel();
+    }
+
+    private void OnCancel(Entity<WGLulledComponent> ent, ref StandAttemptEvent args)
+    {
+        if (ent.Comp.Limp)
+            args.Cancel();
+    }
+
+    private void OnCancel(Entity<WGLulledComponent> ent, ref UseAttemptEvent args)
+    {
+        if (ent.Comp.Limp)
+            args.Cancel();
+    }
+
+    private void OnCancel(Entity<WGLulledComponent> ent, ref ThrowAttemptEvent args)
+    {
+        if (ent.Comp.Limp)
+            args.Cancel();
+    }
+
+    private void OnCancel(Entity<WGLulledComponent> ent, ref PickupAttemptEvent args)
+    {
+        if (ent.Comp.Limp)
+            args.Cancel();
+    }
+
+    private void OnCancel(Entity<WGLulledComponent> ent, ref AttackAttemptEvent args)
     {
         if (ent.Comp.Limp)
             args.Cancel();

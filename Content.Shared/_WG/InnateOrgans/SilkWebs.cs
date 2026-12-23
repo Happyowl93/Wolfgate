@@ -129,8 +129,17 @@ public sealed partial class WebbedSystem : EntitySystem
         args.Cancelled = true;
     }
 
-    private void OnCancel<T>(Entity<WGWebbedComponent> ent, ref T args) where T : CancellableEntityEventArgs
-    {
-        args.Cancel();
-    }
+    private void OnCancel(Entity<WGWebbedComponent> ent, ref UseAttemptEvent args) => args.Cancel();
+
+    private void OnCancel(Entity<WGWebbedComponent> ent, ref ThrowAttemptEvent args) => args.Cancel();
+
+    private void OnCancel(Entity<WGWebbedComponent> ent, ref PickupAttemptEvent args) => args.Cancel();
+
+    private void OnCancel(Entity<WGWebbedComponent> ent, ref AttackAttemptEvent args) => args.Cancel();
+
+    private void OnCancel(Entity<WGWebbedComponent> ent, ref ChangeDirectionAttemptEvent args) => args.Cancel();
+
+    private void OnCancel(Entity<WGWebbedComponent> ent, ref IsEquippingAttemptEvent args) => args.Cancel();
+
+    private void OnCancel(Entity<WGWebbedComponent> ent, ref IsUnequippingAttemptEvent args) => args.Cancel();
 }

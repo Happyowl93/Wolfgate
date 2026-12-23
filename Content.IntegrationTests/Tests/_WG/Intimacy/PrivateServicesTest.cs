@@ -349,7 +349,7 @@ public sealed class PrivateServicesTest
         }
         finally
         {
-            await client.WaitPost(() => window?.Dispose());
+            await client.WaitPost(() => window?.Close());
             await server.WaitPost(() =>
             {
                 for (var i = 0; i < flags.Length; i++)

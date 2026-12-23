@@ -542,7 +542,7 @@ public sealed class IntimateOrganTest : IntimacySceneTest
         skin.Species = "Vulpkanin";
         Assert.That(Can("WGFootVulva"), Is.False);
         Assert.That(Can("WGPawVulva"), Is.True);
-        var shoes = Em.SpawnEntity("ClothingShoesColorBlack", Player.Map.GridCoords);
+        var shoes = Em.SpawnAttachedTo("ClothingShoesColorBlack", Player.Map.GridCoords);
         Assert.That(inventory.TryEquip(Source, shoes, "shoes", silent: true, force: true), Is.True);
         Assert.That(Can("WGPawVulva"), Is.False);
 
@@ -594,7 +594,7 @@ public sealed class IntimateOrganTest : IntimacySceneTest
         await Pair.Server.WaitAssertion(() =>
         {
             Assert.That(Breathes(), Is.True);
-            Assert.That(inventory.TryEquip(Target, Em.SpawnEntity("ClothingMaskGas", Player.Map.GridCoords), "mask", force: true), Is.True);
+            Assert.That(inventory.TryEquip(Target, Em.SpawnAttachedTo("ClothingMaskGas", Player.Map.GridCoords), "mask", force: true), Is.True);
             Assert.That(Breathes(), Is.False);
             Arousal.SetArousal((Target, Em.GetComponent<GenitalsComponent>(Target)), 0);
         });
