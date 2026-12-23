@@ -1,8 +1,12 @@
 using System.Diagnostics.CodeAnalysis;
+using Content.Server.Body.Components;
+using Content.Server.Body.Systems;
 using Content.Shared._WG.InnateOrgans;
 using Content.Shared.Actions;
+using Content.Shared.Chemistry;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Chemistry.Reagent;
 using Content.Shared.DoAfter;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.EntitySystems;
@@ -16,19 +20,28 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.InnateOrgans;
 
+/// <summary>What came of drinking from a producer gland.</summary>
+public enum WGNurse : byte
+{
+    Drank, Empty, Full,
+}
+
 /// <summary>Producer glands: silk is spun as an arachnid does, and a liquid builds up on food until it is let out.</summary>
 public sealed partial class ProducerGlandSystem : EntitySystem
 {
+    [Dependency] private BodySystem _body = default!;
     [Dependency] private HungerSystem _hunger = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private OpenableSystem _openable = default!;
+    [Dependency] private ReactiveSystem _reactive = default!;
     [Dependency] private SharedActionsSystem _actions = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedDoAfterSystem _doAfter = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
+    [Dependency] private StomachSystem _stomachs = default!;
 
     public override void Initialize()
     {
@@ -96,6 +109,45 @@ public sealed partial class ProducerGlandSystem : EntitySystem
         }
 
         _solutions.TryAddReagent(tank.Value, ent.Comp.Reagent!.Value, ent.Comp.RefillAmount, out _);
+    }
+
+    /// <summary>What a body's working gland makes, or null if it has none or spins silk.</summary>
+    public ProtoId<ReagentPrototype>? Liquid(EntityUid body) => Gland(body)?.Comp.Reagent;
+
+    private Entity<WGProducerGlandComponent>? Gland(EntityUid body)
+    {
+        foreach (var (organ, _) in _body.GetBodyOrgans(body))
+        {
+            if (TryComp<WGProducerGlandComponent>(organ, out var gland) && gland.Reagent != null
+                && CompOrNull<WGInnateOrganComponent>(organ)?.WorksIn == body)
+                return (organ, gland);
+        }
+
+        return null;
+    }
+
+    /// <summary>Has somebody swallow a mouthful straight from a body's gland.</summary>
+    public WGNurse Nurse(EntityUid body, EntityUid drinker, FixedPoint2 amount)
+    {
+        if (Gland(body) is not { } gland
+            || !_solutions.TryGetSolution(gland.Owner, gland.Comp.Solution, out var tank, out var contents)
+            || contents.Volume <= 0)
+            return WGNurse.Empty;
+
+        amount = FixedPoint2.Min(amount, contents.Volume);
+        var sample = new Solution(gland.Comp.Reagent!.Value, amount);
+        foreach (var stomach in _body.GetBodyOrganEntityComps<StomachComponent>((drinker, null)))
+        {
+            if (!_stomachs.CanTransferSolution(stomach, sample, stomach))
+                continue;
+
+            var mouthful = _solutions.SplitSolution(tank.Value, amount);
+            _reactive.DoEntityReaction(drinker, mouthful, ReactionMethod.Ingestion);
+            _stomachs.TryTransferSolution(stomach, mouthful, stomach);
+            return WGNurse.Drank;
+        }
+
+        return WGNurse.Full;
     }
 
     private void OnFill(Entity<WGProducerGlandComponent> ent, ref WGFillContainerActionEvent args)

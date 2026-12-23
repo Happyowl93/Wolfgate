@@ -123,6 +123,8 @@ public sealed partial class IntimacySystem
             return;
         view.StartDelay = MathF.Round(Math.Max(0, (float) (s.NextInput - _time.CurTime).TotalSeconds), 2);
         (view.NextFocus, view.NextPartnerFocus) = FocusFor(s, who);
+        if (_organs.Has(who.Body, InteractionOrgan.Tail) || _organs.Has(who.Body, InteractionOrgan.Maw))
+            view.SideChoices = SideChoices(s, who);
     }
 
     /// <summary>Recheck the catalogue once a second or on a new revision, and send it only when it changes.</summary>

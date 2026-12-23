@@ -179,6 +179,17 @@ Bladder accidents are separately opt-in. Staying full for 30 seconds after the w
 worn garment. Stopping consent clears personal state. Turning off any server prerequisite also
 removes WGUrine from existing solutions without removing other reagents.
 
+### Beside the main action
+
+A prehensile tail or a tail maw can do one of its own actions (`side: true`) while another goes on
+(`IntimacySystem.Side.cs`). It can't use a part that the main action needs, works at half strength for half the stamina, and
+never decides where a climax goes. Either player can end it with Tail off.
+
+Someone who carries eggs can push them out, one every six seconds, alone or with a partner's help (`births`). A partner is
+offered that only if they laid the eggs or the carrier shows their pregnancy. A producer gland set to milk or honey can be
+drunk from (`nurses`), which empties the gland and fills the drinker's stomach. Actions with `webbed` need a partner stuck
+in silk. Foot actions need bare feet, and the species in `Pawed` get paw actions instead.
+
 ### Hypnotic eyes
 
 An organ from the character studio (`HypnosisSystem`). Its owner holds the gaze of someone within two tiles for four
@@ -190,6 +201,9 @@ own lines, examine text and arousal limit (20, 35, 50), and sinks further into t
 around the hypnotist (`TranceOverlay`, off with the interaction screen effects). `TranceBodySystem` keeps whoever is under
 facing the hypnotist. Its popups are of the type `WGTrance`, violet and swaying, as are their chat lines (`TranceText`). The **Suggest** action
 sends a written thought to everyone under those eyes, which only they and the hypnotist read. It makes them do nothing.
+In a session the hypnotist's panel has orders for a partner under their gaze (`IntimacySystem.Orders.cs`): don't move, which
+roots them for 30 seconds, and beg at any depth, don't come from the second depth, and come from the third or after a don't
+come. All of them end when the entranced player snaps out.
 
 Clicking the alert ends it at once and keeps the same eyes off them for two minutes. Using the gaze on them again lets them
 go. Any damage, combat mode, sleep, dark eyewear, a round block, a withdrawn opt-in or 20 seconds more than seven tiles away
@@ -241,13 +255,18 @@ a character may have three (`wg.intimacy_max_organs`). They stay saved while a s
 | Tail maw | Tail, or a torso with a drawn tail | Actions with and to the maw, a line for examiners who may read about anatomy, and a fourth place to finish (`ConceptionRoute.Maw`). It swallows what goes in and never conceives | Private interactions |
 | Long tongue | Head | Tongue actions | Private interactions |
 | Pheromone gland | Head, torso | An action that raises arousal within two tiles for 30 seconds, by 3 every 5 seconds up to 50 | Whoever smells it, to Pheromones |
-| Ovipositor | Torso, tail. In a torso, a setting puts it at the groin, which has to be bare, or at the tip of a drawn tail, which only a hardsuit covers | Ovipositor actions, and laying a clutch in the partner in 20 seconds | Both to Pregnancy attempts, the partner also to Eggs from partners |
+| Ovipositor | Torso, tail. In a torso, a setting puts it at the groin, which has to be bare, or at the tip of a drawn tail, which only a hardsuit covers | Ovipositor actions, laying a clutch in the partner in 20 seconds or with a climax | Both to Pregnancy attempts, the partner also to Eggs from partners |
 | Hemophage tumor | Heart (MeridianTraits module) | Biting and drinking from the partner, or the partner offering a neck or wrist, with a free mouth. A sip every ten seconds for as long as it goes on. Both are warned by popup at 85% and 65% of the donor's blood, but nothing stops it | The one who didn't start it to Blood drinking |
 
 `organs.yml` holds the organs and `organ_actions.yml` their actions. An action names its organ in `organ`, or in
 `targetOrgan` when it is the partner's, and a further opt-in of the partner in `consent`. `IntimateOrganSystem` decides
 what an organ reaches, and the server checks it all for as long as the action runs. A clutch from an ovipositor uses the
-eggs of pregnancy but needs no womb, fertility or route. Stopping early leaves none, and withdrawing consent ends it.
+eggs of pregnancy but needs no womb, fertility or route. The lay actions put the
+eggs in one by one, and stopping early leaves those already in (`LayEggs`, `ReproductionSystem.AddEggs`). While an ovipositor
+is inside the partner, **Lay eggs in partner** is also a climax destination, which leaves the whole clutch at once. It is
+never automatic, and the partner's panel says so while it is set. To a player with an ovipositor the panel shows lay actions
+that aren't possible as locked. It names a reason of their own, but never what the partner opted in to.
+Withdrawing consent ends a clutch.
 `PheromoneSystem` tells nobody else of a scent, and a round block or a recent stop keeps it from the other player. Who can
 smell it is up to [Scents](../Scents/README.md): a mask, a sealed suit, internals, a held breath, a cloak and thin air stop
 it, and also stop Breathe in scent. An action's `scent` is left on the partner, stronger with each beat, unless the session
@@ -477,10 +496,12 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Server/_WG/Intimacy/IntimacySystem.cs`](IntimacySystem.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Holds.cs`](IntimacySystem.Holds.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Knot.cs`](IntimacySystem.Knot.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.Orders.cs`](IntimacySystem.Orders.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Organs.cs`](IntimacySystem.Organs.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Positions.cs`](IntimacySystem.Positions.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Reactions.cs`](IntimacySystem.Reactions.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Session.cs`](IntimacySystem.Session.cs)
+- [`Content.Server/_WG/Intimacy/IntimacySystem.Side.cs`](IntimacySystem.Side.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Targets.cs`](IntimacySystem.Targets.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.View.cs`](IntimacySystem.View.cs)
 - [`Content.Server/_WG/Intimacy/IntimateOrganSystem.cs`](IntimateOrganSystem.cs)
@@ -515,6 +536,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Controls.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Controls.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.cs)
+- [`Content.Client/_WG/Intimacy/IntimacyWindow.Extras.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Extras.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Scene.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Scene.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Session.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Session.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs)

@@ -1,10 +1,18 @@
 using System.Linq;
+using Content.Server._WG.InnateOrgans;
 using Content.Server._WG.MeridianTraits.Hemophage;
 using Content.Server.Body.Systems;
 using Content.Shared._WG.Intimacy;
 using Content.Shared._WG.Wolfmed.Wounds;
+using Content.Shared.Body.Part;
+using Content.Shared.Body.Systems;
+using Content.Shared.FixedPoint;
+using Content.Shared.Humanoid;
+using Content.Shared.Humanoid.Prototypes;
+using Content.Shared.Inventory;
 using Content.Shared.Popups;
 using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.Intimacy;
 
@@ -14,6 +22,9 @@ public sealed partial class IntimacySystem
     [Dependency] private IntimateOrganSystem _organs = default!;
     [Dependency] private WGHemophageSystem _hemophages = default!;
     [Dependency] private BloodstreamSystem _bloodstream = default!;
+    [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private ProducerGlandSystem _producers = default!;
+    [Dependency] private SharedBodySystem _parts = default!;
 
     private const float ScentPerBeat = 0.25f;
 
@@ -21,6 +32,18 @@ public sealed partial class IntimacySystem
 
     /// <summary>How much of a hemophage's bite a sip is.</summary>
     private const float SipShare = 0.25f;
+
+    /// <summary>How much of a gland's product goes down at once, and how often.</summary>
+    private static readonly FixedPoint2 Mouthful = 2;
+    private static readonly TimeSpan MouthfulInterval = TimeSpan.FromSeconds(4);
+
+    private static readonly TimeSpan BirthInterval = TimeSpan.FromSeconds(6);
+
+    /// <summary>Species with paws instead of feet.</summary>
+    private static readonly HashSet<ProtoId<SpeciesPrototype>> Pawed = new()
+    {
+        "Asakim", "Felinid", "Felionoid", "Protogen", "Rodentia", "Shadekin", "Tajaran", "Vulpkanin", "WGCanine", "WGMoyo", "Yowie",
+    };
 
     /// <summary>The shares of a donor's blood at which both are warned. Nothing stops the drinking for them.</summary>
     private static readonly float[] BloodWarnings = { 0.85f, WolfmedStepChecks.DangerousBloodLevel };
@@ -31,7 +54,9 @@ public sealed partial class IntimacySystem
         return OrganReaches(source, action.Organ, action) && OrganReaches(target, action.TargetOrgan, action)
             && (action.Consent is not { } consent || _consent.HasStrictConsent(target, consent))
             && (action.TargetOrgan != InteractionOrgan.Musk || _scents.CanSmell(source, target, out _))
-            && (!action.Eggs || _reproduction.CanImplant(source, target));
+            && (!action.Eggs || _reproduction.CanImplant(source, target))
+            && (action.Births == EggCarrier.None
+                || _reproduction.KnowsEggs(source, action.Births == EggCarrier.Lead ? source : target));
     }
 
     private bool OrganReaches(EntityUid body, InteractionOrgan organ, IntimacyActionPrototype action)
@@ -40,10 +65,14 @@ public sealed partial class IntimacySystem
         {
             InteractionOrgan.Tongue or InteractionOrgan.Fangs => Accessible(body, ContactSite.Mouth),
             // At the groin, clothes and a locked belt cover it like the rear.
-            InteractionOrgan.Ovipositor => _organs.OvipositorInTail(body) || Accessible(body, ContactSite.Rear),
+            InteractionOrgan.Ovipositor => LayReaches(body),
             _ => true,
         };
     }
+
+    /// <summary>Whether an ovipositor is out in the open, on a body that has one.</summary>
+    private bool LayReaches(EntityUid body) =>
+        _organs.Reaches(body, InteractionOrgan.Ovipositor) && (_organs.OvipositorInTail(body) || Accessible(body, ContactSite.Rear));
 
     /// <summary>Leaves the scent of an action on the partner, stronger with each beat. A discreet one leaves none.</summary>
     private void LeaveScent(Session s, IntimacyActionPrototype action)
@@ -108,11 +137,89 @@ public sealed partial class IntimacySystem
         _popup.PopupEntity(Loc.GetString($"wg-intimacy-blood-low-{passed}-donor"), donor.Body, donor.Body, type);
     }
 
-    /// <summary>Ends an action that ran its full time with the clutch it was for.</summary>
+    /// <summary>Has one of the two swallow a mouthful from the other's gland every few seconds, and tells them once when it ends.</summary>
+    private void Nurse(Session s, IntimacyActionPrototype action)
+    {
+        if (!action.Nurses || s.Solo || s.MouthfulsOver || _time.CurTime < s.NextMouthful)
+            return;
+
+        var drinker = action.Organ == InteractionOrgan.Producer ? s.Other(s.Initiator) : s.Initiator;
+        var producer = s.Other(drinker);
+        var first = s.NextMouthful == default;
+        s.NextMouthful = _time.CurTime + MouthfulInterval;
+        var liquid = _producers.Liquid(producer.Body);
+        var result = _producers.Nurse(producer.Body, drinker.Body, Mouthful);
+        s.MouthfulsOver = result != WGNurse.Drank;
+        if (result == WGNurse.Drank)
+        {
+            if (!first)
+                return;
+
+            Send(s, drinker, $"wg-intimacy-nurse-{liquid}");
+            Send(s, producer, $"wg-intimacy-nurse-{liquid}-given");
+            return;
+        }
+
+        Send(s, drinker, $"wg-intimacy-nurse-{result}");
+        Send(s, producer, $"wg-intimacy-nurse-{result}-given");
+    }
+
+    /// <summary>Lays the eggs that are due by now, evenly over the time of the action. A pause holds them back too.</summary>
+    private void LayEggs(Session s, IntimacyActionPrototype action, bool all = false)
+    {
+        if (!action.Eggs || s.Solo)
+            return;
+
+        var progress = all ? 1 : 1 - (s.Deadline - _time.CurTime).TotalSeconds / action.Duration;
+        var due = Math.Min(s.Clutch, (int) (s.Clutch * progress)) - s.Laid;
+        var (lead, other) = (s.Initiator, s.Other(s.Initiator));
+        if (due <= 0 || _reproduction.AddEggs(lead.Body, other.Body, due) == 0)
+            return;
+
+        s.Laid += due;
+        s.Layee = other.Body;
+        _popup.PopupEntity(Loc.GetString("wg-intimacy-egg-in", ("count", s.Laid)), other.Body, lead.Body);
+        _popup.PopupEntity(Loc.GetString("wg-intimacy-egg-in-target", ("count", s.Laid)), other.Body, other.Body);
+    }
+
+    /// <summary>Brings the next egg out when it is time.</summary>
+    /// <returns>Whether that was the last one, which ends the action.</returns>
+    private bool BringOutEggs(Session s, IntimacyActionPrototype action)
+    {
+        if (action.Births == EggCarrier.None || _time.CurTime < s.NextBirth)
+            return false;
+
+        s.NextBirth = _time.CurTime + BirthInterval;
+        var carrier = action.Births == EggCarrier.Lead ? s.Initiator : s.Other(s.Initiator);
+        var left = _reproduction.PushEgg(carrier.Body);
+        if (!s.Solo)
+        {
+            var other = s.Other(carrier);
+            _popup.PopupEntity(Loc.GetString(left > 0 ? "wg-intimacy-egg-out" : "wg-intimacy-egg-out-last"), carrier.Body, other.Body);
+        }
+
+        if (left > 0)
+            return false;
+
+        SetPhase(s, IntimacyPhase.Idle, carrier, "wg-intimacy-egg-last", "wg-intimacy-egg-out-last", keepStance: true);
+        return true;
+    }
+
+    /// <summary>Whether a body has at least one foot and nothing on it.</summary>
+    private bool Barefoot(EntityUid body)
+    {
+        return !_inventory.TryGetSlotEntity(body, "shoes", out _) && !_organs.InHardsuit(body)
+            && _parts.GetBodyChildrenOfType(body, BodyPartType.Foot).Any();
+    }
+
+    private bool HasPaws(EntityUid body) => TryComp<HumanoidAppearanceComponent>(body, out var looks) && Pawed.Contains(looks.Species);
+
+    /// <summary>Ends an action that ran its full time with the rest of the clutch it was for.</summary>
     private void FinishLaying(Session s)
     {
         var lead = s.Initiator;
-        if (_reproduction.Implant(lead.Body, s.Other(lead).Body))
+        LayEggs(s, s.Action!, true);
+        if (s.Laid > 0)
             SetPhase(s, IntimacyPhase.Idle, lead, "wg-intimacy-eggs-given", "wg-intimacy-egg-started", keepStance: true);
         else
             SetPhase(s, IntimacyPhase.Idle, lead, "wg-intimacy-settled", "wg-intimacy-settled", keepStance: true);

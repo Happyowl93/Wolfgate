@@ -67,7 +67,7 @@ public enum InteractionIntensity : byte
 public enum ContactSite : byte
 {
     None, Mouth, Chest, Groin, Penis, Vagina, Rear, Ears, Tail, Wings,
-    Horns, Antennae, Fur, Scales, Feathers, Fins, Mandibles, Slime, Synthetic,
+    Horns, Antennae, Fur, Scales, Feathers, Fins, Mandibles, Slime, Synthetic, Feet, Paws,
 }
 
 /// <summary>Motion and sound family shared by related actions.</summary>
@@ -93,7 +93,20 @@ public enum InteractionGear : byte
 /// <summary>An organ picked in the character studio that an interaction is done with.</summary>
 public enum InteractionOrgan : byte
 {
-    None, Gland, Tail, Maw, Tongue, Musk, Ovipositor, Gaze, Fangs,
+    None, Gland, Tail, Maw, Tongue, Musk, Ovipositor, Gaze, Fangs, Producer,
+}
+
+/// <summary>Who carries the eggs that an action brings out.</summary>
+public enum EggCarrier : byte
+{
+    None, Lead, Partner,
+}
+
+/// <summary>What a hypnotist can tell a partner who is under their gaze.</summary>
+[Serializable, NetSerializable]
+public enum TranceOrder : byte
+{
+    None, Still, Beg, Hold, Come,
 }
 
 /// <summary>A selectable action and its server-side requirements.</summary>
@@ -174,8 +187,20 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     /// <summary>How the initiator's gland has to reach the partner, which follows from the part it is in. Doses them once.</summary>
     [DataField] public WGStrike? Dose;
 
-    /// <summary>Leaves a clutch in the partner when it runs its full duration.</summary>
+    /// <summary>Lays a clutch in the partner, spread over its full duration.</summary>
     [DataField] public bool Eggs;
+
+    /// <summary>Whose eggs it brings out, one every few seconds, until none are left.</summary>
+    [DataField] public EggCarrier Births;
+
+    /// <summary>One of the two drinks what the other's producer gland makes, a little at a time.</summary>
+    [DataField] public bool Nurses;
+
+    /// <summary>Only for a partner stuck in silk.</summary>
+    [DataField] public bool Webbed;
+
+    /// <summary>Whether it can also go on beside another action, as a tail can.</summary>
+    [DataField] public bool Side;
 
     /// <summary>The one with the fangs drinks the other's blood, a little at a time, for as long as there is some to spare.</summary>
     [DataField] public bool Drinks;
@@ -319,9 +344,10 @@ public enum IntimacyCommand : byte
 {
     None = 0, End, Block, Start, Settle, Stop, Pause, Resume, Tune, SetRepeat, Arrange, Position,
     SetHold, ReleaseHold, ReleaseStance, SetLayer, Discreet, ShareNearby, UnshareNearby,
-    Climax, SelfFace, FinishOnFloor, FillVessel, FinishExternal, FinishFace, FinishInternal, FinishConceive,
+    Climax, SelfFace, FinishOnFloor, FillVessel, FinishExternal, FinishFace, FinishInternal, FinishConceive, FinishEggs,
     SetFinish, HoldBack, ToggleKnot, AttachedTouch, AttachedRest,
     Wipe, ReleaseFluid, ClearPregnancy, Lock, Unlock, UnlockPartner, SafetyRelease,
+    StartSide, StopSide, Order,
 }
 
 /// <summary>Which participant draws in front on both clients, relative to the viewer.</summary>
@@ -361,7 +387,7 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
     GenitalSlotFlags partnerFocus = GenitalSlotFlags.None, NetEntity vessel = default,
     PairPose stance = PairPose.Free, bool embrace = false,
     PartnerHold hold = PartnerHold.None, InteractionLayer layer = InteractionLayer.Automatic,
-    InteractionFinish finish = default, bool once = false) : EntityEventArgs
+    InteractionFinish finish = default, bool once = false, TranceOrder order = TranceOrder.None) : EntityEventArgs
 {
     public readonly int Revision = revision;
     public readonly IntimacyCommand Command = command;
@@ -379,6 +405,7 @@ public sealed class IntimacyRequest(int revision, IntimacyCommand command, strin
     public readonly InteractionLayer Layer = layer;
     public readonly InteractionFinish Finish = finish;
     public readonly bool Once = once;
+    public readonly TranceOrder Order = order;
 }
 
 /// <summary>Phases of a private session as seen by one participant.</summary>
@@ -493,6 +520,25 @@ public sealed class IntimacyView : EntityEventArgs
     public int PregnancyStage;
     public string? Notice;
     public string? PartnerEmote;
+
+    /// <summary>The action a tail does beside the main one, whether the partner's does it, and those it could start.</summary>
+    public string? Side;
+    public bool SideFromPartner;
+    public string[] SideChoices = Array.Empty<string>();
+
+    /// <summary>What this player can tell a partner under their gaze.</summary>
+    public TranceOrder[] Orders = Array.Empty<TranceOrder>();
+
+    /// <summary>The partner under this player's gaze was told not to climax, or this player was.</summary>
+    public bool Denied;
+    public bool PartnerDenied;
+
+    /// <summary>Whether this player can lay eggs as they climax, and whether the partner is set to.</summary>
+    public bool CanFinishEggs;
+    public bool PartnerLays;
+
+    /// <summary>Why someone with an ovipositor can't lay eggs now. A reason that lies with the partner is never named.</summary>
+    public string? LayProblem;
 }
 
 /// <summary>One open, reachable refillable item.</summary>

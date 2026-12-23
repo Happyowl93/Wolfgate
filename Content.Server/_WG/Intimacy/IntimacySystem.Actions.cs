@@ -218,7 +218,12 @@ public sealed partial class IntimacySystem
             Gain(other, lead, action.GainAt(s.Intensity), action.Intimate);
         GiveDose(s, action);
         DrinkBlood(s, action);
+        Nurse(s, action);
+        LayEggs(s, action);
         LeaveScent(s, action);
+        PerformSide(s);
+        if (BringOutEggs(s, action))
+            return false;
 
         if (Continuity)
         {

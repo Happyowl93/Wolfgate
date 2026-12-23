@@ -251,6 +251,8 @@ public sealed partial class IntimacySystem : EntitySystem
                 continue;
             }
 
+            CheckSide(s);
+            CheckDenied(s);
             if (!ValidateHold(s))
                 HoldChanged(s, "wg-intimacy-hold-lost");
 

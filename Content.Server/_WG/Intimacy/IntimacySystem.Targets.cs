@@ -55,7 +55,7 @@ public sealed partial class IntimacySystem
     private ConceptionRoute FinishRoutes(Session s, Participant who)
     {
         var recipient = s.Other(who);
-        if (s.Solo || recipient.Blocks(IntimacyGroup.Internal) || !MayClimax(s, who))
+        if (s.Solo || recipient.Blocks(IntimacyGroup.Internal) || !MayClimax(s, who) || !Accessible(who.Body, ContactSite.Groin))
             return ConceptionRoute.None;
 
         // Preserve the action's non-fluid outcome when physical deposits are unavailable.
@@ -142,7 +142,7 @@ public sealed partial class IntimacySystem
 
         var other = s.Other(actor);
         var manner = key.StartsWith("wg-intimacy-describe-", StringComparison.Ordinal)
-            ? s.Action?.Manner(s.Pace, s.Intensity) : null;
+            && key.EndsWith($"-{s.Action?.ID}", StringComparison.Ordinal) ? s.Action?.Manner(s.Pace, s.Intensity) : null;
         // The pair can stand 1.5 tiles apart. Scan once and check exact distance to both above.
         foreach (var (uid, observer) in _lookup.GetEntitiesInRange<ActorComponent>(Transform(actor.Body).Coordinates, 3f))
         {

@@ -69,6 +69,8 @@ public sealed partial class IntimacySystem
             if (s.Phase is IntimacyPhase.Active or IntimacyPhase.Attached)
             {
                 view.Started = s.Started;
+                view.Side = s.Side?.ID;
+                view.SideFromPartner = s.SideLead != who;
                 view.Motion = MotionFor(s, who.Body);
                 if (!s.Solo)
                 {
@@ -79,6 +81,20 @@ public sealed partial class IntimacySystem
                 }
             }
             _reproduction.Describe(who.Body, view);
+            view.Orders = Orders(s, who);
+            view.Denied = Denied(s, who);
+            if (!s.Solo)
+            {
+                view.PartnerDenied = Denied(s, s.Other(who));
+                if (_organs.Has(who.Body, InteractionOrgan.Ovipositor))
+                    view.LayProblem = _reproduction.LayProblem(who.Body) ?? (LayReaches(who.Body)
+                        ? "wg-intimacy-lay-problem-partner" : "wg-intimacy-lay-problem-covered");
+                if (s.Phase == IntimacyPhase.Active)
+                {
+                    view.PartnerLays = s.Other(who).Finish.Command == IntimacyCommand.FinishEggs
+                        && CanFinishEggs(s, s.Other(who));
+                }
+            }
             view.PartnerInitiated = !s.Solo && who != s.Initiator;
             view.Focus = view.PartnerInitiated ? s.PartnerFocus : s.Focus;
             view.PartnerFocus = view.PartnerInitiated ? s.Focus : s.PartnerFocus;
@@ -113,16 +129,18 @@ public sealed partial class IntimacySystem
             view.Finish = who.Finish;
             view.Planned = Planned(s, who);
         }
+        view.CanFinishEggs = CanFinishEggs(s, who);
+        var bare = Accessible(who.Body, ContactSite.Groin);
         view.Routes = Routes(s, who);
         view.FinishRoutes = FinishRoutes(s, who);
-        if (view.MayClimax && Ejaculates(who.Body) && _fluids.Allowed(who.Body))
+        if (view.MayClimax && bare && Ejaculates(who.Body) && _fluids.Allowed(who.Body))
         {
             view.FloorUnits = _fluids.FloorUnits(who.Body, spill: false);
             view.Vessels = Vessels(who.Body);
         }
         view.CanFinishExternal = !s.Solo && view.MayClimax && CanExternal(s, who);
         view.CanFinishFace = view.CanFinishExternal && Accessible(s.Other(who).Body, ContactSite.Mouth);
-        view.DepositsFluid = view.MayClimax && Ejaculates(who.Body) && _fluids.CanDeposit(who.Body, who.Body);
+        view.DepositsFluid = view.MayClimax && bare && Ejaculates(who.Body) && _fluids.CanDeposit(who.Body, who.Body);
         view.CanSelfFace = view.DepositsFluid && Accessible(who.Body, ContactSite.Mouth);
         if ((view.FinishRoutes != ConceptionRoute.None || view.Routes != ConceptionRoute.None) && WantsKnot(s, who))
             view.KnotSeconds = KnotDuration(who.Body, s.Other(who).Body);

@@ -62,6 +62,7 @@
 - type: wgIntimacyAction
   id: WGGraspWaist
   name: wg-intimacy-act-GraspWaist
+  side: true
   group: Affection
   gain: 2
   organ: Tail
@@ -74,6 +75,7 @@
 - type: wgIntimacyAction
   id: WGGraspThigh
   name: wg-intimacy-act-GraspThigh
+  side: true
   group: Touch
   gain: 4
   organ: Tail
@@ -87,6 +89,7 @@
 - type: wgIntimacyAction
   id: WGGraspGroin
   name: wg-intimacy-act-GraspGroin
+  side: true
   group: Intimate
   gain: 5
   target: Groin
@@ -104,6 +107,7 @@
 - type: wgIntimacyAction
   id: WGGraspVaginal
   name: wg-intimacy-act-GraspVaginal
+  side: true
   group: Internal
   gain: 6
   target: Vagina
@@ -121,6 +125,7 @@
 - type: wgIntimacyAction
   id: WGGraspAnal
   name: wg-intimacy-act-GraspAnal
+  side: true
   group: Internal
   gain: 6
   target: Rear
@@ -138,6 +143,7 @@
 - type: wgIntimacyAction
   id: WGMawNibble
   name: wg-intimacy-act-MawNibble
+  side: true
   group: Touch
   gain: 4
   organ: Maw
@@ -150,6 +156,7 @@
 - type: wgIntimacyAction
   id: WGMawTease
   name: wg-intimacy-act-MawTease
+  side: true
   group: Intimate
   gain: 5
   target: Groin
@@ -167,6 +174,7 @@
 - type: wgIntimacyAction
   id: WGMawVulva
   name: wg-intimacy-act-MawVulva
+  side: true
   group: Intimate
   gain: 6
   target: Vagina
@@ -184,6 +192,7 @@
 - type: wgIntimacyAction
   id: WGMawSuck
   name: wg-intimacy-act-MawSuck
+  side: true
   group: Internal
   gain: 6
   target: Penis
@@ -448,7 +457,7 @@
   duration: 20
   flavor: Body
 
-# With a hemophage's fangs. Drinking stops well before it does harm, and the action goes on without.
+# With a hemophage's fangs. Both are warned as the donor runs low, but nothing stops the drinking.
 
 - type: wgIntimacyAction
   id: WGFangsGraze
@@ -637,3 +646,299 @@
   consent: WGBloodPlay
   drinks: true
   scent: WGScentBlood
+
+# More for an ovipositor, most of them led by the other one.
+
+- type: wgIntimacyAction
+  id: WGOvipositorStroke
+  name: wg-intimacy-act-OvipositorStroke
+  targetOrgan: Ovipositor
+  intimate: true
+  flavor: Hands
+  sound: Manual
+  solo: true
+  group: Intimate
+  gain: 5
+  style: Stroke
+  ticks: 6
+  effort: 1
+  partnerEffort: 0
+  leadGain: 2
+
+- type: wgIntimacyAction
+  id: WGOvipositorSuck
+  name: wg-intimacy-act-OvipositorSuck
+  source: Mouth
+  targetOrgan: Ovipositor
+  intimate: true
+  sound: Oral
+  flavor: Mouth
+  group: Internal
+  gain: 6
+  style: Glide
+  ticks: 6
+  effort: 2
+  partnerEffort: 0
+  leadGain: 3
+
+- type: wgIntimacyAction
+  id: WGOvipositorRideVaginal
+  name: wg-intimacy-act-OvipositorRideVaginal
+  source: Vagina
+  targetOrgan: Ovipositor
+  intimate: true
+  sound: Inner
+  group: Internal
+  gain: 5
+  style: Rock
+  ticks: 5
+  effort: 2
+  partnerEffort: 1
+  leadGain: 6
+
+- type: wgIntimacyAction
+  id: WGOvipositorRideAnal
+  name: wg-intimacy-act-OvipositorRideAnal
+  source: Rear
+  targetOrgan: Ovipositor
+  intimate: true
+  flavor: Body
+  sound: Inner
+  group: Internal
+  gain: 5
+  style: Rock
+  ticks: 5
+  effort: 2
+  partnerEffort: 1
+  leadGain: 6
+
+- type: wgIntimacyAction
+  id: WGOvipositorMaw
+  name: wg-intimacy-act-OvipositorMaw
+  organ: Ovipositor
+  targetOrgan: Maw
+  intimate: true
+  flavor: Body
+  sound: Inner
+  group: Internal
+  gain: 6
+  style: Rock
+  ticks: 6
+  effort: 2
+  partnerEffort: 1
+  leadGain: 5
+
+- type: wgIntimacyAction
+  id: WGLayMaw
+  name: wg-intimacy-act-LayMaw
+  organ: Ovipositor
+  targetOrgan: Maw
+  intimate: true
+  eggs: true
+  duration: 20
+  flavor: Body
+  group: Internal
+  gain: 6
+  style: Pulse
+  ticks: 6
+  effort: 2
+  partnerEffort: 1
+  leadGain: 6
+
+# Bringing eggs out again, one every six seconds.
+
+- type: wgIntimacyAction
+  id: WGEggPush
+  name: wg-intimacy-act-EggPush
+  source: Rear
+  births: Lead
+  intimate: true
+  solo: true
+  flavor: Body
+  group: Intimate
+  gain: 2
+  style: Pulse
+  ticks: 10
+  effort: 3
+  partnerEffort: 0
+  leadGain: 6
+
+- type: wgIntimacyAction
+  id: WGEggHelp
+  name: wg-intimacy-act-EggHelp
+  target: Rear
+  births: Partner
+  intimate: true
+  flavor: Massage
+  group: Intimate
+  gain: 6
+  style: Massage
+  ticks: 10
+  effort: 1
+  partnerEffort: 2
+  leadGain: 2
+
+- type: wgIntimacyAction
+  id: WGEggFinger
+  name: wg-intimacy-act-EggFinger
+  target: Rear
+  births: Partner
+  intimate: true
+  flavor: Hands
+  group: Internal
+  gain: 7
+  style: Pulse
+  ticks: 10
+  effort: 1
+  partnerEffort: 2
+  leadGain: 2
+
+# Drinking what a producer gland makes. It empties the gland and fills a stomach.
+
+- type: wgIntimacyAction
+  id: WGNurseBreast
+  name: wg-intimacy-act-NurseBreast
+  source: Mouth
+  target: Chest
+  targetOrgan: Producer
+  nurses: true
+  intimate: true
+  group: Intimate
+  gain: 5
+  style: Kiss
+  ticks: 6
+  effort: 1
+  partnerEffort: 0
+  leadGain: 3
+
+- type: wgIntimacyAction
+  id: WGNurseOffer
+  name: wg-intimacy-act-NurseOffer
+  source: Chest
+  target: Mouth
+  organ: Producer
+  nurses: true
+  intimate: true
+  flavor: Mouth
+  sound: Oral
+  group: Intimate
+  gain: 3
+  style: Hold
+  ticks: 6
+  effort: 1
+  partnerEffort: 0
+  leadGain: 5
+
+- type: wgIntimacyAction
+  id: WGNurseSkin
+  name: wg-intimacy-act-NurseSkin
+  source: Mouth
+  targetOrgan: Producer
+  nurses: true
+  flavor: Kiss
+  group: Touch
+  gain: 4
+  style: Glide
+  ticks: 6
+  effort: 1
+  partnerEffort: 0
+  leadGain: 3
+
+# For a partner stuck in silk.
+
+- type: wgIntimacyAction
+  id: WGWebTickle
+  name: wg-intimacy-act-WebTickle
+  webbed: true
+  group: Touch
+  gain: 4
+  style: Glide
+  ticks: 6
+  effort: 1
+  partnerEffort: 0
+  leadGain: 2
+
+- type: wgIntimacyAction
+  id: WGWebTease
+  name: wg-intimacy-act-WebTease
+  target: Groin
+  webbed: true
+  intimate: true
+  flavor: Hands
+  group: Intimate
+  gain: 5
+  style: Glide
+  ticks: 7
+  effort: 1
+  partnerEffort: 0
+  leadGain: 3
+
+- type: wgIntimacyAction
+  id: WGWebFuckVaginal
+  name: wg-intimacy-act-WebFuckVaginal
+  source: Penis
+  target: Vagina
+  route: Vaginal
+  webbed: true
+  intimate: true
+  knot: true
+  group: Internal
+  gain: 7
+  style: Rock
+  ticks: 6
+  effort: 2
+  partnerEffort: 0
+  leadGain: 6
+
+- type: wgIntimacyAction
+  id: WGWebFuckAnal
+  name: wg-intimacy-act-WebFuckAnal
+  source: Penis
+  target: Rear
+  route: Anal
+  webbed: true
+  intimate: true
+  knot: true
+  group: Internal
+  gain: 7
+  style: Rock
+  ticks: 6
+  effort: 2
+  partnerEffort: 0
+  leadGain: 6
+
+- type: wgIntimacyAction
+  id: WGWebFuckMouth
+  name: wg-intimacy-act-WebFuckMouth
+  source: Penis
+  target: Mouth
+  route: Oral
+  webbed: true
+  intimate: true
+  knot: true
+  airloss: 1.5
+  group: Internal
+  gain: 5
+  style: Glide
+  ticks: 6
+  effort: 2
+  partnerEffort: 0
+  leadGain: 6
+
+- type: wgIntimacyAction
+  id: WGWebRide
+  name: wg-intimacy-act-WebRide
+  source: Vagina
+  target: Penis
+  route: Vaginal
+  webbed: true
+  intimate: true
+  reverse: true
+  knot: true
+  group: Internal
+  gain: 7
+  style: Rock
+  ticks: 5
+  effort: 2
+  partnerEffort: 0
+  leadGain: 6

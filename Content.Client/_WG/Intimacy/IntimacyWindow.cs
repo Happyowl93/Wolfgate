@@ -295,7 +295,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         v.NextPartnerFocus, v.Sensitivity, v.ArousalSensitivity, v.CanSwitchKnot, v.SkipKnot,
         v.Phase == IntimacyPhase.Attached ? 0 : v.KnotSeconds, v.CanHoldHands, v.MutualTouch, v.Equipment, v.WornBelt,
         v.LockedBelt, v.HoldingKey, v.CanUnlockPartner, v.CanWipe, v.CanReleaseFluid, v.PregnancyStage,
-        v.EggsRemaining, v.WaitSeconds > 0, string.Join(',', v.Blocked) });
+        v.EggsRemaining, v.LayProblem, v.WaitSeconds > 0, string.Join(',', v.Blocked) });
 
     private void UpdateStatus(IntimacyView view)
     {

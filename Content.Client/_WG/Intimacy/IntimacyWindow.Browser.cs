@@ -12,7 +12,7 @@ namespace Content.Client._WG.Intimacy;
 internal sealed partial class IntimacyWindow
 {
     private enum Page : byte { Actions, Favorites, Recent, Anatomy, Boundaries, Care }
-    private enum Region : byte { All, Body, Face, Chest, Groin, Rear, Ears, Tail, Wings, Horns, Antennae, Fur, Scales, Feathers, Fins, Mandibles, Slime, Synthetic }
+    private enum Region : byte { All, Body, Face, Chest, Groin, Rear, Ears, Tail, Wings, Horns, Antennae, Fur, Scales, Feathers, Fins, Mandibles, Slime, Synthetic, Feet }
 
     private readonly BoxContainer _tabs = Row(4);
     private readonly BoxContainer _filters = Row(6);
@@ -145,6 +145,7 @@ internal sealed partial class IntimacyWindow
         ContactSite.Mandibles => Region.Mandibles,
         ContactSite.Slime => Region.Slime,
         ContactSite.Synthetic => Region.Synthetic,
+        ContactSite.Feet or ContactSite.Paws => Region.Feet,
         _ => Region.Body,
     };
 
@@ -230,6 +231,7 @@ internal sealed partial class IntimacyWindow
             }
             grid.AddChild(Choice(action));
         }
+        LockedEggs(view, offered, words);
         History();
     }
 

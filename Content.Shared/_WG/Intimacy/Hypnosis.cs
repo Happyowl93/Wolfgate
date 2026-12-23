@@ -71,6 +71,10 @@ public sealed partial class WGEntrancedComponent : Component
     [DataField, AutoNetworkedField]
     public NetEntity Gaze;
 
+    /// <summary>Until when they were told to stay where they are.</summary>
+    [DataField, AutoNetworkedField]
+    public TimeSpan? StillUntil;
+
     /// <summary>How fast they turn to the hypnotist, in radians a second.</summary>
     [DataField]
     public float TurnSpeed = 7f;
@@ -164,7 +168,7 @@ public sealed partial class TranceBodySystem : EntitySystem
         if (ent.Comp.LifeStage > ComponentLifeStage.Running)
             return;
 
-        var speed = WGEntrancedComponent.Depths[ent.Comp.Depth].Speed;
+        var speed = ent.Comp.StillUntil != null ? 0f : WGEntrancedComponent.Depths[ent.Comp.Depth].Speed;
         args.ModifySpeed(speed, speed);
     }
 

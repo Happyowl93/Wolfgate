@@ -50,6 +50,7 @@ public abstract partial class SharedMoverController : VirtualController
     [Dependency] private   SharedMapSystem _mapSystem = default!;
     [Dependency] private   SharedGravitySystem _gravity = default!;
     [Dependency] private Content.Shared._WG.Liquids.WGLiquidSystem _wgLiquids = default!; // WOLFGATE(Liquids): climb out of recessed floors
+    [Dependency] private Content.Shared._WG.WolfChem.Narcotics.WGDrunkWalkSystem _wgDrunkWalk = default!; // WOLFGATE(WolfChem): the drunk stumble
     [Dependency] private   SharedTransformSystem _transform = default!;
     [Dependency] private   TagSystem _tags = default!;
     [Dependency] private   IEntityManager _entities = default!; // Delta V-NoShoesSilentFootstepsComponent
@@ -292,6 +293,7 @@ public abstract partial class SharedMoverController : VirtualController
             var sprintSpeed = moveSpeedComponent?.CurrentSprintSpeed ?? MovementSpeedModifierComponent.DefaultBaseSprintSpeed;
 
             wishDir = AssertValidWish(mover, walkSpeed, sprintSpeed);
+            wishDir = _wgDrunkWalk.Stumble(uid, wishDir); // WOLFGATE(WolfChem): the drunk can't walk straight
 
             if (wishDir != Vector2.Zero)
             {

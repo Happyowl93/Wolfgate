@@ -70,6 +70,7 @@ internal sealed partial class IntimacyWindow
                 _send(_moves[args.Id]());
         };
         _release.OnPressed += _ => Release();
+        BuildExtras();
         _scene.AddChild(_focusRow);
         _scene.AddChild(_next);
     }
@@ -183,6 +184,7 @@ internal sealed partial class IntimacyWindow
         _repeat.Pressed = sustained ? !view.Once : _config.GetCVar(InteractionPreferences.Repeat);
         _repeat.Disabled = view.Paused;
         UpdatePosition(view);
+        UpdateExtras(view);
 
         var key = string.Join('|', new object?[] { view.Phase, view.Action, view.Paused, view.Continuity, view.Stance,
             view.RecoverySeconds > 0, Mood(view), Options(view, false), Options(view, true) });

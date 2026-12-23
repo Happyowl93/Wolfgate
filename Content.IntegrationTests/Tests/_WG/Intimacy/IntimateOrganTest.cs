@@ -26,6 +26,8 @@ using Content.Shared.Humanoid.Markings;
 using Content.Shared.Inventory;
 using Content.Shared.Standing;
 using Content.Shared.Temperature.Components;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
 using Content.Shared.Damage;
 using Content.Shared.Movement.Components;
@@ -299,7 +301,12 @@ public sealed class IntimateOrganTest : IntimacySceneTest
         await PartnerSends(IntimacyCommand.Start, "WGLayVaginal");
         await Pair.RunTicksSync(Second * 10);
         await PartnerSends(IntimacyCommand.Settle);
-        await Pair.Server.WaitAssertion(() => Assert.That(Em.HasComponent<PrivatePregnancyComponent>(Target), Is.False, "It was cut short."));
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Em.GetComponent<PrivatePregnancyComponent>(Target).Remaining, Is.InRange(2, 5), "Only those already in stay.");
+            Assert.That(Can("WGLayVaginal"), Is.False, "It was cut short, and that is the clutch.");
+            Em.System<ReproductionSystem>().Clear(Target);
+        });
 
         await Pair.RunTicksSync(Second * 2);
         await PartnerSends(IntimacyCommand.Start, "WGLayVaginal");
@@ -325,6 +332,176 @@ public sealed class IntimateOrganTest : IntimacySceneTest
         await Pair.RunTicksSync(Second * 2);
         await Pair.Server.WaitAssertion(() => Assert.That(Em.HasComponent<PrivatePregnancyComponent>(Target), Is.False, "Consent ended it."));
     });
+
+    private static readonly string[] Breeding = { "WGIntimacy", "WGReproduction" };
+
+    private Task Entranced(int depth) => Pair.Server.WaitAssertion(() =>
+    {
+        Assert.That(Em.System<HypnosisSystem>().TryEntrance(Eyes(), Source, Target), Is.True);
+        Em.GetComponent<WGEntrancedComponent>(Target).Held = WGEntrancedComponent.Depths[depth].After;
+    });
+
+    /// <summary>A climax with an ovipositor inside leaves a whole clutch, only if it was chosen.</summary>
+    [Test]
+    public Task ClimaxLaysClutch([Values] bool chosen) => Play(new SceneSetup { Reproduction = true, ClimaxSeconds = 2, PartnerConsent = Breeding }, async () =>
+    {
+        await Pair.Server.WaitPost(() =>
+        {
+            Give(Pick("WGOvipositor", WGAugmentSlot.Chest));
+            Consents(Everything);
+            Em.GetComponent<GenitalsComponent>(Source).SourceProfile = GenitalProfile.Empty.WithEggCount(5, 5);
+        });
+        await PartnerSends(IntimacyCommand.Start, "WGOvipositorVaginal");
+        if (chosen)
+            await Post(new IntimacyRequest(Panel.Revision, IntimacyCommand.SetFinish, finish: new InteractionFinish(IntimacyCommand.FinishEggs)));
+        await Pair.RunTicksSync(Second * 2);
+        await Pair.Client.WaitAssertion(() => Assert.That(Find<Control>("PartnerPlans").Visible, Is.EqualTo(chosen), "The partner is warned."));
+        await Pair.Server.WaitPost(() => Sessions.Pleasure(Source)!.Adjust(10000));
+        await Pair.RunTicksSync(Second * 5);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(ArousalOf(Source), Is.LessThan(100));
+            Assert.That(Em.TryGetComponent<PrivatePregnancyComponent>(Target, out var clutch), Is.EqualTo(chosen));
+            if (chosen)
+                Assert.That(clutch!.Remaining, Is.EqualTo(5));
+        });
+    });
+
+    /// <summary>A carrier pushes eggs out. A partner may help only with eggs they know of.</summary>
+    [Test]
+    public Task EggsComeOut([Values] bool laidByPartner) => Play(new SceneSetup { Reproduction = true, PartnerConsent = Breeding }, async () =>
+    {
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Consents(Everything);
+            Assert.That(Can("WGEggHelp"), Is.False, "There are none.");
+            Em.GetComponent<GenitalsComponent>(Source).SourceProfile = GenitalProfile.Empty.WithEggCount(2, 2);
+            Assert.That(Em.System<ReproductionSystem>().Implant(Source, Target), Is.True);
+            if (!laidByPartner)
+                Em.GetComponent<PrivatePregnancyComponent>(Target).LaidBy = null;
+            Assert.That(Can("WGEggHelp"), Is.EqualTo(laidByPartner), "Nobody learns of them this way.");
+        });
+        if (laidByPartner)
+            await PartnerSends(IntimacyCommand.Start, "WGEggHelp");
+        else
+            await PlayerSends(IntimacyCommand.Start, "WGEggPush");
+        await Pair.RunTicksSync(Second * 17);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Em.HasComponent<PrivatePregnancyComponent>(Target), Is.False);
+            var eggs = 0;
+            var query = Em.EntityQueryEnumerator<MetaDataComponent>();
+            while (query.MoveNext(out var meta))
+            {
+                if (meta.EntityPrototype?.ID == "WGInertEgg")
+                    eggs++;
+            }
+            Assert.That(eggs, Is.EqualTo(2));
+        });
+    });
+
+    /// <summary>What a producer gland makes ends up in the partner's stomach.</summary>
+    [Test]
+    public Task GlandFeedsPartner() => Play(new SceneSetup(), async () =>
+    {
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Can("WGNurseOffer"), Is.False);
+            Give(new WGOrganPick("WGProducerGland", WGAugmentSlot.Chest, new Dictionary<string, string> { ["product"] = "Silk" }));
+            var skin = Pair.Server.ResolveDependency<IPrototypeManager>().Index<IntimacyActionPrototype>("WGNurseSkin");
+            Assert.That(Sessions.Available(Target, Source, skin), Is.False, "Silk is no drink.");
+            Give(new WGOrganPick("WGProducerGland", WGAugmentSlot.Chest, new Dictionary<string, string> { ["product"] = "Honey" }));
+            Assert.That(Sessions.Available(Target, Source, skin), Is.True);
+        });
+        await PlayerSends(IntimacyCommand.Start, "WGNurseSkin");
+        await Pair.RunTicksSync(Second * 7);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var honey = 0f;
+            foreach (var stomach in Em.System<SharedBodySystem>().GetBodyOrganEntityComps<StomachComponent>((Target, null)))
+            {
+                if (Em.System<SharedSolutionContainerSystem>().TryGetSolution(stomach.Owner, "stomach", out _, out var contents))
+                    honey += contents.GetTotalPrototypeQuantity("Honey").Float();
+            }
+            Assert.That(honey, Is.InRange(2f, 4.1f));
+        });
+    });
+
+    /// <summary>Orders need a trance, take a deep one, and end when the entranced player snaps out.</summary>
+    [Test]
+    public Task OrdersNeedTrance() => Play(new SceneSetup { Continuity = true, ClimaxSeconds = 1 }, async () =>
+    {
+        Task Order(TranceOrder order) => PartnerSends(new IntimacyRequest(Panel.Revision, IntimacyCommand.Order, order: order));
+        await Pair.Server.WaitPost(() =>
+        {
+            Give(Pick("WGHypnoticEyes", WGAugmentSlot.Head));
+            Consents("WGIntimacy", "WGHypnosis");
+            Arousal.SetArousal((Target, Em.GetComponent<GenitalsComponent>(Target)), 80);
+        });
+        await PartnerSends(IntimacyCommand.Start, Contact);
+        await Rejects(new IntimacyRequest(Panel.Revision, IntimacyCommand.Order, order: TranceOrder.Still), "They aren't under.");
+        await Entranced(1);
+        await Pair.RunTicksSync(Second);
+        await Order(TranceOrder.Still);
+        await Pair.Server.WaitAssertion(() => Assert.That(Em.GetComponent<MovementSpeedModifierComponent>(Target).CurrentSprintSpeed, Is.Zero));
+        await Pair.RunTicksSync(Second * 5);
+        await Rejects(new IntimacyRequest(Panel.Revision, IntimacyCommand.Order, order: TranceOrder.Come), "They aren't deep enough.");
+        await Order(TranceOrder.Hold);
+        await Pair.Server.WaitPost(() => Sessions.Pleasure(Target)!.Adjust(10000));
+        await Pair.RunTicksSync(Second * 5);
+        await Pair.Server.WaitAssertion(() => Assert.That(Sessions.Pleasure(Target)!.Value, Is.EqualTo(100), "They were told not to."));
+        await Order(TranceOrder.Come);
+        await Pair.Server.WaitAssertion(() => Assert.That(Sessions.Pleasure(Target)!.Value, Is.LessThan(50)));
+        await Pair.RunTicksSync(Second * 5);
+        await Order(TranceOrder.Hold);
+        await Pair.Server.WaitPost(() =>
+        {
+            Em.EventBus.RaiseLocalEvent(Target, new WGSnapOutAlertEvent());
+        });
+        await WaitFor(() => !Find<Control>("PartnerPlans").Visible, "the end of the order");
+        await Pair.Server.WaitAssertion(() => Assert.That(Em.GetComponent<MovementSpeedModifierComponent>(Target).CurrentSprintSpeed, Is.Positive, "Snapping out ends it."));
+    });
+
+    /// <summary>A tail works beside the main action, except on the part that is taken, and either player can end it.</summary>
+    [Test]
+    public Task TailWorksBeside() => Play(new SceneSetup { Continuity = true }, async () =>
+    {
+        await Pair.Server.WaitPost(() =>
+        {
+            Give(Pick("WGPrehensileTail", WGAugmentSlot.Chest));
+            Em.GetComponent<HumanoidAppearanceComponent>(Source).MarkingSet.Markings[MarkingCategories.Tail] = new() { new Marking("CatTail", 1) };
+        });
+        await PartnerSends(IntimacyCommand.Start, Contact);
+        await Pair.RunTicksSync(Second * 3);
+        await Rejects(new IntimacyRequest(Panel.Revision, IntimacyCommand.StartSide, "WGGraspVaginal"), "It is taken.");
+        await Rejects(new IntimacyRequest(Panel.Revision, IntimacyCommand.StartSide, "WGKiss"), "A tail can't.");
+        await PartnerSends(IntimacyCommand.StartSide, "WGGraspAnal");
+        await Pair.RunTicksSync(Second);
+        await Pair.Client.WaitAssertion(() => Assert.That(Find<Button>("StopSide").Visible, Is.True));
+        await PlayerSends(IntimacyCommand.StopSide);
+        await Pair.Client.WaitAssertion(() => Assert.That(Panel.Revision, Is.GreaterThan(0)));
+    });
+
+    /// <summary>Feet have to be bare, and a species has either feet or paws.</summary>
+    [Test]
+    public Task FeetAndSilk() => Play(new SceneSetup(), () => Pair.Server.WaitAssertion(() =>
+    {
+        var inventory = Em.System<InventorySystem>();
+        var skin = Em.GetComponent<HumanoidAppearanceComponent>(Source);
+        Assert.That(Can("WGFootVulva"), Is.True);
+        Assert.That(Can("WGPawVulva"), Is.False);
+        skin.Species = "Vulpkanin";
+        Assert.That(Can("WGFootVulva"), Is.False);
+        Assert.That(Can("WGPawVulva"), Is.True);
+        var shoes = Em.SpawnEntity("ClothingShoesColorBlack", Player.Map.GridCoords);
+        Assert.That(inventory.TryEquip(Source, shoes, "shoes", silent: true, force: true), Is.True);
+        Assert.That(Can("WGPawVulva"), Is.False);
+
+        Assert.That(Can("WGWebFuckVaginal"), Is.False);
+        Em.AddComponent<WGWebbedComponent>(Target);
+        Assert.That(Can("WGWebFuckVaginal"), Is.True);
+        Em.RemoveComponent<WGWebbedComponent>(Target);
+    }));
 
     [Test]
     public Task PheromonesNeedConsent() => Play(new SceneSetup(), async () =>

@@ -21,6 +21,7 @@ public sealed partial class IntimateOrganSystem : EntitySystem
     [Dependency] private GenitalConsentSystem _consent = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IGameTiming _time = default!;
+    [Dependency] private ProducerGlandSystem _producers = default!;
     [Dependency] private StrikeGlandSystem _strikes = default!;
     [Dependency] private WingedFlightSystem _suits = default!;
 
@@ -69,6 +70,10 @@ public sealed partial class IntimateOrganSystem : EntitySystem
     /// <summary>Whether a body's ovipositor is in its tail, where clothes don't cover it.</summary>
     public bool OvipositorInTail(EntityUid body) => Find(body, InteractionOrgan.Ovipositor) is { } organ && InTail(organ);
 
+    public bool InHardsuit(EntityUid body) => _suits.InHardsuit(body);
+
+    public bool Has(EntityUid body, InteractionOrgan kind) => Find(body, kind) != null;
+
     private bool InTail(EntityUid ovipositor)
     {
         return CompOrNull<WGOvipositorComponent>(ovipositor)?.InTail == true
@@ -102,6 +107,10 @@ public sealed partial class IntimateOrganSystem : EntitySystem
         // A hemophage's, which come with the tumor and not as an organ for this.
         if (kind == InteractionOrgan.Fangs)
             return HasComp<WGHemophageDrainerComponent>(body) && CompOrNull<WGHemophageComponent>(body)?.Dormant != true;
+
+        // Not one of the organs for this either.
+        if (kind == InteractionOrgan.Producer)
+            return _producers.Liquid(body) != null && !_suits.InHardsuit(body);
 
         if (Find(body, kind) is not { } organ)
             return false;

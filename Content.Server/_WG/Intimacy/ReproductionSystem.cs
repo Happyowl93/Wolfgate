@@ -181,20 +181,89 @@ public sealed partial class ReproductionSystem : EntitySystem
         return _cfg.GetCVar(WolfgateCVars.IntimacyOvipositionEnabled) && OptedIn(body) && _consent.HasStrictConsent(body, Carry);
     }
 
-    /// <summary>Whether an ovipositor may leave a clutch in a body.</summary>
+    /// <summary>Whether an ovipositor may leave a clutch in a body, or go on with the one it is laying.</summary>
     internal bool CanImplant(EntityUid source, EntityUid recipient)
     {
-        return source != recipient && OptedIn(source) && CanHoldClutch(recipient) && !HasComp<PrivatePregnancyComponent>(recipient);
+        return source != recipient && OptedIn(source) && CanHoldClutch(recipient)
+            && (!TryComp<PrivatePregnancyComponent>(recipient, out var clutch) || clutch.Filling == source);
     }
 
-    /// <summary>Leaves a clutch, without a roll: both players chose it and it took its time.</summary>
+    /// <summary>What keeps a player from laying eggs in anybody that is up to them or the server, or null.</summary>
+    internal string? LayProblem(EntityUid source)
+    {
+        if (!WolfgateCVars.AllowsReproduction(_cfg) || !_cfg.GetCVar(WolfgateCVars.IntimacyOvipositionEnabled))
+            return "wg-intimacy-lay-problem-server";
+
+        return OptedIn(source) ? null : "wg-intimacy-lay-problem-consent";
+    }
+
+    /// <summary>Leaves a whole clutch at once, without a roll: both players chose it.</summary>
     internal bool Implant(EntityUid source, EntityUid recipient)
     {
         if (!CanImplant(source, recipient) || !TryComp<ActorComponent>(recipient, out var actor))
             return false;
 
         Begin(recipient, actor, Clutch(source), true);
+        Comp<PrivatePregnancyComponent>(recipient).LaidBy = source;
         return true;
+    }
+
+    /// <summary>How many eggs the next clutch of a body has.</summary>
+    internal int ClutchSize(EntityUid layer) => Clutch(layer).Count;
+
+    /// <summary>Lays some eggs of a clutch that <see cref="Seal"/> completes. None come out before that.</summary>
+    /// <returns>How many are in there now, or zero if it isn't possible.</returns>
+    internal int AddEggs(EntityUid source, EntityUid recipient, int count)
+    {
+        if (count <= 0 || !CanImplant(source, recipient) || !TryComp<ActorComponent>(recipient, out var actor))
+            return 0;
+
+        if (!TryComp<PrivatePregnancyComponent>(recipient, out var clutch))
+        {
+            Begin(recipient, actor, Clutch(source) with { Count = count }, true);
+            clutch = Comp<PrivatePregnancyComponent>(recipient);
+            clutch.LaidBy = clutch.Filling = source;
+            return count;
+        }
+
+        clutch.Plan = clutch.Plan with { Count = clutch.Plan.Count + count };
+        clutch.Remaining += count;
+        Refresh(recipient, clutch);
+        return clutch.Remaining;
+    }
+
+    /// <summary>Nothing more goes into the clutch in a body.</summary>
+    internal void Seal(EntityUid body)
+    {
+        if (TryComp<PrivatePregnancyComponent>(body, out var clutch))
+            clutch.Filling = null;
+    }
+
+    /// <summary>Whether a body has eggs to bring out that somebody may know of: their own, those they laid or shared ones.</summary>
+    internal bool KnowsEggs(EntityUid viewer, EntityUid body)
+    {
+        return TryComp<PrivatePregnancyComponent>(body, out var clutch) && clutch.Remaining > 0 && clutch.Filling == null
+            && Retain(body, clutch)
+            && (viewer == body || clutch.LaidBy == viewer || _consent.HasStrictConsent(body, Share));
+    }
+
+    /// <summary>Brings one egg out ahead of its time.</summary>
+    /// <returns>How many are left.</returns>
+    internal int PushEgg(EntityUid body)
+    {
+        if (!TryComp<PrivatePregnancyComponent>(body, out var clutch) || clutch.Remaining == 0
+            || !TryComp<ActorComponent>(body, out var actor))
+            return 0;
+
+        Drop(body, clutch, actor);
+        if (clutch.Remaining == 0)
+        {
+            Clear(body);
+            return 0;
+        }
+
+        Refresh(body, clutch);
+        return clutch.Remaining;
     }
 
     private void Begin(EntityUid recipient, ActorComponent actor, EggPlan plan, bool implanted)
@@ -260,18 +329,28 @@ public sealed partial class ReproductionSystem : EntitySystem
     /// <summary>Lay at most one egg per tick. A returning player never receives an overdue batch at once.</summary>
     private bool FinishClutch(EntityUid body, PrivatePregnancyComponent pregnancy)
     {
-        if (pregnancy.Remaining == 0 || _time.CurTime < pregnancy.NextEgg
+        if (pregnancy.Remaining == 0 || pregnancy.Filling != null || _time.CurTime < pregnancy.NextEgg
             || !TryComp<ActorComponent>(body, out var actor) || !_consent.IsActivelyPresent(body)
             || !_mobs.IsAlive(body) || Transform(body).MapID == MapId.Nullspace)
             return false;
 
+        Drop(body, pregnancy, actor);
+        return pregnancy.Remaining == 0;
+    }
+
+    /// <summary>One egg comes out, and its carrier is told.</summary>
+    private void Drop(EntityUid body, PrivatePregnancyComponent pregnancy, ActorComponent actor)
+    {
         LayEgg(body, pregnancy.Plan);
         pregnancy.Remaining--;
-        pregnancy.NextEgg = _time.CurTime + TimeSpan.FromSeconds(pregnancy.Plan.IntervalSeconds);
+        // Pushing one out early doesn't hurry the rest.
+        var next = _time.CurTime + TimeSpan.FromSeconds(pregnancy.Plan.IntervalSeconds);
+        if (next > pregnancy.NextEgg)
+            pregnancy.NextEgg = next;
+
         var notice = pregnancy.Remaining == 0 ? Loc.GetString("wg-intimacy-egg-last")
             : Loc.GetString("wg-intimacy-egg-laid", ("count", pregnancy.Remaining));
         _popup.PopupEntity(notice, body, Filter.SinglePlayer(actor.PlayerSession), false, PopupType.Medium);
-        return pregnancy.Remaining == 0;
     }
 
     /// <summary>The egg prototype for a shell colour. White is the base egg.</summary>
@@ -437,6 +516,10 @@ public sealed partial class PrivatePregnancyComponent : Component
 
     /// <summary>Whether it is a clutch from an ovipositor, which goes by an opt-in of its own.</summary>
     internal bool Implanted;
+
+    /// <summary>Whose ovipositor it came from, and who is still laying it.</summary>
+    internal EntityUid? LaidBy;
+    internal EntityUid? Filling;
     internal TimeSpan NextEgg;
     public TimeSpan Started;
     public TimeSpan NextSymptom;

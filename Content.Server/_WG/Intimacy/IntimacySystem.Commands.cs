@@ -167,7 +167,7 @@ public sealed partial class IntimacySystem
                 break;
             case IntimacyCommand.Climax or IntimacyCommand.SelfFace or IntimacyCommand.FinishOnFloor
                 or IntimacyCommand.FillVessel or IntimacyCommand.FinishExternal or IntimacyCommand.FinishFace
-                or IntimacyCommand.FinishInternal or IntimacyCommand.FinishConceive
+                or IntimacyCommand.FinishInternal or IntimacyCommand.FinishConceive or IntimacyCommand.FinishEggs
                 when s.Phase == IntimacyPhase.Active && CanClimax(s, who):
                 var route = ev.Command == IntimacyCommand.FinishInternal && ev.Route == ConceptionRoute.None
                     && (who == s.Initiator) != s.Action!.Reverse ? s.Action.Route : ev.Route;
@@ -180,6 +180,12 @@ public sealed partial class IntimacySystem
                 && (ev.Finish.Command == IntimacyCommand.None || MayFinish(s, who, ev.Finish)):
                 who.Finish = ev.Finish;
                 Send(s, who, null);
+                break;
+            case IntimacyCommand.StartSide when s.Phase == IntimacyPhase.Active:
+                StartSide(s, who, ev.Action);
+                break;
+            case IntimacyCommand.Order:
+                Order(s, who, ev.Order);
                 break;
             case IntimacyCommand.HoldBack when s.Phase == IntimacyPhase.Active:
                 HoldBack(s, who);
@@ -249,6 +255,13 @@ public sealed partial class IntimacySystem
                     s.Hold = null;
                     s.Other(who).HoldAfter = _time.CurTime + TimeSpan.FromMinutes(2);
                     HoldChanged(s, "wg-intimacy-hold-released");
+                }
+                return true;
+            case IntimacyCommand.StopSide:
+                if (s.Side != null)
+                {
+                    s.Side = null;
+                    Refresh(s);
                 }
                 return true;
             // An ordinary ending for either player, without the wait that Stop puts on the partner.

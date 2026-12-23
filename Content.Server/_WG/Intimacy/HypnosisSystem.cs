@@ -204,6 +204,24 @@ public sealed partial class HypnosisSystem : EntitySystem
             });
     }
 
+    /// <summary>How deep somebody is under a hypnotist's gaze, or null if they aren't or can't see them.</summary>
+    public int? DepthUnder(EntityUid hypnotist, EntityUid subject)
+    {
+        return TryComp<WGEntrancedComponent>(subject, out var trance) && trance.Source == hypnotist && trance.Apart == null
+            ? trance.Depth : null;
+    }
+
+    /// <summary>Has somebody under a trance stay where they are for a while. It ends with the trance.</summary>
+    public void HoldStill(EntityUid subject, TimeSpan time)
+    {
+        if (!TryComp<WGEntrancedComponent>(subject, out var trance))
+            return;
+
+        trance.StillUntil = _time.CurTime + time;
+        Dirty(subject, trance);
+        _speed.RefreshMovementSpeedModifiers(subject);
+    }
+
     /// <summary>Everybody these eyes hold.</summary>
     private List<EntityUid> Subjects(EntityUid eyes)
     {
@@ -303,6 +321,13 @@ public sealed partial class HypnosisSystem : EntitySystem
                 continue;
 
             trance.NextCheck = now + CheckInterval;
+            if (trance.StillUntil is { } still && now >= still)
+            {
+                trance.StillUntil = null;
+                Dirty(uid, trance);
+                _speed.RefreshMovementSpeedModifiers(uid);
+            }
+
             if (CompOrNull<WGInnateOrganComponent>(trance.Eyes)?.WorksIn != trance.Source || !Holds(trance.Source, uid))
             {
                 over.Add((uid, trance));
