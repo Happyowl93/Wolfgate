@@ -68,7 +68,7 @@
   category: Buckled
   clickEvent: !type:UnbuckleAlertEvent
   icons:
-  - sprite: /Textures/_WG/InnateOrgans/silk_web.rsi
-    state: bed
+  - sprite: /Textures/_WG/InnateOrgans/organ_actions.rsi
+    state: webbed
   name: wg-web-alert
   description: wg-web-alert-desc

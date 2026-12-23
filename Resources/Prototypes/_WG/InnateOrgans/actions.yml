@@ -6,7 +6,10 @@
   components:
   - type: InstantAction
     useDelay: 6
-    icon: /Textures/_WG/FontAwesome/Solid/skull-crossbones.svg.192dpi.png
+    itemIconStyle: NoItem
+    icon:
+      sprite: _WG/InnateOrgans/organ_actions.rsi
+      state: venom
     event: !type:WGReadyStrikeActionEvent {}
 
 - type: entity
@@ -17,7 +20,10 @@
   components:
   - type: InstantAction
     useDelay: 1
-    icon: /Textures/_WG/FontAwesome/Solid/flask.svg.192dpi.png
+    itemIconStyle: NoItem
+    icon:
+      sprite: _WG/InnateOrgans/organ_actions.rsi
+      state: fill
     event: !type:WGFillContainerActionEvent {}
 
 - type: entity
@@ -28,7 +34,10 @@
   components:
   - type: InstantAction
     useDelay: 8
-    icon: /Textures/_WG/FontAwesome/Solid/ear-listen.svg.192dpi.png
+    itemIconStyle: NoItem
+    icon:
+      sprite: _WG/InnateOrgans/organ_actions.rsi
+      state: echo
     event: !type:WGEchoActionEvent {}
 
 - type: entity
@@ -39,7 +48,10 @@
   components:
   - type: InstantAction
     useDelay: 1
-    icon: /Textures/_WG/FontAwesome/Solid/lightbulb.svg.192dpi.png
+    itemIconStyle: NoItem
+    icon:
+      sprite: _WG/InnateOrgans/organ_actions.rsi
+      state: glow
     event: !type:WGToggleGlowActionEvent {}
 
 - type: entity
@@ -57,6 +69,6 @@
       components:
       - MobState
     icon:
-      sprite: _WG/InnateOrgans/silk_web.rsi
-      state: bed
+      sprite: _WG/InnateOrgans/organ_actions.rsi
+      state: web
     event: !type:WGWebUpActionEvent {}

@@ -147,6 +147,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 
 ### Textures
 
+- [`Resources/Textures/_WG/InnateOrgans/organ_actions.rsi/`](../../../Resources/Textures/_WG/InnateOrgans/organ_actions.rsi/)
 - [`Resources/Textures/_WG/InnateOrgans/silk_web.rsi/`](../../../Resources/Textures/_WG/InnateOrgans/silk_web.rsi/)
 
 ### Docs

@@ -59,8 +59,6 @@ TEXTURES = {
         "envelope", "coins", "tag", "file-signature",
         # Modsuits
         "lock", "lock-open", "wifi", "arrow-up", "arrow-down", "plug", "bolt", "floppy-disk", "thumbtack",
-        # Intimacy: the dose action
-        "syringe",
     }),
     "regular": sorted({
         # Modsuits

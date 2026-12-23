@@ -594,6 +594,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 
 ### Textures
 
+- [`Resources/Textures/_WG/Intimacy/gland_actions.rsi/`](../../../Resources/Textures/_WG/Intimacy/gland_actions.rsi/)
 - [`Resources/Textures/_WG/Intimacy/hypnosis.rsi/`](../../../Resources/Textures/_WG/Intimacy/hypnosis.rsi/)
 - [`Resources/Textures/_WG/Intimacy/Shaders/trance.swsl`](../../../Resources/Textures/_WG/Intimacy/Shaders/trance.swsl)
 

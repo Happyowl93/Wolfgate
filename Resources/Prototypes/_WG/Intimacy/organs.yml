@@ -196,7 +196,10 @@
   components:
   - type: InstantAction
     useDelay: 90
-    icon: /Textures/_WG/FontAwesome/Solid/wand-magic-sparkles.svg.192dpi.png
+    itemIconStyle: NoItem
+    icon:
+      sprite: _WG/Intimacy/gland_actions.rsi
+      state: pheromones
     event: !type:WGReleasePheromonesActionEvent {}
 
 - type: entity
@@ -228,8 +231,9 @@
     whitelist:
       components:
       - HumanoidAppearance
-    icon: /Textures/_WG/FontAwesome/Solid/syringe.svg.192dpi.png
-    iconColor: "#d98ad6"
+    icon:
+      sprite: _WG/Intimacy/gland_actions.rsi
+      state: dose
     event: !type:WGDoseActionEvent
 
 - type: entity

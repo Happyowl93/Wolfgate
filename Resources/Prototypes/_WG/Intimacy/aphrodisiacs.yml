@@ -238,6 +238,7 @@
 - type: alert
   id: WGLulled
   icons:
-  - /Textures/Interface/Alerts/Weightless/weightless.png
+  - sprite: /Textures/_WG/Intimacy/gland_actions.rsi
+    state: lulled
   name: wg-lull-alert
   description: wg-lull-alert-desc

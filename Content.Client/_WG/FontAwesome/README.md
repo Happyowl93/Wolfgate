@@ -214,8 +214,6 @@ their owners; use them only to refer to that brand.
 - [`Resources/Textures/_WG/FontAwesome/Solid/street-view.svg.192dpi.png.yml`](../../../Resources/Textures/_WG/FontAwesome/Solid/street-view.svg.192dpi.png.yml)
 - [`Resources/Textures/_WG/FontAwesome/Solid/sun.svg.192dpi.png`](../../../Resources/Textures/_WG/FontAwesome/Solid/sun.svg.192dpi.png)
 - [`Resources/Textures/_WG/FontAwesome/Solid/sun.svg.192dpi.png.yml`](../../../Resources/Textures/_WG/FontAwesome/Solid/sun.svg.192dpi.png.yml)
-- [`Resources/Textures/_WG/FontAwesome/Solid/syringe.svg.192dpi.png`](../../../Resources/Textures/_WG/FontAwesome/Solid/syringe.svg.192dpi.png)
-- [`Resources/Textures/_WG/FontAwesome/Solid/syringe.svg.192dpi.png.yml`](../../../Resources/Textures/_WG/FontAwesome/Solid/syringe.svg.192dpi.png.yml)
 - [`Resources/Textures/_WG/FontAwesome/Solid/table-list.svg.192dpi.png`](../../../Resources/Textures/_WG/FontAwesome/Solid/table-list.svg.192dpi.png)
 - [`Resources/Textures/_WG/FontAwesome/Solid/table-list.svg.192dpi.png.yml`](../../../Resources/Textures/_WG/FontAwesome/Solid/table-list.svg.192dpi.png.yml)
 - [`Resources/Textures/_WG/FontAwesome/Solid/tag.svg.192dpi.png`](../../../Resources/Textures/_WG/FontAwesome/Solid/tag.svg.192dpi.png)
