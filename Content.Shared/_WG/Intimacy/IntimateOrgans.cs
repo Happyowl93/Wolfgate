@@ -1,6 +1,8 @@
 using Content.Shared.Actions;
 using Content.Shared.Chemistry.Reagent;
+using Content.Shared.DoAfter;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization;
 
 namespace Content.Shared._WG.Intimacy;
 
@@ -45,6 +47,19 @@ public sealed partial class WGDoseGlandComponent : Component
 
     [DataField]
     public TimeSpan RefillInterval = TimeSpan.FromMinutes(2);
+
+    [DataField]
+    public EntProtoId Action = "WGActionDose";
+
+    [DataField]
+    public EntityUid? ActionEntity;
+
+    /// <summary>How long the action takes, in which the other can step away.</summary>
+    [DataField]
+    public TimeSpan Windup = TimeSpan.FromSeconds(2);
+
+    [DataField]
+    public float Range = 1.5f;
 
     [ViewVariables]
     public int Doses;
@@ -94,3 +109,9 @@ public sealed partial class WGPheromoneGlandComponent : Component
 }
 
 public sealed partial class WGReleasePheromonesActionEvent : InstantActionEvent;
+
+/// <summary>Doses somebody from an aphrodisiac gland.</summary>
+public sealed partial class WGDoseActionEvent : EntityTargetActionEvent;
+
+[Serializable, NetSerializable]
+public sealed partial class WGDoseDoAfterEvent : SimpleDoAfterEvent;

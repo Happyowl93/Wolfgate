@@ -143,6 +143,13 @@ public sealed partial class IntimateOrganSystem : EntitySystem
         return true;
     }
 
+    /// <summary>Whether a gland has a dose left.</summary>
+    public bool HasDose(Entity<WGDoseGlandComponent> gland)
+    {
+        Refill(gland.Comp);
+        return gland.Comp.Doses > 0;
+    }
+
     /// <summary>Counts what it made since it was last asked.</summary>
     private void Refill(WGDoseGlandComponent gland)
     {

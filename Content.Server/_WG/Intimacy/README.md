@@ -190,6 +190,13 @@ offered that only if they laid the eggs or the carrier shows their pregnancy. A 
 drunk from (`nurses`), which empties the gland and fills the drinker's stomach. Actions with `webbed` need a partner stuck
 in silk. Foot actions need bare feet, and the species in `Pawed` get paw actions instead.
 
+### Dose action
+
+The aphrodisiac gland also comes with an action, so it needs no interaction session (`DoseActionSystem`). It takes two
+seconds next to the target, who is told and can step away, and uses up the same doses. Where the gland is decides whether it
+bites, stings or rubs off, and what blocks it. Both need Private interactions, and the target Aphrodisiacs. It doesn't work on
+anyone in combat mode or unconscious, and every refusal about the target reads the same.
+
 ### Hypnotic eyes
 
 An organ from the character studio (`HypnosisSystem`). Its owner holds the gaze of someone within two tiles for four
@@ -481,6 +488,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 ### Server
 
 - [`Content.Server/_WG/Intimacy/BladderSystem.cs`](BladderSystem.cs)
+- [`Content.Server/_WG/Intimacy/DoseActionSystem.cs`](DoseActionSystem.cs)
 - [`Content.Server/_WG/Intimacy/HealthAnalyzerSystem.Pregnancy.cs`](HealthAnalyzerSystem.Pregnancy.cs)
 - [`Content.Server/_WG/Intimacy/HypnosisSystem.cs`](HypnosisSystem.cs)
 - [`Content.Server/_WG/Intimacy/InteractionDrinkSystem.cs`](InteractionDrinkSystem.cs)

@@ -214,6 +214,53 @@ public sealed class IntimateOrganTest : IntimacySceneTest
         });
     });
 
+    /// <summary>The gland's action doses without a session, but only who opted in, and they can step away from it.</summary>
+    [Test]
+    public Task DoseActionNeedsConsent() => Play(new SceneSetup(), async () =>
+    {
+        WGDoseGlandComponent gland = null;
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Give(Pick("WGAphrodisiacGland", WGAugmentSlot.Head, "WGRoseglow"));
+            Consents("WGIntimacy");
+            gland = Em.GetComponent<WGDoseGlandComponent>(Gland());
+            Assert.That(Em.EntityExists(gland.ActionEntity), Is.True);
+            Dose();
+        });
+        await Pair.RunTicksSync(Second * 3);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(gland.Doses, Is.EqualTo(gland.Capacity), "The player didn't turn on Aphrodisiacs.");
+            Consents(Everything);
+            Dose();
+        });
+        await Pair.RunTicksSync(Second);
+        var transform = Em.System<SharedTransformSystem>();
+        await Pair.Server.WaitPost(() => transform.SetLocalPosition(Target, Em.GetComponent<TransformComponent>(Target).LocalPosition + new Vector2(2, 0)));
+        await Pair.RunTicksSync(Second * 2);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(gland.Doses, Is.EqualTo(gland.Capacity), "They stepped away.");
+            transform.SetLocalPosition(Target, Em.GetComponent<TransformComponent>(Target).LocalPosition - new Vector2(2, 0));
+            Dose();
+        });
+        await Pair.RunTicksSync(Second * 3);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(gland.Doses, Is.EqualTo(gland.Capacity - 1));
+            Assert.That(InBlood("WGRoseglow"), Is.GreaterThan(3f));
+            Cfg.SetCVar(WolfgateCVars.IntimacyAphrodisiacsEnabled, false);
+            Dose();
+        });
+        await Pair.RunTicksSync(Second * 3);
+        await Pair.Server.WaitAssertion(() => Assert.That(gland.Doses, Is.EqualTo(gland.Capacity - 1), "The server turned it off."));
+    });
+
+    private EntityUid Gland() =>
+        Em.GetComponent<WGIntimateOrgansComponent>(Source).Organs.Single(organ => Em.HasComponent<WGDoseGlandComponent>(organ));
+
+    private void Dose() => Em.EventBus.RaiseLocalEvent(Gland(), new WGDoseActionEvent { Performer = Source, Target = Target });
+
     private float BloodIn(EntityUid body)
     {
         var name = Em.GetComponent<BloodstreamComponent>(body).BloodSolutionName;

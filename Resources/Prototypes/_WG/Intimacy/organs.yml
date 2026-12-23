@@ -215,6 +215,24 @@
     state: eyeball-l
 
 - type: entity
+  id: WGActionDose
+  name: Dose
+  description: Give someone next to you a dose from your gland. It takes two seconds and they see it coming. Only works on adults who have Aphrodisiacs turned on.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: EntityTargetAction
+    useDelay: 6
+    range: 1.5
+    canTargetSelf: false
+    itemIconStyle: NoItem
+    whitelist:
+      components:
+      - HumanoidAppearance
+    icon: /Textures/_WG/FontAwesome/Solid/syringe.svg.192dpi.png
+    iconColor: "#d98ad6"
+    event: !type:WGDoseActionEvent
+
+- type: entity
   id: WGActionHypnotize
   name: Hypnotize
   description: Hold someone's gaze for four seconds to put them under. Only works on adults who have Hypnosis turned on, and they can snap out at any moment. Use it on them again to let them go.
