@@ -1,6 +1,5 @@
 using Content.Server._WG.InnateOrgans;
 using Content.Server._WG.Scents;
-using Content.Server.Body.Systems;
 using Content.Shared._Common.Consent;
 using Content.Shared._WG.Genitals.Components;
 using Content.Shared._WG.Genitals.Systems;
@@ -23,7 +22,6 @@ public sealed partial class PheromoneSystem : EntitySystem
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private GenitalConsentSystem _consent = default!;
     [Dependency] private IGameTiming _time = default!;
-    [Dependency] private InternalsSystem _internals = default!;
     [Dependency] private IntimacySystem _sessions = default!;
     [Dependency] private SharedActionsSystem _actions = default!;
     [Dependency] private SharedArousalSystem _arousal = default!;
@@ -109,14 +107,13 @@ public sealed partial class PheromoneSystem : EntitySystem
         }
     }
 
-    /// <summary>Whether a scent reaches somebody: they opted in, didn't block its source and breathe the same air.</summary>
+    /// <summary>Whether a scent reaches somebody: they opted in, didn't block its source and can smell it.</summary>
     public bool Smells(EntityUid uid, EntityUid source, float range)
     {
         return _sessions.Eligible(uid)
             && _consent.HasStrictConsent(uid, Toggle)
             && !_sessions.Recovering(uid)
             && _sessions.MayAffect(source, uid, range)
-            && !_suits.InHardsuit(uid)
-            && !_internals.AreInternalsWorking(uid);
+            && _scents.CanSmell(uid, source, out _);
     }
 }

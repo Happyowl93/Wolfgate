@@ -44,14 +44,17 @@ public sealed class BodyScentTest
     private static async Task<EntityCoordinates> Air(TestPair pair)
     {
         var map = await pair.CreateTestMap();
-        await pair.Server.WaitPost(() =>
-        {
-            var air = new GasMixture(Atmospherics.CellVolume) { Temperature = Atmospherics.T20C };
-            air.SetMoles(Gas.Oxygen, 22);
-            air.SetMoles(Gas.Nitrogen, 82);
-            pair.Server.System<AtmosphereSystem>().SetMapAtmosphere(map.MapUid, false, air);
-        });
+        await pair.Server.WaitPost(() => Fill(pair, map.MapUid));
         return new EntityCoordinates(map.MapUid, Vector2.Zero);
+    }
+
+    /// <summary>Gives a map breathable air.</summary>
+    internal static void Fill(TestPair pair, EntityUid map)
+    {
+        var air = new GasMixture(Atmospherics.CellVolume) { Temperature = Atmospherics.T20C };
+        air.SetMoles(Gas.Oxygen, 22);
+        air.SetMoles(Gas.Nitrogen, 82);
+        pair.Server.System<AtmosphereSystem>().SetMapAtmosphere(map, false, air);
     }
 
     [Test]

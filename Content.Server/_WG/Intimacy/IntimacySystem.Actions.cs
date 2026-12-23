@@ -217,6 +217,7 @@ public sealed partial class IntimacySystem
         if (!s.Solo)
             Gain(other, lead, action.GainAt(s.Intensity), action.Intimate);
         GiveDose(s, action);
+        LeaveScent(s, action);
 
         if (Continuity)
         {

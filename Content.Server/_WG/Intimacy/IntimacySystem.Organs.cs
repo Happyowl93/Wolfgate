@@ -8,11 +8,14 @@ public sealed partial class IntimacySystem
 {
     [Dependency] private IntimateOrganSystem _organs = default!;
 
+    private const float ScentPerBeat = 0.25f;
+
     /// <summary>The organs, further opt-ins and room for eggs an action needs, checked for as long as it runs.</summary>
     private bool OrgansMatch(EntityUid source, EntityUid target, IntimacyActionPrototype action)
     {
         return OrganReaches(source, action.Organ, action) && OrganReaches(target, action.TargetOrgan, action)
             && (action.Consent is not { } consent || _consent.HasStrictConsent(target, consent))
+            && (action.TargetOrgan != InteractionOrgan.Musk || _scents.CanSmell(source, target, out _))
             && (!action.Eggs || _reproduction.CanImplant(source, target));
     }
 
@@ -25,6 +28,13 @@ public sealed partial class IntimacySystem
             InteractionOrgan.Ovipositor => _organs.OvipositorInTail(body) || Accessible(body, ContactSite.Rear),
             _ => true,
         };
+    }
+
+    /// <summary>Leaves the scent of an action on the partner, stronger with each beat. A discreet one leaves none.</summary>
+    private void LeaveScent(Session s, IntimacyActionPrototype action)
+    {
+        if (action.Scent is { } scent && !s.Solo && !s.Discreet)
+            _scents.Add(s.Other(s.Initiator).Body, scent, ScentPerBeat);
     }
 
     /// <summary>Gives the one dose of an action at its first beat, so one stopped at once gives none.</summary>

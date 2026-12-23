@@ -247,7 +247,10 @@ a character may have three (`wg.intimacy_max_organs`). They stay saved while a s
 `targetOrgan` when it is the partner's, and a further opt-in of the partner in `consent`. `IntimateOrganSystem` decides
 what an organ reaches, and the server checks it all for as long as the action runs. A clutch from an ovipositor uses the
 eggs of pregnancy but needs no womb, fertility or route. Stopping early leaves none, and withdrawing consent ends it.
-`PheromoneSystem` tells nobody else of a scent, and a round block or a recent stop keeps it from the other player.
+`PheromoneSystem` tells nobody else of a scent, and a round block or a recent stop keeps it from the other player. Who can
+smell it is up to [Scents](../Scents/README.md): a mask, a sealed suit, internals, a held breath, a cloak and thin air stop
+it, and also stop Breathe in scent. An action's `scent` is left on the partner, stronger with each beat, unless the session
+is discreet. Rub scent on partner leaves musk that way.
 The organs can be lost like any other, and have neutral names as items. No surgery transplants them.
 
 ### Interaction settings

@@ -1,6 +1,7 @@
 using Content.Shared._Common.Consent;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.InnateOrgans;
+using Content.Shared._WG.Scents;
 using Robust.Shared.Configuration;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
@@ -178,6 +179,9 @@ public sealed partial class IntimacyActionPrototype : IPrototype
 
     /// <summary>A further opt-in the partner needs, checked for as long as the action runs.</summary>
     [DataField] public ProtoId<ConsentTogglePrototype>? Consent;
+
+    /// <summary>Scent that each beat leaves on the partner.</summary>
+    [DataField] public ProtoId<WGScentNotePrototype>? Scent;
 
     /// <summary>The recipient supplies the penetrating organ on a reversed action.</summary>
     [DataField] public bool Reverse;

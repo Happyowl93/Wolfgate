@@ -14,7 +14,8 @@ and the species' own, and isn't fooled by perfume.
   else. Spraying somebody takes a moment and tells them.
 - **Adult notes** have a `consent` toggle. The body and whoever smells it both need it on at that moment, with no block
   between them, and nobody is told of one in passing. Sex leaves one under Lingering scents, except in a discreet session. The
-  pheromone gland leaves its musk under Pheromones.
+  pheromone gland leaves its musk under Pheromones, on its owner when they let it out and on a partner they rub it on. Its
+  arousal, and the action to breathe it in, need a nose that can smell its owner (`CanSmell`).
 
 Trails that a Vulpkanin follows are separate: a trail is a number that says nothing about what somebody smells of
 ([RaceVulpkanin](../RaceVulpkanin/README.md)). Both end with the same wash.

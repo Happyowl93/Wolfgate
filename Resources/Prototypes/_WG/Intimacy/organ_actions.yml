@@ -334,6 +334,7 @@
   partnerEffort: 0
   leadGain: 2
   consent: WGPheromones
+  scent: WGScentMusk
 
 - type: wgIntimacyAction
   id: WGMuskBreathe

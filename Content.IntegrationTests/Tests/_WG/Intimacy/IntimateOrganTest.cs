@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Server._WG.InnateOrgans;
+using Content.Server._WG.Scents;
+using Content.IntegrationTests.Tests._WG.Scents;
 using Content.Server._WG.Intimacy;
 using Content.Server.Atmos.Components;
 using Content.Server.Body.Components;
@@ -243,6 +245,7 @@ public sealed class IntimateOrganTest : IntimacySceneTest
 
         await Pair.Server.WaitPost(() =>
         {
+            BodyScentTest.Fill(Pair, Player.Map.MapUid);
             Give(Pick("WGPheromoneGland", WGAugmentSlot.Chest));
             Arousal.SetArousal((Target, Em.GetComponent<GenitalsComponent>(Target)), 0);
         });
@@ -262,6 +265,40 @@ public sealed class IntimateOrganTest : IntimacySceneTest
         });
         await Release();
         await Pair.Server.WaitAssertion(() => Assert.That(ArousalOf(Target), Is.EqualTo(50), "A scent goes no further."));
+
+        ProtoId<IntimacyActionPrototype> breathe = "WGMuskBreathe";
+        bool Breathes() => Sessions.Available(Target, Source, Pair.Server.ResolveDependency<IPrototypeManager>().Index(breathe));
+        var inventory = Em.System<InventorySystem>();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Breathes(), Is.True);
+            Assert.That(inventory.TryEquip(Target, Em.SpawnEntity("ClothingMaskGas", Player.Map.GridCoords), "mask", force: true), Is.True);
+            Assert.That(Breathes(), Is.False);
+            Arousal.SetArousal((Target, Em.GetComponent<GenitalsComponent>(Target)), 0);
+        });
+        await Release();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(ArousalOf(Target), Is.Zero, "Nothing gets through a mask.");
+            Assert.That(inventory.TryUnequip(Target, "mask", force: true), Is.True);
+        });
+    });
+
+    /// <summary>Rubbing a scent on a partner leaves it on them, unless the session is discreet.</summary>
+    [Test]
+    public Task RubbedScentClings([Values] bool discreet) => Play(new SceneSetup(), async () =>
+    {
+        await Pair.Server.WaitPost(() =>
+        {
+            Give(Pick("WGPheromoneGland", WGAugmentSlot.Chest));
+            Consents(Everything);
+        });
+        if (discreet)
+            await PartnerSends(IntimacyCommand.Discreet);
+        await PartnerSends(IntimacyCommand.Start, "WGMuskRub");
+        await Pair.RunTicksSync(Second * 4);
+        await Pair.Server.WaitAssertion(() => Assert.That(Em.System<WGBodyScentSystem>().Level(Target, "WGScentMusk"),
+            discreet ? Is.Zero : Is.GreaterThan(0.4f)));
     });
 
     private Entity<WGHypnoticEyesComponent> Eyes()
