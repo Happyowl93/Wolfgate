@@ -80,6 +80,12 @@ public sealed class InnateOrganStudioTest : InteractionTest
     public async Task PickOnSpeciesBodyTest()
     {
         await RunTicks(5);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Under(_window).Any(control => control.Name == "OrganWGVenomGland"), Is.False, "The groups start closed.");
+            _window.OpenOrganGroups(true);
+        });
+        await RunTicks(5);
         Assert.That(Toggle("WGVenomGland").Disabled, Is.False, Toggle("WGVenomGland").ToolTip);
         await ClickControl(Toggle("WGVenomGland"));
         Assert.That(Picks, Is.EqualTo(new[] { "WGVenomGland@Chest" }));
@@ -115,6 +121,32 @@ public sealed class InnateOrganStudioTest : InteractionTest
         Assert.That(_profile.InnateOrgans.Select(pick => $"{pick.Option}@{pick.Host}"), Is.EqualTo(new[] { "WGVenomGland@LeftHand" }));
     }
 
+    /// <summary>A picked organ goes on top and stays there, and a search finds the others in any group.</summary>
+    [Test]
+    public async Task ListIsShortTest()
+    {
+        bool Shown(string name) => Under(_window).Any(control => control.Name == name);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Shown("OrganGroupPlacement"), Is.True);
+            Assert.That(Shown("OrganWGMovedHeart"), Is.False);
+
+            _window.AddOrgan("WGVenomGland", WGAugmentSlot.Chest);
+            Assert.That(Shown("OrganWGVenomGland"), Is.True, "Picked organs are always listed.");
+            Assert.That(Shown("HostWGVenomGland"), Is.True);
+
+            var search = (LineEdit) typeof(CharacterStudioWindow).GetField("_organSearch", Private)!.GetValue(_window)!;
+            search.Text = "night eyes";
+            Call("FillOrgans");
+            Assert.That(Shown("OrganWGNightEyes"), Is.True);
+            Assert.That(Shown("OrganWGVenomGland"), Is.True);
+            Assert.That(Shown("OrganGroupPlacement"), Is.False);
+            search.Text = string.Empty;
+            Call("FillOrgans");
+            Assert.That(Shown("OrganWGNightEyes"), Is.False);
+        });
+    }
+
     /// <summary>Adult organs are only listed for a player who turned private interactions on.</summary>
     [Test]
     public async Task AdultOrgansNeedConsentTest()
@@ -132,7 +164,7 @@ public sealed class InnateOrganStudioTest : InteractionTest
             await GenitalConsentTestHelpers.SetPlayerConsent(Pair, GenitalTestHelpers.MasterToggle, "WGIntimacy");
             await Client.WaitAssertion(() =>
             {
-                Call("FillOrgans");
+                _window.OpenOrganGroups(true);
                 Assert.That(Listed(), Is.True);
                 _window.AddOrgan("WGPrehensileTail", WGAugmentSlot.Chest);
                 Assert.That((List<string>) Call("OrganProblems")!, Has.Count.EqualTo(1), "A human has no tail.");

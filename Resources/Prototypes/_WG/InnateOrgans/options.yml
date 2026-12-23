@@ -28,7 +28,7 @@
   slot: lungs
   group: Breathing
   order: 2
-  cost: 1
+  cost: 2
   moveCost: 1
   vital: true
   breathes: Oxygen
@@ -254,7 +254,7 @@
   slot: wg_innate_spleen
   group: Blood
   order: 2
-  cost: 4
+  cost: 5
   icon: radiation
 
 - type: wgOrganOption

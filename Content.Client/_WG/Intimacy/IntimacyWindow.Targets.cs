@@ -91,7 +91,7 @@ internal sealed partial class IntimacyWindow
     /// <summary>The destination can be set at any time. The countdown only needs it when it runs out.</summary>
     private void UpdateFinish(IntimacyView view)
     {
-        _finishPlate.Visible = view.MayClimax;
+        _finishPlate.Visible = view.MayClimax && !view.Single;
         _climaxRemaining = view.ClimaxIn;
         _climaxTimer.Visible = _climaxRemaining > 0 && _climaxRemaining < _remaining;
         if (_climaxTimer.Visible)

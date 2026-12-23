@@ -75,7 +75,8 @@ below holds the current action, its rhythm, the position menu and five suggested
 client from the pose, held equipment, favorites and mood. Pace and intensity apply as soon as you press them, and
 also set the rhythm of the next action. One press on an action starts it.
 Repeat, on by default and saved on this device as `wg.interaction_repeat`, decides whether it goes on until stopped or ends
-after one beat (`FinishSingle`). Either player can change it for the running action. Off, an action still goes on while
+after one beat (`FinishSingle`). While such an action runs (`IntimacyView.Single`) the list stays open, a thin bar fills on its
+button, and only its start makes a sound. Either player can change it for the running action. Off, an action still goes on while
 someone is at full pleasure, so the climax countdown can run, and pleasure only starts to fade 10 seconds after it ends.
 Short gestures and laying eggs end by themselves whatever it says. Hover over it for its description,
 gains and effort. More actions opens the full catalogue while the current action continues, and it stays open
@@ -169,14 +170,14 @@ and drinks, tablets and cartridges require Aphrodisiacs. The shop closes when ac
 
 Enable `wg.intimacy_urination_enabled` and the normal physical fluid prerequisites, including climax.
 Opt into Physical fluids and Bladder simulation. `BladderSystem` counts voluntary sips up to 60 u.
-Right-click a toilet, an open refillable vessel or yourself for the floor option. The verb shows
-your current volume. Only the quantity accepted by a vessel leaves the bladder. Public spills and
-collected liquid use ordinary chemistry, with a neutral name for other viewers. Only eligible viewers
-with the bladder and nearby preferences receive incidental streams and sounds.
+Right-click a toilet or yourself for the floor option. The verb shows your current volume. No liquid
+enters the world. A puddle is a client-side sprite (`BladderPuddle`), sent only to players with Bladder
+simulation on who come near it, and it fades by itself after four minutes. Only eligible viewers with
+the bladder and nearby preferences receive incidental streams and sounds.
 
-Bladder accidents are separately opt-in. Staying full for 30 seconds after the warning wets up to
-20 u of the outer garment, then spills the remainder if the tile accepts it. Shower to rinse the
-worn garment. Stopping consent clears personal state. Turning off any server prerequisite also
+Bladder accidents are separately opt-in. Staying full for 30 seconds after the warning leaves a
+puddle and a wet spot on the wearer, which the same players see. A shower or wiping rinses it.
+Stopping consent clears personal state. Turning off any server prerequisite also
 removes WGUrine from existing solutions without removing other reagents.
 
 ### Beside the main action
@@ -244,6 +245,10 @@ Turning it off ends a dose at once. While dosed, the player sees a status icon f
 chat lines when it starts, every 20 to 35 seconds and when it ends. Both drugs can act together. A dose alone
 never starts an action or triggers a climax. `InteractionDrinkSystem` owns the doses.
 
+Players without the toggle see ordinary fizz, syrup, tablets and cartridges, in names, descriptions and the guidebook
+(module [AdultContent](../AdultContent/README.md)). Text the server writes, such as a log or a popup, has the plain names for
+everyone.
+
 Roseglow skips pulses during recovery. Stopping leaves any gains already applied. Sunbright affects
 only the drinker's pleasure gain from intimate contact and preserves zero sensitivity. It uses the normal
 100% base if character physiology is off. Neither effect edits the saved profile. The server checks
@@ -283,7 +288,9 @@ Lull is a venom only the aphrodisiac gland makes, and an aphrodisiac by every ru
 the player's Aphrodisiacs toggle it does nothing, and turning the toggle off ends it at once. `LullSystem` takes someone
 through four depths in a minute (`WGLulledComponent.Depths`): slower, a blur, a mumble, then limp. Limp, they fall and
 can't move, stand, use, throw, pick up or attack, but they stay conscious and in the scene (`HeldStill` in
-`IntimacySystem`), so they can still stop it. One dose lasts a little over three minutes.
+`IntimacySystem`), so they can still stop it. One dose lasts a little over three minutes. Only the victim sees and hears it:
+`LullOverlay` softens and darkens the edges of the screen, `WGDrugAudioSystem` muffles sound, and `LullPopup` draws text that sways and slurs
+more with each depth.
 
 The organs can be lost like any other, and have neutral names as items. No surgery transplants them.
 
@@ -528,6 +535,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Shared/_WG/Intimacy/IntimacyMessages.cs`](../../../Content.Shared/_WG/Intimacy/IntimacyMessages.cs)
 - [`Content.Shared/_WG/Intimacy/IntimateOrgans.cs`](../../../Content.Shared/_WG/Intimacy/IntimateOrgans.cs)
 - [`Content.Shared/_WG/Intimacy/Lull.cs`](../../../Content.Shared/_WG/Intimacy/Lull.cs)
+- [`Content.Shared/_WG/Intimacy/LullText.cs`](../../../Content.Shared/_WG/Intimacy/LullText.cs)
 - [`Content.Shared/_WG/Intimacy/LustVendor.cs`](../../../Content.Shared/_WG/Intimacy/LustVendor.cs)
 - [`Content.Shared/_WG/Intimacy/PregnancyStageComponent.cs`](../../../Content.Shared/_WG/Intimacy/PregnancyStageComponent.cs)
 - [`Content.Shared/_WG/Intimacy/TranceText.cs`](../../../Content.Shared/_WG/Intimacy/TranceText.cs)
@@ -539,6 +547,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Client/_WG/Intimacy/InteractionOverlay.cs`](../../../Content.Client/_WG/Intimacy/InteractionOverlay.cs)
 - [`Content.Client/_WG/Intimacy/IntimacySystem.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.cs)
 - [`Content.Client/_WG/Intimacy/IntimacySystem.Motion.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.Motion.cs)
+- [`Content.Client/_WG/Intimacy/IntimacySystem.Puddles.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.Puddles.cs)
 - [`Content.Client/_WG/Intimacy/IntimacySystem.Stains.cs`](../../../Content.Client/_WG/Intimacy/IntimacySystem.Stains.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Anatomy.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Anatomy.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Browser.cs)
@@ -548,6 +557,8 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Scene.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Scene.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Session.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Session.cs)
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs)
+- [`Content.Client/_WG/Intimacy/LullOverlay.cs`](../../../Content.Client/_WG/Intimacy/LullOverlay.cs)
+- [`Content.Client/_WG/Intimacy/LullPopup.cs`](../../../Content.Client/_WG/Intimacy/LullPopup.cs)
 - [`Content.Client/_WG/Intimacy/LustVendorSystem.cs`](../../../Content.Client/_WG/Intimacy/LustVendorSystem.cs)
 - [`Content.Client/_WG/Intimacy/PleasureVision.cs`](../../../Content.Client/_WG/Intimacy/PleasureVision.cs)
 - [`Content.Client/_WG/Intimacy/TranceOverlay.cs`](../../../Content.Client/_WG/Intimacy/TranceOverlay.cs)
@@ -596,6 +607,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 
 - [`Resources/Textures/_WG/Intimacy/gland_actions.rsi/`](../../../Resources/Textures/_WG/Intimacy/gland_actions.rsi/)
 - [`Resources/Textures/_WG/Intimacy/hypnosis.rsi/`](../../../Resources/Textures/_WG/Intimacy/hypnosis.rsi/)
+- [`Resources/Textures/_WG/Intimacy/Shaders/lull.swsl`](../../../Resources/Textures/_WG/Intimacy/Shaders/lull.swsl)
 - [`Resources/Textures/_WG/Intimacy/Shaders/trance.swsl`](../../../Resources/Textures/_WG/Intimacy/Shaders/trance.swsl)
 
 ### Audio
@@ -708,7 +720,9 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
   - stage-dependent natural recovery
 - [`Content.Shared/Movement/Systems/SharedMoverController.cs`](../../../Content.Shared/Movement/Systems/SharedMoverController.cs): the entranced keep facing the hypnotist
 - [`Content.Shared/Nutrition/EntitySystems/ThirstSystem.cs`](../../../Content.Shared/Nutrition/EntitySystems/ThirstSystem.cs): pregnancy affects thirst and hunger at different rates
-- [`Content.Shared/Popups/SharedPopupSystem.cs`](../../../Content.Shared/Popups/SharedPopupSystem.cs): violet swaying words of a trance
+- [`Content.Shared/Popups/SharedPopupSystem.cs`](../../../Content.Shared/Popups/SharedPopupSystem.cs)
+  - violet swaying words of a trance
+  - drooping words of someone going limp
 - [`Resources/ConfigPresets/Build/development.toml`](../../../Resources/ConfigPresets/Build/development.toml): expose opt-in interaction settings on development servers
 
 <!-- WOLFGATE-GENERATED END -->

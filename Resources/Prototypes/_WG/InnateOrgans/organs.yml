@@ -310,7 +310,7 @@
   parent: WGBaseInnateOrgan
   id: WGOrganRadSpleen
   name: black spleen
-  description: Black all the way through. Makes a Geiger counter go quiet.
+  description: Black all the way through. Sets off Geiger counters.
   components:
   - type: Organ
     slotId: wg_innate_spleen
@@ -319,6 +319,7 @@
   - type: WGSpleen
   - type: WGInnateOrgan
     grants:
+    - type: WGGeigerNoise
     - type: DamageProtectionBuff
       modifiers:
         spleen:

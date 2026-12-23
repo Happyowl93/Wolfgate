@@ -76,11 +76,12 @@ public sealed partial class GeigerSystem : SharedGeigerSystem
     {
         // update only active geiger counters
         // deactivated shouldn't have rad receiver component
+        WgFindNoisy(); // WOLFGATE(InnateOrgans): a black spleen sets counters off
         var query = EntityQueryEnumerator<GeigerComponent, RadiationReceiverComponent>();
         while (query.MoveNext(out var uid, out var geiger, out var receiver))
         {
             var rads = receiver.CurrentRadiation;
-            SetCurrentRadiation(uid, geiger, rads);
+            SetCurrentRadiation(uid, geiger, WgReading(uid, rads)); // WOLFGATE(InnateOrgans): as above
         }
     }
 

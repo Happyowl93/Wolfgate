@@ -128,6 +128,8 @@ namespace Content.Client.Popups
                 // WOLFGATE(Intimacy) START: the words of a trance sway in violet
                 if (type == PopupType.WGTrance)
                     wrappedMessage = TranceText.Markup(message);
+                else if (type == PopupType.WGLull)
+                    wrappedMessage = LullText.Markup(message);
                 // WOLFGATE END
                 var chatMsg = new ChatMessage(ChatChannel.Emotes, message, wrappedMessage, GetNetEntity(EntityUid.Invalid), null);
                 _uiManager.GetUIController<ChatUIController>().ProcessChatMessage(chatMsg);
@@ -331,7 +333,7 @@ namespace Content.Client.Popups
         public static float GetPopupLifetime(PopupLabel label)
         {
             // WOLFGATE(Intimacy) START: the words of a trance linger
-            if (label.Type == PopupType.WGTrance)
+            if (label.Type is PopupType.WGTrance or PopupType.WGLull)
                 return TrancePopup.Lifetime(label.Text);
             // WOLFGATE END
             return Math.Clamp(PopupLifetimePerCharacter * label.Text.Length,

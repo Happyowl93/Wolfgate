@@ -130,7 +130,9 @@ public sealed partial class IntimacySystem
     /// <summary>Recheck the catalogue once a second or on a new revision, and send it only when it changes.</summary>
     private string[] Choices(Session s, Participant who)
     {
-        if (s.Phase != IntimacyPhase.Idle && (s.Phase != IntimacyPhase.Active || !Continuity || s.Paused))
+        // One done once leaves the list as it is.
+        var single = IsSingle(s);
+        if (s.Phase != IntimacyPhase.Idle && !single && (s.Phase != IntimacyPhase.Active || !Continuity || s.Paused))
             return Array.Empty<string>();
 
         var now = _time.CurTime;
@@ -139,7 +141,7 @@ public sealed partial class IntimacySystem
 
         who.ChoicesFrom = (s.Revision, now);
         return who.Choices = _proto.EnumeratePrototypes<IntimacyActionPrototype>()
-            .Where(a => a.ID != s.Action?.ID && MayStart(s, who, a))
+            .Where(a => (single || a.ID != s.Action?.ID) && MayStart(s, who, a))
             .OrderBy(a => a.Group.Rank()).ThenBy(a => a.Gain).ThenBy(a => a.ID).Select(a => a.ID).ToArray();
     }
 

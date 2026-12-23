@@ -147,5 +147,5 @@ public sealed partial class LullSystem : EntitySystem
         _blocker.UpdateCanMove(uid);
     }
 
-    private void Say(EntityUid uid, string line) => _popup.PopupEntity(Loc.GetString(line), uid, uid, PopupType.WGTrance);
+    private void Say(EntityUid uid, string line) => _popup.PopupEntity(Loc.GetString(line), uid, uid, PopupType.WGLull);
 }

@@ -183,10 +183,14 @@ public sealed partial class IntimacySystem
 
     private static readonly TimeSpan SingleGrace = TimeSpan.FromSeconds(10);
 
-    /// <summary>Ends an action that isn't repeated, unless someone at full pleasure is still to climax.</summary>
+    /// <summary>Whether the running action ends with its next beat. One someone is about to climax from doesn't.</summary>
+    private bool IsSingle(Session s) => s.Once && s.Phase == IntimacyPhase.Active && !s.Paused
+        && !CanClimax(s, s.First) && (s.Solo || !CanClimax(s, s.Second));
+
+    /// <summary>Ends an action that isn't repeated.</summary>
     private bool FinishSingle(Session s, TimeSpan now)
     {
-        if (!s.Once || s.Phase != IntimacyPhase.Active || s.Paused || CanClimax(s, s.First) || !s.Solo && CanClimax(s, s.Second))
+        if (!IsSingle(s))
             return false;
 
         s.FadeAfter = now + SingleGrace;
@@ -239,7 +243,8 @@ public sealed partial class IntimacySystem
 
         if (now >= s.NextCue)
         {
-            Cue(s, lead.Body, other.Body, InteractionEffect.Beat);
+            // One done once is heard as it starts.
+            Cue(s, lead.Body, other.Body, InteractionEffect.Beat, quiet: IsSingle(s));
             // Space out sustained sounds so a single gesture does not become a constant loop.
             var sparse = action.Sound is InteractionSound.Default or InteractionSound.Rub or InteractionSound.Brush
                 or InteractionSound.Wings or InteractionSound.Link or InteractionSound.Chime;

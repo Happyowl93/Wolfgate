@@ -92,7 +92,7 @@ Costs are starting values for playtests.
 | Organ | Kind | Goes in | Points | What it does | Limit |
 |---|---|---|---|---|---|
 | Nitrogen lungs | Replaces lungs | Torso | -1 | Breathes nitrogen, unharmed by CO2 | Oxygen is toxic, so station air needs a mask |
-| Verdant lungs | Replaces lungs | Torso | 1 | Breathes oxygen and CO2 | None beyond the cost |
+| Verdant lungs | Replaces lungs | Torso | 2 | Breathes oxygen and CO2 | None beyond the cost |
 | Plasma lungs | Replaces lungs | Torso | -2 | Breathes plasma, unharmed by it | Oxygen is toxic and only plasma keeps them alive, so a mask and tank everywhere |
 | Small stomach | Replaces stomach | Torso | -1 | Holds half as much | Eats little and often |
 | Thin blood | Changes liver | Torso | -2 | None | Wounds take 2.5 times as long to clot |

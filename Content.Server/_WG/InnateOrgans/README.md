@@ -7,7 +7,8 @@ own organs, such as the heart, to another part.
 
 Players open the studio's **Organs** mode (Shift+6, or the Organs button in the character creator's Body card). They
 have 6 points, get up to 4 more from drawbacks, and may take 2 organs with an ability. Synthetic characters
-have modules of their own in `modules.yml`, under the same limits.
+have modules of their own in `modules.yml`, under the same limits. Picked organs stay on top of the list; the rest sit in
+closed groups, one line each until clicked, and a search opens every group.
 Organs for private interactions (`adult: true`) are free, have a limit of 3 and belong to the
 [Intimacy](../Intimacy/README.md) module.
 
@@ -37,6 +38,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
   a web on the wall (`webs.yml`), or puts one over the bed. They can struggle loose in a minute (click the alert), and
   others can tear it in 4 seconds or cut it. The sprites are the xenonid nest's, recoloured. Arachnids don't get it.
 - **Venoms:** the gland and the synthetic injector offer the same five, in `Resources/Prototypes/_WG/InnateOrgans/reagents.yml`.
+- **Black spleen:** `WGGeigerNoise` makes Geiger counters within two tiles click (`GeigerSystem.InnateOrgans`). It harms nobody.
 - **Drawbacks:** `OrganDrawbackSystem`. Cold blood doesn't shiver, a leaky pump loses hydraulic fluid down to a floor that
   never kills, and a hungry cell drains half again as fast. Thin blood clots slower, in `WoundBleedingSystem`. Glass bones take a
   hit as a harder one in `WoundFractureSystem`, and noisy servos are a `FootstepModifier`. Each sits in an organ the body needs,
@@ -71,6 +73,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Server/_WG/InnateOrgans/BreathingGearSystem.cs`](BreathingGearSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/ClawOrganSystem.cs`](ClawOrganSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/EchoEarsSystem.cs`](EchoEarsSystem.cs)
+- [`Content.Server/_WG/InnateOrgans/GeigerSystem.InnateOrgans.cs`](GeigerSystem.InnateOrgans.cs)
 - [`Content.Server/_WG/InnateOrgans/GlowOrganSystem.cs`](GlowOrganSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/InnateOrganJson.cs`](InnateOrganJson.cs)
 - [`Content.Server/_WG/InnateOrgans/InnateOrganSystem.cs`](InnateOrganSystem.cs)
@@ -161,6 +164,9 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Server.Database/Model.cs`](../../../Content.Server.Database/Model.cs): the organs picked, as versioned JSON; empty for none.
 - [`Content.Server/_Onyx/Wounds/WoundBleedingSystem.cs`](../../_Onyx/Wounds/WoundBleedingSystem.cs): thin blood takes longer to clot
 - [`Content.Server/Database/ServerDbBase.cs`](../../Database/ServerDbBase.cs): rows saved before some traits became organs
+- [`Content.Server/Radiation/Systems/GeigerSystem.cs`](../../Radiation/Systems/GeigerSystem.cs)
+  - a black spleen sets counters off
+  - as above
 - [`Content.Server/Station/Systems/StationSpawningSystem.cs`](../../Station/Systems/StationSpawningSystem.cs): the body has its lungs before its internals are chosen for them
 - [`Content.Shared/_Onyx/Medical/HealthAnalyzerOrganInfo.cs`](../../../Content.Shared/_Onyx/Medical/HealthAnalyzerOrganInfo.cs): the organ picked in the studio, and the part it is in where that isn't the usual one
 - [`Content.Shared/_Onyx/Wounds/WoundFractureSystem.cs`](../../../Content.Shared/_Onyx/Wounds/WoundFractureSystem.cs)

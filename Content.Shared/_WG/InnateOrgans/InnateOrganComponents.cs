@@ -95,6 +95,10 @@ public sealed partial class WGPoweredSpinnerComponent : Component
     public float Charge = 20f;
 }
 
+/// <summary>Sets off Geiger counters nearby without giving off anything harmful.</summary>
+[RegisterComponent]
+public sealed partial class WGGeigerNoiseComponent : Component;
+
 /// <summary>Plating that keeps part of the radiation from a synthetic's collector and core.</summary>
 [RegisterComponent]
 public sealed partial class WGRadShieldingComponent : Component

@@ -264,7 +264,20 @@ public sealed class IntimacyContactTest : IntimacySceneTest
             .Any(c => c.Name == "DecisionStop");
 
         await PartnerSends(Once());
+        await Pair.Client.WaitAssertion(() =>
+        {
+            Assert.That(Active(), Is.True);
+            Assert.That(Find<LineEdit>("ActionSearch").VisibleInTree, Is.True, "The list of actions stays open.");
+            Assert.That(Find<ProgressBar>("TimeLeft").Visible, Is.False, "There is no long countdown.");
+        });
         await Pair.RunTicksSync(Second * 2);
+        await Pair.Client.WaitAssertion(() =>
+        {
+            var cues = Effects().Cues.Select(c => c.Cue).ToArray();
+            Assert.That(cues.Where(c => c.Effect == InteractionEffect.Start), Is.Not.Empty);
+            Assert.That(cues.Where(c => c.Effect == InteractionEffect.Stop), Is.Not.Empty);
+            Assert.That(cues.Where(c => c.Effect != InteractionEffect.Start).All(c => c.Quiet), Is.True, "Only its start is heard.");
+        });
         byte built = 0;
         await Pair.Client.WaitAssertion(() => Assert.That(Active(), Is.False, "It ended by itself."));
         await Pair.Server.WaitAssertion(() =>

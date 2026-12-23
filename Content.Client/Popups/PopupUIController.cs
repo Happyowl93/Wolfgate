@@ -88,6 +88,9 @@ public sealed class PopupUIController : UIController, IOnStateEntered<GameplaySt
             case PopupType.WGTrance:
                 TrancePopup.Draw(handle, _largeFont, updatedPosition, popup.Text, scale, popup.TotalTime, alpha, _wgCfg.GetCVar(CCVars.ReducedMotion));
                 return;
+            case PopupType.WGLull:
+                LullPopup.Draw(handle, _largeFont, updatedPosition, popup.Text, scale, popup.TotalTime, alpha, _wgCfg.GetCVar(CCVars.ReducedMotion));
+                return;
             // WOLFGATE END
         }
 

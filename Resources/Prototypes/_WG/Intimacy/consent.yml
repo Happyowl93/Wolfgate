@@ -113,14 +113,14 @@
 - type: consentToggle
   id: WGUrination
   name: Bladder simulation
-  description: Drinks fill your bladder. Relieve yourself at toilets, in open vessels or on the floor. Spills and collected liquids are public.
+  description: Drinks fill your bladder. Relieve yourself at toilets or on the floor. Only players with this on see any of it.
   sortKey: 0-adult-9-13
   requires: WGIntimacyFluids
 
 - type: consentToggle
   id: WGUrinationAccidents
   name: Bladder accidents
-  description: At capacity, wet your outer clothing or spill onto the floor after a 30 second warning. Leave off for manual control.
+  description: At capacity, wet yourself after a 30 second warning. Leave off for manual control.
   sortKey: 0-adult-9-14
   requires: WGUrination
 

@@ -2,3 +2,8 @@
   id: WGTrance
   kind: source
   path: "/Textures/_WG/Intimacy/Shaders/trance.swsl"
+
+- type: shader
+  id: WGLull
+  kind: source
+  path: "/Textures/_WG/Intimacy/Shaders/lull.swsl"

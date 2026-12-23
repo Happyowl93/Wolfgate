@@ -92,6 +92,9 @@ public sealed partial class IntimacySystem
         if (cue.Stream && !_consent.CanNameUrine())
             return;
         _effects.Add(from.Value, to.Value, cue);
+        if (cue.Quiet)
+            return;
+
         // A nearby action must never mute a new start or another participant's beat.
         if (cue.Effect == InteractionEffect.Beat)
         {

@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Client._WG.AdultContent;
 using Content.Client._WG.Spawning;
 using Content.IntegrationTests.Tests._WG.Genitals;
 using Content.IntegrationTests.Tests._WG.Wolfmed.Scenarios;
@@ -11,6 +12,7 @@ using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
 using Robust.Client.UserInterface;
 using Content.Server.Power.Components;
+using Content.Shared._WG.AdultContent;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals.Components;
 using Content.Shared._WG.Intimacy;
@@ -18,6 +20,8 @@ using Content.Shared._WG.MeridianTraits.Hemophage;
 using Content.Shared._WG.WolfChem.Narcotics;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Chemistry.Reagent;
+using Content.Shared.IdentityManagement;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Power.EntitySystems;
 using Content.Shared.Stacks;
@@ -48,6 +52,7 @@ public sealed class PrivateServicesTest
         var vendor = em.System<LustVendorSystem>();
         var bladder = em.System<BladderSystem>();
         EntityUid Spawn(string id) => em.SpawnAttachedTo(id, player.Map.GridCoords);
+        int Spots() => pair.Client.EntMan.AllEntities<MetaDataComponent>().Count(ent => ent.Comp.EntityPrototype?.ID == "WGPrivatePuddle");
         void Sip(bool forced)
         {
             var sip = new WGDrankEvent(body, new Solution("Water", 40), forced);
@@ -79,19 +84,30 @@ public sealed class PrivateServicesTest
                 var state = em.GetComponent<WGBladderComponent>(body);
                 Assert.That(state.Units, Is.EqualTo(60));
                 Assert.That(bladder.Release(body, body, true), Is.Zero);
-                var glass = Spawn("DrinkGlass");
-                var solutions = em.System<SharedSolutionContainerSystem>();
-                Assert.That(solutions.TryGetSolution(glass, "drink", out var vessel, out var drink), Is.True);
-                solutions.TryAddReagent(vessel!.Value, "Water", 2);
-                var available = drink!.AvailableVolume.Int();
-                Assert.That(bladder.Release(body, glass), Is.EqualTo(available));
-                Assert.That(bladder.Release(body, glass), Is.Zero);
-                Assert.That(state.Units, Is.EqualTo(60 - available));
-                Assert.That(bladder.Release(body, Spawn("ToiletEmpty")), Is.EqualTo(60 - available));
-                Assert.That(drink.GetTotalPrototypeQuantity("WGUrine").Int(), Is.EqualTo(available));
+                Assert.That(bladder.Release(body, Spawn("DrinkGlass")), Is.Zero, "It can't be collected.");
+                Assert.That(bladder.Release(body, Spawn("ToiletEmpty")), Is.EqualTo(60));
+                Assert.That(bladder.Puddles, Is.Zero);
+                Sip(false);
+                Assert.That(bladder.Release(body, body), Is.EqualTo(40));
+                Assert.That(state.Units, Is.Zero);
+                Assert.That(bladder.Puddles, Is.EqualTo(1));
+                var liquids = em.EntityQueryEnumerator<SolutionComponent>();
+                while (liquids.MoveNext(out _, out var liquid))
+                {
+                    Assert.That(liquid.Solution.GetTotalPrototypeQuantity("WGUrine").Int(), Is.Zero, "It is only a picture.");
+                }
+            });
+            // The client draws it for as long as its player has the simulation on.
+            await GenitalConsentTestHelpers.WaitFor(pair, () => Spots() == 1, "puddle");
+            await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, "WGIntimacy", "WGIntimacyFluids", "WGIntimacyGear");
+            await GenitalConsentTestHelpers.WaitFor(pair, () => Spots() == 0, "puddle hidden");
+            await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, "WGIntimacy", "WGIntimacyFluids",
+                "WGIntimacyGear", "WGUrination");
+            await server.WaitAssertion(() =>
+            {
                 cfg.SetCVar(WolfgateCVars.IntimacyUrinationEnabled, false);
                 Assert.That(em.HasComponent<WGBladderComponent>(body), Is.False);
-                Assert.That(drink.Volume.Int(), Is.EqualTo(2));
+                Assert.That(bladder.Puddles, Is.Zero);
                 Sip(false);
                 Assert.That(em.HasComponent<WGBladderComponent>(body), Is.False);
                 cfg.SetCVar(WolfgateCVars.IntimacyUrinationEnabled, true);
@@ -193,6 +209,67 @@ public sealed class PrivateServicesTest
                 foreach (var flag in flags)
                     cfg.SetCVar(flag, false);
                 cfg.SetCVar(WolfgateCVars.IntimacyNsfwEnabled, true);
+            });
+        }
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>An aphrodisiac is an ordinary drink or tablet to everyone who didn't turn Aphrodisiacs on.</summary>
+    [Test]
+    public async Task AphrodisiacsLookOrdinary()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var client = pair.Client;
+        var player = await GenitalConsentTestHelpers.AttachToNewBody(pair);
+        var flags = new[] { WolfgateCVars.IntimacyEnabled, WolfgateCVars.IntimacyAphrodisiacsEnabled };
+        EntityUid tablet = default;
+        EntityUid glass = default;
+        try
+        {
+            await server.WaitPost(() =>
+            {
+                foreach (var flag in flags)
+                    server.CfgMan.SetCVar(flag, true);
+                tablet = server.EntMan.SpawnAttachedTo("WGRoseglowTablet", player.Map.GridCoords);
+                glass = server.EntMan.SpawnAttachedTo("WGRoseglowGlass", player.Map.GridCoords);
+            });
+            await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, "WGIntimacy");
+            await pair.RunTicksSync(20);
+
+            async Task Check(bool real)
+            {
+                await client.WaitAssertion(() =>
+                {
+                    var viewer = client.AttachedEntity!.Value;
+                    string Name(EntityUid uid) => Identity.Name(pair.ToClientUid(uid), client.EntMan, viewer);
+                    var drug = client.ProtoMan.Index<ReagentPrototype>("WGRoseglow");
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(drug.LocalizedName, Is.EqualTo(real ? "Roseglow" : "berry fizz"));
+                        Assert.That(drug.LocalizedDescription.Contains("horny"), Is.EqualTo(real));
+                        Assert.That(WGAdultLists.Listed(drug, client.EntMan), Is.EqualTo(real));
+                        Assert.That(Name(tablet), Is.EqualTo(real ? "Roseglow tablet" : "tablet"));
+                        Assert.That(Name(glass), Is.EqualTo(real ? "Roseglow glass" : "berry fizz glass"));
+                        Assert.That(client.EntMan.GetComponentOrNull<WGAdultContentComponent>(pair.ToClientUid(tablet))?.Look != null,
+                            Is.EqualTo(real), "The server only tells who may know.");
+                    });
+                });
+            }
+
+            await Check(false);
+            await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, "WGIntimacy", "WGAphrodisiacs");
+            await pair.RunTicksSync(20);
+            await Check(true);
+            await server.WaitAssertion(() =>
+                Assert.That(server.ProtoMan.Index<ReagentPrototype>("WGLull").LocalizedName, Is.EqualTo("sweet extract")));
+        }
+        finally
+        {
+            await server.WaitPost(() =>
+            {
+                foreach (var flag in flags)
+                    server.CfgMan.SetCVar(flag, false);
             });
         }
         await pair.CleanReturnAsync();

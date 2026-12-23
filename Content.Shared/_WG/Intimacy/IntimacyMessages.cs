@@ -4,6 +4,7 @@ using Content.Shared._WG.InnateOrgans;
 using Content.Shared._WG.Scents;
 using Robust.Shared.Configuration;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Map;
 using Robust.Shared.Serialization;
 using Robust.Shared.Utility;
 
@@ -454,6 +455,9 @@ public sealed class IntimacyView : EntityEventArgs
 
     /// <summary>Whether the running action ends after its next beat.</summary>
     public bool Once;
+
+    /// <summary>The running action ends with its next beat, so the panel keeps the list of actions open.</summary>
+    public bool Single;
     public IntimacyGroup[] Blocked = Array.Empty<IntimacyGroup>();
     public bool CanClimax;
     public float ClimaxIn;
@@ -587,7 +591,7 @@ public sealed class InteractionCue(NetEntity from, NetEntity to, InteractionEffe
     int voice = 0, InteractionSurface surface = InteractionSurface.None, bool bell = false, int bursts = 1, bool face = false,
     bool clear = false, InteractionSound sound = InteractionSound.Default,
     SpeciesReaction species = SpeciesReaction.None, bool water = false, bool stream = false,
-    ConceptionRoute route = ConceptionRoute.None) : EntityEventArgs
+    ConceptionRoute route = ConceptionRoute.None, bool quiet = false) : EntityEventArgs
 {
     public readonly NetEntity From = from;
     public readonly NetEntity To = to;
@@ -605,14 +609,30 @@ public sealed class InteractionCue(NetEntity from, NetEntity to, InteractionEffe
     public readonly int Bursts = bursts;
     public readonly bool Face = face;
     public readonly bool Clear = clear;
+
+    /// <summary>Seen, not heard.</summary>
+    public readonly bool Quiet = quiet;
 }
 
 /// <summary>Cosmetic appearance only, with no volume or reagent container.</summary>
 [Serializable, NetSerializable]
-public readonly record struct InteractionStain(bool Clear, float WetSeconds)
+public readonly record struct InteractionStain(bool Clear, float WetSeconds, bool Urine = false)
 {
     public const int DrySeconds = 180;
     public bool Dry => WetSeconds <= 0f;
+}
+
+/// <summary>A wet spot on the floor. It is only a picture, sent to players who turned Bladder simulation on.</summary>
+[Serializable, NetSerializable]
+public sealed class BladderPuddle(NetCoordinates where, int units, int look, TimeSpan until) : EntityEventArgs
+{
+    /// <summary>How many shapes there are.</summary>
+    public const int Looks = 6;
+
+    public readonly NetCoordinates Where = where;
+    public readonly int Units = units;
+    public readonly int Look = look;
+    public readonly TimeSpan Until = until;
 }
 
 /// <summary>Each exposed region can dry independently.</summary>

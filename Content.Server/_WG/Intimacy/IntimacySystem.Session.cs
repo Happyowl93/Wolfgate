@@ -150,7 +150,7 @@ public sealed partial class IntimacySystem
             || s.Phase == IntimacyPhase.Active && notice is null or "wg-intimacy-stopped"
                 or "wg-intimacy-timeout" or "wg-intimacy-settled"))
             Cue(s, s.First.Body, s.Second.Body, s.Phase == IntimacyPhase.Attached
-                ? InteractionEffect.Untie : InteractionEffect.Stop);
+                ? InteractionEffect.Untie : InteractionEffect.Stop, quiet: notice is null && IsSingle(s));
         s.MannerAt = null;
         s.Revision = ++_revision;
         if (s.FirstRevision == 0)

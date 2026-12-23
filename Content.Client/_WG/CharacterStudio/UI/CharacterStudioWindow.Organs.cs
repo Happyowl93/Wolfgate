@@ -18,8 +18,8 @@ using Robust.Shared.Random;
 
 namespace Content.Client._WG.CharacterStudio.UI;
 
-// The organs mode: a card for each organ that can be picked, and on the canvas a pin on each part one can go in, which
-// is clicked to list what fits there and dragged to move the organ in it.
+// The organs mode: the organs picked, then a line for each other one by group. On the canvas each part one can go in has a
+// pin, which is clicked to list what fits there and dragged to move the organ in it.
 public sealed partial class CharacterStudioWindow
 {
     /// <summary>How near the cursor a part's pin has to be, in pixels.</summary>
@@ -62,6 +62,13 @@ public sealed partial class CharacterStudioWindow
     private Control _organPanel = default!;
     private BoxContainer _organSummary = default!;
     private BoxContainer _organList = default!;
+    private LineEdit _organSearch = default!;
+
+    /// <summary>The groups whose organs are listed. A search lists those of every group.</summary>
+    private readonly HashSet<WGOrganGroup> _organGroups = new();
+
+    /// <summary>The organ whose description is shown, or null for none.</summary>
+    private string? _organOpen;
 
     /// <summary>The body as the organ rules see it, or null without a character.</summary>
     private InnateOrganBody? _organBody;
@@ -118,9 +125,12 @@ public sealed partial class CharacterStudioWindow
     {
         _organSummary = Column();
         _organList = Column();
+        _organSearch = new LineEdit { Name = "OrganSearch", PlaceHolder = Loc.GetString("wg-organ-search"), HorizontalExpand = true };
+        _organSearch.OnTextChanged += _ => FillOrgans();
         return Column(
             Heading("wg-character-studio-mode-organs"),
             _organSummary,
+            _organSearch,
             _organList);
     }
 
@@ -194,33 +204,118 @@ public sealed partial class CharacterStudioWindow
             return;
 
         var adult = ShowAdultOrgans;
-        WGOrganGroup? group = null;
+        var words = _organSearch.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var picked = new List<Control>();
+        var groups = new SortedDictionary<WGOrganGroup, List<WGOrganOptionPrototype>>();
         foreach (var option in _proto.EnumeratePrototypes<WGOrganOptionPrototype>().OrderBy(option => option.Group).ThenBy(option => option.Order))
         {
             if (option.Adult && !adult)
                 continue;
 
-            var pick = _doc.Organs.FirstOrDefault(pick => pick.Option == option.ID);
-            if (pick == null && IsForOthers(option, body))
-                continue;
-
-            if (_organFilter is { } filter && !InnateOrganRules.Fits(option, filter, body) && pick?.Host != filter)
-                continue;
-
-            if (group != option.Group)
+            if (_doc.Organs.FirstOrDefault(pick => pick.Option == option.ID) is { } pick)
             {
-                group = option.Group;
-                var heading = Heading($"wg-organ-group-{option.Group.ToString().ToLowerInvariant()}");
-                if (group == WGOrganGroup.Adult)
-                    heading.FontColorOverride = OrganAdult;
-
-                _organList.AddChild(heading);
-                if (group == WGOrganGroup.Adult)
-                    _organList.AddChild(Text(Loc.GetString("wg-organ-adult-count", ("count", InnateOrganRules.CountAdult(_doc.Organs, _proto)), ("max", OrganLimits.MaxAdult))));
+                picked.Add(OrganCard(option, pick, body));
+                continue;
             }
 
-            _organList.AddChild(OrganCard(option, pick, body));
+            if (IsForOthers(option, body)
+                || _organFilter is { } filter && !InnateOrganRules.Fits(option, filter, body)
+                || !MatchesSearch(option, words))
+                continue;
+
+            if (!groups.TryGetValue(option.Group, out var options))
+                groups[option.Group] = options = new List<WGOrganOptionPrototype>();
+
+            options.Add(option);
         }
+
+        if (picked.Count > 0)
+        {
+            _organList.AddChild(Heading("wg-organ-picked"));
+            foreach (var card in picked)
+            {
+                _organList.AddChild(card);
+            }
+        }
+
+        // What was asked for is shown, whichever group it is in.
+        var asked = words.Length > 0 || _organFilter != null;
+        foreach (var (group, options) in groups)
+        {
+            var open = asked || _organGroups.Contains(group);
+            _organList.AddChild(GroupHeader(group, options.Count, open, asked));
+            if (!open)
+                continue;
+
+            if (group == WGOrganGroup.Adult)
+                _organList.AddChild(Text(Loc.GetString("wg-organ-adult-count", ("count", InnateOrganRules.CountAdult(_doc.Organs, _proto)), ("max", OrganLimits.MaxAdult))));
+
+            foreach (var option in options)
+            {
+                _organList.AddChild(OrganCard(option, null, body));
+            }
+        }
+
+        if (groups.Count == 0)
+            _organList.AddChild(Text(Loc.GetString("wg-organ-search-none")));
+    }
+
+    /// <summary>Whether an organ's name, description or limit has every word.</summary>
+    private static bool MatchesSearch(WGOrganOptionPrototype option, string[] words)
+    {
+        if (words.Length == 0)
+            return true;
+
+        var text = $"{Loc.GetString(option.Name)} {Loc.GetString(option.Description)} {(option.Limit is { } limit ? Loc.GetString(limit) : null)}";
+        return words.All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>A group's name and how many organs it has, which opens or closes it.</summary>
+    private Control GroupHeader(WGOrganGroup group, int count, bool open, bool held)
+    {
+        var color = group == WGOrganGroup.Adult ? OrganAdult : (Color?) null;
+        var button = Line($"OrganGroup{group}", open ? "chevron-down" : "chevron-right", color,
+            new Label
+            {
+                Text = Loc.GetString("wg-organ-group-count", ("group", Loc.GetString($"wg-organ-group-{group.ToString().ToLowerInvariant()}")), ("count", count)),
+                HorizontalExpand = true,
+                ClipText = true,
+                FontColorOverride = color,
+            });
+        button.Disabled = held;
+        button.OnPressed += _ =>
+        {
+            if (!_organGroups.Remove(group))
+                _organGroups.Add(group);
+
+            FillOrgans();
+        };
+        return button;
+    }
+
+    /// <summary>Opens or closes every group.</summary>
+    public void OpenOrganGroups(bool open)
+    {
+        _organGroups.Clear();
+        if (open)
+            _organGroups.UnionWith(Enum.GetValues<WGOrganGroup>());
+
+        FillOrgans();
+    }
+
+    /// <summary>A button as wide as the list, with an icon in front.</summary>
+    private static ContainerButton Line(string name, string icon, Color? color, params Control[] content)
+    {
+        var glyph = WGFontAwesome.Label(icon, OrganIconSize);
+        glyph.MinWidth = 24;
+        glyph.FontColorOverride = color;
+        var row = Row(glyph);
+        foreach (var child in content)
+        {
+            row.AddChild(child);
+        }
+
+        return new ContainerButton { Name = name, HorizontalExpand = true, StyleClasses = { ContainerButton.StyleClassButton }, Children = { row } };
     }
 
     /// <summary>
@@ -265,10 +360,10 @@ public sealed partial class CharacterStudioWindow
         }
     }
 
+    /// <summary>An organ on one line, with the rest under it while it is open. A picked one always has what can be chosen about it.</summary>
     private Control OrganCard(WGOrganOptionPrototype option, WGOrganPick? pick, InnateOrganBody body)
     {
-        var icon = WGFontAwesome.Label(option.Icon, OrganIconSize);
-        icon.MinWidth = 24;
+        var open = _organOpen == option.ID;
         var host = pick?.Host ?? BestHost(option, body);
         var cost = InnateOrganRules.Cost(option, host ?? option.Home);
         var reason = pick == null ? OrganReason(option, host, body) : null;
@@ -287,24 +382,31 @@ public sealed partial class CharacterStudioWindow
                 AddOrgan(option.ID, place);
         };
 
-        var name = new Label { Text = Loc.GetString(option.Name), HorizontalExpand = true, ClipText = true, StyleClasses = { StyleWolfgate.StyleClassCreatorFieldLabel } };
-        if (option.Adult)
+        var color = option.Adult ? OrganAdult : (Color?) null;
+        var line = Line($"More{option.ID}", option.Icon, color,
+            new Label { Text = Loc.GetString(option.Name), HorizontalExpand = true, ClipText = true, FontColorOverride = color },
+            new Label { Text = Loc.GetString("wg-organ-cost", ("cost", cost)) });
+        line.ToolTip = Loc.GetString(option.Description);
+        line.OnPressed += _ =>
         {
-            icon.FontColorOverride = OrganAdult;
-            name.FontColorOverride = OrganAdult;
+            _organOpen = open ? null : option.ID;
+            FillOrgans();
+        };
+
+        var card = Column(Row(line, toggle));
+        if (open)
+        {
+            card.AddChild(Text(Loc.GetString(option.Description)));
+            if (option.Limit is { } limit)
+                card.AddChild(Text(Loc.GetString(limit)));
+
+            if (reason != null)
+                card.AddChild(Text(reason, true));
         }
-
-        var card = Column(
-            Row(icon,
-                name,
-                new Label { Text = Loc.GetString("wg-organ-cost", ("cost", cost)) },
-                toggle),
-            Text(Loc.GetString(option.Description)));
-        if (option.Limit is { } limit)
-            card.AddChild(Text(Loc.GetString(limit)));
-
-        if (reason != null)
-            card.AddChild(Text(reason, true));
+        else if (pick == null)
+        {
+            return card;
+        }
 
         if (pick != null)
             AddOrganControls(card, option, pick, body);

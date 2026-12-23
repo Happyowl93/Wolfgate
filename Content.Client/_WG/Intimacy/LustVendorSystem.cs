@@ -77,7 +77,9 @@ public sealed partial class LustVendorSystem : EntitySystem
         _rows.RemoveAllChildren();
         foreach (var product in catalogue.Products)
         {
-            var name = Loc.GetString($"ent-{product.Id}");
+            // Its own name may be a plain one.
+            if (!Loc.TryGetString($"wg-intimacy-item-{product.Id}", out var name))
+                name = Loc.GetString($"ent-{product.Id}");
             var row = new BoxContainer { SeparationOverride = 6 };
             row.AddChild(new Label { Text = name, HorizontalExpand = true });
             row.AddChild(new Label { Text = Loc.GetString("wg-lust-stock", ("stock", product.Stock)) });

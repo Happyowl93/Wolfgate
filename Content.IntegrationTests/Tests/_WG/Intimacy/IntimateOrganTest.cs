@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.Client._WG.Intimacy;
 using Content.Client.Popups;
 using Content.Server._WG.InnateOrgans;
 using Content.Server._WG.Scents;
@@ -204,8 +205,9 @@ public sealed class IntimateOrganTest : IntimacySceneTest
             Assert.That(Em.System<StandingStateSystem>().IsDown(Target), Is.True);
             Assert.That(Em.System<StandingStateSystem>().Stand(Target), Is.False);
             Assert.That(Can("WGNeckKiss"), Is.True, "The scene goes on.");
-            Consents("WGIntimacy");
         });
+        await Pair.Client.WaitAssertion(() => Assert.That(Pair.Client.System<LullOverlaySystem>().Strength, Is.GreaterThan(0.5f)));
+        await Pair.Server.WaitPost(() => Consents("WGIntimacy"));
         await Pair.RunTicksSync(Second * 2);
         await Pair.Server.WaitAssertion(() =>
         {

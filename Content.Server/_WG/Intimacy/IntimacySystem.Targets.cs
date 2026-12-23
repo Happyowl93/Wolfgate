@@ -253,7 +253,7 @@ public sealed partial class IntimacySystem
     }
 
     private void Cue(Session s, EntityUid from, EntityUid to, InteractionEffect effect, int units = 0,
-        ConceptionRoute destination = ConceptionRoute.None, bool floor = false)
+        ConceptionRoute destination = ConceptionRoute.None, bool floor = false, bool quiet = false)
     {
         if (s.Discreet)
             return;
@@ -279,7 +279,7 @@ public sealed partial class IntimacySystem
         var cue = new InteractionCue(GetNetEntity(from), GetNetEntity(to), effect, style, s.Intensity,
             voice, surface, bell, Math.Clamp(1 + units / 3, 1, 3), s.Face, released?.LastClear ?? (production.Id == "WGClearFluid"), sound,
             voice == 0 ? SpeciesReaction.None : SpeciesFor(speaker.Body), beat && Reactions && (Wet(from) || Wet(to)),
-            route: effect == InteractionEffect.Dribble ? destination : released?.LastRoute ?? ConceptionRoute.None);
+            route: effect == InteractionEffect.Dribble ? destination : released?.LastRoute ?? ConceptionRoute.None, quiet: quiet);
         // Observers see the finish without learning the selected internal route.
         var nearby = effect == InteractionEffect.Dribble
             ? new InteractionCue(cue.From, cue.To, InteractionEffect.Finish, style, s.Intensity)

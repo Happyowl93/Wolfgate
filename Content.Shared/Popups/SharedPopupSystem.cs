@@ -219,5 +219,6 @@ namespace Content.Shared.Popups
         Large,
         LargeCaution,
         WGTrance, // WOLFGATE(Intimacy): violet swaying words of a trance
+        WGLull, // WOLFGATE(Intimacy): drooping words of someone going limp
     }
 }

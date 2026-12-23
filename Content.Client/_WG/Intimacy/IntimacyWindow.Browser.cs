@@ -28,6 +28,13 @@ internal sealed partial class IntimacyWindow
     private string? _singleMatch;
     private string? _queued;
 
+    /// <summary>The buttons of each action, in the list and among the suggestions.</summary>
+    private readonly Dictionary<string, ContainerButton> _listed = new();
+    private readonly Dictionary<string, ContainerButton> _suggested = new();
+
+    /// <summary>How far an action done once is, on its buttons.</summary>
+    private readonly List<ProgressBar> _running = new();
+
     /// <summary>The browser survives meter updates. Only the recent history expires when the panel closes.</summary>
     private void BuildBrowser()
     {
@@ -160,12 +167,13 @@ internal sealed partial class IntimacyWindow
     /// <summary>Filter only server-offered actions. Never keep a selection after access is lost.</summary>
     private void Browse(bool resetScroll = false)
     {
-        if (_view is not { } view || view.Phase != IntimacyPhase.Idle && !_changing)
+        if (_view is not { } view || !Listed(view) && !_changing)
             return;
 
         if (resetScroll)
             _scroll.SetScrollValue(Vector2.Zero);
         _body.RemoveAllChildren();
+        _listed.Clear();
         _tabs.Visible = true;
         _filters.Visible = _page is Page.Actions or Page.Favorites or Page.Recent;
         _pages[Page.Boundaries].Visible = !_changing;
@@ -233,6 +241,32 @@ internal sealed partial class IntimacyWindow
         }
         LockedEggs(view, offered, words);
         History();
+        ShowRunning(view);
+    }
+
+    /// <summary>Puts a short bar on the buttons of an action done once, and takes it off as that ends.</summary>
+    private void ShowRunning(IntimacyView view)
+    {
+        foreach (var bar in _running)
+        {
+            bar.Orphan();
+        }
+
+        _running.Clear();
+        if (!view.Single || view.Action is not { } id)
+            return;
+
+        foreach (var buttons in new[] { _listed, _suggested })
+        {
+            if (!buttons.TryGetValue(id, out var button))
+                continue;
+
+            var bar = Meter(Mint, 3);
+            bar.Name = "Running";
+            bar.VerticalAlignment = VAlignment.Bottom;
+            button.AddChild(bar);
+            _running.Add(bar);
+        }
     }
 
     private static bool Matches(IntimacyActionPrototype action, string[] words)
@@ -267,6 +301,7 @@ internal sealed partial class IntimacyWindow
         if (_queued == action.ID)
             choose.StyleBoxOverride = Highlight();
         choose.OnPressed += _ => Start(action.ID);
+        _listed[action.ID] = choose;
         row.AddChild(choose);
 
         var starred = _favorites.Contains(action.ID);
@@ -324,12 +359,12 @@ internal sealed partial class IntimacyWindow
             + "\n" + Effects(action);
     }
 
-    /// <summary>Start at once with the current rhythm, or as soon as the short delay between starts is over.</summary>
+    /// <summary>Start at once with the current rhythm, or once the short delay between starts or one done once is over.</summary>
     private void Start(string id)
     {
         if (_view is not { } view || view.Choices?.Contains(id) != true)
             return;
-        if (_delay > 0)
+        if (_delay > 0 || view.Single)
         {
             _queued = id;
             if (_tabs.Visible)
