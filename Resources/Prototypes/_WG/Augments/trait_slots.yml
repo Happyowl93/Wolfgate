@@ -14,8 +14,3 @@
 - type: wgAugmentTraitSlots
   id: WGHemophagiaMasquerade
   slots: [ Heart ]
-
-# The dwarf liver replaces the liver.
-- type: wgAugmentTraitSlots
-  id: LiquorLifeline
-  slots: [ Liver ]

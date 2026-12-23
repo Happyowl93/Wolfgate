@@ -12,11 +12,9 @@ public static class InnateOrganStats
     public static List<BodyRigStat> Of(HumanoidCharacterProfile profile, IPrototypeManager proto, bool always)
     {
         var stats = new List<BodyRigStat>();
-        if (WGBiotypeGates.Effective(profile, proto) != WGBiotype.Organic)
-            return stats;
-
+        var breathes = WGBiotypeGates.Effective(profile, proto) == WGBiotype.Organic;
         var picked = InnateOrganRules.Breathes(profile.InnateOrgans, proto) != null;
-        if ((always || picked) && InnateOrganRules.Breathes(profile.Species, profile.InnateOrgans, proto) is { } gas)
+        if (breathes && (always || picked) && InnateOrganRules.Breathes(profile.Species, profile.InnateOrgans, proto) is { } gas)
         {
             stats.Add(new BodyRigStat(BodyRigStatGroup.Organs, "breathes", BodyRigStatTone.Same, 0,
                 Name: Loc.GetString($"wg-organ-breath-{gas.ToString().ToLowerInvariant()}")));

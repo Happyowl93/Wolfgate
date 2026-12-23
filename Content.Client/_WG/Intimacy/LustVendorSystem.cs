@@ -44,8 +44,7 @@ public sealed partial class LustVendorSystem : EntitySystem
 
     private void Show(LustCatalogue catalogue)
     {
-        if (catalogue.Products.Length == 0 || !_cfg.GetCVar(WolfgateCVars.LustVendor)
-            || !WolfgateCVars.AllowsAnatomy(_cfg) || !_cfg.GetCVar(WolfgateCVars.IntimacyEnabled))
+        if (catalogue.Products.Length == 0 || !WolfgateCVars.AllowsLustVendor(_cfg))
         {
             _token = 0;
             _window?.Close();

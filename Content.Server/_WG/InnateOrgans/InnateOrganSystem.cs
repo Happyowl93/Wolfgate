@@ -4,9 +4,13 @@ using Content.Server._Mono.Body.Systems;
 using Content.Server._WG.Augments;
 using Content.Server._WG.BodyRig;
 using Content.Server.Polymorph.Components;
+using Content.Shared._Onyx.Wounds;
 using Content.Shared._WG.Augments;
+using Content.Shared._WG.Biotype;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.InnateOrgans;
+using Content.Shared._WG.Traits;
+using Content.Shared._WG.Wolfmed.Body;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Organ;
 using Content.Shared.Body.Part;
@@ -33,8 +37,12 @@ public sealed partial class InnateOrganSystem : EntitySystem
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private SharedBodySystem _body = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
+    [Dependency] private SharedWGBiotypeSystem _biotype = default!;
     [Dependency] private WGAugmentSystem _augments = default!;
+    [Dependency] private WGDamageBuffSystem _buffs = default!;
     [Dependency] private WingedFlightSystem _wings = default!;
+
+    private static readonly ProtoId<WoundPrototype> ChassisWound = "IpcMechanicalDamageWound";
 
     public override void Initialize()
     {
@@ -187,7 +195,15 @@ public sealed partial class InnateOrganSystem : EntitySystem
 
         Dirty(host, part);
         var organ = SpawnAttachedTo(proto, new EntityCoordinates(body, Vector2.Zero));
-        EnsureComp<WGInnateOrganComponent>(organ).Option = option.ID;
+        var innate = EnsureComp<WGInnateOrganComponent>(organ);
+        innate.Option = option.ID;
+        if (option.Grants.Count > 0)
+            innate.Grants = option.Grants;
+
+        // A chassis takes no internal bleeding, so a flesh organ destroyed in one would leave no wound.
+        if (_biotype.GetBiotype(body) == WGBiotype.Synthetic && TryComp<WolfmedOrganComponent>(organ, out var hurt))
+            hurt.DestructionWound = ChassisWound;
+
         EntityManager.AddComponents(organ, option.OrganComponents, removeExisting: false);
         var built = new InnateOrganBuiltEvent(pick);
         RaiseLocalEvent(organ, ref built);
@@ -196,6 +212,27 @@ public sealed partial class InnateOrganSystem : EntitySystem
 
         Log.Error($"Could not put {ToPrettyString(organ)} in {ToPrettyString(host)} of {ToPrettyString(body)}");
         Del(organ);
+        return null;
+    }
+
+    /// <summary>
+    /// The part of a synthetic that a module it wasn't made with goes in, or null if this is no such module or it has a
+    /// place for one.
+    /// </summary>
+    public EntityUid? ModuleHost(EntityUid uid, EntityUid organ)
+    {
+        if (!TryComp<BodyComponent>(uid, out var body)
+            || !TryComp<OrganComponent>(organ, out var comp)
+            || !HasComp<WGInnateOrganComponent>(organ)
+            || _body.GetBodyChildren(uid, body).Any(part => part.Component.Organs.ContainsKey(comp.SlotId)))
+            return null;
+
+        foreach (var option in _proto.EnumeratePrototypes<WGOrganOptionPrototype>())
+        {
+            if (option.Slot == comp.SlotId && !option.Adult && option.Biotypes.Contains(WGBiotype.Synthetic) && InnateOrganRules.IsAdded(option.Slot))
+                return PartAt((uid, body), option.Home);
+        }
+
         return null;
     }
 

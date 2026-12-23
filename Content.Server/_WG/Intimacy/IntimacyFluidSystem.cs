@@ -172,14 +172,22 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
         if (!CanDeposit(source, body) || !TryComp<GenitalsComponent>(source, out var anatomy))
             return 0;
 
+        var reserve = Reserve(source);
+        var (id, units) = Production(anatomy);
+        var amount = Math.Min(units, (int) (reserve?.Units ?? units));
+        // A maw swallows it, so there is nothing to hold, leak or release.
+        if (inside && route == ConceptionRoute.Maw)
+        {
+            if (reserve != null)
+                reserve.Units -= amount;
+            return amount;
+        }
+
         if (TryComp<PrivateFluidComponent>(body, out var previous) && !Owned(body, previous))
             RemComp<PrivateFluidComponent>(body);
 
         var fluid = EnsureComp<PrivateFluidComponent>(body);
         fluid.Player = Comp<ActorComponent>(body).PlayerSession.UserId;
-        var reserve = Reserve(source);
-        var (id, units) = Production(anatomy);
-        var amount = Math.Min(units, (int) (reserve?.Units ?? units));
         if (inside)
         {
             amount = Math.Min(amount, fluid.Internal.AvailableVolume.Int());

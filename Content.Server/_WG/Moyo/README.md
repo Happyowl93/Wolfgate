@@ -806,7 +806,6 @@ heat all gets out and a cool one's does not; and that both AstroVends sell it, p
 - [`Resources/Prototypes/_Mono/Loadouts/Underground/universal_groups.yml`](../../../Resources/Prototypes/_Mono/Loadouts/Underground/universal_groups.yml)
   - the Moyo outfits, for every species
   - the Moyo wardrobe, for every species
-- [`Resources/Prototypes/_Mono/Traits/physical.yml`](../../../Resources/Prototypes/_Mono/Traits/physical.yml): a Moyo's membrane knits itself (WGMoyoRegenerationSystem) and cannot take this on top
 - [`Resources/Prototypes/_NF/Catalog/VendingMachines/Inventories/astrovend.yml`](../../../Resources/Prototypes/_NF/Catalog/VendingMachines/Inventories/astrovend.yml)
   - the Moyo's hardsuit beside the spatio
   - Infinite, the Moyo's hardsuit beside the spatio

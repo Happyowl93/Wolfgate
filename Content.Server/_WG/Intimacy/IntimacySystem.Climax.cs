@@ -181,6 +181,8 @@ public sealed partial class IntimacySystem
         var destination = vessel ?? (partner ? target : body);
         if (transferred == 0 && ejaculated && (!partner || CanDeposit(s, who)))
             transferred = _fluids.DepositUnits(body, destination, inside, route, s.Face, s.Discreet);
+        if (route == ConceptionRoute.Maw && transferred > 0)
+            outcome = "wg-intimacy-maw-swallowed";
         var effect = transferred <= 0 ? InteractionEffect.Finish
             : inside ? InteractionEffect.Dribble : InteractionEffect.Pour;
         Cue(s, body, destination, effect, transferred, route, floor);

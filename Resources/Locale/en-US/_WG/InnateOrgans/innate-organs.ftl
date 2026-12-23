@@ -13,7 +13,13 @@ wg-organ-small-stomach-desc = Half the room for food and drink.
 wg-organ-small-stomach-limit = Smaller meals, and more of them.
 wg-organ-night-eyes = Night eyes
 wg-organ-night-eyes-desc = Night vision you can switch on and off.
-wg-organ-night-eyes-limit = Flashes blind you for twice as long.
+wg-organ-night-eyes-limit = Bright light blurs your sight, more so with night vision on. Flashes blind you for twice as long. Sunglasses stop both, but you can't use night vision through them.
+wg-organ-echo-ears = Echo ears
+wg-organ-echo-ears-desc = Click your tongue to hear every creature within 9 tiles, even through walls or in the dark.
+wg-organ-echo-ears-limit = Others hear the click, and it doesn't work in vacuum. Too much gunfire nearby leaves you deaf with blurred sight for a few seconds. Ear protection stops that.
+wg-organ-claws = Claws
+wg-organ-claws-desc = The claws Reptilians have. They grow over the shift and hit harder as they do. Venom glands in your hands work with them.
+wg-organ-claws-limit = Long claws ruin your aim and your grip on melee weapons. Nail clippers cut them back.
 wg-organ-venom-gland = Venom gland
 wg-organ-venom-gland-desc = Ready it, then land an unarmed hit within 5 seconds to inject venom.
 wg-organ-venom-gland-limit = Good for three strikes. Refills slowly, and only if you eat. People nearby can see and hear you ready it.
@@ -23,6 +29,72 @@ wg-organ-silk-gland-limit = Spinning makes you hungry.
 wg-organ-flight-muscles = Flight muscles
 wg-organ-flight-muscles-desc = Lets you fly between levels.
 wg-organ-flight-muscles-limit = Requires visible wings. Drains stamina and doesn't work in a hardsuit.
+wg-organ-strong-liver = Strong liver
+wg-organ-strong-liver-desc = Booze blurs your sight far less.
+wg-organ-strong-liver-limit = You still get just as drunk, and just as poisoned.
+wg-organ-dwarf-liver = Dwarf liver
+wg-organ-dwarf-liver-desc = You slowly heal while drunk. The drunker, the faster.
+wg-organ-dwarf-liver-limit = You have to stay drunk.
+wg-organ-mending-marrow = Mending marrow
+wg-organ-mending-marrow-desc = Wounds, bruises and burns slowly heal on their own.
+wg-organ-mending-marrow-limit = About 0.3 damage a second, a quarter of that while you're down.
+wg-organ-filter-spleen = Filtering spleen
+wg-organ-filter-spleen-desc = Takes the edge off radiation. Weak sources do nothing to you.
+wg-organ-filter-spleen-limit = Strong ones still do.
+wg-organ-rad-spleen = Black spleen
+wg-organ-rad-spleen-desc = Radiation does you no harm.
+wg-organ-rad-spleen-limit = No drawbacks.
+wg-organ-low-light-optics = Low-light optics
+wg-organ-low-light-optics-desc = Night vision you can switch on and off.
+wg-organ-low-light-optics-limit = Bright light blurs your sight, more so with night vision on. Flashes blind you for twice as long. Sunglasses stop both, but you can't use night vision through them.
+wg-organ-sonar = Sonar
+wg-organ-sonar-desc = Ping to find every creature within 9 tiles, even through walls or in the dark.
+wg-organ-sonar-limit = Others hear the ping, and it doesn't work in vacuum. Too much gunfire nearby leaves you deaf with blurred sight for a few seconds. Ear protection stops that.
+wg-organ-repair-nanites = Repair nanites
+wg-organ-repair-nanites-desc = Nanites slowly fix your chassis.
+wg-organ-repair-nanites-limit = About 0.3 damage a second, a quarter of that while you're down.
+wg-organ-rad-shielding = Radiation shielding
+wg-organ-rad-shielding-desc = Halves the radiation that reaches your collector and core.
+wg-organ-rad-shielding-limit = The other half still does.
+wg-organ-injector = Toxin injector
+wg-organ-injector-desc = Ready it, then land an unarmed hit within 5 seconds to inject venom.
+wg-organ-injector-limit = Good for three strikes. Refills slowly from your power cell. People nearby can see and hear you ready it.
+wg-organ-thread-spinner = Thread spinner
+wg-organ-thread-spinner-desc = Lets you spin silk.
+wg-organ-thread-spinner-limit = Drains your power cell.
+wg-organ-talons = Talons
+wg-organ-talons-desc = Metal claws. They don't grow and can't be clipped. A toxin injector in your hands works with them.
+wg-organ-talons-limit = You hit a little softer with melee weapons.
+wg-organ-wing-actuators = Wing actuators
+wg-organ-wing-actuators-desc = Lets you fly between levels.
+wg-organ-wing-actuators-limit = Requires visible wings. Drains stamina and doesn't work in a hardsuit.
+wg-organ-thin-blood = Thin blood
+wg-organ-thin-blood-desc = Your wounds take two and a half times as long to stop bleeding by themselves.
+wg-organ-thin-blood-limit = It's in your liver. Bandages and sutures work as well as ever.
+
+wg-organ-cold-blood = Cold blood
+wg-organ-cold-blood-desc = You don't shiver, so cold air chills you and slows you down.
+wg-organ-cold-blood-limit = It's in your heart. Room air is warm enough, and a winter coat keeps the cold out. Without one, real cold hurts you sooner than it does others.
+
+wg-organ-glass-bones = Glass bones
+wg-organ-glass-bones-desc = A hit breaks your bones as if it were half again as hard.
+wg-organ-glass-bones-limit = It's in your kidneys. You take the same damage as anyone else, but the breaks need treating.
+
+wg-organ-leaky-pump = Leaky pump
+wg-organ-leaky-pump-desc = You slowly lose hydraulic fluid and don't make any more.
+wg-organ-leaky-pump-limit = After about 45 minutes without a refill you can't stand up. A fluid pack fixes that until the next time.
+
+wg-organ-hungry-cell = Hungry cell
+wg-organ-hungry-cell-desc = Your power cell drains half again as fast.
+wg-organ-hungry-cell-limit = The fault is in your rad collector. Charge more often, or carry a spare cell.
+
+wg-organ-noisy-servos = Noisy servos
+wg-organ-noisy-servos-desc = You clank with every step, whatever shoes you wear.
+wg-organ-noisy-servos-limit = They're part of your leg, so nobody can pull them out. You won't sneak up on anyone.
+
+wg-organ-moved-pump = Displaced coolant pump
+wg-organ-moved-pump-desc = Puts your coolant pump in a different body part.
+wg-organ-moved-pump-limit = If that part gets cut off, your pump goes with it.
 wg-organ-moved-heart = Displaced heart
 wg-organ-moved-heart-desc = Puts your heart in a different body part.
 wg-organ-moved-heart-limit = If that part gets cut off, your heart goes with it.
@@ -46,7 +118,8 @@ wg-reagent-venom-slow = slow venom
 wg-reagent-venom-slow-desc = Venom from a gland in a living body. It works slowly and hurts all the while.
 
 # Why an organ can't be picked.
-wg-organ-reason-biotype = Only a flesh body can have this.
+wg-organ-reason-biotype = Your kind of body can't have this.
+wg-organ-reason-trait = One of your traits rules this out.
 wg-organ-reason-species = Your species has this or better already.
 wg-organ-reason-slot = Your body has no such organ.
 wg-organ-reason-augment = An augment fills this organ's place.
@@ -57,6 +130,22 @@ wg-organ-reason-active = You have as many organs with an ability as you may.
 
 wg-organ-loadout-restriction = Your character breathes something else.
 
+# What the health analyzer tells a medic.
+wg-organ-note-nitrogen-lungs = Give nitrogen. Oxygen poisons them.
+wg-organ-note-verdant-lungs = Breathe CO2 as well as oxygen.
+wg-organ-note-plasma-lungs = Give plasma. Oxygen poisons them.
+wg-organ-note-small-stomach = Small. Holds half as much.
+wg-organ-note-night-eyes = Built for the dark. Bright light and flashes hurt them.
+wg-organ-note-echo-ears = Loud gunfire overloads them.
+wg-organ-note-strong-liver = Alcohol blurs their sight less.
+wg-organ-note-dwarf-liver = Heals them while they're drunk.
+wg-organ-note-thin-blood = Thin blood. Wounds bleed 2.5 times as long unless treated.
+wg-organ-note-cold-blood = Cold-blooded. They don't shiver, so keep them warm.
+wg-organ-note-leaky-pump = Leaks hydraulic fluid and makes none. Top it up.
+wg-organ-note-hungry-cell = Drains the power cell 50% faster.
+wg-organ-note-glass-bones = Brittle bones. Expect fractures.
+wg-organ-note-place = In the { $place }.
+
 # In play.
 wg-winged-flight-hardsuit = You can't fly in a hardsuit.
 wg-winged-flight-wingless = You can't fly without wings.
@@ -65,7 +154,18 @@ wg-hold-breath-stop = You start breathing again.
 wg-hold-breath-gave-out = You can't hold your breath anymore!
 wg-hold-breath-cant = You're too out of breath.
 
-wg-strike-empty = Your venom gland is empty.
+wg-echo-deaf = You can't hear anything.
+wg-echo-vacuum = There's no air to carry the sound.
+wg-echo-nothing = Nothing but walls.
+wg-echo-strain = The gunfire hurts your ears.
+wg-echo-overload = The gunfire is too much. Your head spins!
+wg-night-eyes-shaded = Your eyewear is too dark for that.
+wg-leaky-pump-low = Your pump is leaking. Fluid at { $percent }%.
+wg-spinner-no-power = Not enough power.
+wg-talons-examine = Metal blades stick out of the fingertips.
+wg-light-blind = The light is too bright for your eyes.
+
+wg-strike-empty = You're out of venom.
 wg-strike-blocked-bite = You can't bite with your mouth covered.
 wg-strike-blocked-claw = You can't claw with gloves on.
 wg-strike-blocked-kick = You can't use your spurs with shoes on.
@@ -130,9 +230,12 @@ wg-organ-task-points = Your organs cost more points than you have. The most expe
 wg-organ-task-active = Only { $max } organs with an ability will be kept.
 wg-organ-group-breathing = Breathing
 wg-organ-group-digestion = Digestion
+wg-organ-group-blood = Healing and radiation
 wg-organ-group-senses = Senses
 wg-organ-group-glands = Glands
+wg-organ-group-weapons = Weapons
 wg-organ-group-movement = Movement
+wg-organ-group-drawbacks = Drawbacks
 wg-organ-group-placement = Displaced organs
 wg-organ-strike-bite = Used as a bite. Blocked by masks and closed helmets.
 wg-organ-strike-claw = Used as a claw. Blocked by gloves.

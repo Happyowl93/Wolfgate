@@ -119,7 +119,7 @@ public sealed class InnateOrganStudioTest : InteractionTest
     [Test]
     public async Task AdultOrgansNeedConsentTest()
     {
-        bool Listed() => Under(_window).Any(control => control.Name == "OrganWGTentacles");
+        bool Listed() => Under(_window).Any(control => control.Name == "OrganWGTailMaw");
         try
         {
             await Server.WaitPost(() => Server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, true));
@@ -136,6 +136,13 @@ public sealed class InnateOrganStudioTest : InteractionTest
                 Assert.That(Listed(), Is.True);
                 _window.AddOrgan("WGPrehensileTail", WGAugmentSlot.Chest);
                 Assert.That((List<string>) Call("OrganProblems")!, Has.Count.EqualTo(1), "A human has no tail.");
+            });
+            await Server.WaitPost(() => Server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, false));
+            await RunTicks(10);
+            await Client.WaitAssertion(() =>
+            {
+                Assert.That(Listed(), Is.False, "An open studio drops them as the server turns them off.");
+                Assert.That((List<string>) Call("OrganProblems")!, Is.Empty);
             });
         }
         finally

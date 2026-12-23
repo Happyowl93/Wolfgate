@@ -17,6 +17,7 @@
   settings:
   - id: aphrodisiac
     options: [ WGRoseglow, WGSunbright ]
+  biotypes: [ Organic, Synthetic ]
   icon: syringe
 
 - type: wgOrganOption
@@ -31,19 +32,22 @@
   order: 1
   adult: true
   needsTail: true
+  biotypes: [ Organic, Synthetic ]
   icon: staff-snake
 
 - type: wgOrganOption
-  id: WGTentacles
-  name: wg-organ-tentacles
-  description: wg-organ-tentacles-desc
-  limit: wg-organ-tentacles-limit
-  organ: WGOrganTentacles
-  slot: wg_innate_tentacles
-  hosts: [ Torso, Segment ]
+  id: WGTailMaw
+  name: wg-organ-tail-maw
+  description: wg-organ-tail-maw-desc
+  limit: wg-organ-tail-maw-limit
+  organ: WGOrganTailMaw
+  slot: wg_innate_maw
+  hosts: [ Torso, Tail, Segment ]
   group: Adult
   order: 2
   adult: true
+  needsTail: true
+  biotypes: [ Organic, Synthetic ]
   icon: worm
 
 - type: wgOrganOption
@@ -58,6 +62,7 @@
   order: 3
   adult: true
   home: Head
+  biotypes: [ Organic, Synthetic ]
   icon: face-grin-tongue
 
 - type: wgOrganOption
@@ -71,6 +76,7 @@
   group: Adult
   order: 4
   adult: true
+  biotypes: [ Organic, Synthetic ]
   icon: spray-can-sparkles
 
 - type: wgOrganOption
@@ -84,6 +90,7 @@
   group: Adult
   order: 5
   adult: true
+  biotypes: [ Organic, Synthetic ]
   icon: egg
 
 - type: entity
@@ -113,15 +120,15 @@
 
 - type: entity
   parent: WGBaseInnateOrgan
-  id: WGOrganTentacles
-  name: tentacles
-  description: A bundle of tentacles. Still a bit slimy.
+  id: WGOrganTailMaw
+  name: tail maw
+  description: The end of a tail, with a soft mouth in it. No teeth.
   categories: [ HideSpawnMenu ]
   components:
   - type: Organ
-    slotId: wg_innate_tentacles
+    slotId: wg_innate_maw
   - type: WGIntimateOrgan
-    kind: Tentacles
+    kind: Maw
 
 - type: entity
   parent: WGBaseInnateOrgan

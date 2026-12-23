@@ -9,7 +9,7 @@ namespace Content.Client._WG.Intimacy;
 internal sealed partial class IntimacyWindow
 {
     private static readonly ConceptionRoute[] Routes =
-        { ConceptionRoute.Vaginal, ConceptionRoute.Anal, ConceptionRoute.Oral };
+        { ConceptionRoute.Vaginal, ConceptionRoute.Anal, ConceptionRoute.Oral, ConceptionRoute.Maw };
 
     private GenitalSlotFlags _focus;
     private GenitalSlotFlags _partnerFocus;
@@ -23,6 +23,7 @@ internal sealed partial class IntimacyWindow
     {
         ConceptionRoute.Vaginal => "wg-intimacy-vaginal",
         ConceptionRoute.Anal => "wg-intimacy-anal",
+        ConceptionRoute.Maw => "wg-intimacy-maw",
         _ => "wg-intimacy-oral",
     });
 

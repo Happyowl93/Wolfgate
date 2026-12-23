@@ -86,6 +86,10 @@ public sealed class WolfgateCVars
     public static readonly CVarDef<bool> LustVendor =
         CVarDef.Create("wg.lust_vendor", false, CVar.SERVER | CVar.REPLICATED);
 
+    /// <summary>Shared prerequisites for the Lust vendor.</summary>
+    public static bool AllowsLustVendor(IConfigurationManager cfg) =>
+        AllowsAnatomy(cfg) && cfg.GetCVar(IntimacyEnabled) && cfg.GetCVar(LustVendor);
+
     /// <summary>Enable optional bladder simulation and release.</summary>
     public static readonly CVarDef<bool> UrinationEnabled =
         CVarDef.Create("wg.urination_enabled", false, CVar.SERVER | CVar.REPLICATED);

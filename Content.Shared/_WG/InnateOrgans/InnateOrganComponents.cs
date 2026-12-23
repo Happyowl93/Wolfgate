@@ -54,6 +54,10 @@ public sealed partial class WGStrikeGlandComponent : Component
     [DataField]
     public float RefillHunger = 1f;
 
+    /// <summary>Charge a synthetic spends on it instead.</summary>
+    [DataField]
+    public float RefillCharge = 10f;
+
     [DataField]
     public EntProtoId Action = "WGActionReadyStrike";
 
@@ -77,6 +81,32 @@ public sealed partial class WGStrikeGlandComponent : Component
 /// <summary>A gland that spins silk. Only marks the organ, for surgery.</summary>
 [RegisterComponent]
 public sealed partial class WGSilkGlandComponent : Component;
+
+/// <summary>Marrow that mends the body. Only marks the organ, for surgery.</summary>
+[RegisterComponent]
+public sealed partial class WGMarrowComponent : Component;
+
+/// <summary>A spleen that keeps radiation off the body. Only marks the organ, for surgery.</summary>
+[RegisterComponent]
+public sealed partial class WGSpleenComponent : Component;
+
+/// <summary>A synthetic that spins thread with the power of its cell, as others do with what they ate.</summary>
+[RegisterComponent]
+public sealed partial class WGPoweredSpinnerComponent : Component
+{
+    /// <summary>Charge each length of thread takes.</summary>
+    [DataField]
+    public float Charge = 20f;
+}
+
+/// <summary>Plating that keeps part of the radiation from a synthetic's collector and core.</summary>
+[RegisterComponent]
+public sealed partial class WGRadShieldingComponent : Component
+{
+    /// <summary>The share that gets through.</summary>
+    [DataField]
+    public float Share = 0.5f;
+}
 
 /// <summary>Muscles that fly the body. Only marks the organ, for surgery.</summary>
 [RegisterComponent]

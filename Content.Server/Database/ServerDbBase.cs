@@ -388,7 +388,7 @@ namespace Content.Server.Database
                 TypingIndicator = WGTypingBubbleRules.FromStored(profile.TypingIndicator), // WOLFGATE(TypingBubble)
                 MessageSound = MessageSoundRules.FromStored(profile.MessageSound), // WOLFGATE(EmoteVoices)
                 SpeechVoice = SpeechVoiceJson.FromStored(profile.SpeechVoice), // WOLFGATE(Voice)
-            };
+            }.WithTraitsAsOrgans(); // WOLFGATE(InnateOrgans): rows saved before some traits became organs
         }
 
         private static Profile ConvertProfiles(HumanoidCharacterProfile humanoid, int slot, Profile? profile = null)

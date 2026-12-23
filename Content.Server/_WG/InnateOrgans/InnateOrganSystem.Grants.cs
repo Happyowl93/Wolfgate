@@ -107,7 +107,13 @@ public sealed partial class InnateOrganSystem
 
             // The body's own, from its species or anything else, which no organ takes away.
             if (HasComp(body, entry.Component.GetType()))
+            {
+                // But for a damage buff, which takes this one's modifiers in beside its own.
+                if (_buffs.Merge(body, entry.Component))
+                    grants.Sources[name] = new HashSet<EntityUid> { organ };
+
                 continue;
+            }
 
             grants.Sources[name] = new HashSet<EntityUid> { organ };
             EntityManager.AddComponents(body, new ComponentRegistry { [name] = entry }, removeExisting: false);
@@ -125,7 +131,8 @@ public sealed partial class InnateOrganSystem
                 continue;
 
             grants.Sources.Remove(name);
-            RemComp(body, entry.Component.GetType());
+            if (!_buffs.Unmerge(body, entry.Component))
+                RemComp(body, entry.Component.GetType());
         }
     }
 }

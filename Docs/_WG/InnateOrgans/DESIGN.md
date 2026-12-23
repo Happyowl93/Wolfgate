@@ -28,7 +28,7 @@ proposal below it.
 - **Night eyes** use the Moyo's existing `WGMoyoAbyssalSight` for the longer flashes.
 - **Wings:** `wings.yml` lists the markings that count, because marking categories and names don't tell wings apart reliably.
 - **Hardsuits** are what has the `Hardsuit` tag. Soft EVA suits don't, so they don't stop flight.
-- **Native flyers:** a Moth, Harpy or Avali with the Synthetic biotype has no flight muscles, so it no longer flies.
+- **Native flyers:** a Moth, Harpy or Avali with the Synthetic biotype has no flight muscles, so it only flies with wing actuators.
 - **Unarmed** means with no weapon at all. Gloves that are weapons themselves, such as boxing gloves, don't strike.
 - **Severed arms** drop their hand separately, so a gland in a hand comes back only when the hand is reattached.
 
@@ -50,7 +50,9 @@ Not goals:
 - Organs have **their own point budget**, separate from trait points (project owner, 2026-12-22).
 - **6 points, up to 4 refunded, 2 active organs**, until playtests say otherwise (2026-12-22).
 - **Nobody flies in a hardsuit**, including Moth, Harpy and Avali, who can today (2026-12-22).
-- **Synthetics get no organs** (2026-12-22).
+- **Synthetics get modules** equivalent to the flesh organs (2026-12-23). Before that they got none (2026-12-22).
+- **Traits that are really organs become organs** (2026-12-23): the spinneret, the two liver traits, platelets, repair drones
+  and the two radiation traits. A pick may cost less than the trait did, as the organ budget is 6.
 - **Antagonists and mercenaries use organs under the same limits as everyone** (2026-12-22).
 - Players choose **where an organ goes**, not only which one (asked for by the owner, 2026-12-22). "Placement" is the
   proposal for it.
@@ -93,9 +95,17 @@ Costs are starting values for playtests.
 | Verdant lungs | Replaces lungs | Torso | 1 | Breathes oxygen and CO2 | None beyond the cost |
 | Plasma lungs | Replaces lungs | Torso | -2 | Breathes plasma, unharmed by it | Oxygen is toxic and only plasma keeps them alive, so a mask and tank everywhere |
 | Small stomach | Replaces stomach | Torso | -1 | Holds half as much | Eats little and often |
+| Thin blood | Changes liver | Torso | -2 | None | Wounds take 2.5 times as long to clot |
+| Cold blood | Changes heart | Torso | -1 | None | No shivering, so cold air slows them |
+| Glass bones | Changes kidneys | Torso | -2 | None | Hits count as 1.5 times as hard for breaking bones |
+| Noisy servos | Added (synthetics) | Leg | -1 | None | Loud steps whatever the shoes |
+| Leaky pump | Changes pump (synthetics) | Torso | -2 | None | Loses 3 u of hydraulic fluid a minute and makes none; stops at 45% |
+| Hungry cell | Changes rad collector (synthetics) | Torso | -2 | None | Cell drains 50% faster |
 | Silk gland | Added, active | Any part | 2 | Spins silk | Costs hunger |
-| Night eyes | Replaces eyes | Head | 3 | Toggled night vision | Flashes last longer |
+| Night eyes | Replaces eyes | Head | 3 | Toggled night vision | Lamp light blurs sight, flashes last longer |
 | Venom gland | Added, active | Any part | 4 | Readies a venomous strike | Small reservoir, visible warning |
+| Echo ears | Added, active | Head | 3 | Shows creatures within 9 metres through walls | Others hear it, needs air, loud gunfire deafens |
+| Claws | Added | Arm or hand | 2 | The claws of a Reptilian | Worse aim and melee weapon damage as they grow |
 | Flight muscles | Added, active | Torso or segment, needs wings | 5 | Flies between levels | Stamina, wounds, hardsuits |
 
 Nitrogen and verdant lungs reuse the `Vox` and `Plant` metabolizer types. A lung only handles the `Gas` group, so

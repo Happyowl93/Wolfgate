@@ -219,7 +219,7 @@ a character may have three (`wg.innate_organs.max_adult`). They stay saved while
 | --- | --- | --- | --- |
 | Aphrodisiac gland | Head, torso, tail | One 4-unit dose of Roseglow or Sunbright per action. Three doses, one more every two minutes. In the head it kisses or bites, in a tail it stings, in the torso it rubs off | The partner, to Aphrodisiacs |
 | Prehensile tail | Tail, or a torso with a drawn tail | Tail actions | Private interactions |
-| Tentacles | Torso | Tentacle actions, and a line for examiners who may read about anatomy | Private interactions |
+| Tail maw | Tail, or a torso with a drawn tail | Actions with and to the maw, a line for examiners who may read about anatomy, and a fourth place to finish (`ConceptionRoute.Maw`). It swallows what goes in and never conceives | Private interactions |
 | Long tongue | Head | Tongue actions | Private interactions |
 | Pheromone gland | Head, torso | An action that raises arousal within two tiles for 30 seconds, by 3 every 5 seconds up to 50 | Whoever smells it, to Pheromones |
 | Ovipositor | Torso | Ovipositor actions, and laying a clutch in the partner in 20 seconds | Both to Pregnancy attempts, the partner also to Eggs from partners |
@@ -233,7 +233,7 @@ The organs can be lost like any other, and have neutral names as items. No surge
 
 ### Interaction settings
 
-The 162 actions in `actions.yml` and `organ_actions.yml` include 65 solo options. Each sets a base duration in 200 ms ticks,
+The 161 actions in `actions.yml` and `organ_actions.yml` include 63 solo options. Each sets a base duration in 200 ms ticks,
 a motion and sound family, and separate effort and gain for each role. The panel shows the viewer's
 own values. Slow doubles the duration. Quick shortens it to about 80%, rounded to a server tick.
 Gentle lowers positive gain by one and halves effort. Strong adds one and raises effort by 50%.

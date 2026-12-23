@@ -3,7 +3,10 @@ using Content.Server.Body.Components;
 using Content.Server.Chemistry.Components;
 using Content.Server.Chemistry.EntitySystems;
 using Content.Server.Nutrition.EntitySystems;
+using Content.Server.Power.EntitySystems;
+using Content.Server._WG.Synthetics;
 using Content.Shared._WG.InnateOrgans;
+using Content.Shared._WG.Synthetics;
 using Content.Shared.Actions;
 using Content.Shared.Body.Part;
 using Content.Shared.Chemistry.EntitySystems;
@@ -23,10 +26,11 @@ namespace Content.Server._WG.InnateOrgans;
 
 /// <summary>
 /// Glands that strike: the action readies one for a few seconds, and the next unarmed hit in that time injects what it
-/// holds. In the torso it poisons whoever hits the body unarmed instead. Each fills up again on food.
+/// holds. In the torso it poisons whoever hits the body unarmed instead. Each fills up again on food, or on charge.
 /// </summary>
 public sealed partial class StrikeGlandSystem : EntitySystem
 {
+    [Dependency] private BatterySystem _battery = default!;
     [Dependency] private FoodSystem _food = default!;
     [Dependency] private HungerSystem _hunger = default!;
     [Dependency] private IGameTiming _timing = default!;
@@ -38,6 +42,7 @@ public sealed partial class StrikeGlandSystem : EntitySystem
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
     [Dependency] private SolutionInjectOnCollideSystem _injector = default!;
+    [Dependency] private WGChassisPanelSystem _chassis = default!;
     [Dependency] private WingedFlightSystem _wings = default!;
 
     public override void Initialize()
@@ -105,6 +110,11 @@ public sealed partial class StrikeGlandSystem : EntitySystem
                 return;
 
             _hunger.ModifyHunger(body, -ent.Comp.RefillHunger, hunger);
+        }
+        else if (HasComp<WGChassisComponent>(body)
+                 && (!_chassis.TryGetCell(body, out var cell) || !_battery.TryUseCharge(cell.Value, ent.Comp.RefillCharge, cell.Value.Comp)))
+        {
+            return;
         }
 
         _solutions.TryAddReagent(solution.Value, ent.Comp.Reagent, ent.Comp.RefillAmount, out _);

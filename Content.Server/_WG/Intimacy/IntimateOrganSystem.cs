@@ -38,12 +38,12 @@ public sealed partial class IntimateOrganSystem : EntitySystem
             RemCompDeferred(args.Body, organs);
     }
 
-    /// <summary>Tentacles can't be overlooked, but only those who may read about anatomy are told.</summary>
+    /// <summary>A tail maw shows, but only those who may read about anatomy are told.</summary>
     private void OnExamined(Entity<WGIntimateOrgansComponent> ent, ref ExaminedEvent args)
     {
-        if (args.IsInDetailsRange && Find(ent, InteractionOrgan.Tentacles) != null && !_suits.InHardsuit(ent)
+        if (args.IsInDetailsRange && Reaches(ent, InteractionOrgan.Maw)
             && _consent.CanExamine(args.Examiner, ent))
-            args.PushMarkup(Loc.GetString("wg-intimate-organ-examine-tentacles", ("user", ent.Owner)));
+            args.PushMarkup(Loc.GetString("wg-intimate-organ-examine-maw", ("user", ent.Owner)));
     }
 
     private void OnMapInit(Entity<WGDoseGlandComponent> ent, ref MapInitEvent args)
@@ -88,7 +88,7 @@ public sealed partial class IntimateOrganSystem : EntitySystem
         {
             InteractionOrgan.Gland => WolfgateCVars.AllowsAphrodisiacs(_cfg)
                 && _strikes.Strike(organ, body) is var strike && strike == dose && !_strikes.IsBlocked(body, strike),
-            InteractionOrgan.Tail => _strikes.Strike(organ, body) == WGStrike.Sting && !_suits.InHardsuit(body),
+            InteractionOrgan.Tail or InteractionOrgan.Maw => _strikes.Strike(organ, body) == WGStrike.Sting && !_suits.InHardsuit(body),
             _ => !_suits.InHardsuit(body),
         };
     }

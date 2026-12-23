@@ -66,6 +66,13 @@ wg-chassis-slot-tongue = VOCODER
 wg-chassis-slot-appendix = SPARE
 wg-chassis-slot-battery = POWER CELL
 wg-chassis-slot-radcollector = RAD COLLECTOR
+wg-chassis-slot-wg_innate_sonar = SONAR
+wg-chassis-slot-wg_innate_nanites = NANITE HIVE
+wg-chassis-slot-wg_innate_plating = RAD SHIELDING
+wg-chassis-slot-wg_innate_injector = INJECTOR
+wg-chassis-slot-wg_innate_spinner = SPINNER
+wg-chassis-slot-wg_innate_talons = TALON MOUNT
+wg-chassis-slot-wg_innate_actuators = WING ACTUATORS
 
 # Hover tips. Sentences, not readout caps.
 wg-chassis-ui-tip-state-ok = Running within rating.

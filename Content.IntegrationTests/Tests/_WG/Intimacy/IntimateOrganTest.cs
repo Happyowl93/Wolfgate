@@ -101,18 +101,19 @@ public sealed class IntimateOrganTest : IntimacySceneTest
         var inventory = Em.System<InventorySystem>();
         var markings = Em.GetComponent<HumanoidAppearanceComponent>(Source).MarkingSet.Markings;
         markings.Remove(MarkingCategories.Tail);
-        Give(Pick("WGPrehensileTail", WGAugmentSlot.Chest), Pick("WGTentacles", WGAugmentSlot.Chest), Pick("WGLongTongue", WGAugmentSlot.Head));
+        Give(Pick("WGPrehensileTail", WGAugmentSlot.Chest), Pick("WGTailMaw", WGAugmentSlot.Chest), Pick("WGLongTongue", WGAugmentSlot.Head));
         Assert.That(Can("WGGraspVaginal"), Is.False, "It has no tail.");
+        Assert.That(Can("WGMawVulva"), Is.False, "It has no tail.");
         markings[MarkingCategories.Tail] = new() { new Marking("CatTail", 1) };
         Assert.That(Can("WGGraspVaginal"), Is.True);
-        Assert.That(Can("WGTentacleVaginal"), Is.True);
+        Assert.That(Can("WGMawVulva"), Is.True);
         Assert.That(Can("WGTongueVaginal"), Is.True);
         Assert.That(Can("WGOvipositorVaginal"), Is.False);
 
         var mask = Em.SpawnAttachedTo("ClothingMaskGas", Player.Map.GridCoords);
         Assert.That(inventory.TryEquip(Source, mask, "mask", silent: true, force: true), Is.True);
         Assert.That(Can("WGTongueVaginal"), Is.False, "A mask covers the mouth.");
-        Assert.That(Can("WGTentacleVaginal"), Is.True);
+        Assert.That(Can("WGMawVulva"), Is.True);
         Assert.That(inventory.TryUnequip(Source, "mask", silent: true, force: true), Is.True);
 
         var tongue = Em.System<SharedBodySystem>().GetBodyOrgans(Source).Single(organ => organ.Component.SlotId == "wg_innate_lingual").Id;
@@ -234,7 +235,7 @@ public sealed class IntimateOrganTest : IntimacySceneTest
     public Task SwitchedOffServerBuildsNone() => Play(new SceneSetup(), () => Pair.Server.WaitAssertion(() =>
     {
         Cfg.SetCVar(WolfgateCVars.NsfwEnabled, false);
-        Give(Pick("WGTentacles", WGAugmentSlot.Chest));
+        Give(Pick("WGTailMaw", WGAugmentSlot.Chest));
         Assert.That(Em.HasComponent<WGIntimateOrgansComponent>(Source), Is.False);
     }));
 }

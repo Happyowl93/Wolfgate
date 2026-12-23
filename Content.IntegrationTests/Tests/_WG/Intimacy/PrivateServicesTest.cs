@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Client._WG.Spawning;
 using Content.IntegrationTests.Tests._WG.Genitals;
 using Content.IntegrationTests.Tests._WG.Wolfmed.Scenarios;
 using Content.Server._WG.Intimacy;
@@ -226,6 +227,58 @@ public sealed class PrivateServicesTest
             Assert.That(high.Crashes.ContainsKey("WGBarAlcohol"), Is.True);
             Assert.That(sys.GetSpeed(high), Is.EqualTo(0.94f).Within(0.01));
         });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task VendorInEntitySpawner()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var client = pair.Client;
+        var server = pair.Server;
+        WolfgateSpawnWindow window = default!;
+        var flags = new[] { WolfgateCVars.NsfwEnabled, WolfgateCVars.AnatomyEnabled,
+            WolfgateCVars.IntimacyEnabled, WolfgateCVars.LustVendor };
+        var previous = flags.Select(flag => server.CfgMan.GetCVar(flag)).ToArray();
+        try
+        {
+            await server.WaitPost(() =>
+            {
+                foreach (var flag in flags)
+                    server.CfgMan.SetCVar(flag, true);
+            });
+            await GenitalConsentTestHelpers.WaitFor(pair,
+                () => WolfgateCVars.AllowsLustVendor(client.CfgMan), "vendor switches");
+            await client.WaitAssertion(() =>
+            {
+                window = new WolfgateSpawnWindow();
+                window.Open();
+                window.Panel.SetSelected("WGSunbrightTablet");
+                Assert.That(window.Panel.SelectedId, Is.Null);
+                window.Panel.SetSelected("WGLustVendorFlatpack");
+                Assert.That(window.Panel.SelectedId, Is.EqualTo("WGLustVendorFlatpack"));
+                window.Panel.SetSelected("WGLustVendor");
+                Assert.That(window.Panel.SelectedId, Is.EqualTo("WGLustVendor"));
+            });
+            await server.WaitPost(() => server.CfgMan.SetCVar(WolfgateCVars.LustVendor, false));
+            await GenitalConsentTestHelpers.WaitFor(pair,
+                () => !client.CfgMan.GetCVar(WolfgateCVars.LustVendor), "vendor disabled");
+            await client.WaitAssertion(() =>
+            {
+                Assert.That(window.Panel.SelectedId, Is.Null);
+                window.Panel.SetSelected("WGLustVendorFlatpack");
+                Assert.That(window.Panel.SelectedId, Is.Null);
+            });
+        }
+        finally
+        {
+            await client.WaitPost(() => window?.Dispose());
+            await server.WaitPost(() =>
+            {
+                for (var i = 0; i < flags.Length; i++)
+                    server.CfgMan.SetCVar(flags[i], previous[i]);
+            });
+        }
         await pair.CleanReturnAsync();
     }
 }

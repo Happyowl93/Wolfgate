@@ -1,3 +1,8 @@
+using Content.Server._WG.InnateOrgans;
+using Content.Shared._WG.Augments;
+using Content.Shared._WG.InnateOrgans;
+using Content.Shared.Humanoid;
+using Content.Shared.Humanoid.Markings;
 using System.Collections.Generic;
 using System.Linq;
 using Content.Client._WG.Intimacy;
@@ -49,7 +54,7 @@ public sealed class IntimacyContactTest : IntimacySceneTest
             if (dribbles.Length == 0)
                 return;
             Assert.That(dribbles[0].Route, Is.EqualTo(route == ConceptionRoute.None ? ConceptionRoute.Vaginal : route));
-            Assert.That(dribbles[0].Sound, Is.EqualTo(route == ConceptionRoute.Oral
+            Assert.That(dribbles[0].Sound, Is.EqualTo(route is ConceptionRoute.Oral or ConceptionRoute.Maw
                 ? InteractionSound.OralFinish : InteractionSound.InternalFinish));
         });
         await Pair.Server.WaitAssertion(() =>
@@ -60,6 +65,21 @@ public sealed class IntimacyContactTest : IntimacySceneTest
             Assert.That(Em.HasComponent<PrivateFluidComponent>(Source), Is.False);
         });
     }
+
+    /// <summary>A tail maw can be finished and knotted in, but keeps nothing and never conceives.</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public Task MawSwallows(bool fertile) => Run(new SceneSetup { Reproduction = fertile }, async () =>
+    {
+        await Pair.Server.WaitPost(() =>
+        {
+            Em.GetComponent<HumanoidAppearanceComponent>(Target).MarkingSet.Markings[MarkingCategories.Tail] = new() { new Marking("CatTail", 1) };
+            Em.System<InnateOrganSystem>().SetPicks(Target, new[] { new WGOrganPick("WGTailMaw", WGAugmentSlot.Chest) });
+            Sessions.Pleasure(Source)!.Adjust(10000);
+        });
+        await PartnerSends(IntimacyCommand.Start, "WGMawFuck");
+        await Finish(route: ConceptionRoute.Maw, attaches: !fertile, deposits: false);
+    });
 
     private InteractionOverlay Effects() =>
         Pair.Client.ResolveDependency<IOverlayManager>().GetOverlay<InteractionOverlay>();

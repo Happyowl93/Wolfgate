@@ -97,8 +97,7 @@ public sealed partial class LustVendorSystem : EntitySystem
         Subs.CVar(_cfg, WolfgateCVars.AphrodisiacsEnabled, OnFlag);
     }
 
-    private bool Enabled => WolfgateCVars.AllowsAnatomy(_cfg) && _cfg.GetCVar(WolfgateCVars.IntimacyEnabled)
-        && _cfg.GetCVar(WolfgateCVars.LustVendor);
+    private bool Enabled => WolfgateCVars.AllowsLustVendor(_cfg);
 
     private void OnActivate(Entity<WGLustTerminalComponent> ent, ref ActivateInWorldEvent args)
     {

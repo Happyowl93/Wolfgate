@@ -5,12 +5,15 @@ using Content.Client._WG.FontAwesome;
 using Content.Client._WG.Genitals;
 using Content.Client._WG.Stylesheets;
 using Content.Shared._WG.Augments;
+using Content.Shared._WG.Biotype;
 using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.CCVar;
 using Content.Shared._WG.InnateOrgans;
 using Content.Shared.Body.Part;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Configuration;
 using Robust.Shared.Random;
 
 namespace Content.Client._WG.CharacterStudio.UI;
@@ -27,6 +30,17 @@ public sealed partial class CharacterStudioWindow
     private static readonly Color OrganEmpty = Color.White.WithAlpha(0.5f);
     private static readonly Color OrganFits = Color.FromHex("#7CD67C");
     private static readonly Color OrganWarning = Color.FromHex("#E5786D");
+
+    /// <summary>The tint of an adult organ's card and text.</summary>
+    private static readonly Color OrganAdult = Color.FromHex("#C58CFF");
+
+    /// <summary>The server switches adult organs need, as <see cref="InnateOrganRules.AdultEnabled"/> reads them.</summary>
+    private static readonly CVarDef<bool>[] AdultFlags =
+    {
+        WolfgateCVars.NsfwEnabled,
+        WolfgateCVars.AnatomyEnabled,
+        WolfgateCVars.IntimacyEnabled,
+    };
 
     /// <summary>Where the pins of a species' body go on its 32 pixel frame, seen from the south.</summary>
     private static readonly Dictionary<WGAugmentSlot, Vector2> SpeciesPins = new()
@@ -72,6 +86,33 @@ public sealed partial class CharacterStudioWindow
         && _entMan.System<ClientGenitalConsentSystem>().ViewerHasMaster()
         && IoCManager.Resolve<IClientConsentManager>().GetConsentSettings().Toggles.TryGetValue("WGIntimacy", out var state)
         && state == "on";
+
+    /// <summary>The picked organs, without adult ones while those aren't listed.</summary>
+    private IEnumerable<WGOrganPick> ShownOrgans()
+    {
+        var adult = ShowAdultOrgans;
+        return _doc.Organs.Where(pick => adult || !_proto.TryIndex(pick.Option, out var option) || !option.Adult);
+    }
+
+    private void WatchAdultFlags()
+    {
+        foreach (var flag in AdultFlags)
+            _cfg.OnValueChanged(flag, OnAdultFlag);
+    }
+
+    private void UnwatchAdultFlags()
+    {
+        foreach (var flag in AdultFlags)
+            _cfg.UnsubValueChanged(flag, OnAdultFlag);
+    }
+
+    /// <summary>The server turned adult content on or off: lists the organs and their problems again.</summary>
+    private void OnAdultFlag(bool enabled)
+    {
+        _organGrab = null;
+        UpdateErrors();
+        FillOrgans();
+    }
 
     private Control BuildOrganPanel()
     {
@@ -160,19 +201,36 @@ public sealed partial class CharacterStudioWindow
                 continue;
 
             var pick = _doc.Organs.FirstOrDefault(pick => pick.Option == option.ID);
+            if (pick == null && IsForOthers(option, body))
+                continue;
+
             if (_organFilter is { } filter && !InnateOrganRules.Fits(option, filter, body) && pick?.Host != filter)
                 continue;
 
             if (group != option.Group)
             {
                 group = option.Group;
-                _organList.AddChild(Heading($"wg-organ-group-{option.Group.ToString().ToLowerInvariant()}"));
+                var heading = Heading($"wg-organ-group-{option.Group.ToString().ToLowerInvariant()}");
+                if (group == WGOrganGroup.Adult)
+                    heading.FontColorOverride = OrganAdult;
+
+                _organList.AddChild(heading);
                 if (group == WGOrganGroup.Adult)
                     _organList.AddChild(Text(Loc.GetString("wg-organ-adult-count", ("count", InnateOrganRules.CountAdult(_doc.Organs, _proto)), ("max", OrganLimits.MaxAdult))));
             }
 
             _organList.AddChild(OrganCard(option, pick, body));
         }
+    }
+
+    /// <summary>
+    /// Whether an organ is only for flesh or only for a synthetic and the body is the other, or replaces one that this
+    /// kind of chassis isn't built with.
+    /// </summary>
+    private static bool IsForOthers(WGOrganOptionPrototype option, InnateOrganBody body)
+    {
+        return !option.Biotypes.Contains(body.Biotype)
+               || body.Biotype == WGBiotype.Synthetic && !InnateOrganRules.IsAdded(option.Slot) && !body.HasOrgan(option.Slot);
     }
 
     private void FillOrganSummary()
@@ -192,7 +250,7 @@ public sealed partial class CharacterStudioWindow
             points.AddStyleClass("Danger");
 
         var random = TextButton("wg-organ-random", ScatterOrgans);
-        Allow(random, Loc.GetString("wg-organ-random-tooltip"), _doc.Organs.Count == 0 ? Loc.GetString("wg-organ-random-none") : null);
+        Allow(random, Loc.GetString("wg-organ-random-tooltip"), !ShownOrgans().Any() ? Loc.GetString("wg-organ-random-none") : null);
         _organSummary.AddChild(Row(points, random));
         if (_organFilter is { } filter)
         {
@@ -229,9 +287,16 @@ public sealed partial class CharacterStudioWindow
                 AddOrgan(option.ID, place);
         };
 
+        var name = new Label { Text = Loc.GetString(option.Name), HorizontalExpand = true, ClipText = true, StyleClasses = { StyleWolfgate.StyleClassCreatorFieldLabel } };
+        if (option.Adult)
+        {
+            icon.FontColorOverride = OrganAdult;
+            name.FontColorOverride = OrganAdult;
+        }
+
         var card = Column(
             Row(icon,
-                new Label { Text = Loc.GetString(option.Name), HorizontalExpand = true, ClipText = true, StyleClasses = { StyleWolfgate.StyleClassCreatorFieldLabel } },
+                name,
                 new Label { Text = Loc.GetString("wg-organ-cost", ("cost", cost)) },
                 toggle),
             Text(Loc.GetString(option.Description)));
@@ -244,7 +309,11 @@ public sealed partial class CharacterStudioWindow
         if (pick != null)
             AddOrganControls(card, option, pick, body);
 
-        return Card(card);
+        var panel = Card(card);
+        if (option.Adult)
+            panel.ModulateSelfOverride = OrganAdult;
+
+        return panel;
     }
 
     /// <summary>Where a picked organ goes, how it is used there and what else can be chosen about it.</summary>
@@ -450,12 +519,13 @@ public sealed partial class CharacterStudioWindow
 
         var dragged = _organGrab?.Option is { } id && _proto.TryIndex<WGOrganOptionPrototype>(id, out var option) ? option : null;
         var radius = MathF.Max(4, cell / 2);
+        var shown = ShownOrgans().ToList();
         foreach (var place in places)
         {
             if (body.Blocked.Contains(place) || OrganPin(place) is not { } pin)
                 continue;
 
-            var holds = _doc.Organs.Any(organ => organ.Host == place && (dragged == null || organ.Option != dragged.ID));
+            var holds = shown.Any(organ => organ.Host == place && (dragged == null || organ.Option != dragged.ID));
             handle.DrawCircle(pin * cell, radius + 1, Color.Black.WithAlpha(0.6f), false);
             if (holds)
                 handle.DrawCircle(pin * cell, radius, PinColour);
@@ -492,7 +562,7 @@ public sealed partial class CharacterStudioWindow
     private void GrabOrgan(Vector2i pixel)
     {
         _organGrab = OrganPlaceAt(pixel, _ => true) is { } place
-            ? (place, _doc.Organs.LastOrDefault(organ => organ.Host == place)?.Option.Id)
+            ? (place, ShownOrgans().LastOrDefault(organ => organ.Host == place)?.Option.Id)
             : null;
     }
 

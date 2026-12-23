@@ -5,6 +5,7 @@ using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.Genitals.Profile;
 using Content.Shared.Body.Prototypes;
 using Content.Shared.Preferences;
+using Content.Shared.Traits;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._WG.InnateOrgans;
@@ -23,11 +24,14 @@ public sealed class InnateOrganBody
     /// <summary>The parts an organ can go in, in order; null for a custom body that isn't known here.</summary>
     public List<WGAugmentPlace>? Places;
 
-    /// <summary>Parts that can't hold one: missing or made of metal.</summary>
+    /// <summary>Parts that can't hold one: missing, or metal on a body of flesh.</summary>
     public readonly HashSet<WGAugmentPlace> Blocked = new();
 
     /// <summary>Organ slots that cyberware fills.</summary>
     public readonly HashSet<string> Augmented = new();
+
+    /// <summary>The traits the character has.</summary>
+    public IReadOnlySet<ProtoId<TraitPrototype>> Traits = new HashSet<ProtoId<TraitPrototype>>();
 
     public bool Wings;
 
@@ -63,6 +67,7 @@ public sealed class InnateOrganBody
         var body = new InnateOrganBody
         {
             Species = profile.Species,
+            Traits = profile.TraitPreferences,
             Biotype = WGBiotypeGates.Effective(profile, proto),
             Body = WGAugmentRules.Body(profile.Species, profile.Biotype, proto, factory),
             Adult = GenitalProfileValidator.IsEligibleClamped(profile.Age, profile.Species, proto),
@@ -86,7 +91,7 @@ public sealed class InnateOrganBody
                     .Select(slot => new WGAugmentPlace(slot)));
         }
 
-        // Metal can't be hurt as flesh is, so an organ in it would be safe from everything.
+        // Metal can't be hurt as flesh is, so a flesh organ in it would be safe from everything. A synthetic's modules can.
         var candidates = body.Places ?? profile.Augments.Keys.Concat(claimed.Keys.Select(slot => new WGAugmentPlace(slot))).ToList();
         foreach (var place in candidates)
         {
@@ -98,7 +103,8 @@ public sealed class InnateOrganBody
                 : null;
             if (IsMissing(profile, place, proto)
                 || above is { } on && IsMissing(profile, on, proto)
-                || WGAugmentRules.Synthetic(profile.Species, place, profile.Augments, claimed, proto, factory, profile.Biotype, custom, above))
+                || body.Biotype != WGBiotype.Synthetic
+                && WGAugmentRules.Synthetic(profile.Species, place, profile.Augments, claimed, proto, factory, profile.Biotype, custom, above))
                 body.Blocked.Add(place);
         }
 

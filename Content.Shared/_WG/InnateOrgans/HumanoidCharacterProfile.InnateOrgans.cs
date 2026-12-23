@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Shared._WG.Augments;
 using Content.Shared._WG.InnateOrgans;
 using Robust.Shared.Configuration;
 using Robust.Shared.Prototypes;
@@ -14,6 +15,23 @@ public sealed partial class HumanoidCharacterProfile
     public HumanoidCharacterProfile WithInnateOrgans(IEnumerable<WGOrganPick> organs)
     {
         return new(this) { InnateOrgans = organs.ToList() };
+    }
+
+    /// <summary>
+    /// Gives a character saved before some traits became organs the organs in their place, after those it picked. For a
+    /// trait with one for flesh and one for a synthetic it gets both, of which validation leaves the one it can have.
+    /// </summary>
+    public HumanoidCharacterProfile WithTraitsAsOrgans()
+    {
+        var organs = InnateOrgans.ToList();
+        foreach (var (trait, options) in InnateOrganRules.FormerTraits)
+        {
+            if (_traitPreferences.Remove(trait))
+                organs.AddRange(options.Select(option => new WGOrganPick(option, WGAugmentSlot.Chest)));
+        }
+
+        InnateOrgans = organs;
+        return this;
     }
 
     private void EnsureInnateOrgansValid(IPrototypeManager proto, IComponentFactory factory, IConfigurationManager cfg)

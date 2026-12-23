@@ -50,12 +50,17 @@ public sealed partial class HumanoidProfileEditor
             ((Button) CreatorTabStrip.GetChild(index)).Pressed = true;
     }
 
-    private void OnAdultFlag(bool value) => RefreshCreatorTabs();
+    private void OnAdultFlag(bool value)
+    {
+        RefreshCreatorTabs();
+        UpdateInnateOrgans();
+    }
 
     private void WatchAdultFlags()
     {
         _cfgManager.OnValueChanged(WolfgateCVars.NsfwEnabled, OnAdultFlag);
         _cfgManager.OnValueChanged(WolfgateCVars.AnatomyEnabled, OnAdultFlag);
+        _cfgManager.OnValueChanged(WolfgateCVars.IntimacyEnabled, OnAdultFlag);
         RefreshCreatorTabs();
     }
 
@@ -63,5 +68,6 @@ public sealed partial class HumanoidProfileEditor
     {
         _cfgManager.UnsubValueChanged(WolfgateCVars.NsfwEnabled, OnAdultFlag);
         _cfgManager.UnsubValueChanged(WolfgateCVars.AnatomyEnabled, OnAdultFlag);
+        _cfgManager.UnsubValueChanged(WolfgateCVars.IntimacyEnabled, OnAdultFlag);
     }
 }

@@ -6,7 +6,8 @@ real organs, so they can be hurt, cut out, lost with their limb and transplanted
 own organs, such as the heart, to another part.
 
 Players open the studio's **Organs** mode (Shift+6, or the Organs button in the character creator's Body card). They
-have 6 points, get up to 4 more from drawbacks, and may take 2 organs with an ability. Synthetic characters get none.
+have 6 points, get up to 4 more from drawbacks, and may take 2 organs with an ability. Synthetic characters
+have modules of their own in `modules.yml`, under the same limits.
 Organs for private interactions (`adult: true`) are free, have a limit of 3 and belong to the
 [Intimacy](../Intimacy/README.md) module.
 
@@ -17,6 +18,25 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - **Building and grants:** `InnateOrganSystem`. An organ gives its components only while it works in a body, and takes
   back only what neither the species nor another organ gives.
 - **Strikes:** `StrikeGlandSystem`. The part a gland is in decides how it strikes and what clothing blocks it.
+- **Claws:** `ClawOrganSystem`. The organ grants the Reptilians' `Claws`, which grow and are clipped as theirs are, and sets
+  the body's unarmed hit to a Reptilian's until they are lost.
+- **Echo ears:** `EchoEarsSystem`. The server sends the places of creatures in range to the one player, and `EchoOverlay`
+  draws them. Loud shots within 8 metres add strain that wears off; 12 at once deafen and blur for 6 seconds. Ear
+  protection stops it.
+- **Night eyes:** `LightBlindEyesSystem` blurs sight by the light of the lamps around, which leaves out daylight. Anything
+  worn that stops flashes stops it, and their night vision with it (`ShadedEyesSystem`).
+- **Liver, marrow and spleen:** these were traits. `InnateOrganRules.FormerTraits` lists which became what, and
+  `WithTraitsAsOrgans` converts a character saved with one when it is loaded or imported.
+- **Drawbacks:** `OrganDrawbackSystem`. Cold blood doesn't shiver, a leaky pump loses hydraulic fluid down to a floor that
+  never kills, and a hungry cell drains half again as fast. Thin blood clots slower, in `WoundBleedingSystem`. Glass bones take a
+  hit as a harder one in `WoundFractureSystem`, and noisy servos are a `FootstepModifier`. Each sits in an organ the body needs,
+  so that nobody takes the points and has it cut out for free; the servos can't be pulled (`WGFixedModule`).
+- **Health analyzer:** a picked organ's `note` says what a medic should know, and the row names the part if it isn't the usual
+  one. Adult organs aren't listed.
+- **Modules:** what a synthetic picks. They come out of and go into the chassis bay, any chassis' and not only one made with
+  a place for them, and never into flesh. The toxin injector and thread spinner run on the power cell, and radiation
+  shielding halves what reaches the rad collector and core. Adult organs go in a chassis too, but the panel and the bay
+  don't list them.
 - **Starting gear:** `BreathingGearSystem` starts nitrogen and plasma breathers with a double emergency tank of their gas
   at hand. `survival.yml` has the plasma tanks, box and loadouts.
 - **Holding breath:** `HoldBreathSystem` gives nitrogen and plasma lungs an action to stop breathing, so their owner can take
@@ -37,13 +57,19 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 ### Server
 
 - [`Content.Server/_WG/InnateOrgans/BreathingGearSystem.cs`](BreathingGearSystem.cs)
+- [`Content.Server/_WG/InnateOrgans/ClawOrganSystem.cs`](ClawOrganSystem.cs)
+- [`Content.Server/_WG/InnateOrgans/EchoEarsSystem.cs`](EchoEarsSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/HoldBreathSystem.cs`](HoldBreathSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/InnateOrganJson.cs`](InnateOrganJson.cs)
 - [`Content.Server/_WG/InnateOrgans/InnateOrganSystem.cs`](InnateOrganSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/InnateOrganSystem.Grants.cs`](InnateOrganSystem.Grants.cs)
+- [`Content.Server/_WG/InnateOrgans/LightBlindEyesSystem.cs`](LightBlindEyesSystem.cs)
+- [`Content.Server/_WG/InnateOrgans/OrganDrawbackSystem.cs`](OrganDrawbackSystem.cs)
+- [`Content.Server/_WG/InnateOrgans/PoweredSpinnerSystem.cs`](PoweredSpinnerSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/RespiratorSystem.HoldBreath.cs`](RespiratorSystem.HoldBreath.cs)
 - [`Content.Server/_WG/InnateOrgans/SolutionInjectOnCollideSystem.InnateOrgans.cs`](SolutionInjectOnCollideSystem.InnateOrgans.cs)
 - [`Content.Server/_WG/InnateOrgans/StrikeGlandSystem.cs`](StrikeGlandSystem.cs)
+- [`Content.Server/_WG/InnateOrgans/WGClawedComponent.cs`](WGClawedComponent.cs)
 - [`Content.Server/_WG/InnateOrgans/WGInnateOrgansComponent.cs`](WGInnateOrgansComponent.cs)
 - [`Content.Server/_WG/InnateOrgans/WGStrikerComponent.cs`](WGStrikerComponent.cs)
 
@@ -56,10 +82,15 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Shared/_WG/InnateOrgans/InnateOrganRules.cs`](../../../Content.Shared/_WG/InnateOrgans/InnateOrganRules.cs)
 - [`Content.Shared/_WG/InnateOrgans/InnateOrganStats.cs`](../../../Content.Shared/_WG/InnateOrgans/InnateOrganStats.cs)
 - [`Content.Shared/_WG/InnateOrgans/InnateOrganSurgerySystem.cs`](../../../Content.Shared/_WG/InnateOrgans/InnateOrganSurgerySystem.cs)
+- [`Content.Shared/_WG/InnateOrgans/OrganDrawbackComponents.cs`](../../../Content.Shared/_WG/InnateOrgans/OrganDrawbackComponents.cs)
+- [`Content.Shared/_WG/InnateOrgans/ShadedEyesSystem.cs`](../../../Content.Shared/_WG/InnateOrgans/ShadedEyesSystem.cs)
 - [`Content.Shared/_WG/InnateOrgans/SharedHumanoidAppearanceSystem.InnateOrgans.cs`](../../../Content.Shared/_WG/InnateOrgans/SharedHumanoidAppearanceSystem.InnateOrgans.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGApplyInnateOrgansEvent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGApplyInnateOrgansEvent.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGBreathesLoadoutEffect.cs`](../../../Content.Shared/_WG/InnateOrgans/WGBreathesLoadoutEffect.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGBreathHoldComponent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGBreathHoldComponent.cs)
+- [`Content.Shared/_WG/InnateOrgans/WGClawOrganComponent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGClawOrganComponent.cs)
+- [`Content.Shared/_WG/InnateOrgans/WGEchoEars.cs`](../../../Content.Shared/_WG/InnateOrgans/WGEchoEars.cs)
+- [`Content.Shared/_WG/InnateOrgans/WGLightBlindEyesComponent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGLightBlindEyesComponent.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGOrganOptionPrototype.cs`](../../../Content.Shared/_WG/InnateOrgans/WGOrganOptionPrototype.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGOrganPick.cs`](../../../Content.Shared/_WG/InnateOrgans/WGOrganPick.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGReadyStrikeActionEvent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGReadyStrikeActionEvent.cs)
@@ -67,6 +98,8 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 
 ### Client
 
+- [`Content.Client/_WG/InnateOrgans/EchoEarsSystem.cs`](../../../Content.Client/_WG/InnateOrgans/EchoEarsSystem.cs)
+- [`Content.Client/_WG/InnateOrgans/EchoOverlay.cs`](../../../Content.Client/_WG/InnateOrgans/EchoOverlay.cs)
 - [`Content.Client/_WG/InnateOrgans/HumanoidProfileEditor.InnateOrgans.cs`](../../../Content.Client/_WG/InnateOrgans/HumanoidProfileEditor.InnateOrgans.cs)
 
 ### Integration tests
@@ -75,6 +108,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.IntegrationTests/Tests/_WG/InnateOrgans/InnateOrganRulesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/InnateOrgans/InnateOrganRulesTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/InnateOrgans/InnateOrganStudioTest.cs`](../../../Content.IntegrationTests/Tests/_WG/InnateOrgans/InnateOrganStudioTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/InnateOrgans/InnateOrganTest.cs`](../../../Content.IntegrationTests/Tests/_WG/InnateOrgans/InnateOrganTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/InnateOrgans/OrganDrawbackTest.cs`](../../../Content.IntegrationTests/Tests/_WG/InnateOrgans/OrganDrawbackTest.cs)
 
 ### Unit tests
 
@@ -83,6 +117,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 ### Prototypes
 
 - [`Resources/Prototypes/_WG/InnateOrgans/actions.yml`](../../../Resources/Prototypes/_WG/InnateOrgans/actions.yml)
+- [`Resources/Prototypes/_WG/InnateOrgans/modules.yml`](../../../Resources/Prototypes/_WG/InnateOrgans/modules.yml)
 - [`Resources/Prototypes/_WG/InnateOrgans/options.yml`](../../../Resources/Prototypes/_WG/InnateOrgans/options.yml)
 - [`Resources/Prototypes/_WG/InnateOrgans/organs.yml`](../../../Resources/Prototypes/_WG/InnateOrgans/organs.yml)
 - [`Resources/Prototypes/_WG/InnateOrgans/reagents.yml`](../../../Resources/Prototypes/_WG/InnateOrgans/reagents.yml)
@@ -103,13 +138,28 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Client/Lobby/UI/HumanoidProfileEditor.xaml`](../../../Content.Client/Lobby/UI/HumanoidProfileEditor.xaml): opens the studio on the organs (HumanoidProfileEditor.InnateOrgans.cs)
 - [`Content.Client/Lobby/UI/HumanoidProfileEditor.xaml.cs`](../../../Content.Client/Lobby/UI/HumanoidProfileEditor.xaml.cs)
 - [`Content.Server.Database/Model.cs`](../../../Content.Server.Database/Model.cs): the organs picked, as versioned JSON; empty for none.
-- [`Content.Server/Database/ServerDbBase.cs`](../../Database/ServerDbBase.cs)
+- [`Content.Server/_Onyx/Wounds/WoundBleedingSystem.cs`](../../_Onyx/Wounds/WoundBleedingSystem.cs): thin blood takes longer to clot
+- [`Content.Server/Database/ServerDbBase.cs`](../../Database/ServerDbBase.cs): rows saved before some traits became organs
 - [`Content.Server/Station/Systems/StationSpawningSystem.cs`](../../Station/Systems/StationSpawningSystem.cs): the body has its lungs before its internals are chosen for them
+- [`Content.Shared/_Onyx/Medical/HealthAnalyzerOrganInfo.cs`](../../../Content.Shared/_Onyx/Medical/HealthAnalyzerOrganInfo.cs): the organ picked in the studio, and the part it is in where that isn't the usual one
+- [`Content.Shared/_Onyx/Wounds/WoundFractureSystem.cs`](../../../Content.Shared/_Onyx/Wounds/WoundFractureSystem.cs)
+  - glass bones take a hit as a harder one
+  - glass bones
 - [`Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs`](../../../Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs): puts the picked organs in the parts the body ends up with
+- [`Content.Shared/NightVision/SharedNightVisionSystem.cs`](../../../Content.Shared/NightVision/SharedNightVisionSystem.cs): night eyes don't see in the dark through sunglasses
 - [`Content.Shared/Preferences/HumanoidCharacterProfile.cs`](../../../Content.Shared/Preferences/HumanoidCharacterProfile.cs): after the augments and traits that fill organ slots, before the loadouts that go by the lungs
+- [`Content.Shared/Sericulture/SericultureSystem.cs`](../../../Content.Shared/Sericulture/SericultureSystem.cs): a synthetic spins with no hunger to spend
 - [`Resources/Prototypes/_DV/Body/Prototypes/avali.yml`](../../../Resources/Prototypes/_DV/Body/Prototypes/avali.yml): flies between z-levels with its own flight muscles, not by being the species
 - [`Resources/Prototypes/_DV/Body/Prototypes/harpy.yml`](../../../Resources/Prototypes/_DV/Body/Prototypes/harpy.yml): flies between z-levels with its own flight muscles, not by being the species
 - [`Resources/Prototypes/_DV/Loadouts/Miscellaneous/survival.yml`](../../../Resources/Prototypes/_DV/Loadouts/Miscellaneous/survival.yml): by the lungs picked for the character first, then by its species
+- [`Resources/Prototypes/_HL/Traits/shadekin.yml`](../../../Resources/Prototypes/_HL/Traits/shadekin.yml): PlateletFactories is an organ now, which rules this trait out itself
+- [`Resources/Prototypes/_Mono/Traits/physical.yml`](../../../Resources/Prototypes/_Mono/Traits/physical.yml)
+  - BionicSpinarette is the WGSilkGland organ now
+  - LiquorLifeline is the WGDwarfLiver organ now
+  - HardenedLymphocytes is the WGFilterSpleen organ now
+  - AlcoholTolerance is the WGStrongLiver organ now
+  - PlateletFactories is the WGMendingMarrow organ now
+  - NaniteRepairDrones is the WGRepairNanites organ now
 - [`Resources/Prototypes/_NF/Catalog/VendingMachines/Inventories/tankdispenser.yml`](../../../Resources/Prototypes/_NF/Catalog/VendingMachines/Inventories/tankdispenser.yml): refills for plasma lungs; limited, as plasma burns and sells
 - [`Resources/Prototypes/_NF/Loadouts/contractor_loadout_groups.yml`](../../../Resources/Prototypes/_NF/Loadouts/contractor_loadout_groups.yml): the box for plasma lungs
 - [`Resources/Prototypes/_NF/Loadouts/loadout_effects.yml`](../../../Resources/Prototypes/_NF/Loadouts/loadout_effects.yml): by the lungs picked for the character first, then by its species

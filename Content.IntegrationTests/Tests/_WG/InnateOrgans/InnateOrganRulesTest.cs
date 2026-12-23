@@ -6,12 +6,14 @@ using Content.Server.Body.Components;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.Biotype;
 using Content.Shared._WG.InnateOrgans;
+using Content.Shared._WG.Wolfmed.Body;
 using Content.Shared.Body.Organ;
 using Content.Shared.Body.Prototypes;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Humanoid.Markings;
 using Content.Shared.Humanoid.Prototypes;
 using Content.Shared.Preferences;
+using Content.Shared.Traits;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Prototypes;
@@ -55,6 +57,7 @@ public sealed class InnateOrganRulesTest
                     Assert.That(loc.HasString(option.Name), Is.True, $"{option.ID} has no name.");
                     Assert.That(loc.HasString(option.Description), Is.True, $"{option.ID} has no description.");
                     Assert.That(option.Limit is { } limit && loc.HasString(limit), Is.True, $"{option.ID} doesn't say what holds it back.");
+                    Assert.That(option.Note is not { } note || loc.HasString(note), Is.True, $"{option.ID} has no note for medics.");
                     Assert.That(loc.HasString($"wg-organ-group-{option.Group.ToString().ToLowerInvariant()}"), Is.True);
                     Assert.That(InnateOrganRules.IsAdded(option.Slot) || natural.Contains(option.Slot), Is.True, $"{option.ID}: no body has a {option.Slot}.");
                     Assert.That(slots.Where(slot => slot != option.Slot && (slot.Contains(option.Slot) || option.Slot.Contains(slot))), Is.Empty,
@@ -97,13 +100,42 @@ public sealed class InnateOrganRulesTest
         {
             var body = InnateOrganBody.Of(HumanoidCharacterProfile.DefaultWithSpecies("Human"), server.ProtoMan, server.EntMan.ComponentFactory);
             Assert.That(body.Adult, Is.True);
-            var picks = new[] { Pick("WGVenomGland"), Pick("WGSilkGland"), Pick("WGTentacles"), Pick("WGOvipositor"), Pick("WGPheromoneGland"), Pick("WGLongTongue", WGAugmentSlot.Head) };
+            var picks = new[] { Pick("WGVenomGland"), Pick("WGSilkGland"), Pick("WGTailMaw"), Pick("WGOvipositor"), Pick("WGPheromoneGland"), Pick("WGLongTongue", WGAugmentSlot.Head) };
             var kept = InnateOrganRules.Validate(picks, body, Limits, server.ProtoMan);
-            Assert.That(kept.Select(pick => pick.Option.Id), Is.EqualTo(new[] { "WGVenomGland", "WGSilkGland", "WGTentacles", "WGOvipositor", "WGPheromoneGland" }));
+            Assert.That(kept.Select(pick => pick.Option.Id), Is.EqualTo(new[] { "WGVenomGland", "WGSilkGland", "WGTailMaw", "WGOvipositor", "WGPheromoneGland" }));
 
             body.Adult = false;
             kept = InnateOrganRules.Validate(picks, body, Limits, server.ProtoMan);
             Assert.That(kept.Select(pick => pick.Option.Id), Is.EqualTo(new[] { "WGVenomGland", "WGSilkGland" }));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Glass bones aren't offered to a species without bones, which would be points for nothing.</summary>
+    [Test]
+    public async Task GlassBonesNeedBonesTest()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        await server.WaitAssertion(() =>
+        {
+            var proto = server.ProtoMan;
+            var factory = server.EntMan.ComponentFactory;
+            var option = proto.Index<WGOrganOptionPrototype>("WGGlassBones");
+            Assert.Multiple(() =>
+            {
+                foreach (var species in proto.EnumeratePrototypes<SpeciesPrototype>().Where(species => species.RoundStart))
+                {
+                    var body = InnateOrganBody.Of(HumanoidCharacterProfile.DefaultWithSpecies(species.ID), proto, factory);
+                    if (InnateOrganRules.Refusal(option, body) != null)
+                        continue;
+
+                    var bones = body.Body!.Slots.Values.Any(slot => slot.Part is { } part
+                        && proto.Index<EntityPrototype>(part).TryComp<WolfmedBodyPartComponent>(out var made, factory)
+                        && made.FractureProfile != null);
+                    Assert.That(bones, Is.True, $"{species.ID} has no bones.");
+                }
+            });
         });
         await pair.CleanReturnAsync();
     }
@@ -142,6 +174,45 @@ public sealed class InnateOrganRulesTest
                     ? comp.MetabolizerTypes?.Select(type => type.Id) ?? []
                     : [];
             }
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A character saved with the traits that became organs loads with the organs, those its body can have.</summary>
+    [Test]
+    public async Task FormerTraitsBecomeOrgansTest()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        await server.WaitAssertion(() =>
+        {
+            var proto = server.ProtoMan;
+            var factory = server.ResolveDependency<IComponentFactory>();
+
+            string[] Load(string species, WGBiotype biotype, params string[] traits)
+            {
+                var profile = HumanoidCharacterProfile.DefaultWithSpecies(species).WithBiotype(biotype);
+                var saved = (HashSet<ProtoId<TraitPrototype>>) profile.TraitPreferences;
+                saved.UnionWith(traits.Select(trait => new ProtoId<TraitPrototype>(trait)));
+                profile.WithTraitsAsOrgans();
+                Assert.That(profile.TraitPreferences, Is.Empty);
+                return InnateOrganRules.Validate(profile.InnateOrgans, InnateOrganBody.Of(profile, proto, factory), Limits, proto)
+                    .Select(pick => pick.Option.Id).ToArray();
+            }
+
+            Assert.Multiple(() =>
+            {
+                foreach (var (trait, options) in InnateOrganRules.FormerTraits)
+                {
+                    Assert.That(proto.HasIndex<TraitPrototype>(trait), Is.False, $"{trait} is still a trait.");
+                    Assert.That(options.All(proto.HasIndex<WGOrganOptionPrototype>), Is.True, $"{trait} became nothing.");
+                }
+
+                Assert.That(Load("Human", WGBiotype.Default, "PlateletFactories", "BionicSpinarette"), Is.EquivalentTo(new[] { "WGMendingMarrow", "WGSilkGland" }));
+                Assert.That(Load("Human", WGBiotype.Default, "LiquorLifeline"), Is.EqualTo(new[] { "WGDwarfLiver" }));
+                Assert.That(Load("Human", WGBiotype.Default, "WGRadFiend"), Is.EqualTo(new[] { "WGRadSpleen" }));
+                Assert.That(Load("IPC", WGBiotype.Default, "WGRadFiend", "NaniteRepairDrones"), Is.EquivalentTo(new[] { "WGRadShielding", "WGRepairNanites" }));
+            });
         });
         await pair.CleanReturnAsync();
     }
@@ -202,7 +273,11 @@ public sealed class InnateOrganRulesTest
                 Assert.That(Kept(human, Pick("WGVenomGland"), Pick("WGNightEyes")), Is.EqualTo(new[] { "WGNightEyes@Head" }), "7 points: the dearest goes.");
                 Assert.That(Kept(human, Pick("WGVenomGland"), Pick("WGNightEyes"), Pick("WGSmallStomach")), Has.Count.EqualTo(3), "A drawback pays for it.");
                 Assert.That(Kept(human, Pick("WGSilkGland"), Pick("WGFlightMuscles"), Pick("WGNitrogenLungs")), Has.Count.EqualTo(3), "7 - 1 is 6.");
-                Assert.That(Kept(human.WithBiotype(WGBiotype.Synthetic), Pick("WGSilkGland")), Is.Empty, "No organs in a synthetic body.");
+                Assert.That(Kept(human.WithBiotype(WGBiotype.Synthetic), Pick("WGSilkGland")), Is.Empty, "No flesh in a synthetic body.");
+                Assert.That(Kept(human.WithBiotype(WGBiotype.Synthetic), Pick("WGThreadSpinner", WGAugmentSlot.LeftArm)), Is.EqualTo(new[] { "WGThreadSpinner@LeftArm" }), "Metal limbs hold modules.");
+                Assert.That(Kept(human, Pick("WGThreadSpinner")), Is.Empty, "No modules in flesh.");
+                Assert.That(Kept(human.WithBiotype(WGBiotype.Synthetic), Pick("WGMovedPump", WGAugmentSlot.LeftLeg)), Has.Count.EqualTo(1));
+                Assert.That(Kept(HumanoidCharacterProfile.DefaultWithSpecies("Synth"), Pick("WGMovedHeart", WGAugmentSlot.LeftLeg)), Has.Count.EqualTo(1));
                 Assert.That(Kept(HumanoidCharacterProfile.DefaultWithSpecies("Moth"), Pick("WGFlightMuscles")), Is.Empty, "A moth has its own.");
                 Assert.That(Kept(HumanoidCharacterProfile.DefaultWithSpecies("Vox"), Pick("WGNitrogenLungs")), Is.Empty);
                 Assert.That(Kept(HumanoidCharacterProfile.DefaultWithSpecies("SlimePerson"), Pick("WGSmallStomach")), Is.Empty, "A slime has no stomach.");

@@ -164,6 +164,7 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
         _bodies.BodyLoaded += OnBodyLoaded;
         _bodies.BodyMissing += OnBodyMissing;
         _cfg.OnValueChanged(CustomMarkingCVars.BodyReach, OnBodyReachChanged);
+        WatchAdultFlags();
         _input.FirstChanceOnKeyEvent += OnKey;
         OnClose += Shutdown;
 
@@ -224,6 +225,7 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
         _bodies.BodyLoaded -= OnBodyLoaded;
         _bodies.BodyMissing -= OnBodyMissing;
         _cfg.UnsubValueChanged(CustomMarkingCVars.BodyReach, OnBodyReachChanged);
+        UnwatchAdultFlags();
         _input.FirstChanceOnKeyEvent -= OnKey;
         ShutdownPreview();
         _stack.Dispose();

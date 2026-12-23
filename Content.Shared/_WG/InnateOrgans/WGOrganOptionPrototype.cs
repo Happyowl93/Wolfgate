@@ -3,6 +3,7 @@ using Content.Shared._WG.Biotype;
 using Content.Shared.Body.Part;
 using Content.Shared.Humanoid.Markings;
 using Content.Shared.Humanoid.Prototypes;
+using Content.Shared.Traits;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._WG.InnateOrgans;
@@ -24,6 +25,10 @@ public sealed partial class WGOrganOptionPrototype : IPrototype
     [DataField]
     public LocId? Limit;
 
+    /// <summary>What a medic should know about it, shown under the organ on the health analyzer.</summary>
+    [DataField]
+    public LocId? Note;
+
     /// <summary>The organ it puts in the body; left out, the body's own organ in <see cref="Slot"/>.</summary>
     [DataField]
     public EntProtoId? Organ;
@@ -38,6 +43,10 @@ public sealed partial class WGOrganOptionPrototype : IPrototype
     /// <summary>Components the organ is given before it goes in.</summary>
     [DataField]
     public ComponentRegistry OrganComponents = new();
+
+    /// <summary>What it gives its body, for one without an organ of its own. Others say so on the organ.</summary>
+    [DataField]
+    public ComponentRegistry Grants = new();
 
     /// <summary>The kinds of body part it may go in; empty for any.</summary>
     [DataField]
@@ -95,6 +104,10 @@ public sealed partial class WGOrganOptionPrototype : IPrototype
     [DataField]
     public HashSet<ProtoId<SpeciesPrototype>> SpeciesBlacklist = new();
 
+    /// <summary>Traits it can't be had with.</summary>
+    [DataField]
+    public HashSet<ProtoId<TraitPrototype>> TraitBlacklist = new();
+
     /// <summary>What the player chooses about it. The first option of each is the default.</summary>
     [DataField]
     public List<WGOrganSetting> Settings = new();
@@ -142,9 +155,12 @@ public enum WGOrganGroup : byte
 {
     Breathing,
     Digestion,
+    Blood,
     Senses,
     Glands,
+    Weapons,
     Movement,
+    Drawbacks,
     Placement,
     Adult,
 }

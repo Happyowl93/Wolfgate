@@ -105,8 +105,55 @@
       action: ActionToggleNightVision
     - type: WGMoyoAbyssalSight
       flashMultiplier: 2
+    - type: WGLightBlindEyes
   - type: StaticPrice
     price: 0
+
+- type: entity
+  parent: WGBaseInnateOrgan
+  id: WGOrganEchoEars
+  name: echo ears
+  description: Big, folded inner ears. Loud noises hurt them.
+  components:
+  - type: Organ
+    slotId: wg_innate_echo
+  - type: Sprite
+    state: ears
+  - type: WGEchoOrgan
+  - type: WGInnateOrgan
+    grants:
+    - type: WGEchoEars
+
+# Claws. The stages are the Reptilians' own; WGClawOrgan adds the way they swing.
+
+- type: entity
+  parent: WGBaseInnateOrgan
+  id: WGOrganClaws
+  name: claw roots
+  description: The part of a claw that keeps growing.
+  components:
+  - type: Organ
+    slotId: wg_innate_claws
+  - type: WGClawOrgan
+    damage:
+      types:
+        Blunt: 3
+    attackRate: 1.5
+    hitSound:
+      collection: AlienClaw
+    animation: WeaponArcClaw
+  - type: WGInnateOrgan
+    grants:
+    - type: Claws
+      clawStage: ReptilianTinyClaws
+      clawGrowthNotification: claws-growth
+      claws:
+        -1: ReptilianDeclawed
+        0: ReptilianTinyClaws
+        1: ReptilianSmallClaws
+        2: ReptilianMediumClaws
+        3: ReptilianBigClaws
+        4: ReptilianHugeClaws
 
 # Glands
 
@@ -200,3 +247,71 @@
     - type: CEControllableFlight
       startFlightDoAfter: 1.5
     - type: WGWingedFlyer
+
+# Liver, marrow and spleen
+
+- type: entity
+  parent: OrganDwarfLiver
+  id: WGOrganDwarfLiver
+  components:
+  - type: StaticPrice
+    price: 0
+
+- type: entity
+  parent: WGBaseInnateOrgan
+  id: WGOrganMendingMarrow
+  name: mending marrow
+  description: Dark red marrow. It clots over while you look at it.
+  components:
+  - type: Organ
+    slotId: wg_innate_marrow
+  - type: WGMarrow
+  - type: WGInnateOrgan
+    grants:
+    - type: PlateletFactories
+      intervalSeconds: 1
+      damagePerInterval:
+        groups:
+          Brute: -0.15
+          Burn: -0.15
+      critMultiplier: 0.25
+
+- type: entity
+  parent: WGBaseInnateOrgan
+  id: WGOrganFilterSpleen
+  name: filtering spleen
+  description: Twice the size it should be.
+  components:
+  - type: Organ
+    slotId: wg_innate_spleen
+  - type: Sprite
+    state: liver
+  - type: WGSpleen
+  - type: WGInnateOrgan
+    grants:
+    - type: DamageProtectionBuff
+      modifiers:
+        spleen:
+          id: WGFilterSpleen
+          flatReductions:
+            Radiation: 1
+
+- type: entity
+  parent: WGBaseInnateOrgan
+  id: WGOrganRadSpleen
+  name: black spleen
+  description: Black all the way through. Makes a Geiger counter go quiet.
+  components:
+  - type: Organ
+    slotId: wg_innate_spleen
+  - type: Sprite
+    state: liver
+  - type: WGSpleen
+  - type: WGInnateOrgan
+    grants:
+    - type: DamageProtectionBuff
+      modifiers:
+        spleen:
+          id: WGRadSpleen
+          coefficients:
+            Radiation: 0

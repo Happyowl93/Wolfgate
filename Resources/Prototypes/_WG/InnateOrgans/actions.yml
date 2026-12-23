@@ -21,3 +21,14 @@
       sprite: Mobs/Species/Human/organs.rsi
       state: lung-l
     event: !type:WGHoldBreathActionEvent {}
+
+- type: entity
+  id: WGActionEcho
+  name: Echolocate
+  description: Click your tongue to hear every creature within 9 tiles, even through walls or in the dark. Others hear the click. It needs air to carry.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    useDelay: 8
+    icon: /Textures/_WG/FontAwesome/Solid/ear-listen.svg.192dpi.png
+    event: !type:WGEchoActionEvent {}

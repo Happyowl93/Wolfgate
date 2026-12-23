@@ -15,6 +15,18 @@ public static class InnateOrganRules
     /// <summary>What the slot of an organ no body has by itself starts with.</summary>
     public const string AddedSlotPrefix = "wg_innate_";
 
+    /// <summary>Traits that became organs, which saved characters may still have, and the options in their place.</summary>
+    public static readonly (string Trait, string[] Options)[] FormerTraits =
+    {
+        ("BionicSpinarette", new[] { "WGSilkGland" }),
+        ("LiquorLifeline", new[] { "WGDwarfLiver" }),
+        ("AlcoholTolerance", new[] { "WGStrongLiver" }),
+        ("PlateletFactories", new[] { "WGMendingMarrow" }),
+        ("NaniteRepairDrones", new[] { "WGRepairNanites" }),
+        ("HardenedLymphocytes", new[] { "WGFilterSpleen" }),
+        ("WGRadFiend", new[] { "WGRadSpleen", "WGRadShielding" }),
+    };
+
     /// <summary>The most picks read from a profile a client sent, far more than the points allow.</summary>
     private const int MaxRead = 32;
 
@@ -36,6 +48,16 @@ public static class InnateOrganRules
     {
         return WGAugmentLayout.Limb(place.Slot)?.Type
                ?? (place.Slot == WGAugmentSlot.Head ? BodyPartType.Head : BodyPartType.Torso);
+    }
+
+    /// <summary>The place of a part that a surgeon wouldn't look for an organ in: any but the head and torso.</summary>
+    public static WGAugmentSlot? UnusualPlace(BodyPartComponent? part)
+    {
+        if (part == null || part.PartType is BodyPartType.Head or BodyPartType.Torso)
+            return null;
+
+        var side = part.PartType is BodyPartType.Tail or BodyPartType.Segment ? BodyPartSymmetry.None : part.Symmetry;
+        return WGAugmentLayout.SlotOf(part.PartType, side);
     }
 
     public static int Cost(WGOrganOptionPrototype option, WGAugmentPlace host)
@@ -108,6 +130,9 @@ public static class InnateOrganRules
 
         if (option.SpeciesBlacklist.Contains(body.Species))
             return "wg-organ-reason-species";
+
+        if (option.TraitBlacklist.Overlaps(body.Traits))
+            return "wg-organ-reason-trait";
 
         // A body that has the added organ by nature needs no second one, and one without the slot has nothing to replace.
         if (IsAdded(option.Slot) == body.HasOrgan(option.Slot))

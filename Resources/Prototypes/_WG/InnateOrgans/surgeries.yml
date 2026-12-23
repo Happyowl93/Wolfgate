@@ -132,6 +132,142 @@
 
 - type: entity
   parent: SurgeryBase
+  id: WGSurgeryRemoveClaws
+  name: Remove Claw Roots
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    requirement: SurgeryOpenIncision
+    steps:
+    - SurgeryStepClampInternalBleeders
+    - SurgeryStepRemoveOrgan
+  - type: SurgeryOrganCondition
+    organ:
+    - type: WGClawOrgan
+
+- type: entity
+  parent: SurgeryBase
+  id: WGSurgeryInsertClaws
+  name: Insert Claw Roots
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    requirement: SurgeryOpenIncision
+    steps:
+    - SurgeryStepInsertOrgan
+    - SurgeryStepSealOrganWound
+  - type: SurgeryOrganSlotCondition
+    organSlot: wg_innate_claws
+  - type: SurgeryOrganCondition
+    organ:
+    - type: WGClawOrgan
+    inverse: true
+    reattaching: true
+
+- type: entity
+  parent: SurgeryBase
+  id: WGSurgeryRemoveEchoEars
+  name: Remove Echo Ears
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    requirement: SurgeryOpenIncision
+    steps:
+    - SurgeryStepClampInternalBleeders
+    - SurgeryStepRemoveOrgan
+  - type: SurgeryOrganCondition
+    organ:
+    - type: WGEchoOrgan
+
+- type: entity
+  parent: SurgeryBase
+  id: WGSurgeryInsertEchoEars
+  name: Insert Echo Ears
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    requirement: SurgeryOpenIncision
+    steps:
+    - SurgeryStepInsertOrgan
+    - SurgeryStepSealOrganWound
+  - type: SurgeryOrganSlotCondition
+    organSlot: wg_innate_echo
+  - type: SurgeryOrganCondition
+    organ:
+    - type: WGEchoOrgan
+    inverse: true
+    reattaching: true
+
+- type: entity
+  parent: SurgeryBase
+  id: WGSurgeryRemoveMendingMarrow
+  name: Remove Mending Marrow
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    requirement: SurgeryOpenIncision
+    steps:
+    - SurgeryStepClampInternalBleeders
+    - SurgeryStepRemoveOrgan
+  - type: SurgeryOrganCondition
+    organ:
+    - type: WGMarrow
+
+- type: entity
+  parent: SurgeryBase
+  id: WGSurgeryInsertMendingMarrow
+  name: Insert Mending Marrow
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    requirement: SurgeryOpenIncision
+    steps:
+    - SurgeryStepInsertOrgan
+    - SurgeryStepSealOrganWound
+  - type: SurgeryOrganSlotCondition
+    organSlot: wg_innate_marrow
+  - type: SurgeryOrganCondition
+    organ:
+    - type: WGMarrow
+    inverse: true
+    reattaching: true
+
+- type: entity
+  parent: SurgeryBase
+  id: WGSurgeryRemoveSpleen
+  name: Remove Spleen
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    requirement: SurgeryOpenIncision
+    steps:
+    - SurgeryStepClampInternalBleeders
+    - SurgeryStepRemoveOrgan
+  - type: SurgeryOrganCondition
+    organ:
+    - type: WGSpleen
+
+- type: entity
+  parent: SurgeryBase
+  id: WGSurgeryInsertSpleen
+  name: Insert Spleen
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    requirement: SurgeryOpenIncision
+    steps:
+    - SurgeryStepInsertOrgan
+    - SurgeryStepSealOrganWound
+  - type: SurgeryOrganSlotCondition
+    organSlot: wg_innate_spleen
+  - type: SurgeryOrganCondition
+    organ:
+    - type: WGSpleen
+    inverse: true
+    reattaching: true
+
+- type: entity
+  parent: SurgeryBase
   id: WGSurgeryRemoveMovedHeart
   name: Remove Displaced Heart
   categories: [ HideSpawnMenu ]

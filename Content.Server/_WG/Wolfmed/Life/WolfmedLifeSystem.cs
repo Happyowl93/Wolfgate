@@ -107,6 +107,7 @@ public sealed partial class WolfmedLifeSystem : EntitySystem
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedJitteringSystem _jitter = default!;
     [Dependency] private MovementSpeedModifierSystem _movement = default!;
+    [Dependency] private Content.Server._WG.InnateOrgans.OrganDrawbackSystem _drawbacks = default!;
 
     private readonly WGTickBuckets _due = new();
 
@@ -1020,6 +1021,9 @@ public sealed partial class WolfmedLifeSystem : EntitySystem
     /// </summary>
     public float BloodRegenFactor(EntityUid body)
     {
+        if (_drawbacks.IsLeaking(body)) // a leaky pump makes no fluid while it loses it
+            return 0f;
+
         if (!OwnsDeath(body))
             return 1f;
 

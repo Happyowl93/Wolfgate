@@ -2,16 +2,25 @@
 using System.Collections.Generic;
 using System.Linq;
 using Content.Server._WG.InnateOrgans;
+using Content.Server._WG.Numob;
+using Content.Server._WG.Synthetics;
+using Content.Server._WG.Wolfmed.Life;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Body.Systems;
 using Content.Server.Humanoid;
+using Content.Server.Power.EntitySystems;
 using Content.Shared._CE.ZLevels.Flight;
 using Content.Shared._CE.ZLevels.Flight.Components;
+using Content.Shared._Mono.Claws.Components;
+using Content.Shared._Mono.Traits.Physical;
 using Content.Shared._Onyx.Body.Systems;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Medical.Surgery;
 using Content.Shared._WG.Augments;
+using Content.Shared._WG.CCVar;
 using Content.Shared._WG.InnateOrgans;
+using Content.Shared._WG.RMCCore.Deafness;
+using Content.Shared._WG.Synthetics;
 using Content.Shared._WG.Wolfmed.Body;
 using Content.Shared._WG.Wolfmed.Life;
 using Content.Shared.Actions;
@@ -24,15 +33,20 @@ using Content.Shared.Body.Systems;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
+using Content.Shared.DoAfter;
+using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.FixedPoint;
 using Content.Shared.Gravity;
 using Content.Shared.Inventory;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Overlays;
+using Content.Shared.Power.Components;
 using Content.Shared.Preferences;
 using Content.Shared.Rejuvenate;
 using Content.Shared.Sericulture;
 using Content.Shared.Tag;
+using Content.Shared.Traits.Assorted;
+using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -113,6 +127,8 @@ public sealed class InnateOrganTest
         inventory.TryUnequip(body, slot, silent: true, force: true);
         Assert.That(inventory.TryEquip(body, Ent.SpawnAttachedTo(item, _at), slot, silent: true, force: true), Is.True, $"{item} doesn't go on.");
     }
+
+    private FixedPoint2 Damage(EntityUid body, string type) => _server.System<SharedMeleeWeaponSystem>().GetDamage(body, body).DamageDict.GetValueOrDefault(type);
 
     private FixedPoint2 Held(EntityUid gland)
     {
@@ -406,6 +422,298 @@ public sealed class InnateOrganTest
             Assert.That(Ent.HasComponent<SericultureComponent>(body), Is.False);
             system.SetHealth((gland, health), health.MaxHealth);
             Assert.That(Ent.HasComponent<SericultureComponent>(body), Is.True);
+        });
+    }
+
+    #endregion
+
+    #region Claws and senses
+
+    /// <summary>Claws hit as a Reptilian's do, go with their hand, and share a hand with a venom gland.</summary>
+    [Test]
+    public async Task ClawsReplaceTheFistTest()
+    {
+        await Run(() =>
+        {
+
+            var plain = Spawn("MobHuman");
+            var lizard = Spawn("MobReptilian");
+            var body = Spawn("MobHuman", Pick("WGClaws", WGAugmentSlot.LeftHand), Pick("WGVenomGland", WGAugmentSlot.LeftHand));
+            var target = Spawn("MobHuman");
+            Assert.That(Damage(plain, "Slash"), Is.EqualTo(FixedPoint2.Zero));
+            Assert.That(Damage(body, "Slash"), Is.EqualTo(Damage(lizard, "Slash")).And.GreaterThan(FixedPoint2.Zero));
+            Assert.That(Damage(body, "Blunt"), Is.EqualTo(Damage(lizard, "Blunt")));
+
+            _server.System<InventorySystem>().TryUnequip(body, "gloves", silent: true, force: true);
+            var gland = Organ(body, "wg_innate_venom");
+            Ready(body, gland);
+            Hit(body, target);
+            Assert.That(Held(gland), Is.EqualTo(FixedPoint2.New(10)));
+
+            var weapon = Ent.GetComponent<MeleeWeaponComponent>(body);
+            var reattach = Sever(Limb(body, BodyPartType.Hand));
+            Assert.That(Ent.HasComponent<ClawsComponent>(body), Is.False);
+            Assert.That(Damage(body, "Slash"), Is.EqualTo(FixedPoint2.Zero));
+            Assert.That(Damage(body, "Blunt"), Is.EqualTo(Damage(plain, "Blunt")));
+            Assert.That(weapon.AttackRate, Is.EqualTo(Ent.GetComponent<MeleeWeaponComponent>(plain).AttackRate));
+            reattach();
+            Assert.That(Damage(body, "Slash"), Is.EqualTo(Damage(lizard, "Slash")));
+        });
+    }
+
+    /// <summary>An echo finds creatures nearby, and enough loud shots stop it.</summary>
+    [Test]
+    public async Task GunfireOverloadsEchoEarsTest()
+    {
+        await Run(() =>
+        {
+            var system = _server.System<EchoEarsSystem>();
+            var body = Spawn("MobHuman", Pick("WGEchoEars", WGAugmentSlot.Head));
+            var ears = Ent.GetComponent<WGEchoEarsComponent>(body);
+            Assert.That(ears.ActionEntity, Is.Not.Null);
+            Assert.That(system.Listen((body, ears)), Is.Empty);
+            var other = Spawn("MobHuman");
+            Assert.That(system.Listen((body, ears)), Has.Count.EqualTo(1));
+
+            void Shoot(int shots, bool quiet = false)
+            {
+                for (var i = 0; i < shots; i++)
+                {
+                    var shot = new MobGunHeardEvent(other, other, quiet, _at);
+                    Ent.EventBus.RaiseEvent(EventSource.Local, ref shot);
+                }
+            }
+
+            Shoot(30, quiet: true);
+            Shoot(11);
+            Assert.That(ears.OverloadedUntil, Is.Null);
+            Shoot(1);
+            Assert.That(ears.OverloadedUntil, Is.Not.Null);
+            Assert.That(Ent.HasComponent<DeafComponent>(body), Is.True);
+            Assert.That(Ent.GetComponent<BlurryVisionComponent>(body).Magnitude, Is.EqualTo(ears.OverloadBlur));
+
+            Bodies.RemoveOrgan(Organ(body, "wg_innate_echo"));
+            Assert.That(Ent.HasComponent<DeafComponent>(body), Is.False);
+            Assert.That(Ent.HasComponent<WGEchoEarsComponent>(body), Is.False);
+        });
+    }
+
+    /// <summary>Night eyes blur in the light of a lamp or two, and sunglasses stop it.</summary>
+    [Test]
+    public async Task LightBlursNightEyesTest()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        _server = pair.Server;
+        var map = await pair.CreateTestMap();
+        _at = map.GridCoords;
+        EntityUid body = default;
+        WGLightBlindEyesComponent eyes = default!;
+        await _server.WaitPost(() =>
+        {
+            body = Spawn("MobHuman", Pick("WGNightEyes", WGAugmentSlot.Head));
+            eyes = Ent.GetComponent<WGLightBlindEyesComponent>(body);
+        });
+        await pair.RunSeconds(1.5f);
+        await _server.WaitAssertion(() =>
+        {
+            Assert.That(eyes.Blur, Is.Zero, "It is dark.");
+            for (var i = 0; i < 2; i++)
+            {
+                var lamp = Ent.SpawnAttachedTo(null, _at);
+                var light = _server.System<SharedPointLightSystem>().EnsureLight(lamp);
+                _server.System<SharedPointLightSystem>().SetRadius(lamp, 10, light);
+                _server.System<SharedPointLightSystem>().SetEnergy(lamp, 1, light);
+                _server.System<SharedPointLightSystem>().SetEnabled(lamp, true, light);
+            }
+        });
+        await pair.RunSeconds(1.5f);
+        await _server.WaitAssertion(() =>
+        {
+            Assert.That(eyes.Blur, Is.EqualTo(1f));
+            Assert.That(Ent.GetComponent<BlurryVisionComponent>(body).Magnitude, Is.EqualTo(1f));
+            Equip(body, "ClothingEyesGlassesSunglasses", "eyes");
+        });
+        await pair.RunSeconds(1.5f);
+        await _server.WaitAssertion(() =>
+        {
+            Assert.That(eyes.Blur, Is.Zero, "Sunglasses shade them.");
+
+            // They stop the night vision too, whichever comes first.
+            var vision = Ent.GetComponent<NightVisionComponent>(body);
+            var action = _server.System<SharedActionsSystem>().GetActions(body).Single(owned => owned.Id == vision.ActionEntity);
+            void Toggle() => Ent.EventBus.RaiseEvent(EventSource.Local, new ToggleNightVisionEvent { Performer = body, Action = action });
+            Toggle();
+            Assert.That(vision.Enabled, Is.False);
+            _server.System<InventorySystem>().TryUnequip(body, "eyes", silent: true, force: true);
+            Toggle();
+            Assert.That(vision.Enabled, Is.True);
+            Equip(body, "ClothingEyesGlassesSunglasses", "eyes");
+            Assert.That(vision.Enabled, Is.False);
+        });
+        await _server.WaitPost(() => Ent.DeleteEntity(map.MapUid));
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A spleen's damage buff goes in beside a trait's, and leaves it there.</summary>
+    [Test]
+    public async Task SpleenJoinsOtherBuffsTest()
+    {
+        await Run(() =>
+        {
+            var body = Ent.SpawnAttachedTo("MobHuman", _at);
+            var trait = new DamageProtectionBuffComponent();
+            trait.Modifiers["other"] = new();
+            Ent.AddComponent(body, trait);
+            Load(body, "Human", Pick("WGRadSpleen"), Pick("WGStrongLiver"));
+            float Radiation() => Ent.GetComponent<DamageableComponent>(body).Damage.DamageDict.GetValueOrDefault("Radiation").Float();
+            void Irradiate() => _server.System<DamageableSystem>().TryChangeDamage(body, new DamageSpecifier { DamageDict = { ["Radiation"] = 10 } });
+
+            Assert.That(Ent.GetComponent<DamageProtectionBuffComponent>(body).Modifiers.Keys, Is.EquivalentTo(new[] { "other", "spleen" }));
+            Assert.That(Ent.HasComponent<AlcoholToleranceComponent>(body), Is.True);
+            Irradiate();
+            Assert.That(Radiation(), Is.Zero);
+
+            Bodies.RemoveOrgan(Organ(body, "wg_innate_spleen"));
+            Bodies.RemoveOrgan(Organ(body, "liver"));
+            Assert.That(Ent.GetComponent<DamageProtectionBuffComponent>(body).Modifiers.Keys, Is.EquivalentTo(new[] { "other" }));
+            Assert.That(Ent.HasComponent<AlcoholToleranceComponent>(body), Is.False);
+            Irradiate();
+            Assert.That(Radiation(), Is.GreaterThan(0));
+        });
+    }
+
+    #endregion
+
+    #region Modules
+
+    /// <summary>Every module works in a chassis, and its adult organs go in without the mechanic's panel telling.</summary>
+    [TestCase("MobIPC", "pump", "WGMovedPump")]
+    [TestCase("MobSynth", "heart", "WGMovedHeart")]
+    public async Task ModulesWorkInAChassisTest(string mob, string pump, string moved)
+    {
+        await Run(() =>
+        {
+            // Adult organs aren't built without these.
+            var switches = new[] { WolfgateCVars.NsfwEnabled, WolfgateCVars.AnatomyEnabled, WolfgateCVars.IntimacyEnabled };
+            var before = switches.Select(_server.CfgMan.GetCVar).ToArray();
+            foreach (var flag in switches)
+                _server.CfgMan.SetCVar(flag, true);
+
+            var body = Spawn(mob,
+                Pick("WGLowLightOptics", WGAugmentSlot.Head), Pick("WGSonar", WGAugmentSlot.Head), Pick("WGRepairNanites", WGAugmentSlot.LeftLeg),
+                Pick("WGRadShielding"), Pick("WGInjector", WGAugmentSlot.RightHand), Pick("WGThreadSpinner", WGAugmentSlot.LeftArm),
+                Pick("WGTalons", WGAugmentSlot.RightHand), Pick("WGWingActuators"), Pick(moved, WGAugmentSlot.RightLeg), Pick("WGPheromoneGland"));
+            for (var i = 0; i < switches.Length; i++)
+                _server.CfgMan.SetCVar(switches[i], before[i]);
+
+            _server.System<WolfmedShutdownSystem>().Refresh(body);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Ent.HasComponent<NightVisionComponent>(body), Is.True);
+                Assert.That(Ent.HasComponent<WGLightBlindEyesComponent>(body), Is.True);
+                Assert.That(Ent.HasComponent<WGEchoEarsComponent>(body), Is.True);
+                Assert.That(Ent.HasComponent<PlateletFactoriesComponent>(body), Is.True);
+                Assert.That(Ent.HasComponent<SericultureComponent>(body), Is.True);
+                Assert.That(Ent.HasComponent<CEControllableFlightComponent>(body), Is.True);
+                Assert.That(Damage(body, "Slash"), Is.EqualTo(FixedPoint2.New(11)));
+                Assert.That(PartOf(Organ(body, pump)), Is.EqualTo(BodyPartType.Leg));
+                Assert.That(Ent.HasComponent<WolfmedShutdownComponent>(body), Is.False, "The pump runs from the leg.");
+                Assert.That(_server.System<WGRadCollectorSystem>().Shielded(body, 10), Is.EqualTo(5).Within(0.1));
+                Assert.That(Organs(body, "wg_innate_musk"), Has.Count.EqualTo(1));
+                Assert.That(Ent.GetComponent<WolfmedOrganComponent>(Organ(body, "wg_innate_musk")).DestructionWound?.Id, Is.EqualTo("IpcMechanicalDamageWound"));
+
+                var listed = _server.System<WGChassisPanelSystem>().BuildState(body).Organs.Select(organ => organ.Slot).ToList();
+                Assert.That(listed, Has.Member("wg_innate_sonar"));
+                Assert.That(listed, Has.No.Member("wg_innate_musk"));
+                Assert.That(_server.System<WGChassisBaySystem>().GetComponents(body), Has.No.Member(Organ(body, "wg_innate_musk")));
+            });
+
+            var gland = Organ(body, "wg_innate_injector");
+            Ready(body, gland);
+            Assert.That(IsReady(gland), Is.True);
+        });
+    }
+
+    /// <summary>The injector fills up and the spinner spins on the power cell, and neither does without.</summary>
+    [Test]
+    public async Task ModulesRunOnTheCellTest()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        _server = pair.Server;
+        var map = await pair.CreateTestMap();
+        _at = map.GridCoords;
+        EntityUid body = default;
+        EntityUid gland = default;
+        Entity<BatteryComponent> cell = default;
+        var battery = _server.System<BatterySystem>();
+        SericultureDoAfterEvent Spin()
+        {
+            var args = new SericultureDoAfterEvent();
+            args.DoAfter = new Content.Shared.DoAfter.DoAfter(0, new DoAfterArgs(Ent, body, 2, args, body), TimeSpan.Zero);
+            Ent.EventBus.RaiseLocalEvent(body, args);
+            return args;
+        }
+
+        void Refill()
+        {
+            _server.System<SharedSolutionContainerSystem>().TryGetSolution(gland, "venom", out var solution, out _);
+            _server.System<SharedSolutionContainerSystem>().RemoveAllSolution(solution!.Value);
+            Ent.GetComponent<WGStrikeGlandComponent>(gland).NextRefill = TimeSpan.Zero;
+        }
+
+        await _server.WaitAssertion(() =>
+        {
+            body = Spawn("MobIPC", Pick("WGInjector"), Pick("WGThreadSpinner"));
+            gland = Organ(body, "wg_innate_injector");
+            Assert.That(_server.System<WGChassisPanelSystem>().TryGetCell(body, out var found), Is.True);
+            cell = found!.Value;
+            var before = cell.Comp.CurrentCharge;
+            Assert.That(Spin().Repeat, Is.True);
+            Assert.That(before - cell.Comp.CurrentCharge, Is.EqualTo(20).Within(0.1));
+            Refill();
+        });
+        await pair.RunTicksSync(5);
+        await _server.WaitAssertion(() =>
+        {
+            Assert.That(Held(gland), Is.EqualTo(FixedPoint2.New(1)));
+            battery.SetCharge(cell, 0, cell.Comp);
+            Assert.That(Spin().Repeat, Is.False);
+            Refill();
+        });
+        await pair.RunTicksSync(5);
+        await _server.WaitAssertion(() =>
+        {
+            Assert.That(Held(gland), Is.EqualTo(FixedPoint2.Zero));
+            Ent.DeleteEntity(map.MapUid);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A module comes out of one chassis bay and goes in another that was made without a place for it.</summary>
+    [Test]
+    public async Task ModulesChangeChassisTest()
+    {
+        await Run(() =>
+        {
+            var bays = _server.System<WGChassisBaySystem>();
+            Entity<WGChassisComponent> Open(EntityUid body)
+            {
+                var chassis = Ent.EnsureComponent<WGChassisComponent>(body);
+                bays.SetBay((body, chassis), true);
+                return (body, chassis);
+            }
+
+            var from = Open(Spawn("MobIPC", Pick("WGRepairNanites", WGAugmentSlot.LeftArm)));
+            var to = Open(Spawn("MobIPC"));
+            var hive = Organ(from, "wg_innate_nanites");
+            Assert.That(bays.TryPull(from, hive, from), Is.True);
+            Assert.That(Ent.HasComponent<PlateletFactoriesComponent>(from), Is.False);
+            Assert.That(bays.TryInstall(to, hive, to), Is.True);
+            Assert.That(PartOf(hive), Is.EqualTo(BodyPartType.Torso));
+            Assert.That(Ent.HasComponent<PlateletFactoriesComponent>(to), Is.True);
+
+            var gland = Ent.SpawnAttachedTo("WGOrganSilkGland", _at);
+            Assert.That(bays.TryInstall(to, gland, to), Is.False, "Flesh doesn't go in a chassis.");
         });
     }
 

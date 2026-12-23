@@ -28,10 +28,14 @@ public sealed partial class HumanoidProfileEditor
             studio.OrgansChanged = null;
     }
 
-    /// <summary>Syncs the button with the loaded profile.</summary>
+    /// <summary>Syncs the button with the loaded profile. Adult organs only count while the server allows them.</summary>
     private void UpdateInnateOrgans()
     {
-        InnateOrgansButton.Text = Loc.GetString("wg-organ-creator-button", ("count", Profile?.InnateOrgans.Count ?? 0));
+        var count = Profile?.InnateOrgans.Count ?? 0;
+        if (Profile != null && !InnateOrganRules.AdultEnabled(_cfgManager))
+            count -= InnateOrganRules.CountAdult(Profile.InnateOrgans, _prototypeManager);
+
+        InnateOrgansButton.Text = Loc.GetString("wg-organ-creator-button", ("count", count));
     }
 
     private void SetInnateOrgans(List<WGOrganPick> organs)

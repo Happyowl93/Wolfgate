@@ -9,6 +9,7 @@ using Content.Shared._Onyx.Medical;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.InnateOrgans;
+using Content.Shared._WG.Intimacy;
 using Content.Shared._WG.LimbTargeting;
 using Content.Shared._WG.Wolfmed.Body;
 using Content.Shared._WG.Wolfmed.Targeting;
@@ -306,14 +307,17 @@ public sealed partial class HealthAnalyzerSystem
         {
             // WOLFGATE (D8): health lives on WolfmedOrganComponent, and Onyx's OrganCategoryPrototype is Nubody -
             // Shitmed's SlotId already carries the same ids (brain, eyes, lungs, heart, stomach, liver, kidneys).
-            if (!TryComp(organ, out WolfmedOrganComponent? health))
+            if (!TryComp(organ, out WolfmedOrganComponent? health) || HasComp<WGIntimateOrganComponent>(organ))
                 continue;
 
+            var innate = CompOrNull<WGInnateOrganComponent>(organ)?.Option;
             result.Add(new HealthAnalyzerOrganInfo(
                 GetNetEntity(organ),
                 health.Health,
                 health.MaxHealth,
-                OrganOrder(component.SlotId)));
+                OrganOrder(component.SlotId),
+                innate,
+                innate == null ? null : InnateOrganRules.UnusualPlace(CompOrNull<BodyPartComponent>(Transform(organ).ParentUid))));
         }
 
         result.Sort((left, right) => left.Order.CompareTo(right.Order));

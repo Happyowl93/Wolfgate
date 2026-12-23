@@ -69,12 +69,14 @@ public sealed partial class IntimacySystem
             routes |= ConceptionRoute.Anal;
         if (Accessible(recipient.Body, ContactSite.Mouth))
             routes |= ConceptionRoute.Oral;
+        if (_organs.Reaches(recipient.Body, InteractionOrgan.Maw))
+            routes |= ConceptionRoute.Maw;
         return routes;
     }
 
     private bool CanFinishInside(Session s, Participant who, ConceptionRoute route)
     {
-        return route is ConceptionRoute.Vaginal or ConceptionRoute.Anal or ConceptionRoute.Oral
+        return route is ConceptionRoute.Vaginal or ConceptionRoute.Anal or ConceptionRoute.Oral or ConceptionRoute.Maw
             && (FinishRoutes(s, who) & route) != 0;
     }
 
@@ -265,7 +267,7 @@ public sealed partial class IntimacySystem
         {
             InteractionEffect.Start or InteractionEffect.Beat when s.Phase == IntimacyPhase.Active
                 => s.Action!.Sound,
-            InteractionEffect.Dribble when destination == ConceptionRoute.Oral => InteractionSound.OralFinish,
+            InteractionEffect.Dribble when destination is ConceptionRoute.Oral or ConceptionRoute.Maw => InteractionSound.OralFinish,
             InteractionEffect.Dribble => InteractionSound.InternalFinish,
             _ => InteractionSound.Default,
         };

@@ -136,126 +136,116 @@
   solo: true
 
 - type: wgIntimacyAction
-  id: WGTentacleCaress
-  name: wg-intimacy-act-TentacleCaress
+  id: WGMawNibble
+  name: wg-intimacy-act-MawNibble
   group: Touch
   gain: 4
-  organ: Tentacles
-  style: Glide
+  organ: Maw
+  style: Kiss
   ticks: 6
   effort: 1
   partnerEffort: 0
   leadGain: 2
-  solo: true
 
 - type: wgIntimacyAction
-  id: WGTentacleWrap
-  name: wg-intimacy-act-TentacleWrap
-  group: Affection
-  gain: 2
-  organ: Tentacles
-  style: Hold
-  ticks: 8
-  effort: 0
-  partnerEffort: 0
-  leadGain: 1
-
-- type: wgIntimacyAction
-  id: WGTentacleChest
-  name: wg-intimacy-act-TentacleChest
-  group: Intimate
-  gain: 4
-  target: Chest
-  organ: Tentacles
-  intimate: true
-  style: Glide
-  ticks: 6
-  effort: 1
-  partnerEffort: 0
-  leadGain: 2
-  flavor: Stroke
-  sound: Rub
-  solo: true
-
-- type: wgIntimacyAction
-  id: WGTentacleGroin
-  name: wg-intimacy-act-TentacleGroin
+  id: WGMawTease
+  name: wg-intimacy-act-MawTease
   group: Intimate
   gain: 5
   target: Groin
-  organ: Tentacles
+  organ: Maw
   intimate: true
   style: Glide
   ticks: 6
   effort: 2
   partnerEffort: 0
-  leadGain: 2
-  flavor: Body
-  sound: Outer
-  solo: true
-
-- type: wgIntimacyAction
-  id: WGTentacleVaginal
-  name: wg-intimacy-act-TentacleVaginal
-  group: Internal
-  gain: 6
-  target: Vagina
-  organ: Tentacles
-  intimate: true
-  style: Rock
-  ticks: 6
-  effort: 2
-  partnerEffort: 1
-  leadGain: 3
-  flavor: Body
-  sound: Inner
-  solo: true
-
-- type: wgIntimacyAction
-  id: WGTentacleAnal
-  name: wg-intimacy-act-TentacleAnal
-  group: Internal
-  gain: 6
-  target: Rear
-  organ: Tentacles
-  intimate: true
-  style: Rock
-  ticks: 6
-  effort: 2
-  partnerEffort: 1
-  leadGain: 3
-  flavor: Body
-  sound: Inner
-  solo: true
-
-- type: wgIntimacyAction
-  id: WGTentacleOral
-  name: wg-intimacy-act-TentacleOral
-  group: Internal
-  gain: 4
-  target: Mouth
-  organ: Tentacles
-  intimate: true
-  style: Rock
-  ticks: 6
-  effort: 2
-  partnerEffort: 1
-  leadGain: 2
+  leadGain: 4
   flavor: Mouth
   sound: Oral
+  solo: true
 
 - type: wgIntimacyAction
-  id: WGTentacleStroke
-  name: wg-intimacy-act-TentacleStroke
-  group: Touch
-  gain: 4
+  id: WGMawVulva
+  name: wg-intimacy-act-MawVulva
+  group: Intimate
+  gain: 6
+  target: Vagina
+  organ: Maw
+  intimate: true
+  style: Glide
+  ticks: 6
+  effort: 2
+  partnerEffort: 0
+  leadGain: 4
+  flavor: Mouth
+  sound: Oral
+  solo: true
+
+- type: wgIntimacyAction
+  id: WGMawSuck
+  name: wg-intimacy-act-MawSuck
+  group: Internal
+  gain: 6
+  target: Penis
+  organ: Maw
+  intimate: true
+  route: Maw
+  knot: true
+  reverse: true
+  style: Rock
+  ticks: 6
+  effort: 2
+  partnerEffort: 1
+  leadGain: 5
+  flavor: Mouth
+  sound: Oral
+  solo: true
+
+- type: wgIntimacyAction
+  id: WGMawFuck
+  name: wg-intimacy-act-MawFuck
+  group: Internal
+  gain: 5
+  source: Penis
+  targetOrgan: Maw
+  intimate: true
+  route: Maw
+  knot: true
+  style: Rock
+  ticks: 5
+  effort: 2
+  partnerEffort: 1
+  leadGain: 6
+
+- type: wgIntimacyAction
+  id: WGMawFinger
+  name: wg-intimacy-act-MawFinger
+  group: Internal
+  gain: 5
+  targetOrgan: Maw
+  intimate: true
   style: Stroke
   ticks: 6
   effort: 1
   partnerEffort: 0
   leadGain: 2
-  targetOrgan: Tentacles
+  flavor: Hands
+  sound: Inner
   solo: true
+
+- type: wgIntimacyAction
+  id: WGMawKiss
+  name: wg-intimacy-act-MawKiss
+  group: Intimate
+  gain: 5
+  source: Mouth
+  targetOrgan: Maw
+  intimate: true
+  style: Kiss
+  ticks: 6
+  effort: 1
+  partnerEffort: 0
+  leadGain: 3
 
 - type: wgIntimacyAction
   id: WGTongueKiss

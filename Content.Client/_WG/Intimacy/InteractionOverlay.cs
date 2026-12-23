@@ -314,7 +314,8 @@ public sealed partial class InteractionOverlay : Overlay
     private void DrawDribble(DrawingHandleWorld handle, EntityUid uid, TransformComponent transform, InteractionCue cue,
         float age, Vector2 up, Vector2 right, Angle eye)
     {
-        if (!_entities.TryGetComponent<SpriteComponent>(uid, out var sprite) || !sprite.Visible)
+        // A tail maw swallows it all.
+        if (cue.Route == ConceptionRoute.Maw || !_entities.TryGetComponent<SpriteComponent>(uid, out var sprite) || !sprite.Visible)
             return;
 
         var angle = _transform.GetWorldRotation(uid) + eye;
