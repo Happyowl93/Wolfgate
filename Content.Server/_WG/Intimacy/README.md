@@ -230,7 +230,7 @@ the body, player, consent and adult gates throughout. The chat lines are exclude
 
 ### Organs from the character studio
 
-The studio's Organs mode lists six more organs under Private interactions. They need an adult flesh character, the
+The studio's Organs mode lists six more organs under Private interactions. They need an adult character, flesh or synthetic, the
 server's anatomy and interaction switches, and Adult content and Private interactions turned on. They cost no points, and
 a character may have three (`wg.intimacy_max_organs`). They stay saved while a switch is off.
 

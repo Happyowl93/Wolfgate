@@ -100,9 +100,10 @@ public sealed partial class HypnosisSystem : EntitySystem
             return;
         }
 
-        if (!_sessions.OptedIn(body) || !Uncovered(body))
+        var optedIn = _sessions.OptedIn(body);
+        if (!optedIn || !Uncovered(body))
         {
-            _popup.PopupEntity(Loc.GetString(_sessions.OptedIn(body) ? "wg-hypnosis-covered" : "wg-pheromones-off"), body, body);
+            _popup.PopupEntity(Loc.GetString(optedIn ? "wg-hypnosis-covered" : "wg-adult-organ-off"), body, body);
             return;
         }
 

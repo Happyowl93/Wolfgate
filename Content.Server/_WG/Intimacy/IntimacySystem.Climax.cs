@@ -2,8 +2,8 @@ using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Genitals.Components;
 using Content.Shared._WG.Intimacy;
-using Robust.Shared.Prototypes;
 using Content.Shared._WG.Scents;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.Intimacy;
 

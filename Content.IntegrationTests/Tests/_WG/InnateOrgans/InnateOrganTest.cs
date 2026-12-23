@@ -1,6 +1,7 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;
+using Content.Server._WG.BodyRig;
 using Content.Server._WG.HeldBreath;
 using Content.Server._WG.InnateOrgans;
 using Content.Server._WG.Numob;
@@ -19,6 +20,7 @@ using Content.Shared._Onyx.Body.Systems;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Medical.Surgery;
 using Content.Shared._WG.Augments;
+using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.HeldBreath;
 using Content.Shared._WG.InnateOrgans;
@@ -41,6 +43,7 @@ using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.FixedPoint;
 using Content.Shared.Gravity;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Humanoid;
 using Content.Shared.Inventory;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Overlays;
@@ -56,6 +59,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting;
+using ClientBodyRigSystem = Content.Client._WG.BodyRig.BodyRigSystem;
 
 namespace Content.IntegrationTests.Tests._WG.InnateOrgans;
 
@@ -1018,6 +1022,35 @@ public sealed class InnateOrganTest
         await _server.WaitAssertion(() =>
         {
             Assert.That(Ent.HasComponent<WolfmedCardiacArrestComponent>(body), Is.False, "It beats again.");
+            Ent.DeleteEntity(map.MapUid);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>An organ that comes off with a part of a custom body is gone, and isn't grown again elsewhere.</summary>
+    [TestCase(WGAugmentSlot.Head, BodyPartType.Head)]
+    [TestCase(WGAugmentSlot.LeftArm, BodyPartType.Arm)]
+    public async Task CustomBodyLosesOrgansTest(WGAugmentSlot slot, BodyPartType type)
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        _server = pair.Server;
+        var map = await pair.CreateTestMap();
+        _at = map.GridCoords;
+        BodyRigData rig = default!;
+        await pair.Client.WaitPost(() => rig = pair.Client.System<ClientBodyRigSystem>().Template("Human", Sex.Male)!.Clone());
+        await _server.WaitAssertion(() =>
+        {
+            var body = Spawn("MobHuman", Pick("WGMovedStomach", slot));
+            var humanoid = Ent.GetComponent<HumanoidAppearanceComponent>(body);
+            humanoid.BodyRig = BodyRigSystem.Hash(rig);
+            _server.System<BodyRigSystem>().FitLimbs(body, humanoid.BodyRig, rig);
+            var stomach = Organ(body, "stomach");
+            Assert.That(PartOf(stomach), Is.EqualTo(type));
+
+            Sever(Bodies.GetBodyChildrenOfType(body, type).First(part => part.Id == Ent.GetComponent<TransformComponent>(stomach).ParentUid).Id);
+            Assert.That(Organs(body, "stomach"), Is.Empty);
+            Load(body, "Human", Pick("WGMovedStomach", slot));
+            Assert.That(Organs(body, "stomach"), Is.Empty, "Loading the profile again gives it back.");
             Ent.DeleteEntity(map.MapUid);
         });
         await pair.CleanReturnAsync();

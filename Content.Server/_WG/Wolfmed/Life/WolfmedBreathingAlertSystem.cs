@@ -16,8 +16,8 @@ namespace Content.Server._WG.Wolfmed.Life;
 public sealed partial class WolfmedBreathingAlertSystem : EntitySystem
 {
     public static readonly ProtoId<AlertPrototype> NoAir = "WGWolfmedCantBreatheAir";
-    private static readonly ProtoId<AlertPrototype> LowOxygen = "LowOxygen";
     public static readonly ProtoId<AlertPrototype> NoLungs = "WGWolfmedCantBreatheLungs";
+    private static readonly ProtoId<AlertPrototype> LowOxygen = "LowOxygen";
 
     private static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(1);
 

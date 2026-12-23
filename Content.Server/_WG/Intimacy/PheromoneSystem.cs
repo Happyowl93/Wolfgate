@@ -58,9 +58,10 @@ public sealed partial class PheromoneSystem : EntitySystem
             return;
 
         var body = args.Performer;
-        if (!_sessions.OptedIn(body) || _suits.InHardsuit(body))
+        var optedIn = _sessions.OptedIn(body);
+        if (!optedIn || _suits.InHardsuit(body))
         {
-            _popup.PopupEntity(Loc.GetString(_sessions.OptedIn(body) ? "wg-pheromones-suit" : "wg-pheromones-off"), body, body);
+            _popup.PopupEntity(Loc.GetString(optedIn ? "wg-pheromones-suit" : "wg-adult-organ-off"), body, body);
             return;
         }
 

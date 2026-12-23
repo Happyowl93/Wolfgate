@@ -155,12 +155,19 @@ public sealed partial class InnateOrganSystem : EntitySystem
             if (ent.Comp.Organs.TryGetValue(option.Slot, out var there)
                 && !TerminatingOrDeleted(there)
                 && CompOrNull<OrganComponent>(there)?.Body == ent.Owner
-                && Transform(there).ParentUid == host)
+                && Transform(there).ParentUid is var part
+                && (part == host || !Attached((ent, body), part)))
                 continue;
 
             if (Build((ent, body), pick, option, host) is { } organ)
                 ent.Comp.Organs[option.Slot] = organ;
         }
+    }
+
+    /// <summary>Whether a part is on the body. One that is just coming off isn't, though its organs still count as the body's.</summary>
+    private bool Attached(Entity<BodyComponent> body, EntityUid part)
+    {
+        return _body.GetBodyChildren(body, body.Comp).Any(child => child.Id == part);
     }
 
     /// <summary>The part an organ goes in: the one picked, else its home, as a custom body may turn out to lack the first.</summary>
