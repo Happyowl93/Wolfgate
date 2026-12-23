@@ -50,7 +50,7 @@ public sealed partial class IntimacySystem
             if (_cfg.GetCVar(WolfgateCVars.IntimacyPositions))
                 DescribePosition(s, who, view);
             view.Arousal = Comp<GenitalsComponent>(who.Body).Arousal;
-            view.SecondsLeft = MathF.Round((float) (s.Deadline - (s.PausedAt ?? _time.CurTime)).TotalSeconds, 2);
+            view.SecondsLeft = s.Phase == IntimacyPhase.Idle ? 0 : MathF.Round((float) (s.Deadline - (s.PausedAt ?? _time.CurTime)).TotalSeconds, 2);
             view.WaitSeconds = s.Solo ? 0 : Math.Max(0, (int) Math.Ceiling((_contactAfter.GetValueOrDefault(
                 (who.Player.UserId, s.Other(who).Player.UserId)) - _time.CurTime).TotalSeconds));
             view.RecoverySeconds = Math.Max(0, (int) Math.Ceiling(

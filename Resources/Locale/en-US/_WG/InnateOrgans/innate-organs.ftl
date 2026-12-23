@@ -178,10 +178,6 @@ wg-organ-note-place = In the { $place }.
 # In play.
 wg-winged-flight-hardsuit = You can't fly in a hardsuit.
 wg-winged-flight-wingless = You can't fly without wings.
-wg-hold-breath-start = You hold your breath.
-wg-hold-breath-stop = You start breathing again.
-wg-hold-breath-gave-out = You can't hold your breath anymore!
-wg-hold-breath-cant = You're too out of breath.
 
 wg-echo-deaf = You can't hear anything.
 wg-echo-vacuum = There's no air to carry the sound.

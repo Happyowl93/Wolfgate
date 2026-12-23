@@ -47,7 +47,8 @@
     metabolizerTypes: [ Vox ]
   - type: WGInnateOrgan
     grants:
-    - type: WGBreathHold
+    - type: WGHeldBreath
+      capacity: 20
   - type: StaticPrice
     price: 0
 
@@ -74,7 +75,8 @@
     metabolizerTypes: [ WGPlasma ]
   - type: WGInnateOrgan
     grants:
-    - type: WGBreathHold
+    - type: WGHeldBreath
+      capacity: 20
   - type: StaticPrice
     price: 0
 

@@ -173,7 +173,6 @@ public sealed partial class IntimacySystem
 
         var duration = phase switch
         {
-            IntimacyPhase.Idle => 600,
             IntimacyPhase.Active => s.Action!.Duration,
             IntimacyPhase.Attached => s.KnotSeconds,
             _ => 0,

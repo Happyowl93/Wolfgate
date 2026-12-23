@@ -11,6 +11,7 @@ wg-intimacy-contact = Crotch rub
 wg-intimacy-end = End session
 wg-intimacy-block = Block for round
 wg-intimacy-block-hint = Close this session and block private interactions with this player until the next round.
+wg-intimacy-block-warning = This closes the session. Neither of you can start another with the other until the next round.
 wg-intimacy-stopped = Action stopped. The player who stopped can restart immediately. Their partner must wait two minutes.
 wg-intimacy-timeout = The action ran out of time. Choose another when ready.
 wg-intimacy-conceive-route = Try for pregnancy · { $route }

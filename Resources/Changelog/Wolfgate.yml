@@ -14273,3 +14273,130 @@ Entries:
   id: 100864
   time: '2026-12-23T12:05:50.0000000+00:00'
   url: https://github.com/VanguardControl/Wolfgate/pull/1347
+- author: Happyowl93
+  changes:
+    - type: Add
+      message: >-
+        Added opt-in private interactions for consenting adult characters, with
+        personal boundaries and round blocks. Servers have to enable them.
+    - type: Add
+      message: >-
+        Added friendly actions such as hugs, headpats and high fives to private
+        interactions.
+    - type: Add
+      message: Added an Alcohol dependence trait.
+    - type: Add
+      message: >-
+        Being drunk now affects your hearing, speech, movement and pain, and
+        wears off with a hangover.
+    - type: Tweak
+      message: >-
+        Normal drinks keep you drunk for about twice as long, but it takes more
+        alcohol to vomit or be poisoned.
+    - type: Tweak
+      message: The Anatomy tab in the character creator is now part of the NSFW tab.
+    - type: Tweak
+      message: You now need to be within one tile of something to climb onto it.
+    - type: Tweak
+      message: Effects from different drugs now blend together.
+    - type: Fix
+      message: Reduced Motion now turns off the moving double vision from being drunk.
+  id: 100865
+  time: '2026-12-23T14:46:53.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1324
+- author: mnemosynium
+  changes:
+    - type: Tweak
+      message: Bomb collars now decapitate their wearer when they detonate.
+  id: 100866
+  time: '2026-12-23T14:52:02.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1282
+- author: DriftingSkies
+  changes:
+    - type: Add
+      message: >-
+        NPC ships now use their light guns to shoot down missiles headed for
+        them.
+    - type: Add
+      message: ADS sweeps and interdictors now fly with a wingman, the Razor.
+    - type: Add
+      message: >-
+        Reavers and other hostile NPC ships now bring a wider mix of light
+        ships.
+    - type: Tweak
+      message: NPC ships now chase down or break away from ships that outrange them.
+    - type: Tweak
+      message: >-
+        NPC ships fighting alone or in pairs now back off when hurt or outgunned
+        instead of charging to their deaths.
+    - type: Fix
+      message: >-
+        NPC ships no longer shoot through their own side to hit you. Friendly
+        fire is not friendly.
+    - type: Fix
+      message: >-
+        Lattice anchors no longer turn ships of the same faction against each
+        other.
+  id: 100867
+  time: '2026-12-23T14:52:29.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1261
+- author: Moro91GIT
+  changes:
+    - type: Tweak
+      message: >-
+        Resprites for the emergency N2 and O2N2 closets, renaming them to
+        cabinets. Added a standalone O2 Cabinet.
+    - type: Tweak
+      message: Resprites for the APC and Wallmounted Substation.
+  id: 100868
+  time: '2026-12-23T14:54:26.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1257
+- author: mnemosynium
+  changes:
+    - type: Add
+      message: Added Reptilian Traits, a speech trait that makes you hiss your s's.
+  id: 100869
+  time: '2026-12-23T14:54:50.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1275
+- author: Stalkeros2
+  changes:
+    - type: Fix
+      message: >-
+        MMB lock ons now properly appear in the middle of the locked on hull, as
+        opposed to locking on its origin grid.
+  id: 100870
+  time: '2026-12-23T14:57:07.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1359
+- author: ImogenOC
+  changes:
+    - type: Fix
+      message: >-
+        Cybernetic legs carry you again when an EMP ends, without anyone having
+        to treat them first.
+  id: 100871
+  time: '2026-12-23T15:06:47.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1369
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: AIs have a Ship Systems menu that opens the consoles on their ship.
+    - type: Add
+      message: >-
+        AIs get alarms when their ship is venting, on fire, losing power or
+        boarded, and can jump to them or mute them.
+    - type: Add
+      message: >-
+        AIs use the bank account of their player's selected character. They
+        can't buy or sell ships, in a cyborg either.
+    - type: Tweak
+      message: >-
+        Drydock refunds go to the character who paid, even after its player went
+        on as another one.
+    - type: Tweak
+      message: >-
+        On other ships, AIs can only turn on an airlock's emergency access. It
+        takes 10 seconds beside a crewmate they watch by body camera, and the
+        door beeps.
+  id: 100872
+  time: '2026-12-23T15:07:23.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1345

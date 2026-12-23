@@ -10,11 +10,10 @@ Closing the panel prevents the other player reopening it for two minutes. Wrap u
 pose and lets either player start another at once. Stop also releases poses and gives the player who stopped two
 minutes to restart first. The other player sees the remaining wait. The interaction verb is disabled while you
 are in a session and hidden on someone who is. A round block follows the accounts across
-body changes and reconnects. Block for the round works on one press, unlike other actions that can't be
-undone, because it is a safety control. Admin logs under `WGAnatomy` record paired starts, stops, blocks and ends
+body changes and reconnects. Block for the round asks for a second press. End session leaves at once. Admin logs under `WGAnatomy` record paired starts, stops, blocks and ends
 with player names. They omit action, destination and character settings. Active actions return to the
 catalogue after three minutes. Pausing stops that clock. A pause ends the action after ten minutes.
-Idle panels close after ten minutes.
+An idle panel has no time limit. It closes when either player leaves, moves out of reach or can no longer take part.
 
 The server-wide `wg.intimacy_nsfw_enabled` switch defaults to true for existing anatomy servers. Set it to false
 to disable all adult mechanics, including the existing anatomy and adult examine content. The existing

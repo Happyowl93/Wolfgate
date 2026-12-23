@@ -13,11 +13,15 @@ public sealed partial class IntimacySystem
     /// <summary>Use the same deadlines for incoming commands and periodic updates.</summary>
     private bool Expired(Session s)
     {
-        if (!Valid(s) || s.Phase == IntimacyPhase.Idle && _time.CurTime >= s.Deadline)
+        if (!Valid(s))
         {
             End(s);
             return true;
         }
+
+        // An idle panel stays open until someone leaves.
+        if (s.Phase == IntimacyPhase.Idle)
+            return false;
 
         // A pause holds the action clock, but an abandoned one still ends.
         if (_time.CurTime < (s.PausedAt is { } paused ? paused + TimeSpan.FromMinutes(10) : s.Deadline))

@@ -1,6 +1,7 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;
+using Content.Server._WG.HeldBreath;
 using Content.Server._WG.InnateOrgans;
 using Content.Server._WG.Numob;
 using Content.Server._WG.RaceReptilian;
@@ -19,6 +20,7 @@ using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Medical.Surgery;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.CCVar;
+using Content.Shared._WG.HeldBreath;
 using Content.Shared._WG.InnateOrgans;
 using Content.Shared._WG.RMCCore.Deafness;
 using Content.Shared._WG.Synthetics;
@@ -295,7 +297,7 @@ public sealed class InnateOrganTest
         await pair.CleanReturnAsync();
     }
 
-    /// <summary>A held breath keeps bad air out until the stamina runs out, and then lets it in.</summary>
+    /// <summary>A held breath keeps bad air out until it runs out, and then lets it in.</summary>
     [Test]
     public async Task HoldBreathTest()
     {
@@ -305,36 +307,33 @@ public sealed class InnateOrganTest
         _at = map.GridCoords;
         EntityUid body = default;
         float Poison() => Ent.GetComponent<DamageableComponent>(body).Damage.DamageDict.GetValueOrDefault("Poison").Float();
-        float Tired() => Ent.GetComponent<StaminaComponent>(body).StaminaDamage;
         void Toggle() => Ent.EventBus.RaiseLocalEvent(body, new WGHoldBreathActionEvent { Performer = body });
         await _server.WaitAssertion(() =>
         {
-            Assert.That(Ent.HasComponent<WGBreathHoldComponent>(Spawn("MobHuman")), Is.False);
+            Assert.That(Ent.HasComponent<WGHeldBreathComponent>(Spawn("MobHuman")), Is.False);
             body = Spawn("MobHuman", Pick("WGNitrogenLungs"));
             var air = new GasMixture(1000) { Temperature = Atmospherics.T20C };
             air.SetMoles(Gas.Oxygen, 40);
             _server.System<AtmosphereSystem>().SetMapAtmosphere(map.MapUid, false, air);
-            Assert.That(Ent.GetComponent<WGBreathHoldComponent>(body).ActionEntity, Is.Not.Null);
+            Assert.That(Ent.GetComponent<WGHeldBreathComponent>(body).ActionEntity, Is.Not.Null);
             Toggle();
-            Assert.That(Ent.GetComponent<WGBreathHoldComponent>(body).Holding, Is.True);
+            Assert.That(Ent.GetComponent<WGHeldBreathComponent>(body).Holding, Is.True);
         });
         await pair.RunSeconds(12);
         await _server.WaitAssertion(() =>
         {
-            Assert.That(Ent.GetComponent<WGBreathHoldComponent>(body).Holding, Is.True);
+            Assert.That(Ent.GetComponent<WGHeldBreathComponent>(body).Holding, Is.True);
             Assert.That(Poison(), Is.Zero, "It breathes nothing in.");
-            Assert.That(Tired(), Is.InRange(45, 75));
         });
         await pair.RunSeconds(16);
         await _server.WaitAssertion(() =>
         {
-            Assert.That(Ent.GetComponent<WGBreathHoldComponent>(body).Holding, Is.False, "It gave out.");
-            Assert.That(Ent.GetComponent<StaminaComponent>(body).Critical, Is.False, "It doesn't fall over.");
+            Assert.That(Ent.GetComponent<WGHeldBreathComponent>(body).Holding, Is.False, "It gave out.");
             Assert.That(Poison(), Is.GreaterThan(0));
 
-            var action = Ent.GetComponent<WGBreathHoldComponent>(body).ActionEntity!.Value;
+            var action = Ent.GetComponent<WGHeldBreathComponent>(body).ActionEntity!.Value;
             Assert.That(Bodies.RemoveOrgan(Organ(body, "lungs")), Is.True);
-            Assert.That(Ent.HasComponent<WGBreathHoldComponent>(body), Is.False, "The action goes with the lungs.");
+            Assert.That(Ent.HasComponent<WGHeldBreathComponent>(body), Is.False, "The action goes with the lungs.");
             Assert.That(_server.System<SharedActionsSystem>().GetActions(body).Select(owned => owned.Id), Has.No.Member(action));
             Ent.DeleteEntity(map.MapUid);
         });

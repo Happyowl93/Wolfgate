@@ -44,8 +44,8 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
   don't list them.
 - **Starting gear:** `BreathingGearSystem` starts nitrogen and plasma breathers with a double emergency tank of their gas
   at hand. `survival.yml` has the plasma tanks, box and loadouts.
-- **Holding breath:** `HoldBreathSystem` gives nitrogen and plasma lungs an action to stop breathing, so their owner can take
-  the mask off to eat. It costs the stamina a diver's held breath does. Any body with `WGBreathHold` can do it.
+- **Holding breath:** nitrogen and plasma lungs grant `WGHeldBreath` (module `HeldBreath`) with 20 seconds of breath, so their
+  owner can take the mask off to eat. Breathing their own gas refills it. A Feroxi keeps its gills' version instead.
 - **Flight:** `WingedFlightSystem`. No winged flyer flies in a hardsuit. Moths, Harpies and Avali fly on flight muscles
   in their torso, so these can be lost too.
 - **Wing markings:** `wings.yml` lists which markings count as wings. A test fails for one that is named like a wing and
@@ -65,7 +65,6 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Server/_WG/InnateOrgans/ClawOrganSystem.cs`](ClawOrganSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/EchoEarsSystem.cs`](EchoEarsSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/GlowOrganSystem.cs`](GlowOrganSystem.cs)
-- [`Content.Server/_WG/InnateOrgans/HoldBreathSystem.cs`](HoldBreathSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/InnateOrganJson.cs`](InnateOrganJson.cs)
 - [`Content.Server/_WG/InnateOrgans/InnateOrganSystem.cs`](InnateOrganSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/InnateOrganSystem.Grants.cs`](InnateOrganSystem.Grants.cs)
@@ -73,7 +72,6 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Server/_WG/InnateOrgans/OrganDrawbackSystem.cs`](OrganDrawbackSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/PoweredSpinnerSystem.cs`](PoweredSpinnerSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/ProducerGlandSystem.cs`](ProducerGlandSystem.cs)
-- [`Content.Server/_WG/InnateOrgans/RespiratorSystem.HoldBreath.cs`](RespiratorSystem.HoldBreath.cs)
 - [`Content.Server/_WG/InnateOrgans/SolutionInjectOnCollideSystem.InnateOrgans.cs`](SolutionInjectOnCollideSystem.InnateOrgans.cs)
 - [`Content.Server/_WG/InnateOrgans/StrikeGlandSystem.cs`](StrikeGlandSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/WGClawedComponent.cs`](WGClawedComponent.cs)
@@ -94,7 +92,6 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Shared/_WG/InnateOrgans/SharedHumanoidAppearanceSystem.InnateOrgans.cs`](../../../Content.Shared/_WG/InnateOrgans/SharedHumanoidAppearanceSystem.InnateOrgans.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGApplyInnateOrgansEvent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGApplyInnateOrgansEvent.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGBreathesLoadoutEffect.cs`](../../../Content.Shared/_WG/InnateOrgans/WGBreathesLoadoutEffect.cs)
-- [`Content.Shared/_WG/InnateOrgans/WGBreathHoldComponent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGBreathHoldComponent.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGClawOrganComponent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGClawOrganComponent.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGEchoEars.cs`](../../../Content.Shared/_WG/InnateOrgans/WGEchoEars.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGGlowOrganComponent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGGlowOrganComponent.cs)

@@ -21,19 +21,6 @@
     event: !type:WGFillContainerActionEvent {}
 
 - type: entity
-  id: WGActionHoldBreath
-  name: Hold breath
-  description: Stop breathing until your stamina runs out, about 20 seconds when rested. Do it before you take your mask off. Use it again to breathe.
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: InstantAction
-    useDelay: 1
-    icon:
-      sprite: Mobs/Species/Human/organs.rsi
-      state: lung-l
-    event: !type:WGHoldBreathActionEvent {}
-
-- type: entity
   id: WGActionEcho
   name: Echolocate
   description: Click your tongue to hear every creature within 9 tiles, even through walls or in the dark. Others hear the click. It needs air to carry.

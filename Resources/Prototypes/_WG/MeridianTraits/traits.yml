@@ -66,6 +66,7 @@
   mutuallyExclusiveTraits:
   - Accentless
   - WGAvianTraits
+  - WGReptilianTraits
   components:
   - type: BarkAccent
 
@@ -78,9 +79,23 @@
   mutuallyExclusiveTraits:
   - Accentless
   - WGCanineTraits
+  - WGReptilianTraits
   components:
   - type: ResomiAccent
     bawkChance: 0.05
+
+- type: trait
+  id: WGReptilianTraits
+  name: trait-wg-reptilian-traits-name
+  description: trait-wg-reptilian-traits-desc
+  category: SpeechTraits
+  cost: 1
+  mutuallyExclusiveTraits:
+  - Accentless
+  - WGCanineTraits
+  - WGAvianTraits
+  components:
+  - type: LizardAccent
 
 - type: autoEmote
   id: WGPseudobulbarLaugh

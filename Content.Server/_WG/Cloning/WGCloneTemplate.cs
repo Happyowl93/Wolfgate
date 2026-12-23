@@ -30,4 +30,7 @@ public sealed class WGCloneTemplate
 
     /// <summary>The organs picked for the character.</summary>
     public List<WGOrganPick>? InnateOrgans;
+
+    /// <summary>The height a reshaped slime came with, or null for one that kept it.</summary>
+    public float? OwnHeight;
 }

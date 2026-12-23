@@ -50,7 +50,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
     private readonly ScrollContainer _scroll = Pane("ActionList");
     private readonly BoxContainer _footer = Row(8);
     private readonly BoxContainer _status = Column(3);
-    private readonly Button _block = new() { Name = "BlockRound", MinHeight = 34, Modulate = Rose };
+    private readonly WGWarnButton _block = new() { Name = "BlockRound", MinHeight = 34, Modulate = Rose };
     private readonly Button _exit = new() { Name = "EndSession", MinHeight = 34 };
     private IntimacyView? _view;
     private readonly CheckBox _share = new() { Name = "ShareNearby" };
@@ -133,8 +133,8 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         _discreet.OnPressed += _ => _send(new IntimacyRequest(Revision, IntimacyCommand.Discreet));
         _block.Text = Loc.GetString("wg-intimacy-block");
         _block.ToolTip = Loc.GetString("wg-intimacy-block-hint");
-        // One press on purpose, unlike other actions that can't be undone: this is a safety control.
-        _block.OnPressed += _ => _send(new IntimacyRequest(Revision, IntimacyCommand.Block));
+        _block.Warning = Loc.GetString("wg-intimacy-block-warning");
+        _block.OnConfirmed += _ => _send(new IntimacyRequest(Revision, IntimacyCommand.Block));
         bottom.AddChild(_block);
         bottom.AddChild(_exit);
         page.AddChild(bottom);
@@ -302,6 +302,7 @@ internal sealed partial class IntimacyWindow : DefaultWindow
         _reserve.Visible = view.Capacity >= 0;
         _reserve.Text = Loc.GetString("wg-intimacy-reserve", ("value", view.Reserve), ("max", view.Capacity));
         _block.Visible = !view.Solo;
+        _clock.Visible = _timeBar.Visible = view.Phase != IntimacyPhase.Idle;
         _discreet.Pressed = view.MineDiscreet;
         _discreet.ToolTip = Loc.GetString("wg-intimacy-discreet-hint");
         _share.Pressed = view.MineShareNearby;
