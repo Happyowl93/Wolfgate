@@ -16,16 +16,23 @@ public static class InnateOrganRules
     public const string AddedSlotPrefix = "wg_innate_";
 
     /// <summary>Traits that became organs, which saved characters may still have, and the options in their place.</summary>
-    public static readonly (string Trait, string[] Options)[] FormerTraits =
+    public static readonly FormerTrait[] FormerTraits =
     {
-        ("BionicSpinarette", new[] { "WGProducerGland" }),
-        ("LiquorLifeline", new[] { "WGDwarfLiver" }),
-        ("AlcoholTolerance", new[] { "WGStrongLiver" }),
-        ("PlateletFactories", new[] { "WGMendingMarrow" }),
-        ("NaniteRepairDrones", new[] { "WGRepairNanites" }),
-        ("HardenedLymphocytes", new[] { "WGFilterSpleen" }),
-        ("WGRadFiend", new[] { "WGRadSpleen", "WGRadShielding" }),
+        new("BionicSpinarette", new[] { "WGProducerGland" }),
+        new("LiquorLifeline", new[] { "WGDwarfLiver" }),
+        new("AlcoholTolerance", new[] { "WGStrongLiver" }),
+        new("PlateletFactories", new[] { "WGMendingMarrow" }),
+        new("NaniteRepairDrones", new[] { "WGRepairNanites" }),
+        new("HardenedLymphocytes", new[] { "WGFilterSpleen" }),
+        new("WGRadFiend", new[] { "WGRadSpleen", "WGRadShielding" }),
+        new("WGHemophagia", new[] { "WGHemophageTumor" }, First: true),
+        new("WGHemophagiaMasquerade", new[] { "WGHemophageTumor" }, First: true, ("diet", "Masquerade")),
     };
+
+    /// <summary>A trait that became organs.</summary>
+    /// <param name="First">Whether they win over other organs the character picked for the same place.</param>
+    /// <param name="Setting">What is chosen about them.</param>
+    public readonly record struct FormerTrait(string Trait, string[] Options, bool First = false, (string Id, string Option)? Setting = null);
 
     /// <summary>The most picks read from a profile a client sent, far more than the points allow.</summary>
     private const int MaxRead = 32;
@@ -128,6 +135,9 @@ public static class InnateOrganRules
         if (option.Adult && !body.Adult)
             return "wg-organ-reason-adult";
 
+        if (option.NativeBlood != null && (option.NativeBlood != body.NativeBlood || option.SpeciesBlacklist.Contains(body.Species)))
+            return "wg-organ-reason-blood";
+
         if (option.SpeciesBlacklist.Contains(body.Species))
             return "wg-organ-reason-species";
 
@@ -144,7 +154,10 @@ public static class InnateOrganRules
     /// <summary>Whether two organs can't be in one body.</summary>
     public static bool Conflicts(WGOrganOptionPrototype a, WGOrganOptionPrototype b)
     {
-        return a.Slot == b.Slot || a.Exclusive != null && a.Exclusive == b.Exclusive;
+        return a.Slot == b.Slot
+               || a.Exclusive != null && a.Exclusive == b.Exclusive
+               || a.Excludes.Contains(b.ID)
+               || b.Excludes.Contains(a.ID);
     }
 
     /// <summary>

@@ -45,6 +45,7 @@ public sealed partial class HumanoidProfileEditor
 
         Profile = Profile.WithInnateOrgans(organs);
         UpdateInnateOrgans();
+        UpdateBloodChemistry();
         UpdateBodyRigStats();
         SetDirty();
     }

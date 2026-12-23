@@ -36,7 +36,7 @@
 - type: consentToggle
   id: WGAphrodisiacs
   name: Aphrodisiacs
-  description: Aphrodisiacs in my system affect my character, whoever gave them to me.
+  description: Aphrodisiacs in my system affect my character, whoever gave them to me. That includes Lull, a venom that slowly leaves my character limp.
   sortKey: 0-adult-8
   requires: WGIntimacy
 
@@ -59,6 +59,13 @@
   name: Hypnosis
   description: Characters with hypnotic eyes can put mine under. It lasts until one of us ends it, slows them to a crawl, turns them to face the hypnotist, clouds their sight, raises arousal up to half and lets the hypnotist put written thoughts in their head. I can snap out at any moment by clicking the alert.
   sortKey: 0-adult-8-trance
+  requires: WGIntimacy
+
+- type: consentToggle
+  id: WGBloodPlay
+  name: Blood drinking
+  description: A hemophage can bite my character and drink from them during a private interaction, or be offered blood if my character is one. The blood loss is real. I am warned when it gets dangerous, but nothing stops it for me.
+  sortKey: 0-adult-8-blood
   requires: WGIntimacy
 
 - type: consentToggle

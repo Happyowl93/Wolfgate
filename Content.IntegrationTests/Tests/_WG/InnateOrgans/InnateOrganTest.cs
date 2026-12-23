@@ -4,10 +4,12 @@ using System.Linq;
 using Content.Server._WG.BodyRig;
 using Content.Server._WG.HeldBreath;
 using Content.Server._WG.InnateOrgans;
+using Content.Server._WG.MeridianTraits.Hemophage;
 using Content.Server._WG.Numob;
 using Content.Server._WG.RaceReptilian;
 using Content.Server._WG.Synthetics;
 using Content.Server._WG.Wolfmed.Life;
+using Content.Server.Atmos.Components;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Body.Systems;
 using Content.Server.Humanoid;
@@ -18,16 +20,19 @@ using Content.Shared._Mono.Claws.Components;
 using Content.Shared._Mono.Traits.Physical;
 using Content.Shared._Onyx.Body.Systems;
 using Content.Shared._Onyx.Wounds;
+using Content.Shared._Shitmed.Body.Components;
 using Content.Shared._Shitmed.Medical.Surgery;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.HeldBreath;
 using Content.Shared._WG.InnateOrgans;
+using Content.Shared._WG.MeridianTraits.Hemophage;
 using Content.Shared._WG.RMCCore.Deafness;
 using Content.Shared._WG.Synthetics;
 using Content.Shared._WG.Wolfmed.Body;
 using Content.Shared._WG.Wolfmed.Life;
+using Content.Shared.ActionBlocker;
 using Content.Shared.Actions;
 using Content.Shared.Alert;
 using Content.Shared.Atmos;
@@ -35,9 +40,14 @@ using Content.Shared.Body.Components;
 using Content.Shared.Body.Organ;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
+using Content.Shared.Buckle;
+using Content.Shared.Buckle.Components;
+using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
+using Content.Shared.Damage.Systems;
+using Content.Shared.Drugs;
 using Content.Shared.DoAfter;
 using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.FixedPoint;
@@ -46,17 +56,23 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Humanoid;
 using Content.Shared.Inventory;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Nutrition.Components;
+using Content.Shared.Nutrition.EntitySystems;
+using Content.Shared.Speech.Muting;
 using Content.Shared.Overlays;
 using Content.Shared.Power.Components;
 using Content.Shared.Preferences;
 using Content.Shared.Rejuvenate;
 using Content.Shared.Sericulture;
+using Content.Shared.Standing;
 using Content.Shared.Tag;
 using Content.Shared.Traits.Assorted;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting;
 using ClientBodyRigSystem = Content.Client._WG.BodyRig.BodyRigSystem;
@@ -436,6 +452,112 @@ public sealed class InnateOrganTest
     #endregion
 
     #region Producer gland
+
+    /// <summary>Silk holds whoever lies by a wall or is strapped to a bed, until it is gone.</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task WebUpTest(bool bed)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        _server = pair.Server;
+        var map = await pair.CreateTestMap();
+        _at = map.GridCoords;
+        var buckles = _server.System<SharedBuckleSystem>();
+        var blocker = _server.System<ActionBlockerSystem>();
+        EntityUid body = default, target = default, web = default;
+        async Task Spin()
+        {
+            await _server.WaitPost(() => Ent.EventBus.RaiseLocalEvent(body, new WGWebUpActionEvent { Performer = body, Target = target }));
+            await pair.RunSeconds(7);
+        }
+
+        await _server.WaitPost(() =>
+        {
+            var maps = _server.System<SharedMapSystem>();
+            var grid = Ent.GetComponent<MapGridComponent>(map.Grid);
+            var tile = maps.GetTileRef(map.Grid, grid, _at).Tile;
+            maps.SetTile(map.Grid, grid, new Vector2i(1, 0), tile);
+            maps.SetTile(map.Grid, grid, new Vector2i(0, 1), tile);
+            _at = maps.GridTileToLocal(map.Grid, grid, Vector2i.Zero);
+            body = Spawn("MobHuman", Pick("WGProducerGland").With("product", "Silk"));
+            _server.System<HungerSystem>().SetHunger(body, 150);
+            target = Spawn("MobHuman");
+            foreach (var mob in new[] { body, target })
+            {
+                Ent.EnsureComponent<BreathingImmunityComponent>(mob);
+                Ent.EnsureComponent<PressureImmunityComponent>(mob);
+            }
+
+            if (bed)
+                Assert.That(buckles.TryBuckle(target, target, Ent.SpawnAttachedTo("Bed", _at)), Is.True);
+            else
+                Ent.SpawnAttachedTo("WallSolid", maps.GridTileToLocal(map.Grid, grid, new Vector2i(0, 1)));
+        });
+        await pair.RunSeconds(1);
+        if (!bed)
+        {
+            await Spin();
+            await _server.WaitPost(() =>
+            {
+                Assert.That(Ent.HasComponent<WGWebbedComponent>(target), Is.False, "They are on their feet.");
+                _server.System<StandingStateSystem>().Down(target);
+            });
+        }
+
+        await Spin();
+        await _server.WaitAssertion(() =>
+        {
+            Assert.That(Ent.TryGetComponent<WGWebbedComponent>(target, out var webbed), Is.True);
+            web = webbed!.Web;
+            var buckle = Ent.GetComponent<BuckleComponent>(target);
+            Assert.That(buckle.Buckled, Is.True);
+            Assert.That(buckle.BuckledTo == web, Is.EqualTo(!bed));
+            Assert.That(blocker.CanMove(target), Is.False);
+            Assert.That(blocker.CanInteract(target, body), Is.False);
+            Assert.That(buckles.TryUnbuckle(target, body), Is.False, "It has to come off first.");
+        });
+
+        // Trying to unbuckle them tears it off.
+        await pair.RunSeconds(5);
+        await _server.WaitAssertion(() =>
+        {
+            Assert.That(Ent.Deleted(web), Is.True);
+            Assert.That(Ent.HasComponent<WGWebbedComponent>(target), Is.False);
+            Assert.That(Ent.Deleted(target), Is.False);
+            Assert.That(Ent.GetComponent<BuckleComponent>(target).Buckled, Is.EqualTo(bed));
+            Assert.That(blocker.CanInteract(target, body), Is.True);
+            if (!bed)
+                Assert.That(Ent.GetComponent<TransformComponent>(target).Coordinates.TryDistance(Ent, _at, out var off) && off < 0.6f, Is.True, "They are set down by the wall.");
+
+            if (!bed)
+                _server.System<StandingStateSystem>().Down(target);
+
+            _server.System<HungerSystem>().SetHunger(body, 150);
+        });
+        await Spin();
+        await _server.WaitAssertion(() =>
+        {
+            Assert.That(Ent.HasComponent<WGWebbedComponent>(target), Is.True);
+            Assert.That(buckles.TryUnbuckle(target, target), Is.False);
+            var doAfter = Ent.GetComponent<DoAfterComponent>(target).DoAfters.Values.Single();
+            Assert.That(doAfter.Args.Delay, Is.EqualTo(TimeSpan.FromSeconds(60)));
+        });
+
+        // A minute of struggling does it too.
+        var held = 0;
+        for (; held < 70 && Ent.HasComponent<WGWebbedComponent>(target); held++)
+        {
+            await pair.RunSeconds(1);
+        }
+
+        Assert.That(held, Is.InRange(58, 63));
+        await _server.WaitAssertion(() =>
+        {
+            Assert.That(Ent.HasComponent<WGWebbedComponent>(target), Is.False);
+            Ent.DeleteEntity(map.MapUid);
+        });
+        await pair.CleanReturnAsync();
+    }
 
     /// <summary>A gland for a liquid spins nothing, fills up on food and empties into the container in hand.</summary>
     [TestCase("Milk")]
@@ -894,6 +1016,92 @@ public sealed class InnateOrganTest
             Hit(body, target);
             Assert.That(Held(gland), Is.EqualTo(FixedPoint2.New(10)));
         });
+    }
+
+    /// <summary>Each venom does what it says to whoever is struck, and a full gland of none knocks them out.</summary>
+    [TestCase("WGVenomSlow")]
+    [TestCase("WGVenomNumb")]
+    [TestCase("WGVenomCramp")]
+    [TestCase("WGVenomDream")]
+    [TestCase("WGVenomHush")]
+    public async Task VenomsTest(string venom)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        _server = pair.Server;
+        var map = await pair.CreateTestMap();
+        _at = map.GridCoords;
+        EntityUid target = default;
+        await _server.WaitPost(() =>
+        {
+            var body = Spawn("MobHuman", Pick("WGVenomGland", WGAugmentSlot.LeftHand).With("venom", venom));
+            target = Spawn("MobHuman");
+            for (var i = 0; i < 3; i++)
+            {
+                Ready(body, Organ(body, "wg_innate_venom"));
+                Hit(body, target);
+            }
+        });
+        await pair.RunSeconds(10);
+        await _server.WaitAssertion(() =>
+        {
+            var poison = Ent.GetComponent<DamageableComponent>(target).Damage.DamageDict.GetValueOrDefault("Poison");
+            Assert.Multiple(() =>
+            {
+                Assert.That(poison > 0, Is.EqualTo(venom == "WGVenomSlow"));
+                Assert.That(Ent.HasComponent<MovespeedModifierMetabolismComponent>(target), Is.EqualTo(venom == "WGVenomNumb"));
+                Assert.That(_server.System<StaminaSystem>().GetStaminaDamage(target) > 0, Is.EqualTo(venom == "WGVenomCramp"));
+                Assert.That(Ent.HasComponent<SeeingRainbowsComponent>(target), Is.EqualTo(venom == "WGVenomDream"));
+                Assert.That(Ent.HasComponent<MutedComponent>(target), Is.EqualTo(venom == "WGVenomHush"));
+            });
+        });
+        await pair.RunSeconds(venom == "WGVenomCramp" ? 55 : 0);
+        await _server.WaitAssertion(() =>
+        {
+            Assert.That(Ent.GetComponent<StaminaComponent>(target).Critical, Is.False);
+            Ent.DeleteEntity(map.MapUid);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A tumor picked for a heart makes a hemophage, and picking another heart leaves no trace of it.</summary>
+    [Test]
+    public async Task TumorComesAndGoesTest()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        _server = pair.Server;
+        var map = await pair.CreateTestMap();
+        _at = map.GridCoords;
+        EntityUid body = default;
+        string liver = default!;
+        await _server.WaitPost(() =>
+        {
+            body = Spawn("MobHuman");
+            liver = Ent.GetComponent<MetaDataComponent>(Organ(body, "liver")).EntityName;
+            Load(body, "Human", Pick("WGHemophageTumor").With("diet", "Masquerade"));
+        });
+        await pair.RunSeconds(1);
+        await _server.WaitAssertion(() =>
+        {
+            Assert.That(Ent.GetComponent<WGHemophageComponent>(body).Masquerade, Is.True);
+            Assert.That(Ent.HasComponent<WGHemophageDrainerComponent>(body), Is.True);
+            Assert.That(Ent.HasComponent<HungerComponent>(body), Is.False);
+            Load(body, "Human");
+        });
+        await pair.RunSeconds(1);
+        await _server.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(Ent.HasComponent<WGHemophageComponent>(body), Is.False);
+                Assert.That(Ent.HasComponent<WGHemophageDrainerComponent>(body), Is.False);
+                Assert.That(Ent.HasComponent<HungerComponent>(body), Is.True);
+                Assert.That(Ent.HasComponent<WGTumorCorruptedComponent>(Organ(body, "liver")), Is.False);
+                Assert.That(Ent.GetComponent<MetaDataComponent>(Organ(body, "liver")).EntityName, Is.EqualTo(liver));
+                Assert.That(Ent.GetComponent<MetaDataComponent>(Organ(body, "heart")).EntityPrototype!.ID, Is.EqualTo("OrganHumanHeart"));
+            });
+            Ent.DeleteEntity(map.MapUid);
+        });
+        await pair.CleanReturnAsync();
     }
 
     /// <summary>Every part a gland can go in can hurt it.</summary>

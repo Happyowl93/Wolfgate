@@ -125,6 +125,7 @@
       entityProduced: MaterialWebSilk1
       hungerCost: 0
     - type: WGPoweredSpinner
+    - type: WGWebSpinner
 
 - type: entity
   parent: WGBaseSynthModule

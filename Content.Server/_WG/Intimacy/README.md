@@ -236,12 +236,13 @@ a character may have three (`wg.intimacy_max_organs`). They stay saved while a s
 
 | Organ | Goes in | What it adds | Who has to opt in |
 | --- | --- | --- | --- |
-| Aphrodisiac gland | Head, torso, tail | One 4-unit dose of Roseglow or Sunbright per action. Three doses, one more every two minutes. In the head it kisses or bites, in a tail it stings, in the torso it rubs off | The partner, to Aphrodisiacs |
+| Aphrodisiac gland | Head, torso, tail | One 4-unit dose of Roseglow, Sunbright or Lull per action. Three doses, one more every two minutes. In the head it kisses or bites, in a tail it stings, in the torso it rubs off | The partner, to Aphrodisiacs |
 | Prehensile tail | Tail, or a torso with a drawn tail | Tail actions | Private interactions |
 | Tail maw | Tail, or a torso with a drawn tail | Actions with and to the maw, a line for examiners who may read about anatomy, and a fourth place to finish (`ConceptionRoute.Maw`). It swallows what goes in and never conceives | Private interactions |
 | Long tongue | Head | Tongue actions | Private interactions |
 | Pheromone gland | Head, torso | An action that raises arousal within two tiles for 30 seconds, by 3 every 5 seconds up to 50 | Whoever smells it, to Pheromones |
 | Ovipositor | Torso, tail. In a torso, a setting puts it at the groin, which has to be bare, or at the tip of a drawn tail, which only a hardsuit covers | Ovipositor actions, and laying a clutch in the partner in 20 seconds | Both to Pregnancy attempts, the partner also to Eggs from partners |
+| Hemophage tumor | Heart (MeridianTraits module) | Biting and drinking from the partner, or the partner offering a neck or wrist, with a free mouth. A sip every ten seconds for as long as it goes on. Both are warned by popup at 85% and 65% of the donor's blood, but nothing stops it | The one who didn't start it to Blood drinking |
 
 `organs.yml` holds the organs and `organ_actions.yml` their actions. An action names its organ in `organ`, or in
 `targetOrgan` when it is the partner's, and a further opt-in of the partner in `consent`. `IntimateOrganSystem` decides
@@ -251,11 +252,18 @@ eggs of pregnancy but needs no womb, fertility or route. Stopping early leaves n
 smell it is up to [Scents](../Scents/README.md): a mask, a sealed suit, internals, a held breath, a cloak and thin air stop
 it, and also stop Breathe in scent. An action's `scent` is left on the partner, stronger with each beat, unless the session
 is discreet. Rub scent on partner leaves musk that way.
+
+Lull is a venom only the aphrodisiac gland makes, and an aphrodisiac by every rule above: without the server switch and
+the player's Aphrodisiacs toggle it does nothing, and turning the toggle off ends it at once. `LullSystem` takes someone
+through four depths in a minute (`WGLulledComponent.Depths`): slower, a blur, a mumble, then limp. Limp, they fall and
+can't move, stand, use, throw, pick up or attack, but they stay conscious and in the scene (`HeldStill` in
+`IntimacySystem`), so they can still stop it. One dose lasts a little over three minutes.
+
 The organs can be lost like any other, and have neutral names as items. No surgery transplants them.
 
 ### Interaction settings
 
-The 161 actions in `actions.yml` and `organ_actions.yml` include 63 solo options. Each sets a base duration in 200 ms ticks,
+The 172 actions in `actions.yml` and `organ_actions.yml` include 63 solo options. Each sets a base duration in 200 ms ticks,
 a motion and sound family, and separate effort and gain for each role. The panel shows the viewer's
 own values. Slow doubles the duration. Quick shortens it to about 80%, rounded to a server tick.
 Gentle lowers positive gain by one and halves effort. Strong adds one and raises effort by 50%.
@@ -476,6 +484,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Server/_WG/Intimacy/IntimacySystem.Targets.cs`](IntimacySystem.Targets.cs)
 - [`Content.Server/_WG/Intimacy/IntimacySystem.View.cs`](IntimacySystem.View.cs)
 - [`Content.Server/_WG/Intimacy/IntimateOrganSystem.cs`](IntimateOrganSystem.cs)
+- [`Content.Server/_WG/Intimacy/LullSystem.cs`](LullSystem.cs)
 - [`Content.Server/_WG/Intimacy/LustVendorSystem.cs`](LustVendorSystem.cs)
 - [`Content.Server/_WG/Intimacy/PheromoneSystem.cs`](PheromoneSystem.cs)
 - [`Content.Server/_WG/Intimacy/ReproductionSystem.cs`](ReproductionSystem.cs)
@@ -489,6 +498,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Shared/_WG/Intimacy/InteractionReactions.cs`](../../../Content.Shared/_WG/Intimacy/InteractionReactions.cs)
 - [`Content.Shared/_WG/Intimacy/IntimacyMessages.cs`](../../../Content.Shared/_WG/Intimacy/IntimacyMessages.cs)
 - [`Content.Shared/_WG/Intimacy/IntimateOrgans.cs`](../../../Content.Shared/_WG/Intimacy/IntimateOrgans.cs)
+- [`Content.Shared/_WG/Intimacy/Lull.cs`](../../../Content.Shared/_WG/Intimacy/Lull.cs)
 - [`Content.Shared/_WG/Intimacy/LustVendor.cs`](../../../Content.Shared/_WG/Intimacy/LustVendor.cs)
 - [`Content.Shared/_WG/Intimacy/PregnancyStageComponent.cs`](../../../Content.Shared/_WG/Intimacy/PregnancyStageComponent.cs)
 - [`Content.Shared/_WG/Intimacy/TranceText.cs`](../../../Content.Shared/_WG/Intimacy/TranceText.cs)

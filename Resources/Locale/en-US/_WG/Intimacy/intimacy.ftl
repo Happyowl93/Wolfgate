@@ -269,7 +269,7 @@ wg-intimacy-position-Leave = Unbuckle
 wg-intimacy-position-failed = You cannot change to that position here.
 
 consent-WGAphrodisiacs = Aphrodisiacs
-    .desc = Roseglow and Sunbright affect my character like any other drug, including when someone else gives them to me. I get private lewd messages while they last. Turning this off ends them at once.
+    .desc = Roseglow and Sunbright affect my character like any other drug, including when someone else gives them to me. So does Lull, a venom that slowly leaves my character limp and unable to move. I get private lewd messages while they last. Turning this off ends them at once.
 wg-intimacy-roseglow = Roseglow
 wg-intimacy-roseglow-desc = A sparkling berry and cherry drink with a deep pink hue.
 wg-intimacy-sunbright = Sunbright
@@ -739,3 +739,5 @@ wg-intimacy-alert-roseglow = Hot and bothered
 wg-intimacy-alert-roseglow-desc = Roseglow is running through you. You are getting hornier by the minute.
 wg-intimacy-alert-sunbright = Achingly sensitive
 wg-intimacy-alert-sunbright-desc = Sunbright has your skin on edge. Every touch feels better than it should.
+consent-WGBloodPlay = Blood drinking
+    .desc = A hemophage can bite my character and drink from them during a private interaction, or be offered blood if my character is one. The blood loss is real. I get a warning when it turns dangerous, but nothing stops it for me.

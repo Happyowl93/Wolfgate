@@ -1,9 +1,11 @@
 using Content.Server._WG.InnateOrgans;
+using Content.Server._WG.MeridianTraits.Hemophage;
 using Content.Server.Body.Systems;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals.Systems;
 using Content.Shared._WG.InnateOrgans;
 using Content.Shared._WG.Intimacy;
+using Content.Shared._WG.MeridianTraits.Hemophage;
 using Content.Shared.Body.Part;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Examine;
@@ -88,7 +90,7 @@ public sealed partial class IntimateOrganSystem : EntitySystem
     }
 
     /// <summary>
-    /// Whether a body has an organ and nothing worn is in its way. A tongue also needs a free mouth and an ovipositor
+    /// Whether a body has an organ and nothing worn is in its way. A tongue and fangs also need a free mouth and an ovipositor
     /// outside a tail a bare groin, which the caller checks.
     /// </summary>
     /// <param name="dose">How a gland has to reach, from the part it is in.</param>
@@ -96,6 +98,10 @@ public sealed partial class IntimateOrganSystem : EntitySystem
     {
         if (kind == InteractionOrgan.None)
             return true;
+
+        // A hemophage's, which come with the tumor and not as an organ for this.
+        if (kind == InteractionOrgan.Fangs)
+            return HasComp<WGHemophageDrainerComponent>(body) && CompOrNull<WGHemophageComponent>(body)?.Dormant != true;
 
         if (Find(body, kind) is not { } organ)
             return false;

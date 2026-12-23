@@ -239,7 +239,7 @@ public sealed class InteractionFeaturesTest
                 await server.WaitAssertion(() =>
                 {
                     var all = prototypes.EnumeratePrototypes<IntimacyActionPrototype>().ToArray();
-                    Assert.That(all.Length, Is.InRange(150, 170));
+                    Assert.That(all.Length, Is.InRange(150, 180));
                     Assert.That(all.Count(a => a.SpeciesAction), Is.GreaterThanOrEqualTo(30));
                     Assert.That(all.Count(a => a.Group == IntimacyGroup.Aftercare), Is.GreaterThanOrEqualTo(6));
                     Assert.That(all.Where(a => a.Stance != PairPose.Free).Select(a => a.Stance).Distinct().Count(),

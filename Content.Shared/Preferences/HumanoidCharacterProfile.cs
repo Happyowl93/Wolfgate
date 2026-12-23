@@ -1000,8 +1000,8 @@ namespace Content.Shared.Preferences
 
             _traitPreferences.Clear();
             _traitPreferences.UnionWith(GetValidTraits(traits, prototypeManager));
-            EnsureBloodChemistryValid(prototypeManager); // WOLFGATE(BloodChemistry): after the biotype and traits, which can rule a pick out
             EnsureInnateOrgansValid(prototypeManager, collection.Resolve<IComponentFactory>(), configManager); // WOLFGATE(InnateOrgans): after the augments and traits that fill organ slots, before the loadouts that go by the lungs
+            EnsureBloodChemistryValid(prototypeManager); // WOLFGATE(BloodChemistry): after the biotype and organs, which can rule a pick out
 
             // Checks prototypes exist for all loadouts and dump / set to default if not.
             var toRemove = new ValueList<string>();

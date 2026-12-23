@@ -115,7 +115,7 @@
   exclusive: Strike
   settings:
   - id: venom
-    options: [ WGVenomSlow ]
+    options: [ WGVenomSlow, WGVenomNumb, WGVenomCramp, WGVenomDream, WGVenomHush ]
   icon: skull-crossbones
 
 - type: wgOrganOption
@@ -197,6 +197,26 @@
   speciesBlacklist: [ Dwarf ]
   icon: whiskey-glass
 
+# A hemophage's condition, free as the trait it was before. Its powers don't count as organs with an ability.
+- type: wgOrganOption
+  id: WGHemophageTumor
+  name: wg-organ-hemophage-tumor
+  description: wg-organ-hemophage-tumor-desc
+  limit: wg-organ-hemophage-tumor-limit
+  organ: WGOrganHemophageTumor
+  slot: heart
+  hosts: [ Torso ]
+  group: Blood
+  order: 9
+  vital: true
+  nativeBlood: WGBloodChemistryHaemoglobin # the tumor only grows in ordinary Blood
+  speciesBlacklist: [ Asakim, Skeleton ]
+  excludes: [ WGMendingMarrow, WGThinBlood ]
+  settings:
+  - id: diet
+    options: [ Strict, Masquerade ]
+  icon: droplet
+
 - type: wgOrganOption
   id: WGMendingMarrow
   name: wg-organ-mending-marrow
@@ -209,8 +229,6 @@
   cost: 4
   speciesBlacklist: [ WGMoyo ]
   traitBlacklist:
-  - WGHemophagia
-  - WGHemophagiaMasquerade
   - ShadekinRegeneration
   - ExtremeShadekinRegeneration
   icon: bone
@@ -341,7 +359,7 @@
   exclusive: Strike
   settings:
   - id: venom
-    options: [ WGVenomSlow ]
+    options: [ WGVenomSlow, WGVenomNumb, WGVenomCramp, WGVenomDream, WGVenomHush ]
   active: true
   icon: syringe
 
@@ -422,9 +440,6 @@
   moveCost: 1
   grants:
   - type: WGThinBlood
-  traitBlacklist:
-  - WGHemophagia
-  - WGHemophagiaMasquerade
   icon: droplet
 
 - type: wgOrganOption

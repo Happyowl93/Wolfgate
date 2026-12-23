@@ -202,7 +202,7 @@ public sealed class InnateOrganRulesTest
 
             Assert.Multiple(() =>
             {
-                foreach (var (trait, options) in InnateOrganRules.FormerTraits)
+                foreach (var (trait, options, _, _) in InnateOrganRules.FormerTraits)
                 {
                     Assert.That(proto.HasIndex<TraitPrototype>(trait), Is.False, $"{trait} is still a trait.");
                     Assert.That(options.All(proto.HasIndex<WGOrganOptionPrototype>), Is.True, $"{trait} became nothing.");
@@ -212,6 +212,15 @@ public sealed class InnateOrganRulesTest
                 Assert.That(Load("Human", WGBiotype.Default, "LiquorLifeline"), Is.EqualTo(new[] { "WGDwarfLiver" }));
                 Assert.That(Load("Human", WGBiotype.Default, "WGRadFiend"), Is.EqualTo(new[] { "WGRadSpleen" }));
                 Assert.That(Load("IPC", WGBiotype.Default, "WGRadFiend", "NaniteRepairDrones"), Is.EquivalentTo(new[] { "WGRadShielding", "WGRepairNanites" }));
+                Assert.That(Load("Human", WGBiotype.Default, "WGHemophagia"), Is.EqualTo(new[] { "WGHemophageTumor" }));
+                Assert.That(Load("Human", WGBiotype.Default, "PlateletFactories", "WGHemophagia"), Is.EqualTo(new[] { "WGHemophageTumor" }), "It has no marrow of its own.");
+                Assert.That(Load("Vox", WGBiotype.Default, "WGHemophagia"), Is.Empty, "It only grows in red blood.");
+
+                var masked = HumanoidCharacterProfile.DefaultWithSpecies("Human").WithInnateOrgans(new[] { Pick("WGMovedHeart", WGAugmentSlot.LeftArm) });
+                ((HashSet<ProtoId<TraitPrototype>>) masked.TraitPreferences).Add("WGHemophagiaMasquerade");
+                var kept = InnateOrganRules.Validate(masked.WithTraitsAsOrgans().InnateOrgans, InnateOrganBody.Of(masked, proto, factory), Limits, proto).Single();
+                Assert.That(kept.Option.Id, Is.EqualTo("WGHemophageTumor"), "The tumor always took the heart, wherever it was.");
+                Assert.That(kept.Settings["diet"], Is.EqualTo("Masquerade"));
             });
         });
         await pair.CleanReturnAsync();

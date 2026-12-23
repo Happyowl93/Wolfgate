@@ -220,3 +220,24 @@
     state: hot1
   name: wg-intimacy-alert-sunbright
   description: wg-intimacy-alert-sunbright-desc
+
+# The venom of an aphrodisiac gland. LullSystem has what it does; a 4u dose lasts a little over three minutes.
+- type: reagent
+  id: WGLull
+  name: wg-intimacy-lull
+  desc: wg-intimacy-lull-desc
+  physicalDesc: reagent-physical-desc-viscous
+  flavor: sweet
+  color: "#8A5CC7"
+  metabolisms:
+    Narcotic:
+      metabolismRate: 0.02
+      effects:
+      - !type:WGAphrodisiacDose
+
+- type: alert
+  id: WGLulled
+  icons:
+  - /Textures/Interface/Alerts/Weightless/weightless.png
+  name: wg-lull-alert
+  description: wg-lull-alert-desc

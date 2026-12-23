@@ -94,8 +94,6 @@
     traits:
     - LightweightDrunk
     - WGIlluminated
-    - WGHemophagia
-    - WGHemophagiaMasquerade
     - WGTheobromineTolerance
     - WGClearThrough
 

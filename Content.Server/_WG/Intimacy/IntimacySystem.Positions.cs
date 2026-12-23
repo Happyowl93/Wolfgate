@@ -83,7 +83,7 @@ public sealed partial class IntimacySystem
     private Dictionary<PositionChange, EntityUid> Options(EntityUid uid)
     {
         var options = new Dictionary<PositionChange, EntityUid>();
-        if (HasComp<KnockedDownComponent>(uid) || HasComp<LegsParalyzedComponent>(uid))
+        if (HasComp<KnockedDownComponent>(uid) || HasComp<LegsParalyzedComponent>(uid) || HeldStill(uid))
             return options;
 
         if (TryComp<BuckleComponent>(uid, out var buckle) && buckle.Buckled)

@@ -1,0 +1,101 @@
+using Content.Shared._WG.InnateOrgans;
+using Content.Shared.Eye.Blinding.Systems;
+using Content.Shared.Interaction.Events;
+using Content.Shared.Item;
+using Content.Shared.Movement.Events;
+using Content.Shared.Movement.Systems;
+using Content.Shared.Standing;
+using Content.Shared.Throwing;
+using Robust.Shared.GameStates;
+
+namespace Content.Shared._WG.Intimacy;
+
+/// <summary>What Lull does to a body at one depth.</summary>
+/// <param name="After">How long it has to act to get this deep.</param>
+/// <param name="Speed">What their speed is multiplied by.</param>
+/// <param name="Blur">How badly they see.</param>
+public readonly record struct WGLullDepth(TimeSpan After, float Speed, float Blur);
+
+/// <summary>
+/// Lull in the blood of someone who opted in: they slow down, their senses go dull and in the end they can't move at all.
+/// Unlike a stun it leaves them awake and in their private interaction. Only their own client is told.
+/// </summary>
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+public sealed partial class WGLulledComponent : Component
+{
+    public override bool SendOnlyToOwner => true;
+
+    public static readonly WGLullDepth[] Depths =
+    {
+        new(TimeSpan.Zero, 0.8f, 0f),
+        new(TimeSpan.FromSeconds(20), 0.5f, 2f),
+        new(TimeSpan.FromSeconds(40), 0.25f, 3.5f),
+        new(TimeSpan.FromSeconds(60), 0f, 5f),
+    };
+
+    /// <summary>How deep they are, as an index into the depths.</summary>
+    [DataField, AutoNetworkedField]
+    public int Depth;
+
+    /// <summary>The body won't do anything any more.</summary>
+    public bool Limp => LifeStage <= ComponentLifeStage.Running && Depth == Depths.Length - 1;
+
+    [ViewVariables]
+    public TimeSpan Started;
+
+    [ViewVariables]
+    public TimeSpan NextLine;
+
+    [ViewVariables]
+    public TimeSpan NextPulse;
+}
+
+/// <summary>Slows the lulled, dulls their sight and keeps the limp from doing anything, on their client as well.</summary>
+public sealed partial class LulledBodySystem : EntitySystem
+{
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<WGLulledComponent, RefreshMovementSpeedModifiersEvent>(OnSpeed);
+        SubscribeLocalEvent<WGLulledComponent, GetBlurEvent>(OnBlur);
+        SubscribeLocalEvent<WGLulledComponent, InteractionAttemptEvent>(OnInteract);
+        SubscribeLocalEvent<WGLulledComponent, WGStruggleAttemptEvent>(OnStruggle);
+        SubscribeLocalEvent<WGLulledComponent, UpdateCanMoveEvent>(OnCancel);
+        SubscribeLocalEvent<WGLulledComponent, StandAttemptEvent>(OnCancel);
+        SubscribeLocalEvent<WGLulledComponent, UseAttemptEvent>(OnCancel);
+        SubscribeLocalEvent<WGLulledComponent, ThrowAttemptEvent>(OnCancel);
+        SubscribeLocalEvent<WGLulledComponent, PickupAttemptEvent>(OnCancel);
+        SubscribeLocalEvent<WGLulledComponent, AttackAttemptEvent>(OnCancel);
+    }
+
+    private void OnSpeed(Entity<WGLulledComponent> ent, ref RefreshMovementSpeedModifiersEvent args)
+    {
+        if (ent.Comp.LifeStage > ComponentLifeStage.Running)
+            return;
+
+        var speed = WGLulledComponent.Depths[ent.Comp.Depth].Speed;
+        args.ModifySpeed(speed, speed);
+    }
+
+    private void OnBlur(Entity<WGLulledComponent> ent, ref GetBlurEvent args)
+    {
+        if (ent.Comp.LifeStage <= ComponentLifeStage.Running)
+            args.Blur += WGLulledComponent.Depths[ent.Comp.Depth].Blur;
+    }
+
+    private void OnInteract(Entity<WGLulledComponent> ent, ref InteractionAttemptEvent args)
+    {
+        args.Cancelled |= ent.Comp.Limp;
+    }
+
+    private void OnStruggle(Entity<WGLulledComponent> ent, ref WGStruggleAttemptEvent args)
+    {
+        args.Cancelled |= ent.Comp.Limp;
+    }
+
+    private void OnCancel<T>(Entity<WGLulledComponent> ent, ref T args) where T : CancellableEntityEventArgs
+    {
+        if (ent.Comp.Limp)
+            args.Cancel();
+    }
+}

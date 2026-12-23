@@ -1,4 +1,9 @@
+using System.Linq;
+using Content.Server._WG.MeridianTraits.Hemophage;
+using Content.Server.Body.Systems;
 using Content.Shared._WG.Intimacy;
+using Content.Shared._WG.Wolfmed.Wounds;
+using Content.Shared.Popups;
 using Robust.Shared.Player;
 
 namespace Content.Server._WG.Intimacy;
@@ -7,8 +12,18 @@ namespace Content.Server._WG.Intimacy;
 public sealed partial class IntimacySystem
 {
     [Dependency] private IntimateOrganSystem _organs = default!;
+    [Dependency] private WGHemophageSystem _hemophages = default!;
+    [Dependency] private BloodstreamSystem _bloodstream = default!;
 
     private const float ScentPerBeat = 0.25f;
+
+    private static readonly TimeSpan SipInterval = TimeSpan.FromSeconds(10);
+
+    /// <summary>How much of a hemophage's bite a sip is.</summary>
+    private const float SipShare = 0.25f;
+
+    /// <summary>The shares of a donor's blood at which both are warned. Nothing stops the drinking for them.</summary>
+    private static readonly float[] BloodWarnings = { 0.85f, WolfmedStepChecks.DangerousBloodLevel };
 
     /// <summary>The organs, further opt-ins and room for eggs an action needs, checked for as long as it runs.</summary>
     private bool OrgansMatch(EntityUid source, EntityUid target, IntimacyActionPrototype action)
@@ -23,7 +38,7 @@ public sealed partial class IntimacySystem
     {
         return _organs.Reaches(body, organ, action.Dose) && organ switch
         {
-            InteractionOrgan.Tongue => Accessible(body, ContactSite.Mouth),
+            InteractionOrgan.Tongue or InteractionOrgan.Fangs => Accessible(body, ContactSite.Mouth),
             // At the groin, clothes and a locked belt cover it like the rear.
             InteractionOrgan.Ovipositor => _organs.OvipositorInTail(body) || Accessible(body, ContactSite.Rear),
             _ => true,
@@ -46,6 +61,51 @@ public sealed partial class IntimacySystem
         s.Dosed = true;
         var given = _organs.TryDose(s.Initiator.Body, s.Other(s.Initiator).Body);
         Send(s, s.Initiator, given ? "wg-intimacy-gland-given" : "wg-intimacy-gland-empty");
+    }
+
+    /// <summary>Has a hemophage drink a sip every few seconds, and tells it once why there is no more.</summary>
+    private void DrinkBlood(Session s, IntimacyActionPrototype action)
+    {
+        if (!action.Drinks || s.Solo || s.SipsOver || _time.CurTime < s.NextSip)
+            return;
+
+        var drinker = action.TargetOrgan == InteractionOrgan.Fangs ? s.Other(s.Initiator) : s.Initiator;
+        var donor = s.Other(drinker);
+        var first = s.NextSip == default;
+        s.NextSip = _time.CurTime + SipInterval;
+        var sip = _hemophages.Sip(drinker.Body, donor.Body, SipShare);
+        s.SipsOver = sip != WGSip.Drank;
+        switch (sip)
+        {
+            case WGSip.Drank when first:
+                Send(s, drinker, "wg-intimacy-blood-drink");
+                Send(s, donor, "wg-intimacy-blood-given");
+                break;
+            case WGSip.Full:
+                Send(s, drinker, "wg-intimacy-blood-full");
+                break;
+            case WGSip.Dry:
+                Send(s, drinker, "wg-intimacy-blood-dry");
+                break;
+            case WGSip.Refused:
+                Send(s, drinker, "wg-intimacy-blood-refused");
+                break;
+        }
+
+        WarnOfBloodLoss(s, drinker, donor);
+    }
+
+    /// <summary>Tells both by popup, as the panel may be closed, once at each level how much of the donor's blood is gone.</summary>
+    private void WarnOfBloodLoss(Session s, Participant drinker, Participant donor)
+    {
+        var passed = BloodWarnings.Count(level => _bloodstream.GetBloodLevelPercentage(donor.Body) < level);
+        if (passed <= s.BloodWarnings)
+            return;
+
+        s.BloodWarnings = passed;
+        var type = passed == BloodWarnings.Length ? PopupType.LargeCaution : PopupType.MediumCaution;
+        _popup.PopupEntity(Loc.GetString($"wg-intimacy-blood-low-{passed}"), drinker.Body, drinker.Body, type);
+        _popup.PopupEntity(Loc.GetString($"wg-intimacy-blood-low-{passed}-donor"), donor.Body, donor.Body, type);
     }
 
     /// <summary>Ends an action that ran its full time with the clutch it was for.</summary>

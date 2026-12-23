@@ -191,7 +191,7 @@ public sealed partial class InnateOrganSystem : EntitySystem
         // Without an organ of its own the option takes the body's, or the one it is made with if a refit deleted that.
         var proto = option.Organ?.Id
                     ?? (InSlot(body, option.Slot) is { } own ? MetaData(own).EntityPrototype?.ID : null)
-                    ?? Native(body, option.Slot);
+                    ?? Native(body.Comp, option.Slot);
         if (proto == null)
             return null;
 
@@ -250,7 +250,7 @@ public sealed partial class InnateOrganSystem : EntitySystem
             return;
 
         ClearSlot(body, option.Slot);
-        if (Native(body, option.Slot) is not { } native
+        if (Native(body.Comp, option.Slot) is not { } native
             || PartAt(body, option.Home) is not { } home
             || !TryComp<BodyPartComponent>(home, out var part)
             || !_body.TryCreateOrganSlot(home, option.Slot, out _, part))
@@ -277,9 +277,9 @@ public sealed partial class InnateOrganSystem : EntitySystem
     }
 
     /// <summary>The organ a body is made with in a slot.</summary>
-    private string? Native(Entity<BodyComponent> body, string slot)
+    public string? Native(BodyComponent body, string slot)
     {
-        if (body.Comp.Prototype is not { } id || !_proto.TryIndex(id, out var made))
+        if (body.Prototype is not { } id || !_proto.TryIndex(id, out var made))
             return null;
 
         foreach (var part in made.Slots.Values)

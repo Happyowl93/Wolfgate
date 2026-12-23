@@ -16,7 +16,7 @@
   delivery: Dose
   settings:
   - id: aphrodisiac
-    options: [ WGRoseglow, WGSunbright ]
+    options: [ WGRoseglow, WGSunbright, WGLull ]
   biotypes: [ Organic, Synthetic ]
   icon: syringe
 

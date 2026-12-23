@@ -1,10 +1,12 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.Client.Popups;
 using Content.Server._WG.InnateOrgans;
 using Content.Server._WG.Scents;
 using Content.IntegrationTests.Tests._WG.Scents;
 using Content.Server._WG.Intimacy;
+using Content.Server._WG.MeridianTraits.Hemophage;
 using Content.Server.Atmos.Components;
 using Content.Server.Body.Components;
 using Content.Shared._Shitmed.Body.Components;
@@ -15,15 +17,19 @@ using Content.Shared._WG.Genitals.Components;
 using Content.Shared._WG.Genitals.Profile;
 using Content.Shared._WG.InnateOrgans;
 using Content.Shared._WG.Intimacy;
+using Content.Shared._WG.MeridianTraits.Hemophage;
+using Content.Shared.ActionBlocker;
 using Content.Shared.Body.Systems;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Humanoid;
 using Content.Shared.Humanoid.Markings;
 using Content.Shared.Inventory;
+using Content.Shared.Standing;
 using Content.Shared.Temperature.Components;
 using Robust.Shared.GameObjects;
 using Content.Shared.Damage;
 using Content.Shared.Movement.Components;
+using Robust.Shared.Localization;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
@@ -164,6 +170,96 @@ public sealed class IntimateOrganTest : IntimacySceneTest
             Assert.That(organs.TryDose(Source, Target), Is.True);
             Assert.That(organs.TryDose(Source, Target), Is.False, "It holds three.");
         });
+    });
+
+    /// <summary>Lull only works on a partner who opted in, leaves them limp but in the scene, and ends with their consent.</summary>
+    [Test]
+    public Task LullMakesLimp() => Play(new SceneSetup(), async () =>
+    {
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Give(Pick("WGAphrodisiacGland", WGAugmentSlot.Head, "WGLull"));
+            Assert.That(Can("WGDoseKiss"), Is.False, "The partner didn't turn on Aphrodisiacs.");
+            Em.System<IntimateOrganSystem>().TryDose(Source, Target);
+        });
+        await Pair.RunTicksSync(Second * 3);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(InBlood("WGLull"), Is.GreaterThan(3f));
+            Assert.That(Em.HasComponent<WGLulledComponent>(Target), Is.False, "It does nothing without the toggle.");
+            Consents(Everything);
+        });
+        await Pair.RunTicksSync(Second * 4);
+        await PartnerSends(IntimacyCommand.Start, "WGDoseKiss");
+        await Pair.RunTicksSync(Second * 64);
+        var blocker = Em.System<ActionBlockerSystem>();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Em.GetComponent<WGLulledComponent>(Target).Limp, Is.True);
+            Assert.That(blocker.CanMove(Target), Is.False);
+            Assert.That(blocker.CanAttack(Target), Is.False);
+            Assert.That(blocker.CanInteract(Target, null), Is.False);
+            Assert.That(Em.System<StandingStateSystem>().IsDown(Target), Is.True);
+            Assert.That(Em.System<StandingStateSystem>().Stand(Target), Is.False);
+            Assert.That(Can("WGNeckKiss"), Is.True, "The scene goes on.");
+            Consents("WGIntimacy");
+        });
+        await Pair.RunTicksSync(Second * 2);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Em.HasComponent<WGLulledComponent>(Target), Is.False);
+            Assert.That(blocker.CanMove(Target), Is.True);
+        });
+    });
+
+    private float BloodIn(EntityUid body)
+    {
+        var name = Em.GetComponent<BloodstreamComponent>(body).BloodSolutionName;
+        return Em.System<SharedSolutionContainerSystem>().TryGetSolution(body, name, out _, out var blood) ? blood.Volume.Float() : 0;
+    }
+
+    /// <summary>A hemophage drinks from a partner who opted in, and stops well before it does harm.</summary>
+    [Test]
+    public Task HemophageDrinks() => Play(new SceneSetup(), async () =>
+    {
+        await Pair.Server.WaitPost(() => Give(Pick("WGHemophageTumor", WGAugmentSlot.Chest)));
+        await Pair.RunTicksSync(Second * 2);
+        var full = 0f;
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Can("WGFangsNeck"), Is.False, "The partner didn't turn on Blood drinking.");
+            Consents("WGIntimacy", "WGBloodPlay");
+            Assert.That(Can("WGFangsNeck"), Is.True);
+            Assert.That(Can("WGFangsOfferNeck"), Is.False, "The partner has no fangs to offer it to.");
+
+            var offer = Pair.Server.ResolveDependency<IPrototypeManager>().Index<IntimacyActionPrototype>("WGFangsOfferNeck");
+            GrantConsent(Em, Source, "WGIntimacy");
+            Assert.That(Sessions.Available(Target, Source, offer), Is.False, "The hemophage didn't turn on Blood drinking.");
+            GrantConsent(Em, Source, "WGIntimacy", "WGBloodPlay");
+            Assert.That(Sessions.Available(Target, Source, offer), Is.True);
+            full = BloodIn(Target);
+        });
+        await PartnerSends(IntimacyCommand.Start, "WGFangsNeck");
+        await Pair.RunTicksSync(Second * 5);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(full - BloodIn(Target), Is.InRange(5f, 9f), "One sip.");
+            Assert.That(Em.HasComponent<WGBiteMarkComponent>(Target), Is.True);
+
+            var hemophages = Em.System<WGHemophageSystem>();
+            for (var i = 0; i < 9; i++)
+            {
+                Assert.That(hemophages.Sip(Source, Target, 0.25f), Is.EqualTo(WGSip.Drank));
+            }
+
+            Assert.That(BloodIn(Target) / full, Is.LessThan(0.82f), "Nothing stops it.");
+        });
+        await PartnerSends(IntimacyCommand.Settle);
+        await Pair.RunTicksSync(Second * 2);
+        await PartnerSends(IntimacyCommand.Start, "WGFangsWrist");
+        var warning = string.Empty;
+        await Pair.Client.WaitPost(() => warning = Pair.Client.ResolveDependency<ILocalizationManager>().GetString("wg-intimacy-blood-low-1-donor"));
+        await WaitFor(() => Pair.Client.System<PopupSystem>().WorldLabels.Any(label => label.Text == warning), "the donor's warning");
     });
 
     /// <summary>An ovipositor at the groin is covered by clothes; one in a tail needs the tail instead.</summary>

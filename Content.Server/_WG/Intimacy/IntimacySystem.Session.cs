@@ -51,6 +51,13 @@ public sealed partial class IntimacySystem
 
         /// <summary>Whether the current action gave its dose.</summary>
         public bool Dosed;
+
+        /// <summary>When the current action's next sip of blood is, and whether there are no more.</summary>
+        public TimeSpan NextSip;
+        public bool SipsOver;
+
+        /// <summary>How many of the warnings about a donor's blood loss were given.</summary>
+        public int BloodWarnings;
         public bool SharesChat => !Discreet && First.ShareNearby && (Solo || Second.ShareNearby);
         public bool Discreet => First.Discreet || Second.Discreet;
         public bool Paused => First.Paused || Second.Paused;
@@ -156,6 +163,8 @@ public sealed partial class IntimacySystem
         if (phase == IntimacyPhase.Active)
         {
             s.Dosed = false;
+            s.NextSip = default;
+            s.SipsOver = false;
             s.Started = _time.CurTime;
             s.NextReaction = s.Started + TimeSpan.FromSeconds(Reactions ? 3 : 6);
             s.First.NextReaction = s.Second.NextReaction = s.NextReaction;

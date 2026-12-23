@@ -6,6 +6,7 @@ using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Genitals.Components;
 using Content.Shared._WG.Genitals.Systems;
+using Content.Shared._WG.InnateOrgans;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Administration.Logs;
@@ -132,9 +133,15 @@ public sealed partial class IntimacySystem : EntitySystem
 
     private bool CanPair(EntityUid a, EntityUid b)
     {
-        return Eligible(a) && (a == b || Eligible(b) && _blocker.CanInteract(a, b)
-            && _blocker.CanInteract(b, a) && _interaction.InRangeUnobstructed(a, b, 1.5f, popup: false));
+        return Eligible(a) && (a == b || Eligible(b) && CanTouch(a, b)
+            && CanTouch(b, a) && _interaction.InRangeUnobstructed(a, b, 1.5f, popup: false));
     }
+
+    /// <summary>Silk and Lull keep a body from using anything, but not from being part of a scene, or from ending it.</summary>
+    private bool CanTouch(EntityUid body, EntityUid partner) => HeldStill(body) || _blocker.CanInteract(body, partner);
+
+    private bool HeldStill(EntityUid body) =>
+        HasComp<WGWebbedComponent>(body) || TryComp<WGLulledComponent>(body, out var lull) && lull.Limp;
 
     private void OnVerbs(Entity<GenitalsComponent> ent, ref GetVerbsEvent<InteractionVerb> args)
     {

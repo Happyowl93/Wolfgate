@@ -1,6 +1,7 @@
 using System.Linq;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.Biotype;
+using Content.Shared._WG.BloodChemistry;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.Genitals.Profile;
 using Content.Shared.Body.Prototypes;
@@ -17,6 +18,9 @@ public sealed class InnateOrganBody
 
     /// <summary>The effective biotype.</summary>
     public WGBiotype Biotype;
+
+    /// <summary>The blood chemistry of its species.</summary>
+    public ProtoId<WGBloodChemistryPrototype>? NativeBlood;
 
     /// <summary>The body the character is built with, before its custom body changes the limbs.</summary>
     public BodyPrototype? Body;
@@ -69,6 +73,7 @@ public sealed class InnateOrganBody
             Species = profile.Species,
             Traits = profile.TraitPreferences,
             Biotype = WGBiotypeGates.Effective(profile, proto),
+            NativeBlood = WGBloodChemistryRules.Native(proto, profile.Species)?.ID,
             Body = WGAugmentRules.Body(profile.Species, profile.Biotype, proto, factory),
             Adult = GenitalProfileValidator.IsEligibleClamped(profile.Age, profile.Species, proto),
         };

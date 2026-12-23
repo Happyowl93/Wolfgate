@@ -93,7 +93,7 @@ public enum InteractionGear : byte
 /// <summary>An organ picked in the character studio that an interaction is done with.</summary>
 public enum InteractionOrgan : byte
 {
-    None, Gland, Tail, Maw, Tongue, Musk, Ovipositor, Gaze,
+    None, Gland, Tail, Maw, Tongue, Musk, Ovipositor, Gaze, Fangs,
 }
 
 /// <summary>A selectable action and its server-side requirements.</summary>
@@ -176,6 +176,9 @@ public sealed partial class IntimacyActionPrototype : IPrototype
 
     /// <summary>Leaves a clutch in the partner when it runs its full duration.</summary>
     [DataField] public bool Eggs;
+
+    /// <summary>The one with the fangs drinks the other's blood, a little at a time, for as long as there is some to spare.</summary>
+    [DataField] public bool Drinks;
 
     /// <summary>A further opt-in the partner needs, checked for as long as the action runs.</summary>
     [DataField] public ProtoId<ConsentTogglePrototype>? Consent;

@@ -1,5 +1,6 @@
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.Biotype;
+using Content.Shared._WG.BloodChemistry;
 using Content.Shared.Body.Part;
 using Content.Shared.Humanoid.Markings;
 using Content.Shared.Humanoid.Prototypes;
@@ -96,6 +97,14 @@ public sealed partial class WGOrganOptionPrototype : IPrototype
     /// <summary>Only one organ of a group can be picked.</summary>
     [DataField]
     public string? Exclusive;
+
+    /// <summary>Organs it can't share a body with, whichever of the two says so.</summary>
+    [DataField]
+    public HashSet<ProtoId<WGOrganOptionPrototype>> Excludes = new();
+
+    /// <summary>The blood chemistry it needs the species to have, which its owner then can't change.</summary>
+    [DataField]
+    public ProtoId<WGBloodChemistryPrototype>? NativeBlood;
 
     [DataField]
     public HashSet<WGBiotype> Biotypes = new() { WGBiotype.Organic };

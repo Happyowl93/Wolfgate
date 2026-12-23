@@ -30,6 +30,13 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
   worn that stops flashes stops it, and their night vision with it (`ShadedEyesSystem`).
 - **Liver, marrow and spleen:** these were traits. `InnateOrganRules.FormerTraits` lists which became what, and
   `WithTraitsAsOrgans` converts a character saved with one when it is loaded or imported.
+- **Hemophage tumor:** a heart that makes its owner a hemophage (MeridianTraits module). `nativeBlood` limits it to species
+  with ordinary blood and locks their blood type, and `excludes` keeps it from sharing a body with the marrow organs.
+- **Silk webs:** a silk gland and the synthetic thread spinner grant `WGWebSpinner`, whose Web up action ties someone to
+  the bed they are strapped to, or to a wall beside the tile they lie on, in 6 seconds. `WebSpinnerSystem` buckles them to
+  a web on the wall (`webs.yml`), or puts one over the bed. They can struggle loose in a minute (click the alert), and
+  others can tear it in 4 seconds or cut it. The sprites are the xenonid nest's, recoloured. Arachnids don't get it.
+- **Venoms:** the gland and the synthetic injector offer the same five, in `Resources/Prototypes/_WG/InnateOrgans/reagents.yml`.
 - **Drawbacks:** `OrganDrawbackSystem`. Cold blood doesn't shiver, a leaky pump loses hydraulic fluid down to a floor that
   never kills, and a hungry cell drains half again as fast. Thin blood clots slower, in `WoundBleedingSystem`. Glass bones take a
   hit as a harder one in `WoundFractureSystem`, and noisy servos are a `FootstepModifier`. Each sits in an organ the body needs,
@@ -74,6 +81,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Server/_WG/InnateOrgans/ProducerGlandSystem.cs`](ProducerGlandSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/SolutionInjectOnCollideSystem.InnateOrgans.cs`](SolutionInjectOnCollideSystem.InnateOrgans.cs)
 - [`Content.Server/_WG/InnateOrgans/StrikeGlandSystem.cs`](StrikeGlandSystem.cs)
+- [`Content.Server/_WG/InnateOrgans/WebSpinnerSystem.cs`](WebSpinnerSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/WGClawedComponent.cs`](WGClawedComponent.cs)
 - [`Content.Server/_WG/InnateOrgans/WGInnateOrgansComponent.cs`](WGInnateOrgansComponent.cs)
 - [`Content.Server/_WG/InnateOrgans/WGStrikerComponent.cs`](WGStrikerComponent.cs)
@@ -90,6 +98,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Shared/_WG/InnateOrgans/OrganDrawbackComponents.cs`](../../../Content.Shared/_WG/InnateOrgans/OrganDrawbackComponents.cs)
 - [`Content.Shared/_WG/InnateOrgans/ShadedEyesSystem.cs`](../../../Content.Shared/_WG/InnateOrgans/ShadedEyesSystem.cs)
 - [`Content.Shared/_WG/InnateOrgans/SharedHumanoidAppearanceSystem.InnateOrgans.cs`](../../../Content.Shared/_WG/InnateOrgans/SharedHumanoidAppearanceSystem.InnateOrgans.cs)
+- [`Content.Shared/_WG/InnateOrgans/SilkWebs.cs`](../../../Content.Shared/_WG/InnateOrgans/SilkWebs.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGApplyInnateOrgansEvent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGApplyInnateOrgansEvent.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGBreathesLoadoutEffect.cs`](../../../Content.Shared/_WG/InnateOrgans/WGBreathesLoadoutEffect.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGClawOrganComponent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGClawOrganComponent.cs)
@@ -129,11 +138,16 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Resources/Prototypes/_WG/InnateOrgans/reagents.yml`](../../../Resources/Prototypes/_WG/InnateOrgans/reagents.yml)
 - [`Resources/Prototypes/_WG/InnateOrgans/surgeries.yml`](../../../Resources/Prototypes/_WG/InnateOrgans/surgeries.yml)
 - [`Resources/Prototypes/_WG/InnateOrgans/survival.yml`](../../../Resources/Prototypes/_WG/InnateOrgans/survival.yml)
+- [`Resources/Prototypes/_WG/InnateOrgans/webs.yml`](../../../Resources/Prototypes/_WG/InnateOrgans/webs.yml)
 - [`Resources/Prototypes/_WG/InnateOrgans/wings.yml`](../../../Resources/Prototypes/_WG/InnateOrgans/wings.yml)
 
 ### Localization
 
 - [`Resources/Locale/en-US/_WG/InnateOrgans/innate-organs.ftl`](../../../Resources/Locale/en-US/_WG/InnateOrgans/innate-organs.ftl)
+
+### Textures
+
+- [`Resources/Textures/_WG/InnateOrgans/silk_web.rsi/`](../../../Resources/Textures/_WG/InnateOrgans/silk_web.rsi/)
 
 ### Docs
 

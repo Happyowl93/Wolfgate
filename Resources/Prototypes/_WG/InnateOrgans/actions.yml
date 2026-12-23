@@ -41,3 +41,22 @@
     useDelay: 1
     icon: /Textures/_WG/FontAwesome/Solid/lightbulb.svg.192dpi.png
     event: !type:WGToggleGlowActionEvent {}
+
+- type: entity
+  id: WGActionWebUp
+  name: Web up
+  description: Tie someone up in silk. They have to be strapped to a bed, or lying next to a wall. Takes 6 seconds and a lot of food.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: EntityTargetAction
+    useDelay: 2
+    range: 1.5
+    canTargetSelf: false
+    itemIconStyle: NoItem
+    whitelist:
+      components:
+      - MobState
+    icon:
+      sprite: _WG/InnateOrgans/silk_web.rsi
+      state: bed
+    event: !type:WGWebUpActionEvent {}

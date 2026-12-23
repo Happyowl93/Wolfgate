@@ -52,7 +52,7 @@ Not goals:
 - **Nobody flies in a hardsuit**, including Moth, Harpy and Avali, who can today (2026-12-22).
 - **Synthetics get modules** equivalent to the flesh organs (2026-12-23). Before that they got none (2026-12-22).
 - **Traits that are really organs become organs** (2026-12-23): the spinneret, the two liver traits, platelets, repair drones
-  and the two radiation traits. A pick may cost less than the trait did, as the organ budget is 6.
+  the two radiation traits and Hemophagia (a tumor for a heart). A pick may cost less than the trait did, as the organ budget is 6.
 - **Antagonists and mercenaries use organs under the same limits as everyone** (2026-12-22).
 - Players choose **where an organ goes**, not only which one (asked for by the owner, 2026-12-22). "Placement" is the
   proposal for it.
@@ -140,7 +140,8 @@ For a gland that strikes:
 3. The reservoir holds 15u and refills 1u every 20 seconds, using hunger. It stops refilling below `Okay` hunger.
 4. Armour blocks the injection by the same rules as `MeleeChemicalInjector`. A raised hand shield blocks it too.
 
-The player picks the venom from a short authored list. Start with one new, slow poison that hurts but doesn't stun.
+The player picks the venom from a short authored list. There are five: slow (damage), numbing (slowdown), cramping
+(stamina), dream (hallucinations) and hush (no voice). None stuns, and only the slow one does damage.
 Don't reuse `CazadorVenom`: it deals 3 Poison and 3.5 Airloss per tick and was tuned for a wild animal.
 
 ### Wings
@@ -170,7 +171,7 @@ Don't reuse `CazadorVenom`: it deals 3 Poison and 3.5 Airloss per tick and was t
   biotypes: [ Organic ]
   settings:
   - id: venom
-    options: [ WGVenomSlow ]
+    options: [ WGVenomSlow, WGVenomNumb ]
 ```
 
 An organ slot id must not contain another organ's slot id, or be contained in one. `OnBodyPartInserted` matches slots with
