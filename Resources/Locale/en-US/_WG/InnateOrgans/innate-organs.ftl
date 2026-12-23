@@ -44,6 +44,14 @@ wg-organ-filter-spleen-limit = Strong ones still do.
 wg-organ-rad-spleen = Black spleen
 wg-organ-rad-spleen-desc = Radiation does you no harm.
 wg-organ-rad-spleen-limit = No drawbacks.
+wg-organ-glow-skin = Glow skin
+wg-organ-glow-skin-desc = Your skin glows in a colour you pick, enough to light the floor around you.
+wg-organ-glow-skin-limit = You can dim it, but not while you're badly hurt. Hardsuits cover it.
+
+wg-organ-glow-strips = Light strips
+wg-organ-glow-strips-desc = Strips under your plating glow in a colour you pick, enough to light the floor around you.
+wg-organ-glow-strips-limit = You can dim them, but not while you're badly damaged. Hardsuits cover them.
+
 wg-organ-low-light-optics = Low-light optics
 wg-organ-low-light-optics-desc = Night vision you can switch on and off.
 wg-organ-low-light-optics-limit = Bright light blurs your sight, more so with night vision on. Flashes blind you for twice as long. Sunglasses stop both, but you can't use night vision through them.
@@ -117,6 +125,17 @@ wg-organ-setting-venom-WGVenomSlow = Slow venom
 wg-reagent-venom-slow = slow venom
 wg-reagent-venom-slow-desc = Venom from a gland in a living body. It works slowly and hurts all the while.
 
+wg-organ-setting-glow = Colour
+wg-organ-setting-glow-Blue = Blue
+wg-organ-setting-glow-Cyan = Cyan
+wg-organ-setting-glow-Green = Green
+wg-organ-setting-glow-Yellow = Yellow
+wg-organ-setting-glow-Orange = Orange
+wg-organ-setting-glow-Red = Red
+wg-organ-setting-glow-Pink = Pink
+wg-organ-setting-glow-Purple = Purple
+wg-organ-setting-glow-White = White
+
 # Why an organ can't be picked.
 wg-organ-reason-biotype = Your kind of body can't have this.
 wg-organ-reason-trait = One of your traits rules this out.
@@ -160,6 +179,9 @@ wg-echo-nothing = Nothing but walls.
 wg-echo-strain = The gunfire hurts your ears.
 wg-echo-overload = The gunfire is too much. Your head spins!
 wg-night-eyes-shaded = Your eyewear is too dark for that.
+wg-glow-on = You light up.
+wg-glow-off = Your glow fades.
+wg-glow-hurt = You're too badly hurt to dim your glow.
 wg-leaky-pump-low = Your pump is leaking. Fluid at { $percent }%.
 wg-spinner-no-power = Not enough power.
 wg-talons-examine = Metal blades stick out of the fingertips.
@@ -233,6 +255,7 @@ wg-organ-group-digestion = Digestion
 wg-organ-group-blood = Healing and radiation
 wg-organ-group-senses = Senses
 wg-organ-group-glands = Glands
+wg-organ-group-skin = Skin
 wg-organ-group-weapons = Weapons
 wg-organ-group-movement = Movement
 wg-organ-group-drawbacks = Drawbacks

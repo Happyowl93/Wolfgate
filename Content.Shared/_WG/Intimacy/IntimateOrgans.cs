@@ -12,6 +12,18 @@ public sealed partial class WGIntimateOrganComponent : Component
     public InteractionOrgan Kind;
 }
 
+/// <summary>An ovipositor, at the groin or in a tail. One whose host is a tail is always in it.</summary>
+[RegisterComponent]
+public sealed partial class WGOvipositorComponent : Component
+{
+    /// <summary>The setting of the organ option that puts one in the torso at the tip of a drawn tail.</summary>
+    [DataField]
+    public string Setting = "ovipositor";
+
+    [DataField]
+    public bool InTail;
+}
+
 /// <summary>A gland that doses a partner with an aphrodisiac.</summary>
 [RegisterComponent]
 public sealed partial class WGDoseGlandComponent : Component

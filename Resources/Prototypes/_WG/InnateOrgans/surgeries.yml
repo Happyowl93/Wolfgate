@@ -555,3 +555,37 @@
   - type: WolfmedSurgeryOrganDamagedCondition
     slot: kidneys
     mechanical: false
+
+- type: entity
+  parent: SurgeryBase
+  id: WGSurgeryRemoveLightGland
+  name: Remove Light Gland
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    requirement: SurgeryOpenIncision
+    steps:
+    - SurgeryStepClampInternalBleeders
+    - SurgeryStepRemoveOrgan
+  - type: SurgeryOrganCondition
+    organ:
+    - type: WGGlowOrgan
+
+- type: entity
+  parent: SurgeryBase
+  id: WGSurgeryInsertLightGland
+  name: Insert Light Gland
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    requirement: SurgeryOpenIncision
+    steps:
+    - SurgeryStepInsertOrgan
+    - SurgeryStepSealOrganWound
+  - type: SurgeryOrganSlotCondition
+    organSlot: wg_innate_glow
+  - type: SurgeryOrganCondition
+    organ:
+    - type: WGGlowOrgan
+    inverse: true
+    reattaching: true

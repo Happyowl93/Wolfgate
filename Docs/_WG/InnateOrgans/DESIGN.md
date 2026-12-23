@@ -106,6 +106,7 @@ Costs are starting values for playtests.
 | Venom gland | Added, active | Any part | 4 | Readies a venomous strike | Small reservoir, visible warning |
 | Echo ears | Added, active | Head | 3 | Shows creatures within 9 metres through walls | Others hear it, needs air, loud gunfire deafens |
 | Claws | Added | Arm or hand | 2 | The claws of a Reptilian | Worse aim and melee weapon damage as they grow |
+| Glow skin, light strips | Added | Torso | 1 | Lights the body up in a picked colour | Can't be dimmed when hurt |
 | Flight muscles | Added, active | Torso or segment, needs wings | 5 | Flies between levels | Stamina, wounds, hardsuits |
 
 Nitrogen and verdant lungs reuse the `Vox` and `Plant` metabolizer types. A lung only handles the `Gas` group, so

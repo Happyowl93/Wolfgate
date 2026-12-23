@@ -21,8 +21,8 @@ public sealed partial class IntimacySystem
         return _organs.Reaches(body, organ, action.Dose) && organ switch
         {
             InteractionOrgan.Tongue => Accessible(body, ContactSite.Mouth),
-            // It is at the groin, which clothes and a locked belt cover like the rear.
-            InteractionOrgan.Ovipositor => Accessible(body, ContactSite.Rear),
+            // At the groin, clothes and a locked belt cover it like the rear.
+            InteractionOrgan.Ovipositor => _organs.OvipositorInTail(body) || Accessible(body, ContactSite.Rear),
             _ => true,
         };
     }
@@ -51,8 +51,13 @@ public sealed partial class IntimacySystem
     /// <summary>Whether one player's body may affect another's outside a session: in reach, with no block or recent stop between them.</summary>
     internal bool MayAffect(EntityUid source, EntityUid target, float range)
     {
+        return MayContact(source, target) && _interaction.InRangeUnobstructed(source, target, range, popup: false);
+    }
+
+    /// <summary>Whether two bodies have players with no block or recent stop between them.</summary>
+    internal bool MayContact(EntityUid source, EntityUid target)
+    {
         return TryComp<ActorComponent>(source, out var a) && TryComp<ActorComponent>(target, out var b)
-            && MayContact(a.PlayerSession, b.PlayerSession)
-            && _interaction.InRangeUnobstructed(source, target, range, popup: false);
+            && MayContact(a.PlayerSession, b.PlayerSession);
     }
 }

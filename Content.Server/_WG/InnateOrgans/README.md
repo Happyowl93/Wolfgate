@@ -33,6 +33,8 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
   so that nobody takes the points and has it cut out for free; the servos can't be pulled (`WGFixedModule`).
 - **Health analyzer:** a picked organ's `note` says what a medic should know, and the row names the part if it isn't the usual
   one. Adult organs aren't listed.
+- **Glow skin and light strips:** `GlowOrganSystem` puts a light of the picked colour on the body. It can't be dimmed from 25
+  damage up, and a hardsuit covers it. The light doesn't count as light on its owner.
 - **Modules:** what a synthetic picks. They come out of and go into the chassis bay, any chassis' and not only one made with
   a place for them, and never into flesh. The toxin injector and thread spinner run on the power cell, and radiation
   shielding halves what reaches the rad collector and core. Adult organs go in a chassis too, but the panel and the bay
@@ -59,6 +61,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Server/_WG/InnateOrgans/BreathingGearSystem.cs`](BreathingGearSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/ClawOrganSystem.cs`](ClawOrganSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/EchoEarsSystem.cs`](EchoEarsSystem.cs)
+- [`Content.Server/_WG/InnateOrgans/GlowOrganSystem.cs`](GlowOrganSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/HoldBreathSystem.cs`](HoldBreathSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/InnateOrganJson.cs`](InnateOrganJson.cs)
 - [`Content.Server/_WG/InnateOrgans/InnateOrganSystem.cs`](InnateOrganSystem.cs)
@@ -90,6 +93,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Shared/_WG/InnateOrgans/WGBreathHoldComponent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGBreathHoldComponent.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGClawOrganComponent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGClawOrganComponent.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGEchoEars.cs`](../../../Content.Shared/_WG/InnateOrgans/WGEchoEars.cs)
+- [`Content.Shared/_WG/InnateOrgans/WGGlowOrganComponent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGGlowOrganComponent.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGLightBlindEyesComponent.cs`](../../../Content.Shared/_WG/InnateOrgans/WGLightBlindEyesComponent.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGOrganOptionPrototype.cs`](../../../Content.Shared/_WG/InnateOrgans/WGOrganOptionPrototype.cs)
 - [`Content.Shared/_WG/InnateOrgans/WGOrganPick.cs`](../../../Content.Shared/_WG/InnateOrgans/WGOrganPick.cs)

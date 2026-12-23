@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using Content.Server._WG.InnateOrgans;
 using Content.Server._WG.Intimacy;
 using Content.Server.Atmos.Components;
@@ -17,7 +18,11 @@ using Content.Shared.Humanoid.Markings;
 using Content.Shared.Inventory;
 using Content.Shared.Temperature.Components;
 using Robust.Shared.GameObjects;
+using Content.Shared.Damage;
+using Content.Shared.Movement.Components;
+using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Utility;
 using static Content.IntegrationTests.Tests._WG.Genitals.GenitalTestHelpers;
 
 namespace Content.IntegrationTests.Tests._WG.Intimacy;
@@ -95,7 +100,9 @@ public sealed class IntimateOrganTest : IntimacySceneTest
     {
         var actions = Pair.Server.ResolveDependency<IPrototypeManager>().EnumeratePrototypes<IntimacyActionPrototype>()
             .Where(action => action.Organ != InteractionOrgan.None).ToArray();
-        Assert.That(actions.Select(action => action.Organ).Distinct().Count(), Is.EqualTo(Enum.GetValues<InteractionOrgan>().Length - 1));
+        // Eyes work through their own action, not a scene.
+        Assert.That(actions.Select(action => action.Organ).Distinct(),
+            Is.EquivalentTo(Enum.GetValues<InteractionOrgan>().Except([InteractionOrgan.None, InteractionOrgan.Gaze])));
         Assert.That(actions.Where(action => Can(action.ID)), Is.Empty, "None of them works without its organ.");
 
         var inventory = Em.System<InventorySystem>();
@@ -154,6 +161,26 @@ public sealed class IntimateOrganTest : IntimacySceneTest
             Assert.That(organs.TryDose(Source, Target), Is.False, "It holds three.");
         });
     });
+
+    /// <summary>An ovipositor at the groin is covered by clothes; one in a tail needs the tail instead.</summary>
+    [Test]
+    public Task OvipositorGoesInTail() => Play(new SceneSetup(), () => Pair.Server.WaitAssertion(() =>
+    {
+        var inventory = Em.System<InventorySystem>();
+        var markings = Em.GetComponent<HumanoidAppearanceComponent>(Source).MarkingSet.Markings;
+        markings.Remove(MarkingCategories.Tail);
+        var clothes = Em.SpawnAttachedTo("ClothingUniformJumpsuitColorGrey", Player.Map.GridCoords);
+
+        Give(Pick("WGOvipositor", WGAugmentSlot.Chest));
+        Assert.That(Can("WGOvipositorVaginal"), Is.True);
+        Assert.That(inventory.TryEquip(Source, clothes, "jumpsuit", silent: true, force: true), Is.True);
+        Assert.That(Can("WGOvipositorVaginal"), Is.False, "Clothes cover the groin.");
+
+        Give(new WGOrganPick("WGOvipositor", WGAugmentSlot.Chest, new Dictionary<string, string> { ["ovipositor"] = "Tail" }));
+        Assert.That(Can("WGOvipositorVaginal"), Is.False, "It has no tail.");
+        markings[MarkingCategories.Tail] = new() { new Marking("CatTail", 1) };
+        Assert.That(Can("WGOvipositorVaginal"), Is.True, "Clothes don't cover a tail.");
+    }));
 
     [Test]
     public Task ClutchNeedsTimeAndConsent() => Play(new SceneSetup { Reproduction = true, PlayerConsent = new[] { "WGIntimacy", "WGReproduction" },
@@ -229,6 +256,118 @@ public sealed class IntimateOrganTest : IntimacySceneTest
         });
         await Release();
         await Pair.Server.WaitAssertion(() => Assert.That(ArousalOf(Target), Is.EqualTo(50), "A scent goes no further."));
+    });
+
+    private Entity<WGHypnoticEyesComponent> Eyes()
+    {
+        var eyes = Em.System<SharedBodySystem>().GetBodyOrgans(Source).Single(organ => organ.Component.SlotId == "wg_innate_gaze").Id;
+        return (eyes, Em.GetComponent<WGHypnoticEyesComponent>(eyes));
+    }
+
+    /// <summary>A trance deepens, carries suggestions, survives a moment out of sight and ends when let go.</summary>
+    [Test]
+    public Task TranceDeepensUntilReleased() => Play(new SceneSetup(), async () =>
+    {
+        var hypnosis = Em.System<HypnosisSystem>();
+        var transform = Em.System<SharedTransformSystem>();
+        await KeepAlive();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Give(Pick("WGHypnoticEyes", WGAugmentSlot.Head));
+            Consents("WGIntimacy", "WGHypnosis");
+            Assert.That(hypnosis.Suggest(Eyes(), Source, "Sleep"), Is.False, "Nobody is under.");
+            Assert.That(hypnosis.TryEntrance(Eyes(), Source, Target), Is.True);
+            Assert.That(hypnosis.Suggest(Eyes(), Source, "Sit [bold]down"), Is.True);
+            Trance().Held = TimeSpan.FromMinutes(1);
+            transform.SetMapCoordinates(Source, transform.GetMapCoordinates(Source).Offset(new Vector2(1, 0)));
+            transform.SetWorldRotation(Target, Toward() + Math.PI);
+        });
+        await Pair.RunTicksSync(Second);
+        await Pair.Client.WaitAssertion(() => Assert.That(LinesWith(FormattedMessage.EscapeText("Sit [bold]down")), Is.EqualTo(1)));
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Trance().Depth, Is.EqualTo(1));
+            Assert.That(Math.Abs(Angle.ShortestDistance(transform.GetWorldRotation(Target), Toward()).Degrees), Is.LessThan(5), "They turn to the hypnotist.");
+            Trance().Held = TimeSpan.FromHours(2);
+        });
+        await Pair.RunTicksSync(Second * 2);
+        var home = transform.GetMapCoordinates(Source);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Trance().Depth, Is.EqualTo(2), "It has no time limit.");
+            transform.SetMapCoordinates(Source, home.Offset(new Vector2(12, 0)));
+        });
+        await Pair.RunTicksSync(Second * 2);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Trance().Apart, Is.Not.Null);
+            Assert.That(hypnosis.Suggest(Eyes(), Source, "Sleep"), Is.False, "They are out of sight.");
+            transform.SetMapCoordinates(Source, home);
+        });
+        await Pair.RunTicksSync(Second * 2);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Trance().Apart, Is.Null);
+            Em.EventBus.RaiseLocalEvent(Eyes(), new WGHypnotizeActionEvent { Performer = Source, Target = Target });
+            Assert.That(Em.HasComponent<WGEntrancedComponent>(Target), Is.False);
+            Assert.That(hypnosis.TryEntrance(Eyes(), Source, Target), Is.True, "Letting go needs no rest.");
+            transform.SetMapCoordinates(Source, home.Offset(new Vector2(12, 0)));
+            Trance().Grace = TimeSpan.FromSeconds(1);
+        });
+        await Pair.RunTicksSync(Second * 3);
+        await Pair.Server.WaitAssertion(() => Assert.That(Em.HasComponent<WGEntrancedComponent>(Target), Is.False));
+
+        Angle Toward() => (transform.GetWorldPosition(Source) - transform.GetWorldPosition(Target)).ToWorldAngle();
+
+        WGEntrancedComponent Trance() => Em.GetComponent<WGEntrancedComponent>(Target);
+    });
+
+    /// <summary>Every line of every depth exists.</summary>
+    [Test]
+    public Task TranceHasItsLines() => Play(new SceneSetup(), () => Pair.Server.WaitAssertion(() =>
+    {
+        for (var depth = 0; depth < WGEntrancedComponent.Depths.Length; depth++)
+        {
+            Assert.That(Loc.HasString($"wg-hypnosis-examine-{depth}"), Is.True);
+            for (var line = 0; line < 4; line++)
+                Assert.That(Loc.HasString($"wg-hypnosis-line-{depth}-{line}"), Is.True);
+        }
+    }));
+
+    /// <summary>Hypnotic eyes need the partner's own opt-in, and let go the moment they want out or are hurt.</summary>
+    [Test]
+    public Task HypnosisNeedsConsent() => Play(new SceneSetup(), async () =>
+    {
+        var hypnosis = Em.System<HypnosisSystem>();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Give(Pick("WGHypnoticEyes", WGAugmentSlot.Head));
+            Arousal.SetArousal((Target, Em.GetComponent<GenitalsComponent>(Target)), 0);
+            Assert.That(hypnosis.TryEntrance(Eyes(), Source, Target), Is.False, "The player didn't turn on Hypnosis.");
+            Consents("WGIntimacy", "WGHypnosis");
+            var speed = Em.GetComponent<MovementSpeedModifierComponent>(Target).CurrentSprintSpeed;
+            Assert.That(hypnosis.TryEntrance(Eyes(), Source, Target), Is.True);
+            Assert.That(Em.GetComponent<MovementSpeedModifierComponent>(Target).CurrentSprintSpeed, Is.EqualTo(speed * 0.5f).Within(0.01));
+        });
+        await Pair.RunTicksSync(Second * 7);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(ArousalOf(Target), Is.EqualTo(1));
+            Em.EventBus.RaiseLocalEvent(Target, new WGSnapOutAlertEvent());
+            Assert.That(Em.HasComponent<WGEntrancedComponent>(Target), Is.False);
+            Assert.That(hypnosis.TryEntrance(Eyes(), Source, Target), Is.False, "They said no.");
+
+            Eyes().Comp.RestUntil.Clear();
+            Assert.That(hypnosis.TryEntrance(Eyes(), Source, Target), Is.True);
+            var damage = new DamageSpecifier { DamageDict = { ["Blunt"] = 5 } };
+            Em.System<DamageableSystem>().TryChangeDamage(Target, damage, true);
+            Assert.That(Em.HasComponent<WGEntrancedComponent>(Target), Is.False, "A hit breaks it.");
+
+            Assert.That(hypnosis.TryEntrance(Eyes(), Source, Target), Is.True);
+            Consents("WGIntimacy");
+        });
+        await Pair.RunTicksSync(Second * 2);
+        await Pair.Server.WaitAssertion(() => Assert.That(Em.HasComponent<WGEntrancedComponent>(Target), Is.False, "Consent ended it."));
     });
 
     [Test]

@@ -4,6 +4,7 @@ using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals.Systems;
 using Content.Shared._WG.InnateOrgans;
 using Content.Shared._WG.Intimacy;
+using Content.Shared.Body.Part;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Examine;
 using Robust.Shared.Configuration;
@@ -28,6 +29,7 @@ public sealed partial class IntimateOrganSystem : EntitySystem
         SubscribeLocalEvent<WGIntimateOrgansComponent, ExaminedEvent>(OnExamined);
         SubscribeLocalEvent<WGDoseGlandComponent, MapInitEvent>(OnMapInit);
         SubscribeLocalEvent<WGDoseGlandComponent, InnateOrganBuiltEvent>(OnBuilt);
+        SubscribeLocalEvent<WGOvipositorComponent, InnateOrganBuiltEvent>(OnOvipositorBuilt);
     }
 
     private void OnWorking(Entity<WGIntimateOrganComponent> ent, ref InnateOrganWorkingEvent args)
@@ -57,6 +59,20 @@ public sealed partial class IntimateOrganSystem : EntitySystem
             ent.Comp.Reagent = reagent;
     }
 
+    private void OnOvipositorBuilt(Entity<WGOvipositorComponent> ent, ref InnateOrganBuiltEvent args)
+    {
+        ent.Comp.InTail = args.Pick.Settings.GetValueOrDefault(ent.Comp.Setting) == "Tail";
+    }
+
+    /// <summary>Whether a body's ovipositor is in its tail, where clothes don't cover it.</summary>
+    public bool OvipositorInTail(EntityUid body) => Find(body, InteractionOrgan.Ovipositor) is { } organ && InTail(organ);
+
+    private bool InTail(EntityUid ovipositor)
+    {
+        return CompOrNull<WGOvipositorComponent>(ovipositor)?.InTail == true
+            || CompOrNull<BodyPartComponent>(Transform(ovipositor).ParentUid)?.PartType is BodyPartType.Tail or BodyPartType.Segment;
+    }
+
     private EntityUid? Find(EntityUid body, InteractionOrgan kind)
     {
         if (!TryComp<WGIntimateOrgansComponent>(body, out var organs))
@@ -72,8 +88,8 @@ public sealed partial class IntimateOrganSystem : EntitySystem
     }
 
     /// <summary>
-    /// Whether a body has an organ and nothing worn is in its way. A tongue also needs a free mouth and an ovipositor a
-    /// bare groin, which the caller checks.
+    /// Whether a body has an organ and nothing worn is in its way. A tongue also needs a free mouth and an ovipositor
+    /// outside a tail a bare groin, which the caller checks.
     /// </summary>
     /// <param name="dose">How a gland has to reach, from the part it is in.</param>
     public bool Reaches(EntityUid body, InteractionOrgan kind, WGStrike? dose = null)
@@ -89,6 +105,7 @@ public sealed partial class IntimateOrganSystem : EntitySystem
             InteractionOrgan.Gland => WolfgateCVars.AllowsAphrodisiacs(_cfg)
                 && _strikes.Strike(organ, body) is var strike && strike == dose && !_strikes.IsBlocked(body, strike),
             InteractionOrgan.Tail or InteractionOrgan.Maw => _strikes.Strike(organ, body) == WGStrike.Sting && !_suits.InHardsuit(body),
+            InteractionOrgan.Ovipositor when InTail(organ) => _strikes.Strike(organ, body) == WGStrike.Sting && !_suits.InHardsuit(body),
             _ => !_suits.InHardsuit(body),
         };
     }

@@ -32,3 +32,14 @@
     useDelay: 8
     icon: /Textures/_WG/FontAwesome/Solid/ear-listen.svg.192dpi.png
     event: !type:WGEchoActionEvent {}
+
+- type: entity
+  id: WGActionToggleGlow
+  name: Toggle glow
+  description: Dim your glow, or let it shine again. It won't dim while you're hurt.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    useDelay: 1
+    icon: /Textures/_WG/FontAwesome/Solid/lightbulb.svg.192dpi.png
+    event: !type:WGToggleGlowActionEvent {}

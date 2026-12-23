@@ -237,6 +237,24 @@
   cost: 4
   icon: radiation
 
+- type: wgOrganOption
+  id: WGGlowSkin
+  name: wg-organ-glow-skin
+  description: wg-organ-glow-skin-desc
+  limit: wg-organ-glow-skin-limit
+  organ: WGOrganGlowSkin
+  slot: wg_innate_glow
+  hosts: [ Torso ]
+  group: Skin
+  order: 0
+  cost: 1
+  # They light up by nature.
+  speciesBlacklist: [ WGMoyo, Chitinid ]
+  settings:
+  - id: glow
+    options: [ Blue, Cyan, Green, Yellow, Orange, Red, Pink, Purple, White ]
+  icon: lightbulb
+
 # What a synthetic can have in their place. They come out of and go into the chassis bay, not under a surgeon's knife.
 
 - type: wgOrganOption
@@ -369,6 +387,23 @@
   active: true
   needsWings: true
   icon: feather
+
+- type: wgOrganOption
+  id: WGGlowStrips
+  name: wg-organ-glow-strips
+  description: wg-organ-glow-strips-desc
+  limit: wg-organ-glow-strips-limit
+  organ: WGOrganGlowStrips
+  slot: wg_innate_strips
+  hosts: [ Torso ]
+  group: Skin
+  order: 0
+  cost: 1
+  biotypes: [ Synthetic ]
+  settings:
+  - id: glow
+    options: [ Blue, Cyan, Green, Yellow, Orange, Red, Pink, Purple, White ]
+  icon: lightbulb
 
 # Drawbacks. Each changes an organ the body needs, so that nobody takes the points and has it cut out for free.
 

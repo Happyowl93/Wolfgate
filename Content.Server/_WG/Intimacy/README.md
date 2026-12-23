@@ -176,6 +176,22 @@ Bladder accidents are separately opt-in. Staying full for 30 seconds after the w
 worn garment. Stopping consent clears personal state. Turning off any server prerequisite also
 removes WGUrine from existing solutions without removing other reagents.
 
+### Hypnotic eyes
+
+An organ from the character studio (`HypnosisSystem`). Its owner holds the gaze of someone within two tiles for four
+seconds. It only works on adults who opted in to Private interactions and Hypnosis, and every refusal reads the same, so it
+tells nobody what a player opted in to.
+
+A trance has no time limit. It deepens after one and three minutes in sight: each depth is slower (50%, 30%, 15%), has its
+own lines, examine text and arousal limit (20, 35, 50), and sinks further into the `WGTrance` shader, which stays clear
+around the hypnotist (`TranceOverlay`, off with the interaction screen effects). `TranceBodySystem` keeps whoever is under
+facing the hypnotist. Its popups are of the type `WGTrance`, violet and swaying, as are their chat lines (`TranceText`). The **Suggest** action
+sends a written thought to everyone under those eyes, which only they and the hypnotist read. It makes them do nothing.
+
+Clicking the alert ends it at once and keeps the same eyes off them for two minutes. Using the gaze on them again lets them
+go. Any damage, combat mode, sleep, dark eyewear, a round block, a withdrawn opt-in or 20 seconds more than seven tiles away
+or out of sight ends it too. Admin logs under `WGAnatomy` record each trance and suggestion.
+
 ### Aphrodisiac drinks
 
 Enable `wg.aphrodisiacs_enabled` alongside anatomy and private interactions. Shake the following
@@ -222,7 +238,7 @@ a character may have three (`wg.innate_organs.max_adult`). They stay saved while
 | Tail maw | Tail, or a torso with a drawn tail | Actions with and to the maw, a line for examiners who may read about anatomy, and a fourth place to finish (`ConceptionRoute.Maw`). It swallows what goes in and never conceives | Private interactions |
 | Long tongue | Head | Tongue actions | Private interactions |
 | Pheromone gland | Head, torso | An action that raises arousal within two tiles for 30 seconds, by 3 every 5 seconds up to 50 | Whoever smells it, to Pheromones |
-| Ovipositor | Torso | Ovipositor actions, and laying a clutch in the partner in 20 seconds | Both to Pregnancy attempts, the partner also to Eggs from partners |
+| Ovipositor | Torso, tail. In a torso, a setting puts it at the groin, which has to be bare, or at the tip of a drawn tail, which only a hardsuit covers | Ovipositor actions, and laying a clutch in the partner in 20 seconds | Both to Pregnancy attempts, the partner also to Eggs from partners |
 
 `organs.yml` holds the organs and `organ_actions.yml` their actions. An action names its organ in `organ`, or in
 `targetOrgan` when it is the partner's, and a further opt-in of the partner in `consent`. `IntimateOrganSystem` decides
@@ -427,6 +443,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 
 - [`Content.Server/_WG/Intimacy/BladderSystem.cs`](BladderSystem.cs)
 - [`Content.Server/_WG/Intimacy/HealthAnalyzerSystem.Pregnancy.cs`](HealthAnalyzerSystem.Pregnancy.cs)
+- [`Content.Server/_WG/Intimacy/HypnosisSystem.cs`](HypnosisSystem.cs)
 - [`Content.Server/_WG/Intimacy/InteractionDrinkSystem.cs`](InteractionDrinkSystem.cs)
 - [`Content.Server/_WG/Intimacy/InteractionGearSystem.cs`](InteractionGearSystem.cs)
 - [`Content.Server/_WG/Intimacy/IntimacyFluidSystem.cs`](IntimacyFluidSystem.cs)
@@ -455,12 +472,14 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 ### Shared
 
 - [`Content.Shared/_WG/Intimacy/Aphrodisiacs.cs`](../../../Content.Shared/_WG/Intimacy/Aphrodisiacs.cs)
+- [`Content.Shared/_WG/Intimacy/Hypnosis.cs`](../../../Content.Shared/_WG/Intimacy/Hypnosis.cs)
 - [`Content.Shared/_WG/Intimacy/InteractionPhysiology.cs`](../../../Content.Shared/_WG/Intimacy/InteractionPhysiology.cs)
 - [`Content.Shared/_WG/Intimacy/InteractionReactions.cs`](../../../Content.Shared/_WG/Intimacy/InteractionReactions.cs)
 - [`Content.Shared/_WG/Intimacy/IntimacyMessages.cs`](../../../Content.Shared/_WG/Intimacy/IntimacyMessages.cs)
 - [`Content.Shared/_WG/Intimacy/IntimateOrgans.cs`](../../../Content.Shared/_WG/Intimacy/IntimateOrgans.cs)
 - [`Content.Shared/_WG/Intimacy/LustVendor.cs`](../../../Content.Shared/_WG/Intimacy/LustVendor.cs)
 - [`Content.Shared/_WG/Intimacy/PregnancyStageComponent.cs`](../../../Content.Shared/_WG/Intimacy/PregnancyStageComponent.cs)
+- [`Content.Shared/_WG/Intimacy/TranceText.cs`](../../../Content.Shared/_WG/Intimacy/TranceText.cs)
 
 ### Client
 
@@ -479,6 +498,8 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs`](../../../Content.Client/_WG/Intimacy/IntimacyWindow.Targets.cs)
 - [`Content.Client/_WG/Intimacy/LustVendorSystem.cs`](../../../Content.Client/_WG/Intimacy/LustVendorSystem.cs)
 - [`Content.Client/_WG/Intimacy/PleasureVision.cs`](../../../Content.Client/_WG/Intimacy/PleasureVision.cs)
+- [`Content.Client/_WG/Intimacy/TranceOverlay.cs`](../../../Content.Client/_WG/Intimacy/TranceOverlay.cs)
+- [`Content.Client/_WG/Intimacy/TrancePopup.cs`](../../../Content.Client/_WG/Intimacy/TrancePopup.cs)
 - [`Content.Client/_WG/Intimacy/WolfgateGenitalEditor.Reactions.cs`](../../../Content.Client/_WG/Intimacy/WolfgateGenitalEditor.Reactions.cs)
 
 ### Integration tests
@@ -511,12 +532,18 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Resources/Prototypes/_WG/Intimacy/fluids.yml`](../../../Resources/Prototypes/_WG/Intimacy/fluids.yml)
 - [`Resources/Prototypes/_WG/Intimacy/organ_actions.yml`](../../../Resources/Prototypes/_WG/Intimacy/organ_actions.yml)
 - [`Resources/Prototypes/_WG/Intimacy/organs.yml`](../../../Resources/Prototypes/_WG/Intimacy/organs.yml)
+- [`Resources/Prototypes/_WG/Intimacy/shaders.yml`](../../../Resources/Prototypes/_WG/Intimacy/shaders.yml)
 
 ### Localization
 
 - [`Resources/Locale/en-US/_WG/Intimacy/descriptions.ftl`](../../../Resources/Locale/en-US/_WG/Intimacy/descriptions.ftl)
 - [`Resources/Locale/en-US/_WG/Intimacy/intimacy.ftl`](../../../Resources/Locale/en-US/_WG/Intimacy/intimacy.ftl)
 - [`Resources/Locale/en-US/_WG/Intimacy/organs.ftl`](../../../Resources/Locale/en-US/_WG/Intimacy/organs.ftl)
+
+### Textures
+
+- [`Resources/Textures/_WG/Intimacy/hypnosis.rsi/`](../../../Resources/Textures/_WG/Intimacy/hypnosis.rsi/)
+- [`Resources/Textures/_WG/Intimacy/Shaders/trance.swsl`](../../../Resources/Textures/_WG/Intimacy/Shaders/trance.swsl)
 
 ### Audio
 
@@ -611,13 +638,21 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
   - leave a disappearing page before updating the tab strip
   - update creator tabs on live server changes
   - release creator tab subscriptions
+- [`Content.Client/Popups/PopupSystem.cs`](../../../Content.Client/Popups/PopupSystem.cs)
+  - the words of a trance sway in violet
+  - the words of a trance linger
+- [`Content.Client/Popups/PopupUIController.cs`](../../../Content.Client/Popups/PopupUIController.cs)
+  - reduced motion
+  - the words of a trance sway in violet
 - [`Content.Server/Medical/HealthAnalyzerSystem.cs`](../../Medical/HealthAnalyzerSystem.cs): privately report authorized pregnancy scans
 - [`Content.Server/Nutrition/EntitySystems/DrinkSystem.cs`](../../Nutrition/EntitySystems/DrinkSystem.cs): distinguish voluntary sips from forced drinking
 - [`Content.Shared/Chemistry/Reagent/ReagentPrototype.cs`](../../../Content.Shared/Chemistry/Reagent/ReagentPrototype.cs): use a neutral chemical name outside opted-in clients
 - [`Content.Shared/Damage/Systems/StaminaSystem.cs`](../../../Content.Shared/Damage/Systems/StaminaSystem.cs)
   - use the effective decay for both the meter and recovery ticks
   - stage-dependent natural recovery
+- [`Content.Shared/Movement/Systems/SharedMoverController.cs`](../../../Content.Shared/Movement/Systems/SharedMoverController.cs): the entranced keep facing the hypnotist
 - [`Content.Shared/Nutrition/EntitySystems/ThirstSystem.cs`](../../../Content.Shared/Nutrition/EntitySystems/ThirstSystem.cs): pregnancy affects thirst and hunger at different rates
+- [`Content.Shared/Popups/SharedPopupSystem.cs`](../../../Content.Shared/Popups/SharedPopupSystem.cs): violet swaying words of a trance
 - [`Resources/ConfigPresets/Build/development.toml`](../../../Resources/ConfigPresets/Build/development.toml): expose opt-in interaction settings on development servers
 
 <!-- WOLFGATE-GENERATED END -->

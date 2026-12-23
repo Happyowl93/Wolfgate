@@ -634,6 +634,35 @@ public sealed class InnateOrganTest
         });
     }
 
+    /// <summary>A glow has the picked colour, dims on request but not for the badly hurt, and goes with its organ.</summary>
+    [TestCase("MobHuman", "WGGlowSkin", "wg_innate_glow")]
+    [TestCase("MobIPC", "WGGlowStrips", "wg_innate_strips")]
+    public async Task GlowTest(string mob, string option, string slot)
+    {
+        await Run(() =>
+        {
+            var body = Spawn(mob, Pick(option).With("glow", "Red"));
+            var organ = Organ(body, slot);
+            var glow = Ent.GetComponent<WGGlowOrganComponent>(organ);
+            var light = glow.LightEntity!.Value;
+            var lamps = _server.System<SharedPointLightSystem>();
+            Assert.That(lamps.TryGetLight(light, out var lamp), Is.True);
+            Assert.That(lamp!.Color, Is.EqualTo(glow.Colours["Red"]));
+            Assert.That(lamp.Enabled, Is.True);
+
+            void Toggle() => Ent.EventBus.RaiseLocalEvent(organ, new WGToggleGlowActionEvent { Performer = body });
+            Toggle();
+            Assert.That(lamp.Enabled, Is.False);
+            Toggle();
+            _server.System<DamageableSystem>().TryChangeDamage(body, new DamageSpecifier { DamageDict = { ["Blunt"] = 60 } }, true);
+            Toggle();
+            Assert.That(lamp.Enabled, Is.True, "It gives away the hurt.");
+
+            Bodies.RemoveOrgan(organ);
+            Assert.That(glow.LightEntity, Is.Null);
+        });
+    }
+
     /// <summary>The injector fills up and the spinner spins on the power cell, and neither does without.</summary>
     [Test]
     public async Task ModulesRunOnTheCellTest()

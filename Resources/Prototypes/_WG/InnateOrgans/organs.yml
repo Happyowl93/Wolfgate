@@ -315,3 +315,27 @@
           id: WGRadSpleen
           coefficients:
             Radiation: 0
+
+# Skin
+
+- type: entity
+  parent: WGBaseInnateOrgan
+  id: WGOrganGlowSkin
+  name: light gland
+  description: It glows on its own, a little less every minute.
+  components:
+  - type: Organ
+    slotId: wg_innate_glow
+  - type: WGGlowOrgan
+
+# DarkLight keeps it out of how lit its owner is, or it would blur night eyes and burn a Shadekin.
+- type: entity
+  id: WGGlowLight
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: PointLight
+    radius: 2.5
+    energy: 1.2
+    softness: 4
+    castShadows: false
+  - type: DarkLight

@@ -158,6 +158,7 @@ public enum WGOrganGroup : byte
     Blood,
     Senses,
     Glands,
+    Skin,
     Weapons,
     Movement,
     Drawbacks,

@@ -69,6 +69,7 @@ wg-chassis-slot-radcollector = RAD COLLECTOR
 wg-chassis-slot-wg_innate_sonar = SONAR
 wg-chassis-slot-wg_innate_nanites = NANITE HIVE
 wg-chassis-slot-wg_innate_plating = RAD SHIELDING
+wg-chassis-slot-wg_innate_strips = LIGHT STRIPS
 wg-chassis-slot-wg_innate_injector = INJECTOR
 wg-chassis-slot-wg_innate_spinner = SPINNER
 wg-chassis-slot-wg_innate_talons = TALON MOUNT

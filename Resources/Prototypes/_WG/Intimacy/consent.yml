@@ -48,6 +48,13 @@
   requires: WGIntimacy
 
 - type: consentToggle
+  id: WGHypnosis
+  name: Hypnosis
+  description: Characters with hypnotic eyes can put mine under. It lasts until one of us ends it, slows them to a crawl, turns them to face the hypnotist, clouds their sight, raises arousal up to half and lets the hypnotist put written thoughts in their head. I can snap out at any moment by clicking the alert.
+  sortKey: 0-adult-8-trance
+  requires: WGIntimacy
+
+- type: consentToggle
   id: WGEggCarrying
   name: Eggs from partners
   description: A partner with an ovipositor can leave a clutch in my character. Any character can carry one, and fertility and pregnancy routes don't apply.

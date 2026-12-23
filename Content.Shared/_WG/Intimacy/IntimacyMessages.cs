@@ -88,7 +88,7 @@ public enum InteractionGear : byte
 /// <summary>An organ picked in the character studio that an interaction is done with.</summary>
 public enum InteractionOrgan : byte
 {
-    None, Gland, Tail, Maw, Tongue, Musk, Ovipositor,
+    None, Gland, Tail, Maw, Tongue, Musk, Ovipositor, Gaze,
 }
 
 /// <summary>A selectable action and its server-side requirements.</summary>

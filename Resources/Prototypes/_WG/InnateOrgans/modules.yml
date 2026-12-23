@@ -172,6 +172,16 @@
     - type: WGWingedFlyer
       needsWings: true
 
+- type: entity
+  parent: WGBaseSynthModule
+  id: WGOrganGlowStrips
+  name: light strip driver
+  description: Runs the light strips under a synthetic's plating.
+  components:
+  - type: Organ
+    slotId: wg_innate_strips
+  - type: WGGlowOrgan
+
 # No hit picks it out, as breaking it would be a cure.
 - type: entity
   parent: WGBaseSynthModule
