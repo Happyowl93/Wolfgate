@@ -83,10 +83,10 @@ public sealed partial class InteractionDrinkSystem : EntitySystem
             if (!WolfgateCVars.AllowsAphrodisiacs(_cfg))
                 QueueDel(uid);
         });
-        Subs.CVar(_cfg, WolfgateCVars.AphrodisiacsEnabled, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyAphrodisiacsEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.AnatomyEnabled, OnFlag);
-        Subs.CVar(_cfg, WolfgateCVars.NsfwEnabled, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyNsfwEnabled, OnFlag);
     }
 
     private void OnFlag(bool enabled)

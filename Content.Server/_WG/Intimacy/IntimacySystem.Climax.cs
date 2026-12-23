@@ -26,7 +26,7 @@ public sealed partial class IntimacySystem
     /// <summary>Only uninterrupted time at maximum during an eligible action counts.</summary>
     private void UpdateDeadline(Session s, Participant who)
     {
-        var seconds = _cfg.GetCVar(WolfgateCVars.AutomaticClimaxSeconds);
+        var seconds = _cfg.GetCVar(WolfgateCVars.IntimacyAutomaticClimaxSeconds);
         if (seconds <= 0 || s.Phase != IntimacyPhase.Active || s.Paused || !CanClimax(s, who))
             who.ClimaxAt = null;
         else

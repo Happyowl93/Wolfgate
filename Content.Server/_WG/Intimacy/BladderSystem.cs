@@ -53,12 +53,12 @@ public sealed partial class BladderSystem : EntitySystem
         SubscribeLocalEvent<WGBladderComponent, GetVerbsEvent<Verb>>(OnSelf);
         SubscribeLocalEvent<ToiletComponent, GetVerbsEvent<Verb>>((uid, _, args) => AddVerb(uid, args, "toilet"));
         SubscribeLocalEvent<RefillableSolutionComponent, GetVerbsEvent<Verb>>((uid, _, args) => AddVerb(uid, args, "vessel"));
-        Subs.CVar(_cfg, WolfgateCVars.NsfwEnabled, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyNsfwEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.AnatomyEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyEnabled, OnFlag);
-        Subs.CVar(_cfg, WolfgateCVars.ClimaxEnabled, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyClimaxEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyFluids, OnFlag);
-        Subs.CVar(_cfg, WolfgateCVars.UrinationEnabled, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyUrinationEnabled, OnFlag);
     }
 
     private void OnFlag(bool enabled)

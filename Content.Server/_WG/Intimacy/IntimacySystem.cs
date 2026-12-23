@@ -80,7 +80,7 @@ public sealed partial class IntimacySystem : EntitySystem
             _blocked.Clear();
             _recoverUntil.Clear();
         });
-        Subs.CVar(_cfg, WolfgateCVars.NsfwEnabled, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyNsfwEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.AnatomyEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyPositions, OnFlag);
@@ -89,9 +89,9 @@ public sealed partial class IntimacySystem : EntitySystem
         Subs.CVar(_cfg, WolfgateCVars.IntimacySpecies, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyPairing, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyContinuity, OnFlag);
-        Subs.CVar(_cfg, WolfgateCVars.ClimaxEnabled, OnFlag);
-        Subs.CVar(_cfg, WolfgateCVars.ReproductionEnabled, OnFlag);
-        Subs.CVar(_cfg, WolfgateCVars.KnottingEnabled, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyClimaxEnabled, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyReproductionEnabled, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyKnottingEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyFluids, OnFlag);
     }
 

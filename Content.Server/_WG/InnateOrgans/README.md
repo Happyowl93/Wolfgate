@@ -47,7 +47,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
   in their torso, so these can be lost too.
 - **Wing markings:** `wings.yml` lists which markings count as wings. A test fails for one that is named like a wing and
   isn't listed.
-- **Limits:** the cvars `wg.innate_organs.budget`, `.max_refund`, `.max_active` and `.max_adult`.
+- **Limits:** the cvars `wg.innate_organs.budget`, `.max_refund` and `.max_active`, and `wg.intimacy_max_organs` for adult ones.
 
 [DESIGN.md](../../../Docs/_WG/InnateOrgans/DESIGN.md) has the reasons and what to watch in playtests.
 

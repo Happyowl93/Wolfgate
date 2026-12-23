@@ -20,5 +20,5 @@ public sealed class InnateOrganCVars
 
     /// <summary>The most organs for private interactions, which cost no points.</summary>
     public static readonly CVarDef<int> MaxAdult =
-        CVarDef.Create("wg.innate_organs.max_adult", 3, CVar.SERVER | CVar.REPLICATED);
+        CVarDef.Create("wg.intimacy_max_organs", 3, CVar.SERVER | CVar.REPLICATED);
 }

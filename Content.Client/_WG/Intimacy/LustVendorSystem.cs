@@ -23,8 +23,8 @@ public sealed partial class LustVendorSystem : EntitySystem
         base.Initialize();
         SubscribeNetworkEvent<LustCatalogue>(Show);
         SubscribeLocalEvent<RoundRestartCleanupEvent>(_ => _window?.Close());
-        Subs.CVar(_cfg, WolfgateCVars.LustVendor, OnFlag);
-        Subs.CVar(_cfg, WolfgateCVars.NsfwEnabled, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyLustVendor, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyNsfwEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.AnatomyEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyEnabled, OnFlag);
     }

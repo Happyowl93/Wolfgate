@@ -498,7 +498,7 @@ public sealed class IntimacyContactTest : IntimacySceneTest
     {
         await Start();
         await Finish();
-        await Pair.Server.WaitPost(() => Cfg.SetCVar(WolfgateCVars.NsfwEnabled, false));
+        await Pair.Server.WaitPost(() => Cfg.SetCVar(WolfgateCVars.IntimacyNsfwEnabled, false));
         await CheckNothingLeft();
     });
 

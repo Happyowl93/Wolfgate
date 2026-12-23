@@ -155,12 +155,12 @@ public sealed partial class WolfgateConsentTab : Control
 
     private static readonly CVarDef<bool>[] AdultFlags =
     {
-        WolfgateCVars.NsfwEnabled, WolfgateCVars.AnatomyEnabled, WolfgateCVars.IntimacyEnabled,
-        WolfgateCVars.IntimacyFluids, WolfgateCVars.AphrodisiacsEnabled,
+        WolfgateCVars.IntimacyNsfwEnabled, WolfgateCVars.AnatomyEnabled, WolfgateCVars.IntimacyEnabled,
+        WolfgateCVars.IntimacyFluids, WolfgateCVars.IntimacyAphrodisiacsEnabled,
         WolfgateCVars.IntimacyPositions, WolfgateCVars.IntimacyPairing,
-        WolfgateCVars.IntimacyEquipment, WolfgateCVars.IntimacyLeaks, WolfgateCVars.UrinationEnabled,
-        WolfgateCVars.ClimaxEnabled, WolfgateCVars.ReproductionEnabled, WolfgateCVars.PregnancyEffects,
-        WolfgateCVars.OvipositionEnabled,
+        WolfgateCVars.IntimacyEquipment, WolfgateCVars.IntimacyLeaks, WolfgateCVars.IntimacyUrinationEnabled,
+        WolfgateCVars.IntimacyClimaxEnabled, WolfgateCVars.IntimacyReproductionEnabled, WolfgateCVars.IntimacyPregnancyEffects,
+        WolfgateCVars.IntimacyOvipositionEnabled,
     };
 
     private void OnAdultFlagChanged(bool value) => UpdateRequirements();
@@ -186,9 +186,9 @@ public sealed partial class WolfgateConsentTab : Control
                                   && _configManager.GetCVar(WolfgateCVars.IntimacyFluids),
             "WGReproduction" or "WGSharePregnancy" => WolfgateCVars.AllowsReproduction(_configManager),
             "WGEggCarrying" => WolfgateCVars.AllowsReproduction(_configManager)
-                               && _configManager.GetCVar(WolfgateCVars.OvipositionEnabled),
+                               && _configManager.GetCVar(WolfgateCVars.IntimacyOvipositionEnabled),
             "WGPregnancySymptoms" => WolfgateCVars.AllowsReproduction(_configManager)
-                                     && _configManager.GetCVar(WolfgateCVars.PregnancyEffects),
+                                     && _configManager.GetCVar(WolfgateCVars.IntimacyPregnancyEffects),
             _ => true,
         };
     }

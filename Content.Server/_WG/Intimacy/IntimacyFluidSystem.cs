@@ -32,10 +32,10 @@ public sealed partial class IntimacyFluidSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        Subs.CVar(_cfg, WolfgateCVars.NsfwEnabled, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyNsfwEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.AnatomyEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyEnabled, OnFlag);
-        Subs.CVar(_cfg, WolfgateCVars.ClimaxEnabled, OnFlag);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyClimaxEnabled, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyFluids, OnFlag);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyPhysiology, enabled =>
         {

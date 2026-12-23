@@ -68,7 +68,7 @@ public sealed class InteractionFeaturesTest
         var flags = new[]
         {
             WolfgateCVars.IntimacyEnabled, WolfgateCVars.IntimacyPositions, WolfgateCVars.IntimacyEquipment,
-            WolfgateCVars.ClimaxEnabled, WolfgateCVars.IntimacyFluids, WolfgateCVars.IntimacyLeaks,
+            WolfgateCVars.IntimacyClimaxEnabled, WolfgateCVars.IntimacyFluids, WolfgateCVars.IntimacyLeaks,
         };
         EntityUid Spawn(string id) => em.SpawnAttachedTo(id, player.Map.GridCoords);
         IntimacyActionPrototype Action(string id) => prototypes.Index<IntimacyActionPrototype>(id);
@@ -506,7 +506,7 @@ public sealed class InteractionFeaturesTest
                 {
                     Assert.That(em.System<InteractionGearSystem>().Locked(body), Is.False);
                     Assert.That(inventory.TryUnequip(body, "belt", silent: true), Is.True);
-                    cfg.SetCVar(WolfgateCVars.NsfwEnabled, false);
+                    cfg.SetCVar(WolfgateCVars.IntimacyNsfwEnabled, false);
                 });
                 await pair.RunTicksSync(3);
                 await server.WaitAssertion(() =>
@@ -621,7 +621,7 @@ public sealed class InteractionFeaturesTest
             {
                 foreach (var flag in flags)
                     cfg.SetCVar(flag, false);
-                cfg.SetCVar(WolfgateCVars.NsfwEnabled, true);
+                cfg.SetCVar(WolfgateCVars.IntimacyNsfwEnabled, true);
             });
         }
         await pair.CleanReturnAsync();

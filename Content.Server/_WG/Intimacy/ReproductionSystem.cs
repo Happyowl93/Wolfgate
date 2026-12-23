@@ -1,15 +1,21 @@
+using System.Linq;
+using System.Numerics;
 using Content.Server.Nutrition.EntitySystems;
 using Content.Shared._Common.Consent;
+using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Genitals.Components;
+using Content.Shared._WG.Genitals.Profile;
 using Content.Shared._WG.Genitals.Systems;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.Interaction;
+using Content.Shared.Item;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Nutrition.EntitySystems;
 using Content.Shared.Popups;
+using Content.Shared.Sprite;
 using Robust.Shared.Configuration;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
@@ -23,6 +29,7 @@ namespace Content.Server._WG.Intimacy;
 /// <summary>Round-local pregnancy. Conception preferences belong to the profile, current stages to the body.</summary>
 public sealed partial class ReproductionSystem : EntitySystem
 {
+    [Dependency] private BodyRigShapeSystem _shape = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IGameTiming _time = default!;
     [Dependency] private GenitalConsentSystem _consent = default!;
@@ -35,6 +42,8 @@ public sealed partial class ReproductionSystem : EntitySystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
+    [Dependency] private SharedItemSystem _items = default!;
+    [Dependency] private SharedScaleVisualsSystem _scale = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private static readonly ProtoId<ConsentTogglePrototype> Toggle = "WGReproduction";
@@ -44,19 +53,29 @@ public sealed partial class ReproductionSystem : EntitySystem
 
     /// <summary>Far enough that the body doesn't draw over the egg.</summary>
     private const float EggDistance = 0.7f;
+
+    /// <summary>How many medium eggs fill an average body. A larger or smaller one holds as many as its bulk allows.</summary>
+    private const float Room = 6f;
+
+    /// <summary>The share of its room from which a body is at each level of fullness.</summary>
+    private static readonly float[] FullnessAt = { 0.6f, 1f, 1.75f };
+
+    /// <summary>How many different notices there are for each level of fullness.</summary>
+    private const int FullnessLines = 3;
+
     private TimeSpan _nextCheck;
 
     public override void Initialize()
     {
         base.Initialize();
-        Subs.CVar(_cfg, WolfgateCVars.NsfwEnabled, OnSwitch);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyNsfwEnabled, OnSwitch);
         Subs.CVar(_cfg, WolfgateCVars.AnatomyEnabled, OnSwitch);
         Subs.CVar(_cfg, WolfgateCVars.IntimacyEnabled, OnSwitch);
-        Subs.CVar(_cfg, WolfgateCVars.ClimaxEnabled, OnSwitch);
-        Subs.CVar(_cfg, WolfgateCVars.ReproductionEnabled, OnSwitch);
-        Subs.CVar(_cfg, WolfgateCVars.OvipositionEnabled, OnSwitch);
-        Subs.CVar(_cfg, WolfgateCVars.PregnancyEffects, OnSwitch);
-        Subs.CVar(_cfg, WolfgateCVars.PregnancyVisuals, OnSwitch);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyClimaxEnabled, OnSwitch);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyReproductionEnabled, OnSwitch);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyOvipositionEnabled, OnSwitch);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyPregnancyEffects, OnSwitch);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyPregnancyVisuals, OnSwitch);
     }
 
     private void OnSwitch(bool value)
@@ -99,7 +118,7 @@ public sealed partial class ReproductionSystem : EntitySystem
 
         var anatomy = Comp<GenitalsComponent>(recipient);
         if (anatomy.SourceProfile is not { Fertile: true, PregnancyChance: > 0 and <= 100 } profile
-            || profile.LayEggs && !_cfg.GetCVar(WolfgateCVars.OvipositionEnabled))
+            || profile.LayEggs && !_cfg.GetCVar(WolfgateCVars.IntimacyOvipositionEnabled))
             return ConceptionRoute.None;
 
         var routes = profile.Routes & ConceptionRoute.All;
@@ -124,21 +143,25 @@ public sealed partial class ReproductionSystem : EntitySystem
             && (AvailableRoutes(source, recipient) & route) != 0;
     }
 
-    /// <summary>Read the configured timing and clutch size for this character.</summary>
+    /// <summary>The clutch this character conceives, or none if they don't lay eggs.</summary>
     internal EggPlan Plan(EntityUid recipient)
     {
-        if (!_cfg.GetCVar(WolfgateCVars.OvipositionEnabled)
+        if (!_cfg.GetCVar(WolfgateCVars.IntimacyOvipositionEnabled)
             || Comp<GenitalsComponent>(recipient).SourceProfile?.LayEggs != true)
             return default;
 
-        return Clutch();
+        return Clutch(recipient);
     }
 
-    private EggPlan Clutch()
+    /// <summary>A clutch as the player whose eggs they are set it up, drawn from their range.</summary>
+    private EggPlan Clutch(EntityUid layer)
     {
-        return new EggPlan(Math.Clamp(_cfg.GetCVar(WolfgateCVars.EggCount), 1, 12),
-            Math.Clamp(_cfg.GetCVar(WolfgateCVars.EggDelayMinutes), 1, 1440),
-            Math.Clamp(_cfg.GetCVar(WolfgateCVars.EggIntervalSeconds), 1, 3600));
+        var profile = CompOrNull<GenitalsComponent>(layer)?.SourceProfile ?? GenitalProfile.Empty;
+        var most = Math.Clamp(_cfg.GetCVar(WolfgateCVars.IntimacyEggMax), 1, GenitalProfile.MostEggs);
+        var count = _random.Next(Math.Min(profile.EggsFrom, most), Math.Min(profile.EggsTo, most) + 1);
+        return new EggPlan(count,
+            Math.Clamp(_cfg.GetCVar(WolfgateCVars.IntimacyEggDelayMinutes), 1, 1440),
+            Math.Clamp(_cfg.GetCVar(WolfgateCVars.IntimacyEggIntervalSeconds), 1, 3600), profile.EggSize, profile.EggColor);
     }
 
     /// <summary>Roll once after rechecking the selected route.</summary>
@@ -155,7 +178,7 @@ public sealed partial class ReproductionSystem : EntitySystem
     /// <summary>Whether a body holds eggs from an ovipositor. It needs no womb or fertility, only this opt-in of its player.</summary>
     private bool CanHoldClutch(EntityUid body)
     {
-        return _cfg.GetCVar(WolfgateCVars.OvipositionEnabled) && OptedIn(body) && _consent.HasStrictConsent(body, Carry);
+        return _cfg.GetCVar(WolfgateCVars.IntimacyOvipositionEnabled) && OptedIn(body) && _consent.HasStrictConsent(body, Carry);
     }
 
     /// <summary>Whether an ovipositor may leave a clutch in a body.</summary>
@@ -170,7 +193,7 @@ public sealed partial class ReproductionSystem : EntitySystem
         if (!CanImplant(source, recipient) || !TryComp<ActorComponent>(recipient, out var actor))
             return false;
 
-        Begin(recipient, actor, Clutch(), true);
+        Begin(recipient, actor, Clutch(source), true);
         return true;
     }
 
@@ -201,7 +224,7 @@ public sealed partial class ReproductionSystem : EntitySystem
 
         var elapsed = _time.CurTime - pregnancy.Started;
         if (pregnancy.Plan.Count == 0)
-            return StageAt(elapsed, _cfg.GetCVar(WolfgateCVars.PregnancyStageMinutes));
+            return StageAt(elapsed, _cfg.GetCVar(WolfgateCVars.IntimacyPregnancyStageMinutes));
 
         // Spread the same four stages across incubation, then ease the effects as each egg leaves.
         var progress = elapsed.TotalMinutes / pregnancy.Plan.DelayMinutes;
@@ -216,7 +239,7 @@ public sealed partial class ReproductionSystem : EntitySystem
                 || carrier.PlayerSession.UserId == pregnancy.Player);
 
         return CanCarry(body)
-            && (pregnancy.Plan.Count == 0 || _cfg.GetCVar(WolfgateCVars.OvipositionEnabled)
+            && (pregnancy.Plan.Count == 0 || _cfg.GetCVar(WolfgateCVars.IntimacyOvipositionEnabled)
                 && Comp<GenitalsComponent>(body).SourceProfile?.LayEggs == true)
             && (!TryComp<ActorComponent>(body, out var actor)
             || actor.PlayerSession.UserId == pregnancy.Player);
@@ -242,7 +265,7 @@ public sealed partial class ReproductionSystem : EntitySystem
             || !_mobs.IsAlive(body) || Transform(body).MapID == MapId.Nullspace)
             return false;
 
-        LayEgg(body);
+        LayEgg(body, pregnancy.Plan);
         pregnancy.Remaining--;
         pregnancy.NextEgg = _time.CurTime + TimeSpan.FromSeconds(pregnancy.Plan.IntervalSeconds);
         var notice = pregnancy.Remaining == 0 ? Loc.GetString("wg-intimacy-egg-last")
@@ -256,11 +279,17 @@ public sealed partial class ReproductionSystem : EntitySystem
         color == EggColor.White ? "WGInertEgg" : $"WGInertEgg{color}";
 
     /// <summary>Place the egg behind the body, or on another free side. Items draw under mobs, so one at its centre is hidden.</summary>
-    private void LayEgg(EntityUid body)
+    private void LayEgg(EntityUid body, EggPlan plan)
     {
-        // A body carrying an implanted clutch may have no anatomy at all.
-        var color = CompOrNull<GenitalsComponent>(body)?.SourceProfile?.EggColor ?? EggColor.White;
-        var egg = SpawnNextToOrDrop(EggPrototype(color), body);
+        var egg = SpawnNextToOrDrop(EggPrototype(plan.Color), body);
+        if (plan.Size == EggSize.Small)
+            _scale.SetSpriteScale(egg, new Vector2(0.7f));
+        else if (plan.Size == EggSize.Large)
+        {
+            _scale.SetSpriteScale(egg, new Vector2(1.4f));
+            _items.SetSize(egg, "Small");
+        }
+
         if (_containers.IsEntityInContainer(egg))
             return;
 
@@ -275,6 +304,24 @@ public sealed partial class ReproductionSystem : EntitySystem
             _transform.SetMapCoordinates(egg, spot);
             return;
         }
+    }
+
+    /// <summary>How full of eggs a body is, from 0 to 3, by how many are left, how big they are and how big it is.</summary>
+    private byte Fullness(EntityUid body, PrivatePregnancyComponent pregnancy)
+    {
+        return FullnessOf(pregnancy.Remaining, pregnancy.Plan.Size, _shape.Metrics(body).Bulk);
+    }
+
+    internal static byte FullnessOf(int eggs, EggSize size, float bulk)
+    {
+        var volume = size switch
+        {
+            EggSize.Small => 0.5f,
+            EggSize.Large => 2f,
+            _ => 1f,
+        };
+        var share = eggs * volume / (Room * Math.Max(0.25f, bulk));
+        return (byte) FullnessAt.Count(at => share >= at);
     }
 
     /// <summary>Only the examiner receives the result of an authorized scan.</summary>
@@ -327,17 +374,26 @@ public sealed partial class ReproductionSystem : EntitySystem
             return;
         }
 
-        var effects = _cfg.GetCVar(WolfgateCVars.PregnancyEffects);
+        var effects = _cfg.GetCVar(WolfgateCVars.IntimacyPregnancyEffects);
         var state = EnsureComp<PregnancyStageComponent>(body);
-        if (state.Stage != stage || state.Effects != effects)
+        var fullness = Fullness(body, pregnancy);
+        if (state.Stage != stage || state.Effects != effects || state.Fullness != fullness)
         {
+            // They chose to carry, so filling up is told even without the occasional notices.
+            if (effects && fullness > state.Fullness && TryComp<ActorComponent>(body, out var carrier))
+            {
+                _popup.PopupEntity(Loc.GetString($"wg-intimacy-full-{fullness}"), body,
+                    Filter.SinglePlayer(carrier.PlayerSession), false, PopupType.Medium);
+            }
+
+            state.Fullness = fullness;
             state.Stage = stage;
             state.Effects = effects;
             Dirty(body, state);
             RefreshRates(body);
         }
 
-        ShareStage(body, _cfg.GetCVar(WolfgateCVars.PregnancyVisuals) && _consent.HasStrictConsent(body, Share)
+        ShareStage(body, _cfg.GetCVar(WolfgateCVars.IntimacyPregnancyVisuals) && _consent.HasStrictConsent(body, Share)
             ? stage : (byte) 0);
 
         if (!effects || _time.CurTime < pregnancy.NextSymptom || !_consent.HasStrictConsent(body, Symptoms)
@@ -345,7 +401,8 @@ public sealed partial class ReproductionSystem : EntitySystem
             return;
 
         pregnancy.NextSymptom = _time.CurTime + TimeSpan.FromMinutes(_random.Next(3, 7));
-        var key = pregnancy.Remaining > 0 ? "wg-intimacy-egg-symptom"
+        var key = fullness > 0 ? $"wg-intimacy-full-{fullness}-{_random.Next(FullnessLines)}"
+            : pregnancy.Remaining > 0 ? "wg-intimacy-egg-symptom"
             : stage >= 3 && _random.Next(5) != 0 ? "wg-intimacy-movement" : "wg-intimacy-nausea";
         _popup.PopupEntity(Loc.GetString(key), body, Filter.SinglePlayer(actor.PlayerSession), false);
     }
@@ -369,7 +426,7 @@ public sealed partial class ReproductionSystem : EntitySystem
 }
 
 /// <summary>Zero eggs denotes a regular pregnancy.</summary>
-internal readonly record struct EggPlan(int Count, int DelayMinutes, int IntervalSeconds);
+internal readonly record struct EggPlan(int Count, int DelayMinutes, int IntervalSeconds, EggSize Size, EggColor Color);
 
 /// <summary>Server-only state belonging to one player on one body.</summary>
 [RegisterComponent]

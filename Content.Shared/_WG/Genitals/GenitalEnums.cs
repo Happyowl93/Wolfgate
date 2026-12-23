@@ -23,6 +23,15 @@ public enum EggColor : byte
     Red,
 }
 
+/// <summary>Sizes of laid eggs. Saved by name.</summary>
+[Serializable, NetSerializable]
+public enum EggSize : byte
+{
+    Small,
+    Medium,
+    Large,
+}
+
 /// <summary>Conception routes that a character explicitly permits.</summary>
 [Flags, Serializable, NetSerializable]
 public enum ConceptionRoute : byte

@@ -57,7 +57,7 @@ public sealed partial class HeadshotSystem : EntitySystem
         base.Initialize();
 
         _fetcher = new HeadshotFetcher(Log);
-        Subs.CVar(_cfg, WolfgateCVars.NsfwEnabled, OnAnatomyChanged);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyNsfwEnabled, OnAnatomyChanged);
         Subs.CVar(_cfg, WolfgateCVars.AnatomyEnabled, OnAnatomyChanged);
 
         SubscribeLocalEvent<PlayerSpawnCompleteEvent>(OnPlayerSpawnComplete);

@@ -37,7 +37,7 @@ public sealed partial class CharacterStudioWindow
     /// <summary>The server switches adult organs need, as <see cref="InnateOrganRules.AdultEnabled"/> reads them.</summary>
     private static readonly CVarDef<bool>[] AdultFlags =
     {
-        WolfgateCVars.NsfwEnabled,
+        WolfgateCVars.IntimacyNsfwEnabled,
         WolfgateCVars.AnatomyEnabled,
         WolfgateCVars.IntimacyEnabled,
     };

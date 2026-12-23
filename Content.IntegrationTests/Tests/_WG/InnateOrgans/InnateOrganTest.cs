@@ -594,7 +594,7 @@ public sealed class InnateOrganTest
         await Run(() =>
         {
             // Adult organs aren't built without these.
-            var switches = new[] { WolfgateCVars.NsfwEnabled, WolfgateCVars.AnatomyEnabled, WolfgateCVars.IntimacyEnabled };
+            var switches = new[] { WolfgateCVars.IntimacyNsfwEnabled, WolfgateCVars.AnatomyEnabled, WolfgateCVars.IntimacyEnabled };
             var before = switches.Select(_server.CfgMan.GetCVar).ToArray();
             foreach (var flag in switches)
                 _server.CfgMan.SetCVar(flag, true);

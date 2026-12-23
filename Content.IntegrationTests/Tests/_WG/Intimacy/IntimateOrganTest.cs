@@ -8,7 +8,9 @@ using Content.Server.Body.Components;
 using Content.Shared._Shitmed.Body.Components;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.CCVar;
+using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Genitals.Components;
+using Content.Shared._WG.Genitals.Profile;
 using Content.Shared._WG.InnateOrgans;
 using Content.Shared._WG.Intimacy;
 using Content.Shared.Body.Systems;
@@ -71,14 +73,14 @@ public sealed class IntimateOrganTest : IntimacySceneTest
 
     private void Enable()
     {
-        Cfg.SetCVar(WolfgateCVars.AphrodisiacsEnabled, true);
-        Cfg.SetCVar(WolfgateCVars.OvipositionEnabled, true);
+        Cfg.SetCVar(WolfgateCVars.IntimacyAphrodisiacsEnabled, true);
+        Cfg.SetCVar(WolfgateCVars.IntimacyOvipositionEnabled, true);
     }
 
     private async Task Restore() => await Pair.Server.WaitPost(() =>
     {
-        Cfg.SetCVar(WolfgateCVars.AphrodisiacsEnabled, false);
-        Cfg.SetCVar(WolfgateCVars.OvipositionEnabled, false);
+        Cfg.SetCVar(WolfgateCVars.IntimacyAphrodisiacsEnabled, false);
+        Cfg.SetCVar(WolfgateCVars.IntimacyOvipositionEnabled, false);
     });
 
     private Task Play(SceneSetup setup, Func<Task> scene) => Run(setup, async () =>
@@ -194,6 +196,7 @@ public sealed class IntimateOrganTest : IntimacySceneTest
             Consents(Everything);
             Assert.That(Em.GetComponent<GenitalsComponent>(Target).Womb, Is.False);
             Assert.That(Can("WGLayVaginal"), Is.True, "It needs no womb.");
+            Em.GetComponent<GenitalsComponent>(Source).SourceProfile = GenitalProfile.Empty.WithEggCount(7, 9).WithEggSize(EggSize.Large);
         });
         await PartnerSends(IntimacyCommand.Start, "WGLayVaginal");
         await Pair.RunTicksSync(Second * 10);
@@ -203,10 +206,13 @@ public sealed class IntimateOrganTest : IntimacySceneTest
         await Pair.RunTicksSync(Second * 2);
         await PartnerSends(IntimacyCommand.Start, "WGLayVaginal");
         await Pair.RunTicksSync(Second * 22);
+        var eggs = 0;
         await Pair.Server.WaitAssertion(() =>
         {
             Assert.That(Em.TryGetComponent<PrivatePregnancyComponent>(Target, out var clutch), Is.True);
-            Assert.That(clutch!.Remaining, Is.EqualTo(Cfg.GetCVar(WolfgateCVars.EggCount)));
+            eggs = clutch!.Remaining;
+            Assert.That(eggs, Is.InRange(7, 9), "It goes by the settings of whoever laid it.");
+            Assert.That(Em.GetComponent<PregnancyStageComponent>(Target).Fullness, Is.EqualTo(3), "They are large eggs.");
             Assert.That(Can("WGLayVaginal"), Is.False, "One clutch at a time.");
             Em.RemoveComponent<GenitalsComponent>(Target);
             clutch.NextEgg = TimeSpan.Zero;
@@ -214,7 +220,7 @@ public sealed class IntimateOrganTest : IntimacySceneTest
         await Pair.RunTicksSync(Second * 2);
         await Pair.Server.WaitAssertion(() =>
         {
-            Assert.That(Em.GetComponent<PrivatePregnancyComponent>(Target).Remaining, Is.EqualTo(Cfg.GetCVar(WolfgateCVars.EggCount) - 1),
+            Assert.That(Em.GetComponent<PrivatePregnancyComponent>(Target).Remaining, Is.EqualTo(eggs - 1),
                 "A body without anatomy still lays them.");
             Consents("WGIntimacy", "WGReproduction");
         });
@@ -373,7 +379,7 @@ public sealed class IntimateOrganTest : IntimacySceneTest
     [Test]
     public Task SwitchedOffServerBuildsNone() => Play(new SceneSetup(), () => Pair.Server.WaitAssertion(() =>
     {
-        Cfg.SetCVar(WolfgateCVars.NsfwEnabled, false);
+        Cfg.SetCVar(WolfgateCVars.IntimacyNsfwEnabled, false);
         Give(Pick("WGTailMaw", WGAugmentSlot.Chest));
         Assert.That(Em.HasComponent<WGIntimateOrgansComponent>(Source), Is.False);
     }));

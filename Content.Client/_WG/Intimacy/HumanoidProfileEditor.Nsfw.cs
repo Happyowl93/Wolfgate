@@ -58,7 +58,7 @@ public sealed partial class HumanoidProfileEditor
 
     private void WatchAdultFlags()
     {
-        _cfgManager.OnValueChanged(WolfgateCVars.NsfwEnabled, OnAdultFlag);
+        _cfgManager.OnValueChanged(WolfgateCVars.IntimacyNsfwEnabled, OnAdultFlag);
         _cfgManager.OnValueChanged(WolfgateCVars.AnatomyEnabled, OnAdultFlag);
         _cfgManager.OnValueChanged(WolfgateCVars.IntimacyEnabled, OnAdultFlag);
         RefreshCreatorTabs();
@@ -66,7 +66,7 @@ public sealed partial class HumanoidProfileEditor
 
     private void UnwatchAdultFlags()
     {
-        _cfgManager.UnsubValueChanged(WolfgateCVars.NsfwEnabled, OnAdultFlag);
+        _cfgManager.UnsubValueChanged(WolfgateCVars.IntimacyNsfwEnabled, OnAdultFlag);
         _cfgManager.UnsubValueChanged(WolfgateCVars.AnatomyEnabled, OnAdultFlag);
         _cfgManager.UnsubValueChanged(WolfgateCVars.IntimacyEnabled, OnAdultFlag);
     }

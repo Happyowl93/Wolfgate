@@ -61,7 +61,7 @@ public sealed partial class IntimacySystem
     /// <summary>Destinations can be chosen before pleasure is full.</summary>
     private bool MayClimax(Session s, Participant who)
     {
-        return _cfg.GetCVar(WolfgateCVars.ClimaxEnabled) && s.Action is { Intimate: true } && !s.Paused
+        return _cfg.GetCVar(WolfgateCVars.IntimacyClimaxEnabled) && s.Action is { Intimate: true } && !s.Paused
             && Accessible(who.Body, ContactSite.Groin);
     }
 

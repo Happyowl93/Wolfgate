@@ -16,7 +16,7 @@ with player names. They omit action, destination and character settings. Active 
 catalogue after three minutes. Pausing stops that clock. A pause ends the action after ten minutes.
 Idle panels close after ten minutes.
 
-The server-wide `wg.nsfw_enabled` switch defaults to true for existing anatomy servers. Set it to false
+The server-wide `wg.intimacy_nsfw_enabled` switch defaults to true for existing anatomy servers. Set it to false
 to disable all adult mechanics, including the existing anatomy and adult examine content. The existing
 `wg.anatomy_enabled` must also be on. Private interactions require both switches. Climax requires private interactions.
 Reproduction, physical fluids and knotting each require climax and work independently of each other.
@@ -33,7 +33,7 @@ For servers without the development preset, enable the desired features in the s
 
 ```toml
 [wg]
-nsfw_enabled = true
+intimacy_nsfw_enabled = true
 anatomy_enabled = true
 intimacy_enabled = true
 intimacy_positions = true
@@ -43,23 +43,23 @@ intimacy_pairing = true
 intimacy_continuity = true
 intimacy_physiology = true
 intimacy_equipment = true
-lust_vendor = true
-urination_enabled = true
+intimacy_lust_vendor = true
+intimacy_urination_enabled = true
 intimacy_leaks = true
-aphrodisiacs_enabled = true
-climax_enabled = true
-automatic_climax_seconds = 10
-reproduction_enabled = true
-oviposition_enabled = true
-egg_delay_minutes = 5
-egg_count = 3
-egg_interval_seconds = 60
+intimacy_aphrodisiacs_enabled = true
+intimacy_climax_enabled = true
+intimacy_automatic_climax_seconds = 10
+intimacy_reproduction_enabled = true
+intimacy_oviposition_enabled = true
+intimacy_egg_delay_minutes = 5
+intimacy_egg_max = 12
+intimacy_egg_interval_seconds = 60
 intimacy_fluids = true
-knotting_enabled = true
-knotting_seconds = 30
-pregnancy_stage_minutes = 15
-pregnancy_visuals = true
-pregnancy_effects = true
+intimacy_knotting_enabled = true
+intimacy_knotting_seconds = 30
+intimacy_pregnancy_stage_minutes = 15
+intimacy_pregnancy_visuals = true
+intimacy_pregnancy_effects = true
 ```
 
 `IntimacySystem` validates the participants, range, action prototypes, clothing and session commands.
@@ -113,7 +113,7 @@ colour saturation over 2.4 seconds. Reduced Motion disables the effect. The loca
 During an eligible action, each player at 100% pleasure has 10 seconds before climax.
 The private countdown names the destination and warns of a possible pregnancy roll. Climax now skips the wait.
 Hold back spends 10 stamina to add five seconds, and each further use before that climax costs 5 more.
-Pause, Stop, changing action or dropping below 100% clears the timer. Set `wg.automatic_climax_seconds`
+Pause, Stop, changing action or dropping below 100% clears the timer. Set `wg.intimacy_automatic_climax_seconds`
 to change the grace period or use zero for manual control only.
 
 A paired action continues after one player's climax, so the partner can go on. It ends if the two climax within
@@ -154,7 +154,7 @@ limit among the server and both characters applies. A zero character limit uses 
 
 ### Lust vendor
 
-With `wg.lust_vendor` enabled, right-click a powered Booze-O-Mat within reach and select Lust vendor.
+With `wg.intimacy_lust_vendor` enabled, right-click a powered Booze-O-Mat within reach and select Lust vendor.
 Buy a boutique vendor flatpack there with equipment enabled, unpack it and power the standalone
 machine to open the same catalogue by clicking it. Each Booze-O-Mat stocks one kit.
 Hold a stack of credits. Each purchase uses the largest held stack. Prices and remaining quantities are
@@ -164,7 +164,7 @@ and drinks, tablets and cartridges require Aphrodisiacs. The shop closes when ac
 
 ### Bladder simulation
 
-Enable `wg.urination_enabled` and the normal physical fluid prerequisites, including climax.
+Enable `wg.intimacy_urination_enabled` and the normal physical fluid prerequisites, including climax.
 Opt into Physical fluids and Bladder simulation. `BladderSystem` counts voluntary sips up to 60 u.
 Right-click a toilet, an open refillable vessel or yourself for the floor option. The verb shows
 your current volume. Only the quantity accepted by a vessel leaves the bladder. Public spills and
@@ -194,7 +194,7 @@ or out of sight ends it too. Admin logs under `WGAnatomy` record each trance and
 
 ### Aphrodisiac drinks
 
-Enable `wg.aphrodisiacs_enabled` alongside anatomy and private interactions. Shake the following
+Enable `wg.intimacy_aphrodisiacs_enabled` alongside anatomy and private interactions. Shake the following
 ingredients in a bartender's shaker. Each recipe makes four units. The recipes stop consuming
 ingredients when the feature is disabled. Turning off a prerequisite removes servings and extracts.
 Tablets are standard pills containing 4 units. Drinks, tablets and injections use the same reagent metabolism
@@ -229,7 +229,7 @@ the body, player, consent and adult gates throughout. The chat lines are exclude
 
 The studio's Organs mode lists six more organs under Private interactions. They need an adult flesh character, the
 server's anatomy and interaction switches, and Adult content and Private interactions turned on. They cost no points, and
-a character may have three (`wg.innate_organs.max_adult`). They stay saved while a switch is off.
+a character may have three (`wg.intimacy_max_organs`). They stay saved while a switch is off.
 
 | Organ | Goes in | What it adds | Who has to opt in |
 | --- | --- | --- | --- |
@@ -344,7 +344,7 @@ and gestures in this window. Closing the window discards the history.
 
 Enable `wg.intimacy_equipment` and opt into Interaction equipment in Consent. The Lust vendor is the only
 source of the wand, feather brush, beads, collar, belt, key, paddle, flogger, bullet massager, probe and
-roller, so enable `wg.lust_vendor` too. Hold the
+roller, so enable `wg.intimacy_lust_vendor` too. Hold the
 tool to reveal its actions. Partners must also opt in. Wear the collar in the neck slot for the bell
 dance and chimes. The existing Meridian bell collar also works. A belt only restricts access once
 its wearer chooses to lock it with a held key. The wearer can hand that exact key to a partner to
@@ -383,10 +383,16 @@ The recipient can select Lay eggs instead of regular pregnancy in the NSFW tab. 
 pregnancy destination for climax. The same fertility, womb, consent and chance checks apply. A disabled oviposition switch blocks a saved
 egg preference until the recipient changes it. The game never silently substitutes regular pregnancy.
 
-By default the first egg appears after five minutes, followed by two more at one-minute intervals.
-Admins can set the initial delay to 1–1440 minutes, count to 1–12, and interval to 1–3600 seconds.
+Each player sets their eggs in the NSFW tab: a range the number is drawn from (3 by default), a size and a color. A clutch
+from an ovipositor goes by the settings of whoever laid it. The first egg appears after five minutes and the others at
+one-minute intervals. Admins can set the delay to 1–1440 minutes, the interval to 1–3600 seconds and the most eggs in a
+clutch, `wg.intimacy_egg_max`, to 1–24 (12 by default).
+
+Eggs take up room: six medium ones fill an average body, a small one counts half and a large one double, and the room grows
+with the body's bulk. From 60%, 100% and 175% of it the carrier is told how full they are and moves at 90%, 80% and 65%
+speed, easing as the eggs leave. `wg.intimacy_pregnancy_effects` turns that off.
 Each clutch keeps its starting settings. The four stages span incubation and ease as eggs are laid.
-Egg color in the NSFW tab picks the shell from `EggColor`, each with a `WGInertEgg` prototype. An egg lands just
+`EggColor` picks the shell, each with a `WGInertEgg` prototype. An egg lands just
 behind the body, or on another free side, because items draw under characters.
 Eggs wait for the owner to be present and alive. Personal interactions shows the countdown and lets
 the owner cancel the rest. The last egg clears the effects. Already laid eggs remain ordinary pickup

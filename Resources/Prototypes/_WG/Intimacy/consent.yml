@@ -57,7 +57,7 @@
 - type: consentToggle
   id: WGEggCarrying
   name: Eggs from partners
-  description: A partner with an ovipositor can leave a clutch in my character. Any character can carry one, and fertility and pregnancy routes don't apply.
+  description: A partner with an ovipositor can leave a clutch in my character. Any character can carry one, and fertility and pregnancy routes don't apply. They choose how many eggs and how big. A lot of them for my character's size slows it down. I can cancel the clutch at any time.
   sortKey: 0-adult-6-eggs
   requires: WGReproduction
 

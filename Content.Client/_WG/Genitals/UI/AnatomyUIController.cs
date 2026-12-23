@@ -69,7 +69,7 @@ public sealed partial class AnatomyUIController : UIController, IOnStateEntered<
 
         _consentManager.OnServerDataLoaded += OnConsentLoaded;
         _cfg.OnValueChanged(WolfgateCVars.AnatomyEnabled, _ => UpdateButtons());
-        _cfg.OnValueChanged(WolfgateCVars.NsfwEnabled, _ => UpdateButtons());
+        _cfg.OnValueChanged(WolfgateCVars.IntimacyNsfwEnabled, _ => UpdateButtons());
         _player.LocalPlayerAttached += OnLocalPlayerChanged;
         _player.LocalPlayerDetached += OnLocalPlayerChanged;
     }

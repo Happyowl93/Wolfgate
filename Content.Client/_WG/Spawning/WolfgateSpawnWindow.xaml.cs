@@ -18,10 +18,10 @@ public sealed partial class WolfgateSpawnWindow : FancyWindow
     private static readonly HashSet<string> VendorPrototypes = new() { "WGLustVendor", "WGLustVendorFlatpack" };
     private static readonly CVarDef<bool>[] VendorFlags =
     {
-        WolfgateCVars.NsfwEnabled,
+        WolfgateCVars.IntimacyNsfwEnabled,
         WolfgateCVars.AnatomyEnabled,
         WolfgateCVars.IntimacyEnabled,
-        WolfgateCVars.LustVendor,
+        WolfgateCVars.IntimacyLustVendor,
     };
 
     /// <summary>Raised when a tile is picked, with null when the selection is cleared.</summary>

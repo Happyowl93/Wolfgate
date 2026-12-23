@@ -41,9 +41,9 @@ public sealed class PrivateServicesTest
         var body = player.Body;
         var flags = new[]
         {
-            WolfgateCVars.IntimacyEnabled, WolfgateCVars.ClimaxEnabled, WolfgateCVars.IntimacyFluids,
-            WolfgateCVars.IntimacyEquipment, WolfgateCVars.AphrodisiacsEnabled,
-            WolfgateCVars.UrinationEnabled, WolfgateCVars.LustVendor,
+            WolfgateCVars.IntimacyEnabled, WolfgateCVars.IntimacyClimaxEnabled, WolfgateCVars.IntimacyFluids,
+            WolfgateCVars.IntimacyEquipment, WolfgateCVars.IntimacyAphrodisiacsEnabled,
+            WolfgateCVars.IntimacyUrinationEnabled, WolfgateCVars.IntimacyLustVendor,
         };
         var vendor = em.System<LustVendorSystem>();
         var bladder = em.System<BladderSystem>();
@@ -89,12 +89,12 @@ public sealed class PrivateServicesTest
                 Assert.That(state.Units, Is.EqualTo(60 - available));
                 Assert.That(bladder.Release(body, Spawn("ToiletEmpty")), Is.EqualTo(60 - available));
                 Assert.That(drink.GetTotalPrototypeQuantity("WGUrine").Int(), Is.EqualTo(available));
-                cfg.SetCVar(WolfgateCVars.UrinationEnabled, false);
+                cfg.SetCVar(WolfgateCVars.IntimacyUrinationEnabled, false);
                 Assert.That(em.HasComponent<WGBladderComponent>(body), Is.False);
                 Assert.That(drink.Volume.Int(), Is.EqualTo(2));
                 Sip(false);
                 Assert.That(em.HasComponent<WGBladderComponent>(body), Is.False);
-                cfg.SetCVar(WolfgateCVars.UrinationEnabled, true);
+                cfg.SetCVar(WolfgateCVars.IntimacyUrinationEnabled, true);
                 Sip(false);
 
                 var machine = Spawn("VendingMachineBooze");
@@ -116,11 +116,11 @@ public sealed class PrivateServicesTest
                 var roller = hands.EnumerateHeld(body).Single(item => em.HasComponent<WGInteractionGearComponent>(item));
                 var gear = em.System<InteractionGearSystem>();
                 Assert.That(gear.GearMatches(body, body, InteractionGear.Roller), Is.True);
-                cfg.SetCVar(WolfgateCVars.LustVendor, false);
+                cfg.SetCVar(WolfgateCVars.IntimacyLustVendor, false);
                 Assert.That(vendor.Buy(body, machine, "WGInteractionWand"), Is.False);
                 Assert.That(em.IsQueuedForDeletion(terminal), Is.True);
-                cfg.SetCVar(WolfgateCVars.LustVendor, true);
-                cfg.SetCVar(WolfgateCVars.NsfwEnabled, false);
+                cfg.SetCVar(WolfgateCVars.IntimacyLustVendor, true);
+                cfg.SetCVar(WolfgateCVars.IntimacyNsfwEnabled, false);
                 Assert.That(vendor.Access(body, machine), Is.False);
                 Assert.That(em.IsQueuedForDeletion(roller), Is.True);
                 Assert.That(em.HasComponent<WGBladderComponent>(body), Is.False);
@@ -133,7 +133,7 @@ public sealed class PrivateServicesTest
             {
                 foreach (var flag in flags)
                     cfg.SetCVar(flag, false);
-                cfg.SetCVar(WolfgateCVars.NsfwEnabled, true);
+                cfg.SetCVar(WolfgateCVars.IntimacyNsfwEnabled, true);
             });
         }
         await pair.CleanReturnAsync();
@@ -150,7 +150,7 @@ public sealed class PrivateServicesTest
         var body = player.Body;
         var ui = pair.Client.ResolveDependency<IUserInterfaceManager>();
         bool Open(string name) => ui.WindowRoot.Children.Any(c => c.Name == name);
-        var flags = new[] { WolfgateCVars.IntimacyEnabled, WolfgateCVars.LustVendor, WolfgateCVars.AphrodisiacsEnabled };
+        var flags = new[] { WolfgateCVars.IntimacyEnabled, WolfgateCVars.IntimacyLustVendor, WolfgateCVars.IntimacyAphrodisiacsEnabled };
         try
         {
             await server.WaitPost(() =>
@@ -181,7 +181,7 @@ public sealed class PrivateServicesTest
                 () => Open("LustVendorWindow"), "catalogue");
             await pair.RunTicksSync(server.Timing.TickRate * 25);
             await server.WaitAssertion(() => Assert.That(em.System<InteractionDrinkSystem>().Sensitivity(body), Is.GreaterThan(100)));
-            await server.WaitPost(() => cfg.SetCVar(WolfgateCVars.NsfwEnabled, false));
+            await server.WaitPost(() => cfg.SetCVar(WolfgateCVars.IntimacyNsfwEnabled, false));
             await GenitalConsentTestHelpers.WaitFor(pair,
                 () => !Open("LustVendorWindow"), "master switch closed private UI");
             await server.WaitAssertion(() => Assert.That(em.System<InteractionDrinkSystem>().Sensitivity(body), Is.EqualTo(100)));
@@ -192,7 +192,7 @@ public sealed class PrivateServicesTest
             {
                 foreach (var flag in flags)
                     cfg.SetCVar(flag, false);
-                cfg.SetCVar(WolfgateCVars.NsfwEnabled, true);
+                cfg.SetCVar(WolfgateCVars.IntimacyNsfwEnabled, true);
             });
         }
         await pair.CleanReturnAsync();
@@ -237,8 +237,8 @@ public sealed class PrivateServicesTest
         var client = pair.Client;
         var server = pair.Server;
         WolfgateSpawnWindow window = default!;
-        var flags = new[] { WolfgateCVars.NsfwEnabled, WolfgateCVars.AnatomyEnabled,
-            WolfgateCVars.IntimacyEnabled, WolfgateCVars.LustVendor };
+        var flags = new[] { WolfgateCVars.IntimacyNsfwEnabled, WolfgateCVars.AnatomyEnabled,
+            WolfgateCVars.IntimacyEnabled, WolfgateCVars.IntimacyLustVendor };
         var previous = flags.Select(flag => server.CfgMan.GetCVar(flag)).ToArray();
         try
         {
@@ -260,9 +260,9 @@ public sealed class PrivateServicesTest
                 window.Panel.SetSelected("WGLustVendor");
                 Assert.That(window.Panel.SelectedId, Is.EqualTo("WGLustVendor"));
             });
-            await server.WaitPost(() => server.CfgMan.SetCVar(WolfgateCVars.LustVendor, false));
+            await server.WaitPost(() => server.CfgMan.SetCVar(WolfgateCVars.IntimacyLustVendor, false));
             await GenitalConsentTestHelpers.WaitFor(pair,
-                () => !client.CfgMan.GetCVar(WolfgateCVars.LustVendor), "vendor disabled");
+                () => !client.CfgMan.GetCVar(WolfgateCVars.IntimacyLustVendor), "vendor disabled");
             await client.WaitAssertion(() =>
             {
                 Assert.That(window.Panel.SelectedId, Is.Null);
