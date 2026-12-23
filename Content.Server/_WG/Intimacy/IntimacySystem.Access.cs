@@ -62,10 +62,19 @@ public sealed partial class IntimacySystem
     private bool CanClimax(Session s, Participant who) => who.Pleasure.Value == 100
         && !Recovering(who.Body) && MayClimax(s, who) && !Denied(s, who);
 
+    /// <summary>How far an action takes someone's pleasure, by what is done to them in it.</summary>
+    private static int PleasureLimit(Session s, Participant who, IntimacyActionPrototype action, Participant lead) =>
+        s.Solo ? action.SoloPleasureLimit : action.PleasureLimit(who == lead);
+
+    /// <summary>Whether what is going on can finish someone, from the action or from what a tail does beside it.</summary>
+    private static bool Finishes(Session s, Participant who) =>
+        s.Action is { } action && s.Initiator is { } lead && PleasureLimit(s, who, action, lead) == 100
+        || s.Side is { } side && s.SideLead is { } beside && PleasureLimit(s, who, side, beside) == 100;
+
     /// <summary>Destinations can be chosen before pleasure is full.</summary>
     private bool MayClimax(Session s, Participant who)
     {
-        return _cfg.GetCVar(WolfgateCVars.IntimacyClimaxEnabled) && s.Action is { Intimate: true } && !s.Paused
+        return _cfg.GetCVar(WolfgateCVars.IntimacyClimaxEnabled) && Finishes(s, who) && !s.Paused
             && (Accessible(who.Body, ContactSite.Groin) || UsesOvipositor(s, who));
     }
 

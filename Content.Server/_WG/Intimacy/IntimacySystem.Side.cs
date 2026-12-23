@@ -86,7 +86,7 @@ public sealed partial class IntimacySystem
 
         Spend(lead.Body, cost);
         var other = s.Other(lead);
-        Gain(lead, other, (side.GainAt(s.Intensity, true) + 1) / 2, side.Intimate);
-        Gain(other, lead, (side.GainAt(s.Intensity) + 1) / 2, side.Intimate);
+        Gain(lead, other, (side.GainAt(s.Intensity, true) + 1) / 2, side.PleasureLimit(true));
+        Gain(other, lead, (side.GainAt(s.Intensity) + 1) / 2, side.PleasureLimit(false));
     }
 }

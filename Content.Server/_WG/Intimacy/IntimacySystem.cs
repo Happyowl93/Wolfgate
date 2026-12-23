@@ -286,15 +286,15 @@ public sealed partial class IntimacySystem : EntitySystem
         }
     }
 
-    private void Gain(Participant who, Participant source, int gain, bool intimate)
+    private void Gain(Participant who, Participant source, int gain, int pleasure)
     {
         if (Recovering(who.Body))
             return;
 
-        if (intimate)
+        if (pleasure > 0)
         {
             var arousal = Comp<GenitalsComponent>(who.Body).Arousal;
-            who.Pleasure.Build(gain, arousal, _drinkEffects.Sensitivity(who.Body));
+            who.Pleasure.Build(gain, arousal, _drinkEffects.Sensitivity(who.Body), pleasure);
         }
 
         var scaled = who.GainRemainder + gain * Settings(who.Body).Sensitivity;

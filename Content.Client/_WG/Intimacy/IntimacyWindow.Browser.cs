@@ -335,8 +335,10 @@ internal sealed partial class IntimacyWindow
     {
         var lead = !receiving && _view?.Solo == false;
         var gain = action.GainAt(_intensity, lead);
+        var limit = _view?.Solo == true ? action.SoloPleasureLimit : action.PleasureLimit(!receiving);
         var text = gain == 0 ? Loc.GetString("wg-intimacy-neutral")
-            : Loc.GetString(action.Intimate ? "wg-intimacy-effect-pleasure" : "wg-intimacy-effect",
+            : Loc.GetString(limit switch { 0 => "wg-intimacy-effect", 100 => "wg-intimacy-effect-pleasure", _ => "wg-intimacy-effect-tease" },
+                ("limit", limit),
                 ("amount", (gain * (_view?.ArousalSensitivity ?? 100) / 100f).ToString("0.##")),
                 ("pleasure", (gain * (_view?.Sensitivity ?? 100) / 100f).ToString("0.##")),
                 ("seconds", (action.Interval(_pace) / 1000f).ToString("0.##")));

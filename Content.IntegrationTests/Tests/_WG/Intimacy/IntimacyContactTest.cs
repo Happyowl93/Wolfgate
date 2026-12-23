@@ -355,6 +355,40 @@ public sealed class IntimacyContactTest : IntimacySceneTest
         await CheckDeposit();
     });
 
+    /// <summary>Someone who only pleases another gets aroused by it, and no more than that.</summary>
+    [Test]
+    public Task OnlyTheirOwnPleasureCounts() => Run(new SceneSetup { ClimaxSeconds = 1 }, async () =>
+    {
+        await Pair.Server.WaitAssertion(() =>
+        {
+            int Limit(string id, bool lead) => Pair.Server.ProtoMan.Index<IntimacyActionPrototype>(id).PleasureLimit(lead);
+            Assert.Multiple(() =>
+            {
+                foreach (var id in new[] { "WGTailBrush", "WGTailStroke", "WGTailGroom", "WGNeckKiss", "WGFootRub" })
+                    Assert.That((Limit(id, true), Limit(id, false)), Is.EqualTo((0, 0)), id);
+                foreach (var id in new[] { "WGManualShaft", "WGOralVulva", "WGFootShaft", "WGVaginalFinger", "WGGraspGroin" })
+                    Assert.That((Limit(id, true), Limit(id, false)), Is.EqualTo((0, 100)), id);
+                foreach (var id in new[] { "WGNippleTouch", "WGPaddlePat", "WGFangsThigh" })
+                    Assert.That(Limit(id, false), Is.EqualTo(IntimacyActionPrototype.TeasePleasure), id);
+                foreach (var id in new[] { "WGVaginalContact", "WGGrind", "WGOvipositorVaginal", "WGMawSuck" })
+                    Assert.That((Limit(id, true), Limit(id, false)), Is.EqualTo((100, 100)), id);
+                Assert.That((Limit("WGOralPenetration", true), Limit("WGOralPenetration", false)), Is.EqualTo((100, 0)));
+            });
+            Assert.That(Arousal.SetArousal((Target, Em.GetComponent<GenitalsComponent>(Target)), 0), Is.True);
+        });
+        await PlayerSends(IntimacyCommand.Start, "WGManualShaft");
+        await WaitFor(() => Sessions.Pleasure(Source)!.Value > 0, "pleasure from a hand");
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(ArousalOf(Target), Is.GreaterThan(0));
+            Assert.That(Sessions.Pleasure(Target)!.Value, Is.Zero);
+            Sessions.Pleasure(Target)!.Adjust(10000);
+        });
+        await Pair.RunTicksSync(Second * 3);
+        await Pair.Server.WaitAssertion(() =>
+            Assert.That(Sessions.Pleasure(Target)!.Value, Is.EqualTo(100), "Nothing touches them, so they don't come."));
+    });
+
     [Test]
     public Task RolesGainAndSpendDifferently() => Run(new SceneSetup(), async () =>
     {

@@ -121,7 +121,7 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     [DataField(required: true)]
     public LocId Name;
 
-    /// <summary>Base gain per action interval. Only intimate actions also build pleasure.</summary>
+    /// <summary>Base gain per action interval. Intimate actions also build pleasure, up to <see cref="PleasureLimit"/>.</summary>
     [DataField]
     public int Gain;
 
@@ -144,6 +144,9 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     /// <summary>Enables climax for participants with accessible anatomy.</summary>
     [DataField]
     public bool Intimate;
+
+    /// <summary>How far its receiver's pleasure can go, for one that doesn't follow from where they are touched.</summary>
+    [DataField("pleasure")] public int? PleasureOverride;
 
     /// <summary>Whether to offer this action alone.</summary>
     [DataField]
@@ -230,6 +233,33 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     /// <summary>Overrides the derived sound.</summary>
     [DataField("sound")] public InteractionSound? SoundOverride;
 
+    /// <summary>The highest pleasure from play that can't finish anyone, such as with breasts or a paddle.</summary>
+    public const int TeasePleasure = 70;
+
+    /// <summary>
+    /// How far this can take one side's pleasure: all the way where their own sex is used, part of the way for their breasts,
+    /// and nowhere for whoever only does it with a hand or a mouth. They still get aroused.
+    /// </summary>
+    public int PleasureLimit(bool lead)
+    {
+        if (!Intimate)
+            return 0;
+        if (!lead && PleasureOverride is { } limit)
+            return limit;
+        if ((lead ? Organ : TargetOrgan) is InteractionOrgan.Ovipositor or InteractionOrgan.Maw)
+            return 100;
+
+        return (lead ? Source : Target) switch
+        {
+            ContactSite.Groin or ContactSite.Penis or ContactSite.Vagina or ContactSite.Rear => 100,
+            ContactSite.Chest => TeasePleasure,
+            _ => 0,
+        };
+    }
+
+    /// <summary>How far it can take the pleasure of someone doing it alone.</summary>
+    public int SoloPleasureLimit => PleasureOverride ?? Math.Max(PleasureLimit(true), PleasureLimit(false));
+
     /// <summary>Whether pace and intensity apply. Aftercare keeps its own calm rhythm.</summary>
     public bool Tunable => Group != IntimacyGroup.Aftercare;
 
@@ -263,7 +293,7 @@ public sealed partial class IntimacyActionPrototype : IPrototype
     /// <summary>Select a sound independently of movement. A shared pose does not imply the same contact.</summary>
     public InteractionSound Sound => SoundOverride ?? this switch
     {
-        { Gear: InteractionGear.Paddle } => InteractionSound.Paddle,
+        { Gear: InteractionGear.Paddle } => InteractionSound.Spank,
         { Gear: InteractionGear.Flogger, Style: InteractionStyle.Tap } => InteractionSound.Lash,
         { Gear: InteractionGear.Brush or InteractionGear.Flogger } => InteractionSound.Brush,
         { Gear: InteractionGear.Bullet or InteractionGear.Wand } or { Style: InteractionStyle.Buzz } => InteractionSound.Motor,
@@ -278,13 +308,18 @@ public sealed partial class IntimacyActionPrototype : IPrototype
         { Style: InteractionStyle.Tap, Target: ContactSite.Horns or ContactSite.Antennae } => InteractionSound.Tap,
         { Route: ConceptionRoute.Oral } => InteractionSound.Oral,
         { Route: not ConceptionRoute.None } => InteractionSound.Inner,
-        { Source: ContactSite.Mouth, Group: IntimacyGroup.Intimate } => InteractionSound.Oral,
+        { Source: ContactSite.Mouth, Group: IntimacyGroup.Intimate, Target: ContactSite.Penis or ContactSite.Groin } => InteractionSound.Oral,
+        { Source: ContactSite.Mouth, Group: IntimacyGroup.Intimate } => InteractionSound.Lick,
         { Style: InteractionStyle.Kiss } => InteractionSound.Kiss,
         { Group: IntimacyGroup.Internal, Style: InteractionStyle.Pulse } => InteractionSound.Pulse,
+        { Group: IntimacyGroup.Intimate, Source: ContactSite.None, Target: ContactSite.Vagina } => InteractionSound.Slick,
         { Group: IntimacyGroup.Intimate, Source: ContactSite.None, Target: ContactSite.Groin
-            or ContactSite.Penis or ContactSite.Vagina } => InteractionSound.Manual,
+            or ContactSite.Penis } => InteractionSound.Manual,
+        { Group: IntimacyGroup.Intimate, Source: ContactSite.Groin or ContactSite.Penis or ContactSite.Vagina,
+            Style: InteractionStyle.Glide or InteractionStyle.Hold } => InteractionSound.Grind,
         { Group: IntimacyGroup.Intimate, Source: ContactSite.Groin or ContactSite.Penis
             or ContactSite.Vagina } => InteractionSound.Outer,
+        { Group: IntimacyGroup.Intimate, Target: ContactSite.Chest } => InteractionSound.Skin,
         { Style: InteractionStyle.Massage } => InteractionSound.Rub,
         _ => InteractionSound.Default,
     };
@@ -562,6 +597,7 @@ public enum InteractionSound : byte
 {
     Default, Kiss, Manual, Pulse, Outer, Inner, Oral, InternalFinish, OralFinish,
     Motor, Chime, Paddle, Lash, Brush, Rub, Wings, Gel, Link, Click, Tap,
+    MakeOut, Lick, Slick, Grind, Breasts, Skin, Spank,
 }
 
 /// <summary>Optional environmental layer for a beat.</summary>

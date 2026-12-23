@@ -19,9 +19,12 @@ public sealed partial class IntimacySystem
 
         public void Adjust(int hundredths) => _hundredths = Math.Clamp(_hundredths + hundredths, 0, 10000);
 
-        /// <summary>Readiness scales the contact gain from half to full strength.</summary>
-        public void Build(int gain, byte arousal, int sensitivity) =>
-            Adjust((gain * sensitivity * (100 + arousal) + 100) / 200);
+        /// <summary>
+        /// Readiness scales the contact gain from half to full strength. It goes no higher than the limit, and what is
+        /// already above that stays.
+        /// </summary>
+        public void Build(int gain, byte arousal, int sensitivity, int limit = 100) =>
+            Adjust(Math.Clamp(limit * 100 - _hundredths, 0, (gain * sensitivity * (100 + arousal) + 100) / 200));
     }
 
     internal PleasureMeter? Pleasure(EntityUid body) => _sessions.TryGetValue(body, out var s)

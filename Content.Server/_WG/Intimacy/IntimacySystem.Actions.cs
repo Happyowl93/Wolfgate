@@ -217,9 +217,9 @@ public sealed partial class IntimacySystem
         Spend(other.Body, second);
         if (!s.Solo)
             Choke(action.Reverse ? lead.Body : other.Body, action.AirlossAt(s.Intensity));
-        Gain(lead, other, action.GainAt(s.Intensity, !s.Solo), action.Intimate);
+        Gain(lead, other, action.GainAt(s.Intensity, !s.Solo), PleasureLimit(s, lead, action, lead));
         if (!s.Solo)
-            Gain(other, lead, action.GainAt(s.Intensity), action.Intimate);
+            Gain(other, lead, action.GainAt(s.Intensity), PleasureLimit(s, other, action, lead));
         GiveDose(s, action);
         DrinkBlood(s, action);
         Nurse(s, action);
@@ -246,7 +246,7 @@ public sealed partial class IntimacySystem
             // One done once is heard as it starts.
             Cue(s, lead.Body, other.Body, InteractionEffect.Beat, quiet: IsSingle(s));
             // Space out sustained sounds so a single gesture does not become a constant loop.
-            var sparse = action.Sound is InteractionSound.Default or InteractionSound.Rub or InteractionSound.Brush
+            var sparse = action.Sound is InteractionSound.Default or InteractionSound.Rub or InteractionSound.Skin or InteractionSound.Brush
                 or InteractionSound.Wings or InteractionSound.Link or InteractionSound.Chime;
             s.NextCue = now + s.Period * (sparse ? 3 : 1);
         }

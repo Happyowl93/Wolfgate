@@ -173,6 +173,7 @@
   ticks: 7
   effort: 1
   partnerEffort: 0
+  sound: MakeOut
 
 - type: wgIntimacyAction
   id: WGNeckKiss
@@ -512,6 +513,7 @@
   effort: 1
   partnerEffort: 0
   leadGain: 1
+  sound: Skin
 
 - type: wgIntimacyAction
   id: WGHipSway
@@ -539,6 +541,7 @@
   effort: 2
   partnerEffort: 1
   leadGain: 3
+  sound: Grind
 
 - type: wgIntimacyAction
   id: WGLapRock
@@ -554,6 +557,7 @@
   effort: 2
   partnerEffort: 1
   leadGain: 2
+  sound: Grind
 
 - type: wgIntimacyAction
   id: WGTableTease
@@ -611,6 +615,7 @@
   effort: 2
   partnerEffort: 2
   leadGain: 5
+  sound: Grind
 
 - type: wgIntimacyAction
   id: WGFrot
@@ -625,6 +630,7 @@
   effort: 1
   partnerEffort: 1
   leadGain: 4
+  sound: Manual
 
 - type: wgIntimacyAction
   id: WGChestRub
@@ -1448,6 +1454,7 @@
   effort: 2
   partnerEffort: 0
   leadGain: 1
+  pleasure: 70
 
 - type: wgIntimacyAction
   id: WGPaddleBeat
@@ -1463,6 +1470,7 @@
   effort: 2
   partnerEffort: 0
   leadGain: 1
+  pleasure: 70
 
 - type: wgIntimacyAction
   id: WGFloggerTrace
@@ -1491,6 +1499,7 @@
   effort: 2
   partnerEffort: 0
   leadGain: 1
+  pleasure: 70
 
 - type: wgIntimacyAction
   id: WGBulletBuzz
@@ -1642,7 +1651,6 @@
   target: Chest
   intimate: true
   flavor: Body
-  sound: Rub
   group: Intimate
   gain: 4
   style: Glide
@@ -1650,6 +1658,7 @@
   effort: 1
   partnerEffort: 0
   leadGain: 4
+  sound: Skin
 
 - type: wgIntimacyAction
   id: WGTitjob
@@ -1658,7 +1667,6 @@
   target: Penis
   intimate: true
   flavor: Body
-  sound: Manual
   group: Intimate
   gain: 6
   style: Stroke
@@ -1666,6 +1674,7 @@
   effort: 2
   partnerEffort: 0
   leadGain: 2
+  sound: Breasts
 
 - type: wgIntimacyAction
   id: WGTitjobLick
@@ -1696,6 +1705,7 @@
   effort: 2
   partnerEffort: 0
   leadGain: 6
+  sound: Breasts
 
 # Bare feet, or paws on the species that have them. Never both.
 
@@ -1711,6 +1721,7 @@
   effort: 1
   partnerEffort: 0
   leadGain: 1
+  sound: Skin
 
 - type: wgIntimacyAction
   id: WGFootKiss
@@ -1748,7 +1759,6 @@
   target: Vagina
   intimate: true
   flavor: Hands
-  sound: Manual
   group: Intimate
   gain: 5
   style: Glide
@@ -1756,6 +1766,7 @@
   effort: 2
   partnerEffort: 0
   leadGain: 2
+  sound: Slick
 
 - type: wgIntimacyAction
   id: WGFootFuck
@@ -1783,6 +1794,7 @@
   effort: 1
   partnerEffort: 0
   leadGain: 1
+  sound: Skin
 
 - type: wgIntimacyAction
   id: WGPawKiss
@@ -1820,7 +1832,6 @@
   target: Vagina
   intimate: true
   flavor: Hands
-  sound: Manual
   group: Intimate
   gain: 5
   style: Glide
@@ -1828,6 +1839,7 @@
   effort: 2
   partnerEffort: 0
   leadGain: 2
+  sound: Slick
 
 - type: wgIntimacyAction
   id: WGPawFuck

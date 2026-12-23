@@ -15,6 +15,7 @@
   leadGain: 1
   dose: Bite
   consent: WGAphrodisiacs
+  sound: MakeOut
 
 - type: wgIntimacyAction
   id: WGDoseBite
@@ -101,8 +102,8 @@
   partnerEffort: 0
   leadGain: 2
   flavor: Body
-  sound: Outer
   solo: true
+  sound: Grind
 
 - type: wgIntimacyAction
   id: WGGraspVaginal
@@ -269,6 +270,7 @@
   effort: 1
   partnerEffort: 0
   leadGain: 2
+  sound: MakeOut
 
 - type: wgIntimacyAction
   id: WGTongueNeck
@@ -283,6 +285,7 @@
   partnerEffort: 0
   leadGain: 2
   flavor: Kiss
+  sound: Lick
 
 - type: wgIntimacyAction
   id: WGTongueShaft
@@ -313,7 +316,7 @@
   effort: 2
   partnerEffort: 0
   leadGain: 3
-  sound: Oral
+  sound: Lick
 
 - type: wgIntimacyAction
   id: WGTongueAnal
@@ -329,7 +332,7 @@
   effort: 2
   partnerEffort: 0
   leadGain: 3
-  sound: Oral
+  sound: Lick
 
 - type: wgIntimacyAction
   id: WGMuskRub
@@ -372,7 +375,7 @@
   partnerEffort: 0
   leadGain: 4
   flavor: Body
-  sound: Outer
+  sound: Grind
 
 - type: wgIntimacyAction
   id: WGOvipositorVaginal
@@ -540,6 +543,7 @@
   consent: WGBloodPlay
   drinks: true
   scent: WGScentBlood
+  pleasure: 70
 
 - type: wgIntimacyAction
   id: WGFangsLick
@@ -555,6 +559,7 @@
   leadGain: 2
   consent: WGBloodPlay
   flavor: Kiss
+  sound: Lick
 
 - type: wgIntimacyAction
   id: WGFangsFuckVaginal
@@ -810,6 +815,7 @@
   effort: 1
   partnerEffort: 0
   leadGain: 3
+  sound: Oral
 
 - type: wgIntimacyAction
   id: WGNurseOffer
@@ -843,6 +849,7 @@
   effort: 1
   partnerEffort: 0
   leadGain: 3
+  sound: Lick
 
 # For a partner stuck in silk.
 

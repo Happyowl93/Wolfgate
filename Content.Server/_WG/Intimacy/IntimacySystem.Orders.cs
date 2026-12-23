@@ -67,7 +67,7 @@ public sealed partial class IntimacySystem
                 break;
             case TranceOrder.Beg:
                 key += $"-{_random.Next(BegLines)}";
-                Gain(other, who, 3, false);
+                Gain(other, who, 3, 0);
                 break;
             case TranceOrder.Hold:
                 other.Denied = true;
@@ -78,7 +78,7 @@ public sealed partial class IntimacySystem
                 if (other.Pleasure.Value < ComesFrom)
                 {
                     key += "-early";
-                    Gain(other, who, 5, true);
+                    Gain(other, who, 5, 100);
                 }
                 break;
         }
