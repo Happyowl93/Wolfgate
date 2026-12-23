@@ -181,13 +181,13 @@ public sealed class IntimacyTest
                 {
                     var climb = em.System<ClimbSystem>();
                     var table = em.GetComponent<ClimbableComponent>(furniture);
-                    Assert.That(climb.CanVault(table, player.Body, furniture, out _), Is.False);
-                    Assert.That(climb.TryClimb(player.Body, player.Body, furniture, out _), Is.False);
+                    Assert.That(climb.CanVault(table, player.Body, furniture, out _), Is.True,
+                        "Normal climbing keeps its longer reach.");
                     em.System<IntimacySystem>().Handle(player.Session, new IntimacyRequest(idle,
                         IntimacyCommand.Position, position: PositionChange.Table));
                 });
                 await pair.RunTicksSync(20); // Let the half-second posture cooldown expire before trying again.
-                Assert.That(panel.Revision, Is.EqualTo(idle), "The panel must reject the same out-of-range table.");
+                Assert.That(panel.Revision, Is.EqualTo(idle), "The panel must reject a table more than a tile away.");
                 await server.WaitAssertion(() =>
                 {
                     var obstacle = em.GetComponent<TransformComponent>(furniture).Coordinates;

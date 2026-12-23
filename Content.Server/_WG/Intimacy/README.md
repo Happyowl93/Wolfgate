@@ -135,9 +135,9 @@ player can keep it on. Private panels and decisions stay between participants. O
 leakage and container transfers create public chemistry.
 
 With `wg.intimacy_positions`, use the position menu while idle to lie down, stand up, use a nearby
-chair, couch or bed, unbuckle or climb a table. Only your own character moves. The panel and normal
-drag-to-climb both use the same one-tile limit from your character to the center of the surface.
-The server checks reach again at completion. Seats and beds retain their 1.5-tile search range. A posture change is visible to bystanders
+chair, couch or bed, unbuckle or climb a table. Only your own character moves. The panel
+only offers a surface whose center is within one tile of you; normal drag-to-climb keeps its own longer reach.
+The server checks reach again when you pick a move. Seats and beds retain their 1.5-tile search range. A posture change is visible to bystanders
 and persists after closing the panel. When an action starts, free-standing partners turn toward each other.
 Only participants see synchronized character and furniture motion. Either participant can disengage at any
 time. Combat mode, incoming hits, incapacitation or separation ends the session even during attachment.

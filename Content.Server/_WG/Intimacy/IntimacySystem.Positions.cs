@@ -121,9 +121,12 @@ public sealed partial class IntimacySystem
 
         if (TryComp<ClimbingComponent>(uid, out var climbing) && climbing.CanClimb && !climbing.IsClimbing)
         {
-            foreach (var surface in _lookup.GetEntitiesInRange<ClimbableComponent>(origin, ClimbSystem.SelfClimbRange))
+            // Shorter than drag-to-climb, and measured to the surface's center.
+            const float climbReach = 1f;
+            foreach (var surface in _lookup.GetEntitiesInRange<ClimbableComponent>(origin, climbReach))
             {
-                if (_climb.CanVault(surface.Comp, uid, surface.Owner, out _))
+                if (Vector2.DistanceSquared(world, _transform.GetWorldPosition(surface.Owner)) <= climbReach * climbReach
+                    && _climb.CanVault(surface.Comp, uid, surface.Owner, out _))
                     Consider(surface.Owner, PositionChange.Table, "TableBase");
             }
         }
