@@ -14400,3 +14400,55 @@ Entries:
   id: 100872
   time: '2026-12-23T15:07:23.0000000+00:00'
   url: https://github.com/VanguardControl/Wolfgate/pull/1345
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: >-
+        Moyo who use Sense also feel how long their water will last, when they
+        will start to burn and how much Deep-Blue they have.
+    - type: Add
+      message: >-
+        Moyo are warned as soon as they put on a suit that will cook them, with
+        the time they have left. Still Antennae mutes it.
+    - type: Add
+      message: >-
+        Water poured, sprayed or showered on a Moyo's bare membrane cools them
+        and soaks in at half the worth of a drink.
+    - type: Add
+      message: >-
+        Moyo can right-click themselves to give their lights one of five moods,
+        which others can see and read.
+    - type: Add
+      message: >-
+        Shelf-Born, a free trait for Moyo. Hardsuits and running are safe, but
+        vacuum isn't, batteries can't be charged by hand and limbs don't grow
+        back.
+    - type: Tweak
+      message: A cloaked Moyo's antenna torch no longer shines through the cloak.
+  id: 100873
+  time: '2026-12-23T15:23:02.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1366
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: >-
+        Added The Powder Toy, a falling-sand physics game. It is in the Gamehub
+        on your PDA.
+    - type: Add
+      message: >-
+        Added a Games button to the lobby, so you can play Freedoom and The
+        Powder Toy while you wait.
+    - type: Add
+      message: >-
+        Added a Powder Toy gallery where you can share your creations, search
+        and open other players' and give them a +1.
+  id: 100874
+  time: '2026-12-23T16:19:08.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1337
+- author: ImogenOC
+  changes:
+    - type: Fix
+      message: Fixed some planets with roads being made without a road tunnel.
+  id: 100875
+  time: '2026-12-23T19:55:34.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1343

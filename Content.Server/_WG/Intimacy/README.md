@@ -825,9 +825,7 @@ The [attributions](../../../Resources/Audio/_WG/Intimacy/attributions.yml) link 
 - [`Content.Client/Popups/PopupUIController.cs`](../../../Content.Client/Popups/PopupUIController.cs)
   - reduced motion
   - the words of a trance sway in violet
-- [`Content.IntegrationTests/Tests/Chemistry/TryAllReactionsTest.cs`](../../../Content.IntegrationTests/Tests/Chemistry/TryAllReactionsTest.cs)
-  - some drinks only mix while the server has them on
-  - leave the pooled server as it was
+- [`Content.IntegrationTests/Tests/Chemistry/TryAllReactionsTest.cs`](../../../Content.IntegrationTests/Tests/Chemistry/TryAllReactionsTest.cs): these recipes only mix while the server allows them
 - [`Content.Server/Medical/HealthAnalyzerSystem.cs`](../../Medical/HealthAnalyzerSystem.cs): privately report authorized pregnancy scans
 - [`Content.Server/Nutrition/EntitySystems/DrinkSystem.cs`](../../Nutrition/EntitySystems/DrinkSystem.cs): distinguish voluntary sips from forced drinking
 - [`Content.Shared/Chemistry/Reagent/ReagentPrototype.cs`](../../../Content.Shared/Chemistry/Reagent/ReagentPrototype.cs): use a neutral chemical name outside opted-in clients

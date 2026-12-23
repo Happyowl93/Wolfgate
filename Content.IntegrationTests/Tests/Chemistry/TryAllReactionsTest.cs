@@ -1,6 +1,7 @@
 using Content.Shared._WG.CCVar; // WOLFGATE(Intimacy)
 using Content.Shared.Chemistry.Reaction;
 using Content.Shared.Chemistry.Components;
+using Robust.Shared.Configuration; // WOLFGATE(Intimacy)
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
@@ -34,17 +35,20 @@ namespace Content.IntegrationTests.Tests.Chemistry
             var entityManager = server.ResolveDependency<IEntityManager>();
             var prototypeManager = server.ResolveDependency<IPrototypeManager>();
             var testMap = await pair.CreateTestMap();
-
-            // WOLFGATE(Intimacy) START: some drinks only mix while the server has them on
-            await server.WaitPost(() =>
-            {
-                server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, true);
-                server.CfgMan.SetCVar(WolfgateCVars.IntimacyAphrodisiacsEnabled, true);
-            });
-            // WOLFGATE END
-
             var coordinates = testMap.GridCoords;
             var solutionContainerSystem = entityManager.System<SharedSolutionContainerSystem>();
+
+            // WOLFGATE(Intimacy) START: these recipes only mix while the server allows them
+            CVarDef<bool>[] gates = [WolfgateCVars.IntimacyNsfwEnabled, WolfgateCVars.IntimacyEnabled, WolfgateCVars.IntimacyAphrodisiacsEnabled];
+            var before = gates.Select(gate => server.CfgMan.GetCVar(gate)).ToArray();
+            await server.WaitPost(() =>
+            {
+                foreach (var gate in gates)
+                {
+                    server.CfgMan.SetCVar(gate, true);
+                }
+            });
+            // WOLFGATE END
 
             foreach (var reactionPrototype in prototypeManager.EnumeratePrototypes<ReactionPrototype>())
             {
@@ -99,11 +103,14 @@ namespace Content.IntegrationTests.Tests.Chemistry
                 });
 
             }
-            // WOLFGATE(Intimacy) START: leave the pooled server as it was
+
+            // WOLFGATE(Intimacy) START
             await server.WaitPost(() =>
             {
-                server.CfgMan.SetCVar(WolfgateCVars.IntimacyAphrodisiacsEnabled, false);
-                server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, false);
+                for (var i = 0; i < gates.Length; i++)
+                {
+                    server.CfgMan.SetCVar(gates[i], before[i]);
+                }
             });
             // WOLFGATE END
             await pair.CleanReturnAsync();
