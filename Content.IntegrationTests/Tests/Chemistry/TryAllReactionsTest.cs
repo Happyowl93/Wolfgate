@@ -1,3 +1,4 @@
+using Content.Shared._WG.CCVar; // WOLFGATE(Intimacy)
 using Content.Shared.Chemistry.Reaction;
 using Content.Shared.Chemistry.Components;
 using Robust.Shared.GameObjects;
@@ -33,6 +34,15 @@ namespace Content.IntegrationTests.Tests.Chemistry
             var entityManager = server.ResolveDependency<IEntityManager>();
             var prototypeManager = server.ResolveDependency<IPrototypeManager>();
             var testMap = await pair.CreateTestMap();
+
+            // WOLFGATE(Intimacy) START: some drinks only mix while the server has them on
+            await server.WaitPost(() =>
+            {
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, true);
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyAphrodisiacsEnabled, true);
+            });
+            // WOLFGATE END
+
             var coordinates = testMap.GridCoords;
             var solutionContainerSystem = entityManager.System<SharedSolutionContainerSystem>();
 
@@ -89,6 +99,13 @@ namespace Content.IntegrationTests.Tests.Chemistry
                 });
 
             }
+            // WOLFGATE(Intimacy) START: leave the pooled server as it was
+            await server.WaitPost(() =>
+            {
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyAphrodisiacsEnabled, false);
+                server.CfgMan.SetCVar(WolfgateCVars.IntimacyEnabled, false);
+            });
+            // WOLFGATE END
             await pair.CleanReturnAsync();
         }
     }
