@@ -141,7 +141,7 @@ public sealed partial class IntimacySystem : EntitySystem
     private bool CanTouch(EntityUid body, EntityUid partner) => HeldStill(body) || _blocker.CanInteract(body, partner);
 
     private bool HeldStill(EntityUid body) =>
-        HasComp<WGWebbedComponent>(body) || TryComp<WGLulledComponent>(body, out var lull) && lull.Limp;
+        HasComp<WGWebbedComponent>(body) || TryComp<WGGlandLulledComponent>(body, out var lull) && lull.Limp;
 
     private void OnVerbs(Entity<GenitalsComponent> ent, ref GetVerbsEvent<InteractionVerb> args)
     {

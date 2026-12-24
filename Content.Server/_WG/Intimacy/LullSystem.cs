@@ -56,10 +56,10 @@ public sealed partial class LullSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<WGLulledComponent, AccentGetEvent>(OnAccent);
+        SubscribeLocalEvent<WGGlandLulledComponent, AccentGetEvent>(OnAccent);
     }
 
-    private void OnAccent(Entity<WGLulledComponent> ent, ref AccentGetEvent args)
+    private void OnAccent(Entity<WGGlandLulledComponent> ent, ref AccentGetEvent args)
     {
         if (ent.Comp.Depth >= MumbleDepth)
             args.Message = _accents.ApplyReplacements(args.Message, "mumble");
@@ -68,10 +68,10 @@ public sealed partial class LullSystem : EntitySystem
     /// <summary>Starts on someone with Lull in their blood, whom it was found to affect.</summary>
     internal void Begin(EntityUid uid)
     {
-        if (HasComp<WGLulledComponent>(uid))
+        if (HasComp<WGGlandLulledComponent>(uid))
             return;
 
-        var lull = AddComp<WGLulledComponent>(uid);
+        var lull = AddComp<WGGlandLulledComponent>(uid);
         lull.Started = _time.CurTime;
         _alerts.ShowAlert(uid, Alert);
         Reach((uid, lull), 0);
@@ -86,7 +86,7 @@ public sealed partial class LullSystem : EntitySystem
 
         _nextCheck = now + CheckInterval;
         var over = new List<EntityUid>();
-        var query = EntityQueryEnumerator<WGLulledComponent>();
+        var query = EntityQueryEnumerator<WGGlandLulledComponent>();
         while (query.MoveNext(out var uid, out var lull))
         {
             if (!_drinks.Affects(uid) || _drinks.Units(uid, Reagent) <= 0f)
@@ -96,7 +96,7 @@ public sealed partial class LullSystem : EntitySystem
             }
 
             var next = lull.Depth + 1;
-            if (next < WGLulledComponent.Depths.Length && now - lull.Started >= WGLulledComponent.Depths[next].After)
+            if (next < WGGlandLulledComponent.Depths.Length && now - lull.Started >= WGGlandLulledComponent.Depths[next].After)
                 Reach((uid, lull), next);
 
             // Whatever held them up, such as a chair or a web, may be gone since.
@@ -123,7 +123,7 @@ public sealed partial class LullSystem : EntitySystem
         }
     }
 
-    private void Reach(Entity<WGLulledComponent> ent, int depth)
+    private void Reach(Entity<WGGlandLulledComponent> ent, int depth)
     {
         ent.Comp.Depth = depth;
         ent.Comp.NextLine = _time.CurTime + LineInterval;
@@ -134,7 +134,7 @@ public sealed partial class LullSystem : EntitySystem
 
     private void End(EntityUid uid)
     {
-        RemComp<WGLulledComponent>(uid);
+        RemComp<WGGlandLulledComponent>(uid);
         _alerts.ClearAlert(uid, Alert);
         Refresh(uid);
         Say(uid, "wg-lull-end");

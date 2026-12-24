@@ -21,7 +21,7 @@ public readonly record struct WGLullDepth(TimeSpan After, float Speed, float Blu
 /// Unlike a stun it leaves them awake and in their private interaction. Only their own client is told.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
-public sealed partial class WGLulledComponent : Component
+public sealed partial class WGGlandLulledComponent : Component
 {
     public override bool SendOnlyToOwner => true;
 
@@ -56,74 +56,74 @@ public sealed partial class LulledBodySystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<WGLulledComponent, RefreshMovementSpeedModifiersEvent>(OnSpeed);
-        SubscribeLocalEvent<WGLulledComponent, GetBlurEvent>(OnBlur);
-        SubscribeLocalEvent<WGLulledComponent, InteractionAttemptEvent>(OnInteract);
-        SubscribeLocalEvent<WGLulledComponent, WGStruggleAttemptEvent>(OnStruggle);
-        SubscribeLocalEvent<WGLulledComponent, UpdateCanMoveEvent>(OnCancel);
-        SubscribeLocalEvent<WGLulledComponent, StandAttemptEvent>(OnCancel);
-        SubscribeLocalEvent<WGLulledComponent, UseAttemptEvent>(OnCancel);
-        SubscribeLocalEvent<WGLulledComponent, ThrowAttemptEvent>(OnCancel);
-        SubscribeLocalEvent<WGLulledComponent, PickupAttemptEvent>(OnCancel);
-        SubscribeLocalEvent<WGLulledComponent, AttackAttemptEvent>(OnCancel);
+        SubscribeLocalEvent<WGGlandLulledComponent, RefreshMovementSpeedModifiersEvent>(OnSpeed);
+        SubscribeLocalEvent<WGGlandLulledComponent, GetBlurEvent>(OnBlur);
+        SubscribeLocalEvent<WGGlandLulledComponent, InteractionAttemptEvent>(OnInteract);
+        SubscribeLocalEvent<WGGlandLulledComponent, WGStruggleAttemptEvent>(OnStruggle);
+        SubscribeLocalEvent<WGGlandLulledComponent, UpdateCanMoveEvent>(OnCancel);
+        SubscribeLocalEvent<WGGlandLulledComponent, StandAttemptEvent>(OnCancel);
+        SubscribeLocalEvent<WGGlandLulledComponent, UseAttemptEvent>(OnCancel);
+        SubscribeLocalEvent<WGGlandLulledComponent, ThrowAttemptEvent>(OnCancel);
+        SubscribeLocalEvent<WGGlandLulledComponent, PickupAttemptEvent>(OnCancel);
+        SubscribeLocalEvent<WGGlandLulledComponent, AttackAttemptEvent>(OnCancel);
     }
 
-    private void OnSpeed(Entity<WGLulledComponent> ent, ref RefreshMovementSpeedModifiersEvent args)
+    private void OnSpeed(Entity<WGGlandLulledComponent> ent, ref RefreshMovementSpeedModifiersEvent args)
     {
         if (ent.Comp.LifeStage > ComponentLifeStage.Running)
             return;
 
-        var speed = WGLulledComponent.Depths[ent.Comp.Depth].Speed;
+        var speed = WGGlandLulledComponent.Depths[ent.Comp.Depth].Speed;
         args.ModifySpeed(speed, speed);
     }
 
-    private void OnBlur(Entity<WGLulledComponent> ent, ref GetBlurEvent args)
+    private void OnBlur(Entity<WGGlandLulledComponent> ent, ref GetBlurEvent args)
     {
         if (ent.Comp.LifeStage <= ComponentLifeStage.Running)
-            args.Blur += WGLulledComponent.Depths[ent.Comp.Depth].Blur;
+            args.Blur += WGGlandLulledComponent.Depths[ent.Comp.Depth].Blur;
     }
 
-    private void OnInteract(Entity<WGLulledComponent> ent, ref InteractionAttemptEvent args)
+    private void OnInteract(Entity<WGGlandLulledComponent> ent, ref InteractionAttemptEvent args)
     {
         args.Cancelled |= ent.Comp.Limp;
     }
 
-    private void OnStruggle(Entity<WGLulledComponent> ent, ref WGStruggleAttemptEvent args)
+    private void OnStruggle(Entity<WGGlandLulledComponent> ent, ref WGStruggleAttemptEvent args)
     {
         args.Cancelled |= ent.Comp.Limp;
     }
 
-    private void OnCancel(Entity<WGLulledComponent> ent, ref UpdateCanMoveEvent args)
+    private void OnCancel(Entity<WGGlandLulledComponent> ent, ref UpdateCanMoveEvent args)
     {
         if (ent.Comp.Limp)
             args.Cancel();
     }
 
-    private void OnCancel(Entity<WGLulledComponent> ent, ref StandAttemptEvent args)
+    private void OnCancel(Entity<WGGlandLulledComponent> ent, ref StandAttemptEvent args)
     {
         if (ent.Comp.Limp)
             args.Cancel();
     }
 
-    private void OnCancel(Entity<WGLulledComponent> ent, ref UseAttemptEvent args)
+    private void OnCancel(Entity<WGGlandLulledComponent> ent, ref UseAttemptEvent args)
     {
         if (ent.Comp.Limp)
             args.Cancel();
     }
 
-    private void OnCancel(Entity<WGLulledComponent> ent, ref ThrowAttemptEvent args)
+    private void OnCancel(Entity<WGGlandLulledComponent> ent, ref ThrowAttemptEvent args)
     {
         if (ent.Comp.Limp)
             args.Cancel();
     }
 
-    private void OnCancel(Entity<WGLulledComponent> ent, ref PickupAttemptEvent args)
+    private void OnCancel(Entity<WGGlandLulledComponent> ent, ref PickupAttemptEvent args)
     {
         if (ent.Comp.Limp)
             args.Cancel();
     }
 
-    private void OnCancel(Entity<WGLulledComponent> ent, ref AttackAttemptEvent args)
+    private void OnCancel(Entity<WGGlandLulledComponent> ent, ref AttackAttemptEvent args)
     {
         if (ent.Comp.Limp)
             args.Cancel();

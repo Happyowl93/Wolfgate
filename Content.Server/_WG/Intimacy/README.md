@@ -289,7 +289,7 @@ is discreet. Rub scent on partner leaves musk that way.
 
 Lull is a venom only the aphrodisiac gland makes, and an aphrodisiac by every rule above: without the server switch and
 the player's Aphrodisiacs toggle it does nothing, and turning the toggle off ends it at once. `LullSystem` takes someone
-through four depths in a minute (`WGLulledComponent.Depths`): slower, a blur, a mumble, then limp. Limp, they fall and
+through four depths in a minute (`WGGlandLulledComponent.Depths`): slower, a blur, a mumble, then limp. Limp, they fall and
 can't move, stand, use, throw, pick up or attack, but they stay conscious and in the scene (`HeldStill` in
 `IntimacySystem`), so they can still stop it. One dose lasts a little over three minutes. Only the victim sees and hears it:
 `LullOverlay` softens and darkens the edges of the screen, `WGDrugAudioSystem` muffles sound, and `LullPopup` draws text that sways and slurs

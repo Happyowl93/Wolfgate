@@ -189,7 +189,7 @@ public sealed class IntimateOrganTest : IntimacySceneTest
         await Pair.Server.WaitAssertion(() =>
         {
             Assert.That(InBlood("WGLull"), Is.GreaterThan(3f));
-            Assert.That(Em.HasComponent<WGLulledComponent>(Target), Is.False, "It does nothing without the toggle.");
+            Assert.That(Em.HasComponent<WGGlandLulledComponent>(Target), Is.False, "It does nothing without the toggle.");
             Consents(Everything);
         });
         await Pair.RunTicksSync(Second * 4);
@@ -198,7 +198,7 @@ public sealed class IntimateOrganTest : IntimacySceneTest
         var blocker = Em.System<ActionBlockerSystem>();
         await Pair.Server.WaitAssertion(() =>
         {
-            Assert.That(Em.GetComponent<WGLulledComponent>(Target).Limp, Is.True);
+            Assert.That(Em.GetComponent<WGGlandLulledComponent>(Target).Limp, Is.True);
             Assert.That(blocker.CanMove(Target), Is.False);
             Assert.That(blocker.CanAttack(Target), Is.False);
             Assert.That(blocker.CanInteract(Target, null), Is.False);
@@ -211,7 +211,7 @@ public sealed class IntimateOrganTest : IntimacySceneTest
         await Pair.RunTicksSync(Second * 2);
         await Pair.Server.WaitAssertion(() =>
         {
-            Assert.That(Em.HasComponent<WGLulledComponent>(Target), Is.False);
+            Assert.That(Em.HasComponent<WGGlandLulledComponent>(Target), Is.False);
             Assert.That(blocker.CanMove(Target), Is.True);
         });
     });

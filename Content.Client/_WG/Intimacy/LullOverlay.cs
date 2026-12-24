@@ -39,8 +39,8 @@ public sealed partial class LullOverlaySystem : EntitySystem
 
     public override void FrameUpdate(float frameTime)
     {
-        var goal = TryComp<WGLulledComponent>(_player.LocalEntity, out var lull)
-            ? (lull.Depth + 1f) / WGLulledComponent.Depths.Length
+        var goal = TryComp<WGGlandLulledComponent>(_player.LocalEntity, out var lull)
+            ? (lull.Depth + 1f) / WGGlandLulledComponent.Depths.Length
             : 0f;
         if (goal <= 0f && Strength <= 0f)
             return;
