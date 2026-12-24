@@ -289,6 +289,8 @@ public sealed partial class ChatSystem : SharedChatSystem
         // Mono Change: Is this being sent direct
         var targetEv = new CheckTargetedSpeechEvent();
         RaiseLocalEvent(source, targetEv);
+        if (targetEv.WgSilenced) // WOLFGATE(RaceDiona): a hushed mind isn't heard inside the head or out of it
+            return;
 
         if (targetEv.Targets.Count > 0 && !targetEv.ChatTypeIgnore.Contains(desiredType))
         {
@@ -783,7 +785,7 @@ public sealed partial class ChatSystem : SharedChatSystem
             // Wrapped message is the result wrapped in an "x says y" string
             string result, wrappedMessage;
             var wgNamed = wgOwnVoice; // WOLFGATE(ChatPortraits): no headshot on a whisper from someone unknown
-            if (data.Range <= WhisperClearRange)
+            if (data.Range <= WhisperClearRange || data.Observer) // WOLFGATE(Ghost): a ghost that hears all heard fragments from 2 to 5 m, and every word from further
             {
                 // Scenario 1: the listener can clearly understand the message
                 result = perceivedMessage;
@@ -1437,6 +1439,7 @@ public sealed class CheckTargetedSpeechEvent : EntityEventArgs
 {
     public List<InGameICChatType> ChatTypeIgnore = new();
     public List<EntityUid> Targets = new();
+    public bool WgSilenced; // WOLFGATE(RaceDiona): the line goes nowhere
 }
 
 /// <summary>

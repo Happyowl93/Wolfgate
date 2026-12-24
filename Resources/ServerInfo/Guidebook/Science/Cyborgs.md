@@ -19,7 +19,7 @@
   Both brains can be fabricated without requiring any additional research.
 
   ## Cyborg types
-  Once created, a cyborg needs to specialize its chassis to a duty on the station. This determines what modules it starts with, which additional modules can be installed, and what [color=#a4885c]departmental radio channel[/color] it has access to. All cyborgs have access to the [color=#D381C9]Science[/color] and [color=green]station-wide[/color] radio channels. All cyborg types have [color=#a4885c]all-access[/color].
+  Once created, a cyborg needs to specialize its chassis to a duty on the station. This determines what modules it starts with, which additional modules can be installed, and what [color=#a4885c]departmental radio channel[/color] it has access to. All cyborgs have access to the [color=#D381C9]Science[/color] and [color=green]station-wide[/color] radio channels, and to [color=#1fb0ff]Trinary[/color] ([color=#1fb0ff]:\][/color]), which IPCs, Synths, Protogens and ship AIs share. All cyborg types have [color=#a4885c]all-access[/color].
   <Box>
     <GuideEntityEmbed Entity="BorgChassisGeneric" Caption="Generic"/>
     <GuideEntityEmbed Entity="BorgChassisEngineer" Caption="Engineering"/>
@@ -44,7 +44,7 @@
 
   Engineering cyborgs also have a [color=#a4885c]construction module[/color]. Its steel, glass, plastic and rods refill from the power cell. It has hands for a circuit board, floor tiles, a beaker and a construction bag, and an RPED for machine parts, which you can empty onto the floor with alt-click.
 
-  A cyborg can fit a module or a power cell into itself. Unlock the chassis, open its panel with a screwdriver, then use the held item on yourself, or right-click one lying next to you and choose [color=#a4885c]Install in yourself[/color]. It takes five seconds of standing still. A new power cell takes the place of the old one.
+  A cyborg can fit a module or a power cell into itself. Unlock the chassis, open its panel with a screwdriver, then use the held item on yourself, or right-click one lying next to you and choose [color=#a4885c]Install in Yourself[/color]. It takes five seconds of standing still. A new power cell takes the place of the old one.
 
   [color=#a4885c]Generic[/color] modules add versatility. They can be fitted into any chassis, granting useful tools such as crowbars, GPS, and the ability to interact with cables. **The generic cyborg chassis can fit up to seven additional modules.**
   <Box>
