@@ -52,6 +52,24 @@
   icon: fire
 
 - type: wgOrganOption
+  id: WGGills
+  name: wg-organ-gills
+  description: wg-organ-gills-desc
+  limit: wg-organ-gills-limit
+  note: wg-organ-note-gills
+  organ: WGOrganGills
+  slot: lungs
+  group: Breathing
+  order: 4
+  cost: 1
+  moveCost: 1
+  vital: true
+  breathes: Oxygen
+  # They have them by nature.
+  speciesBlacklist: [ Feroxi ]
+  icon: fish
+
+- type: wgOrganOption
   id: WGSmallStomach
   name: wg-organ-small-stomach
   description: wg-organ-small-stomach-desc

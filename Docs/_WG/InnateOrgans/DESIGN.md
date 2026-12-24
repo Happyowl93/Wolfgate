@@ -13,6 +13,8 @@ proposal below it.
 - **Nitrogen and plasma lungs are exclusive** (owner, 2026-12-22): oxygen poisons both, as it does a Vox. This made the proposed
   milder nitrogen lungs the same as the anaerobic ones, so they are one option. Suffocating shows the alert of the gas they need.
 - **Holding breath** (owner, 2026-12-22) lets these lungs' owners eat without a mask, instead of slow poison healing like a Vox's.
+- **Gills** (asked for by the owner, 2026-12-24) breathe air too, as a Feroxi's do, so they need no water to start in. They cost
+  only 1 point, because few shifts go below the surface, and give none of a Feroxi's swimming speed or stamina.
 - **Starting tank:** `BreathingGearSystem` gives every organic nitrogen or plasma breather, Vox and slimes included, one double
   emergency tank at hand. It takes the one in the survival box if there is one, and turns internals on where the air
   can't be breathed. EVA tank dispensers hold 10 double plasma tanks: limited, because plasma burns and sells.
@@ -94,6 +96,7 @@ Costs are starting values for playtests.
 | Nitrogen lungs | Replaces lungs | Torso | -1 | Breathes nitrogen, unharmed by CO2 | Oxygen is toxic, so station air needs a mask |
 | Verdant lungs | Replaces lungs | Torso | 2 | Breathes oxygen and CO2 | None beyond the cost |
 | Plasma lungs | Replaces lungs | Torso | -2 | Breathes plasma, unharmed by it | Oxygen is toxic and only plasma keeps them alive, so a mask and tank everywhere |
+| Gills | Replaces lungs | Torso | 1 | Breathes water as well as air | Useless away from water |
 | Small stomach | Replaces stomach | Torso | -1 | Holds half as much | Eats little and often |
 | Thin blood | Changes liver | Torso | -2 | None | Wounds take 2.5 times as long to clot |
 | Cold blood | Changes heart | Torso | -1 | None | No shivering, so cold air slows them |

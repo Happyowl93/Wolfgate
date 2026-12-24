@@ -50,7 +50,6 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
   a web on the wall (`webs.yml`), or puts one over the bed. They can struggle loose in a minute (click the alert), and
   others can tear it in 4 seconds or cut it. The sprites are the xenonid nest's, recoloured. Arachnids don't get it.
 - **Venoms:** the gland and the synthetic injector offer the same five, in `Resources/Prototypes/_WG/InnateOrgans/reagents.yml`.
-- **Black spleen:** `WGGeigerNoise` makes Geiger counters within two tiles click (`GeigerSystem.InnateOrgans`). It harms nobody.
 - **Drawbacks:** `OrganDrawbackSystem`. Cold blood doesn't shiver, a leaky pump loses hydraulic fluid down to a floor that
   never kills, and a hungry cell drains half again as fast. Thin blood clots slower, in `WoundBleedingSystem`. Glass bones take a
   hit as a harder one in `WoundFractureSystem`, and noisy servos are a `FootstepModifier`. Each sits in an organ the body needs,
@@ -68,6 +67,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
   module that is out of a body. Neither surgery lists adult organs.
 - **Starting gear:** `BreathingGearSystem` starts nitrogen and plasma breathers with a double emergency tank of their gas
   at hand. `survival.yml` has the plasma tanks, box and loadouts.
+- **Gills:** lungs of the `Feroxi` metabolizer type. They breathe oxygen, and the water `WGOceanSystem` gives a diver to breathe.
 - **Holding breath:** nitrogen and plasma lungs grant `WGHeldBreath` (module `HeldBreath`) with 20 seconds of breath, so their
   owner can take the mask off to eat. Breathing their own gas refills it. A Feroxi keeps its gills' version instead.
 - **Flight:** `WingedFlightSystem`. No winged flyer flies in a hardsuit. Moths, Harpies and Avali fly on flight muscles
@@ -88,7 +88,6 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Server/_WG/InnateOrgans/BreathingGearSystem.cs`](BreathingGearSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/ClawOrganSystem.cs`](ClawOrganSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/EchoEarsSystem.cs`](EchoEarsSystem.cs)
-- [`Content.Server/_WG/InnateOrgans/GeigerSystem.InnateOrgans.cs`](GeigerSystem.InnateOrgans.cs)
 - [`Content.Server/_WG/InnateOrgans/GlowOrganSystem.cs`](GlowOrganSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/InnateOrganJson.cs`](InnateOrganJson.cs)
 - [`Content.Server/_WG/InnateOrgans/InnateOrganSystem.cs`](InnateOrganSystem.cs)
@@ -198,9 +197,6 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Server.Database/Model.cs`](../../../Content.Server.Database/Model.cs): the organs picked, as versioned JSON; empty for none.
 - [`Content.Server/_Onyx/Wounds/WoundBleedingSystem.cs`](../../_Onyx/Wounds/WoundBleedingSystem.cs): thin blood takes longer to clot
 - [`Content.Server/Database/ServerDbBase.cs`](../../Database/ServerDbBase.cs): rows saved before some traits became organs
-- [`Content.Server/Radiation/Systems/GeigerSystem.cs`](../../Radiation/Systems/GeigerSystem.cs)
-  - a black spleen sets counters off
-  - as above
 - [`Content.Server/Station/Systems/StationSpawningSystem.cs`](../../Station/Systems/StationSpawningSystem.cs): the body has its lungs before its internals are chosen for them
 - [`Content.Shared/_Mono/Claws/Components/ClawsComponent.cs`](../../../Content.Shared/_Mono/Claws/Components/ClawsComponent.cs): a client given claws by an organ starts without any
 - [`Content.Shared/_Onyx/Medical/HealthAnalyzerOrganInfo.cs`](../../../Content.Shared/_Onyx/Medical/HealthAnalyzerOrganInfo.cs): the organ picked in the studio, and the part it is in where that isn't the usual one

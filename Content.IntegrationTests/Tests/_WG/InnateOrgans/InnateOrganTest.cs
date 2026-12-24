@@ -17,7 +17,6 @@ using Content.Server.Atmos.EntitySystems;
 using Content.Server.Body.Systems;
 using Content.Server.Humanoid;
 using Content.Server.Power.EntitySystems;
-using Content.Server.Radiation.Events;
 using Content.Shared._CE.ZLevels.Flight;
 using Content.Shared._CE.ZLevels.Flight.Components;
 using Content.Shared._Mono.Claws.Components;
@@ -72,7 +71,6 @@ using Content.Shared.Speech.Muting;
 using Content.Shared.Overlays;
 using Content.Shared.Power.Components;
 using Content.Shared.Preferences;
-using Content.Shared.Radiation.Components;
 using Content.Shared.Rejuvenate;
 using Content.Shared.Sericulture;
 using Content.Shared.Standing;
@@ -265,12 +263,27 @@ public sealed class InnateOrganTest
 
     #endregion
 
+    /// <summary>Gills get enough from the water a diver breathes. Ordinary lungs don't.</summary>
+    [Test]
+    public async Task GillsBreatheUnderwaterTest()
+    {
+        await Run(() =>
+        {
+            var water = _server.System<Content.Server._WG.RaceFeroxi.FinTow.WGFinTowSystem>();
+            Assert.That(water.HasAir(Spawn("MobHuman", Pick("WGGills"))), Is.True);
+            Assert.That(water.HasAir(Spawn("MobHuman")), Is.False);
+        });
+    }
+
     /// <summary>The lungs breathe their gas and suffocate on another.</summary>
     [TestCase("WGNitrogenLungs", Gas.Nitrogen, Gas.Oxygen)]
     [TestCase("WGVerdantLungs", Gas.CarbonDioxide, Gas.Nitrogen)]
     [TestCase("WGVerdantLungs", Gas.Oxygen, Gas.Nitrogen)]
     [TestCase("WGPlasmaLungs", Gas.Plasma, Gas.Oxygen)]
     [TestCase("WGPlasmaLungs", Gas.Plasma, Gas.Nitrogen)]
+    [TestCase("WGGills", Gas.Oxygen, Gas.Nitrogen)]
+    [TestCase("WGGills", Gas.WaterVapor, Gas.Nitrogen)]
+    [TestCase(null, Gas.Oxygen, Gas.WaterVapor)]
     [TestCase(null, Gas.Oxygen, Gas.Nitrogen)]
     public async Task LungsBreatheTheirGasTest(string? lungs, Gas breathes, Gas not)
     {
@@ -872,30 +885,6 @@ public sealed class InnateOrganTest
         await _server.WaitAssertion(() => Assert.That(eyes.Settled, Is.True));
         await _server.WaitPost(() => Ent.DeleteEntity(map.MapUid));
         await pair.CleanReturnAsync();
-    }
-
-    /// <summary>A black spleen sets off a counter near its owner, and hurts nobody.</summary>
-    [Test]
-    public async Task SpleenSetsOffCountersTest()
-    {
-        await Run(() =>
-        {
-            var body = Ent.SpawnAttachedTo("MobHuman", _at);
-            var counter = Ent.SpawnAttachedTo("GeigerCounter", _at);
-            var geiger = Ent.GetComponent<GeigerComponent>(counter);
-            Ent.EventBus.RaiseLocalEvent(counter, new ActivateInWorldEvent(body, counter, true));
-            Assert.That(geiger.IsEnabled, Is.True);
-            void Read() => Ent.EventBus.RaiseEvent(EventSource.Local, new RadiationSystemUpdatedEvent());
-
-            Read();
-            Assert.That(geiger.DangerLevel, Is.EqualTo(GeigerDangerLevel.None));
-            Load(body, "Human", Pick("WGRadSpleen"));
-            Read();
-            Assert.That(geiger.DangerLevel, Is.EqualTo(GeigerDangerLevel.Low));
-            Ent.System<SharedTransformSystem>().SetCoordinates(body, _at.Offset(new Vector2(4, 0)));
-            Read();
-            Assert.That(geiger.DangerLevel, Is.EqualTo(GeigerDangerLevel.None));
-        });
     }
 
     /// <summary>A spleen's damage buff goes in beside a trait's, and leaves it there.</summary>

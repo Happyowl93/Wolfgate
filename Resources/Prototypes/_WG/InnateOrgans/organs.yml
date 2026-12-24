@@ -80,6 +80,18 @@
   - type: StaticPrice
     price: 0
 
+# The type Feroxi lungs have: oxygen in air, and water below the surface.
+- type: entity
+  parent: OrganHumanLungs
+  id: WGOrganGills
+  name: gilled lungs
+  description: Lungs with a row of gills down each side. They breathe air and water.
+  components:
+  - type: Metabolizer
+    metabolizerTypes: [ Feroxi ]
+  - type: StaticPrice
+    price: 0
+
 - type: metabolizerType
   id: WGPlasma
   name: metabolizer-type-wg-plasma
@@ -325,7 +337,7 @@
   parent: WGBaseInnateOrgan
   id: WGOrganRadSpleen
   name: black spleen
-  description: Black all the way through. Sets off Geiger counters.
+  description: Black all the way through.
   components:
   - type: Organ
     slotId: wg_innate_spleen
@@ -334,7 +346,6 @@
   - type: WGSpleen
   - type: WGInnateOrgan
     grants:
-    - type: WGGeigerNoise
     - type: DamageProtectionBuff
       modifiers:
         spleen:
