@@ -231,7 +231,8 @@ public sealed partial class SonarOverlay : Overlay
         foreach (var (uid, sprite, xform) in sprites)
         {
             var (at, rotation) = _transform.GetWorldPositionRotation(xform);
-            handle.DrawEntity(uid, viewport.WorldToLocal(at), scale, rotation, eye.Rotation, sprite: sprite, xform: xform);
+            // The angle on screen, as DrawEntity turns a sprite the wrong way for an eye that is turned.
+            handle.DrawEntity(uid, viewport.WorldToLocal(at), scale, rotation + eye.Rotation, Angle.Zero, sprite: sprite, xform: xform);
         }
     }
 
