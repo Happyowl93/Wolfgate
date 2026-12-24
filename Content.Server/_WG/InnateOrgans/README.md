@@ -32,7 +32,8 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
   shots (`GlareAimSystem`) and is drawn by `GlareOverlay`, where a sudden rise whites the view out. Anything worn that stops
   flashes stops it, and their night vision with it (`ShadedEyesSystem`).
 - **Sonar dome and array:** `WGSonarSight` replaces the eyes. Its owner counts as blind (`SonarSightSystem`), and it grants echo
-  ears with a longer reach, so clicks, air, deafness and gunfire work the same.
+  ears with a longer reach, so clicks, air, deafness and gunfire work the same. Steady clicks are faint and carry 3 tiles, since
+  they repeat every 4 seconds.
   - `SonarViewSystem` makes a wave of each click and of every sound the client is playing in the world, as wide as the sound
     is loud. `SonarOverlay` paints the view black and draws the outlines of what a wave has passed, creatures as blank shapes.
     Walls still block it, but a noise behind one shows as a ring. Reduced motion takes away the ring and the static.

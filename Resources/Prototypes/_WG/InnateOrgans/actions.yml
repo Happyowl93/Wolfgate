@@ -57,7 +57,7 @@
 - type: entity
   id: WGActionSteadyClicks
   name: Steady clicks
-  description: Click by yourself every 4 seconds, until you stop it.
+  description: Click softly every 4 seconds, until you stop it. Only someone within 3 tiles hears it.
   categories: [ HideSpawnMenu ]
   components:
   - type: InstantAction

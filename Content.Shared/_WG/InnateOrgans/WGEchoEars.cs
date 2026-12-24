@@ -24,6 +24,13 @@ public sealed partial class WGEchoEarsComponent : Component
     [DataField]
     public SoundSpecifier Sound = new SoundPathSpecifier("/Audio/Effects/snap.ogg", AudioParams.Default.WithVolume(-4f).WithMaxDistance(9f).WithVariation(0.05f));
 
+    /// <summary>What a steady click adds to the volume of the sound, and how far it carries.</summary>
+    [DataField]
+    public float QuietVolume = -14f;
+
+    [DataField]
+    public float QuietRange = 3f;
+
     /// <summary>The least air pressure that carries the sound, in kPa.</summary>
     [DataField]
     public float MinPressure = 10f;

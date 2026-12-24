@@ -95,7 +95,7 @@ public sealed partial class EchoEarsSystem : EntitySystem
             args.Handled = TryClick(ent);
     }
 
-    /// <summary>Clicks and listens, unless they are deaf or in a vacuum. Says why it can't unless told to be quiet.</summary>
+    /// <summary>Clicks and listens, unless they are deaf or in a vacuum. A quiet click is faint, and doesn't say why it can't.</summary>
     public bool TryClick(Entity<WGEchoEarsComponent> ent, bool quiet = false)
     {
         if (ent.Comp.OverloadedUntil != null || HasComp<DeafComponent>(ent))
@@ -104,7 +104,8 @@ public sealed partial class EchoEarsSystem : EntitySystem
         if ((_atmosphere.GetContainingMixture(ent.Owner)?.Pressure ?? 0f) < ent.Comp.MinPressure)
             return Fail("wg-echo-vacuum");
 
-        _audio.PlayPvs(ent.Comp.Sound, ent);
+        var sound = ent.Comp.Sound.Params;
+        _audio.PlayPvs(ent.Comp.Sound, ent, quiet ? sound.AddVolume(ent.Comp.QuietVolume).WithMaxDistance(ent.Comp.QuietRange) : sound);
         // Sonar draws what is in the open by itself, so it isn't told who is behind a wall.
         var sonar = HasComp<WGSonarSightComponent>(ent);
         var found = sonar ? new List<NetCoordinates>() : Listen(ent);
