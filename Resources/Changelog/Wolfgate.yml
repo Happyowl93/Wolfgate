@@ -14684,3 +14684,119 @@ Entries:
   id: 100885
   time: '2026-12-24T16:35:28.0000000+00:00'
   url: https://github.com/VanguardControl/Wolfgate/pull/1357
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: >-
+        A Diona that reforms with both of its other nymphs beside it comes back
+        with its own name and look.
+    - type: Add
+      message: >-
+        Dionae can take root in soil or an empty planter. In bright light they
+        feed, drink and slowly mend there, but fire and weed killer hurt them
+        twice as much.
+    - type: Add
+      message: >-
+        Dionae can swallow the seeds of common food crops and bear two or three
+        of the fruit after 20 minutes in bright light.
+  id: 100886
+  time: '2026-12-24T17:05:57.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1373
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: >-
+        Dwarves get 25% more ore from veins they break with a tool in their own
+        hands.
+    - type: Add
+      message: >-
+        Dwarves can knock on natural rock to hear which way the nearest vein out
+        of sight lies.
+    - type: Add
+      message: >-
+        Brewing kegs make stone ale from iron, silver or gold ore and a glass
+        bottle. It does a Dwarf good and makes anyone else spit grit.
+    - type: Add
+      message: >-
+        Dwarves can weld their name into metal things they built, printed or
+        forged in the last five minutes.
+    - type: Add
+      message: >-
+        Dwarves can hammer tankards, nameplates, door knockers and hand tools at
+        a forge.
+    - type: Add
+      message: >-
+        Dwarves can dig their heels in, so that hits and shoves can't break
+        their next building, mining or repair job.
+    - type: Tweak
+      message: Lathes keep a separate batch for each person who queues the same recipe.
+  id: 100887
+  time: '2026-12-24T17:31:58.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1375
+- author: ImogenOC
+  changes:
+    - type: Fix
+      message: >-
+        The game no longer breaks for new players who have the welcome window
+        open when the round restarts.
+    - type: Fix
+      message: Protogens are told when a friend can't be asked to pair.
+    - type: Fix
+      message: A Protogen can end a laugh by picking its mood again.
+  id: 100888
+  time: '2026-12-24T18:19:32.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1405
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: >-
+        Oni learn two of three schools of fighting with empty hands, and three
+        kata. Pick them as traits, and change stance with the attack mode key.
+    - type: Add
+      message: Oni can sit still to gather breath and spend it on their feats.
+    - type: Add
+      message: >-
+        Oni can charge with their horns and catch a heavy attack between their
+        palms.
+    - type: Add
+      message: >-
+        Oni can craft a kanabo and a war bow that nobody else can use in both
+        hands.
+    - type: Add
+      message: >-
+        An Oni's guard covers one person close behind them, and an Oni can plant
+        their feet to steady a long gun, their own or a friend's.
+    - type: Add
+      message: >-
+        Up to three people can hang on to an Oni through a crash, a jump or a
+        venting room.
+    - type: Add
+      message: >-
+        Oni can throw a friend who agrees to it, tear out a dead airlock's door
+        as a shield, and hold two drifting ships together to hand people across.
+    - type: Add
+      message: >-
+        Oni can settle things in a ring without wounds, and the loser owes a
+        ride, a drink or a title. Anyone can call an Oni.
+    - type: Add
+      message: Oni can share a sake gourd, arm wrestle and call a feast.
+    - type: Tweak
+      message: >-
+        An Oni's bare punch does 11 damage, up from 5.5, and their bare guard
+        costs less.
+    - type: Tweak
+      message: A machine gun in both hands slows Oni half as much as before.
+  id: 100889
+  time: '2026-12-24T18:59:38.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1392
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: >-
+        Added the docking umbilical, a hatch that extends a passage from a ship
+        with a docking port at the front. The short one reaches four tiles
+        (12,000), the long one eight (28,000). Both are sold at the flatpack
+        vendors, and their boards print after Shuttlecraft research.
+  id: 100890
+  time: '2026-12-24T20:17:52.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1384

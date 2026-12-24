@@ -678,10 +678,10 @@ wg-bladder-warning = Your bladder is full. You have 30 seconds to find relief or
 wg-bladder-accident = You can't hold it any more and wet yourself.
 
 wg-lust-title = Lust vendor
-wg-lust-balance = Hold cash to pay. Largest stack in hand is ${ $cash }.
+wg-lust-balance = Hold cash to pay. Largest stack in hand is { wg-currency-sign }{ $cash }.
 wg-lust-stock = ×{ $stock }
-wg-lust-cost = ${ $price }
-wg-lust-confirm = Spend ${ $price } on { $name }? No refunds.
+wg-lust-cost = { wg-currency-sign }{ $price }
+wg-lust-confirm = Spend { wg-currency-sign }{ $price } on { $name }? No refunds.
 
 ent-WGLustVendor = boutique vending machine
     .desc = A compact dispenser with a private catalogue. Requires power and cash.
