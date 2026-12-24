@@ -58,7 +58,8 @@
       Female: UnisexMoth
       Unsexed: UnisexMoth
   - type: MovementSpeedModifier
-    weightlessAcceleration: 1.5 # Move around more easily in space.
+    # Move around more easily in space.
+    baseWeightlessAcceleration: 1.5 # WOLFGATE(Species): the value without base is overwritten at spawn
     weightlessFriction: 1
     baseWeightlessModifier: 1
   - type: Flammable
@@ -153,6 +154,12 @@
           32:
             sprite: Mobs/Species/Human/displacement.rsi
             state: jumpsuit-female
+  # WOLFGATE(RaceMoth) START: feeling for lamps, wing dust, a lamp of their own and a stomach for cooked cloth
+  - type: WGLampBearings
+  - type: WGWingDust
+  - type: WGLampKeeper
+  - type: WGClothEater
+  # WOLFGATE END
 
 
 - type: entity

@@ -6,24 +6,36 @@ on board.
 It also covers player AI cores; see **Station AI** below.
 
 - **Construction stock** (`materials.yml`): the construction module's stacks start stocked and gain reinforced
-  glass. The cheap ones (steel, glass, plastic, rods, floor tiles) carry `WGBorgStackRefill`, and
+  glass. The cheap ones (steel, glass, plastic, rods) carry `WGBorgStackRefill`, and
   `WGBorgStackRefillSystem` adds one unit every five seconds, up to the component's target, paid for out of the
   cyborg's cell (`chargePerUnit`, 20 J a sheet and 40 J a medical pack). It never spends the last quarter of the
   cell, so restocking can't run the cyborg flat. Plasteel and reinforced glass are issued once.
-- **Gripper hands**: the tool module, which every cyborg type starts with, has two droppable gripper hands. One takes power
-  cells, gas tanks, jerry cans, AME jars, flatpacks, ship vouchers, drydock repair vouchers, vehicle keys and heavy vehicle licences; the other takes any stack, so a cyborg can fuel a generator
-  or build with materials its modules don't issue. The first also takes cyborg modules, reactor parts, PDA cartridges, ship
-  harpoons, mech equipment, tether installers, vehicle ammo boxes, wheels, repair kits and beacons, and anything that opens in hand (presents, drone data recorders). Coils of
-  rope and power cord are stacks. What is stuck fast, such as a harpoon in a hull, has to be pried loose before a gripper takes it. It carries two-handed gear in
-  one hand, so `WGBorgMechGearSystem` stops a cyborg swinging or firing mech equipment it carries; gear fitted to a mech still works for a cyborg pilot. Letting it do one more job means adding the
-  item's component to that whitelist.
+- **Gripper module** (`gripper_module.yml`): every cyborg type that has a tool module also starts with this one, which
+  uses no spare slot. Its four droppable hands take loose items (two hands with the same list), anything that stacks, and
+  an ID card. The loose list holds power cells, tanks and fuel, flatpacks, vouchers, vehicle keys and heavy vehicle
+  licences, cyborg modules, reactor parts, PDA cartridges, ship harpoons, mech equipment, tether installers, vehicle
+  ammo boxes, wheels, repair kits and beacons, and anything that opens in hand (presents, drone data recorders). Coils of rope and power cord are stacks. To let a
+  cyborg do one more job, add the item's component to both loose lists. What is stuck fast, such as a harpoon in a hull,
+  has to be pried loose before a gripper takes it. Two-handed gear goes in one hand, so
+  `WGBorgMechGearSystem` stops a cyborg swinging or firing mech equipment it carries; gear fitted to a mech still works
+  for a cyborg pilot. `wgLabel` on a hand sets what it says it takes while empty.
+- **Construction module**: 11 hands. Six building stacks, the RPED, and grippers for a construction bag, a circuit board,
+  any floor tile and a beaker. The advanced tool module has no RPED.
+- **Flight**: the fire extinguisher and jetpack modules carry the GPS module's items and open on the extinguisher or
+  jetpack (`wgOpenFirst`). Types that start with a jetpack don't also start with the GPS module.
 - **Fitting itself**: `WGBorgSelfInstallSystem` lets a cyborg put a module or power cell into its own chassis, by using a
   held one on itself or from the item's verb. The panel has to be open, and it takes five seconds that moving or damage
   breaks, so it is no swap to make in a fight. A cell is swapped in one go, because without a cell the cyborg loses its
   modules and with them the hand holding the new one.
-- **Module selection**: a module opens on its first built-in tool (`BorgSystem.FirstHand`) instead of a gripper hand. When
-  it is selected, a module gets back any hand it is short of and each hand's current whitelist
-  (`DroppableBorgModuleSystem.Refresh`), since one saved on a ship can be older than its prototype.
+- **Module selection**: a module opens on its first built-in tool (`BorgSystem.FirstHand`) instead of a gripper hand.
+- **Modules from saved ships** can be older than their prototype. On select, `DroppableBorgModuleSystem.Refresh` gives a
+  module its current hands, whitelists and labels, and puts down what was in a hand it lost.
+  `WGBorgOldModuleSystem` does that on install for a module that lost all of them, such as a tool module from before the
+  gripper module. A cyborg without a gripper module is first given one, with an extra slot if none is free, and that takes
+  over the old module's ID card with its deed, access and messages. If the chassis refuses the module, the card is kept in
+  the chassis for the next one. In a cyborg that has a gripper module, a used card (a deed, access or messages) replaces
+  the cyborg's own if that is unused. `BorgSystem.OldItems` swaps built-in items the same way, and first empties an old
+  RPED and puts down tiles a player added to an old stack.
 - **Part exchanger**: a cyborg has no free hand to take parts out with, so `WGBorgRpedSystem` gives it a verb that empties
   the RPED onto the floor.
 - **Scanners**: the RCD module also carries a gas analyzer, geiger counter and t-ray scanner.
@@ -34,20 +46,20 @@ It also covers player AI cores; see **Station AI** below.
   own cell; `WGBorgPowerSystem` points the drinker at the cell slot and names the installed cell on examine. Job
   cyborgs start on a high-capacity cell.
 - **Bank**: every chassis has `BankAccount`, which resolves to the player's selected character, so ATMs, pay and
-  purchases work. Cash goes in the tool module's stack hand.
+  purchases work. Cash goes in the gripper module's stack hand.
 - **Medical** (`medical.yml`): the treatment module's stacks refill from the cell and it carries the defibrillator,
   so the defibrillator module is no longer a default. The advanced treatment module has four beaker hands and a
   hand labeler.
 - TSF and PDV engineer and medical cyborgs have four spare module slots instead of two.
 - Every chassis has `Buckle` and `Climbing`, so a cyborg can take a seat and get onto a table.
 - Every chassis has `Targeting`, so a cyborg picks the limb it attacks or treats; it still takes hits whole (`BorgLimbAimTest`).
-- **Ships** (`id.yml`): the tool module has a third hand holding a cyborg ID card, which goes in a shipyard console
+- **Ships** (`id.yml`): the gripper module has a hand holding a cyborg ID card, which goes in a shipyard console
   to buy a ship and unlocks that ship's consoles, through the stock ID card paths. The card stands in for the worn
   ID a cyborg can't have: `WGBorgIdCardServerSystem` files the cyborg on the sector records service when a player
   takes the chassis, so the card carries a crew record key, and `WGBorgIdCardSystem` has access readers count the
   card while its module is put away. Ship access and crews read it as the cyborg's own card, so a crew ship's
-  doors open for a cyborg in the crew. A cyborg that spawns into a job has no tool module until it picks a type, so
-  it is issued the card in its chassis at spawn; the tool module then carries that card in place of its own.
+  doors open for a cyborg in the crew. A cyborg that spawns into a job has no gripper module until it picks a type, so
+  it is issued the card in its chassis at spawn; the gripper module then carries that card in place of its own.
 
 - **PDA** (`pda.yml`): every chassis is its own PDA, with a vagrant's apps (those of `BasePDA` plus the ones every
   PDA gets in code) and its ID, pen and other slots locked, opened from the Open PDA action. The cartridge slot is open to
@@ -69,8 +81,9 @@ It also covers player AI cores; see **Station AI** below.
 
 `BorgPdaTest` covers the apps, the action and a cyborg's NanoChat, `BorgStackRefillTest` the issued kit and the
 cell-paid refill, `BorgPowerTest` the drinker lookup, `BorgShipPurchaseTest` a cyborg buying a ship with its card,
-`BorgShipAccessTest` a crew door admitting it, and `BorgRadioKeysTest` the lock-gated key slots and channels, and an AI's return. `BorgSelfServiceTest` covers fitting
-itself, the gripper, carried mech gear, harpoon guns, rope and anchor eyes, module selection, old modules, the RPED verb and the cartridge slot.
+`BorgShipAccessTest` a crew door admitting it, and `BorgRadioKeysTest` the lock-gated key slots and channels, and an AI's return. `BorgCardRecordTest` covers the
+record and owner of a built cyborg's card. `BorgSelfServiceTest` covers fitting
+itself, the gripper, carried mech gear, harpoon guns, rope and anchor eyes, module selection, old modules, the RPED verb, the cartridge slot and the starting modules.
 
 - **Hat** (`hats.yml`): the cyborg jobs have a Loadout button with one optional group, `WGBorgHat`, holding the free
   looks-only hats of the shared `ContractorHead` list. `StationSpawningSystem.EquipBorgHat` puts the pick in the
@@ -92,8 +105,14 @@ itself, the gripper, carried mech gear, harpoon guns, rope and anchor eyes, modu
   round. Every five seconds the system puts the ghost role back, from the brain's prototype, on any brain that sits
   in a core with no mind and isn't out controlling a borg. Brains spawned without a ghost role (job AIs) are left
   alone. Any borg the old AI ghosted out of is released, so it can't hand that player back into the reopened core.
+  A core kept for a crew's AI opening (`WGAiCoreReserved`, module ShipAi) stays closed while it is kept.
   A core on an NPC encounter hull (`WGNoGhostRolesComponent` on the grid) is never reopened; one rebuilt there by a
   ship repair loses its ghost role as it spawns (`WGNoGhostRolesSystem`), and the check takes off any left over.
+- **Leaving a core** (`WGAiCoreExitSystem`): every ship and faction AI has a Leave Core action, which asks first and then
+  ghosts the player. They can't return to that mind, but once the core is open to ghosts again they can take its ghost
+  role like anyone else, as a new character.
+- **Closing a core** (`WGAiCoreExitSystem`): a ship's owner can right-click an AI core aboard and close it to ghosts
+  (`WGAiCoreClosedComponent`) or open it again. An AI already in a closed core stays until it leaves.
 - **Names**: a player who takes an AI ghost role is named after the Cyborg name in their selected character's
   loadout (character editor, Jobs tab, Cyborg's loadout button), if they set one; otherwise the core keeps its
   themed random name. The Station AI job and its loadout are hidden from the editor, so the cyborg name stands in.
@@ -145,28 +164,31 @@ itself, the gripper, carried mech gear, harpoon guns, rope and anchor eyes, modu
   raises nothing until they show themselves. Boarders are never named, and get a place only once a camera shows them.
 - **Bank**: the AI's brain carries `BankAccount`, so it pays from and is paid into the selected character of whoever is
   playing it. That reaches vending machines, cargo order consoles, drydock berths and bookings, and what hails to the helm
-  demand. Shipyards refuse an AI, in its core or driving a borg (`ShipyardSystem.WgRefuses`). A drydock keeps the
+  demand. Shipyards refuse an AI, in its core or driving a borg (`ShipyardSystem.WgRefuses`), but for one selling its own
+  ship from the helm. A drydock keeps the
   character who paid, as a core can change hands before the job ends: a booking lapses then, and a refund goes to that
   character. A booking is the AI's, whether it made it from its core or a borg, and is charged to whichever of them its
-  player is in when the ship arrives. The shift-end panel is closed to an AI (`WGShiftEndSystem.CanBank`).
+  player is in when the ship arrives. The shift-end panel is closed to an AI (`WGShiftEndSystem.CanBank`), but
+  for the sale of a ship it bought.
 - **Spotlight** (`WGAiSpotlightSystem`): with the camera lights on, the AI's client lights the spot under its cursor.
   Nobody else sees that light, and photos leave it out.
 - **Hologram** (`WGAiHologramSystem`): an AI picks the figure holopads show for it from its Change Hologram action. The
   figures are the `WGAiHologram` entities in `ai_holograms.yml`, from art already in the game.
-
 - **AI ship cyborgs** (`ai_ship.yml`): each ship with an AI core that players can buy or redeem carries a cyborg its AI
   can take over from Remote Devices: `WGBorgAiShip`, a generic cyborg, on the Scarab, Vrakritatat, Arkansaw and
   Skelraak, and `WGBorgAiShipTSF`, a TSF engineer, on the Flyssa and Luda. Its brain slot holds the network device, so
   no player brain fits until someone takes that out, and it has no ghost role. Its cell doesn't drain until an AI takes
-  it. Ship locks treat it like any cyborg: the owner adds its card, or the AI opens the door from its core. Mobs aren't
+  it. Ship locks treat it like any cyborg: the owner adds its card, or the AI opens the door from its core. The cyborg of an
+  AI that [owns its ship](../ShipAi/README.md) opens that ship's doors by itself. Mobs aren't
   saved in map files, so the maps hold a spawner (`WGSpawnBorgAiShip`, `WGSpawnBorgAiShipTSF`). A new AI ship needs the
   spawner near its core and the price raised by 2,100 (generic) or 6,900 (TSF): what the cyborg appraises at with every
   module's tools out, plus about 25%. Add the ship to `WGAiShipCyborgTest`, which checks its core and its cyborg, and
   that each kind of cyborg appraises at no more than its amount. It doesn't look at the ship's price, so check by hand
   that the amount was added.
-`WGAiCoreTest` covers reopening, the borg exception, the profile name, the borg link, a core destroyed under a
-borg-bound AI, the overwatch view and the chassis company. `WGAiEyeTest` covers the replaced eye, the relay sent
-again, a borg on another planet layer and the holograms, `WGAiConsoleTest` the consoles, whose hulls an AI may break
+
+`WGAiCoreTest` covers reopening, leaving and closing a core, the borg exception, the profile name, the borg link, a core
+destroyed under a borg-bound AI, the overwatch view and the chassis company. `WGAiEyeTest` covers the replaced eye, the relay
+sent again, a borg on another planet layer and the holograms, `WGAiConsoleTest` the consoles, whose hulls an AI may break
 and the cockpit, `WGAiDoorTest` the doors, `WGAiSystemsTest` the menu and alarms, and `WGAiBankTest` the account.
 
 <!-- WOLFGATE-GENERATED START -->
@@ -179,10 +201,13 @@ and the cockpit, `WGAiDoorTest` the doors, `WGAiSystemsTest` the menu and alarms
 - [`Content.Server/_WG/Cyborgs/AtmosphereSystem.WGAiAlarm.cs`](AtmosphereSystem.WGAiAlarm.cs)
 - [`Content.Server/_WG/Cyborgs/BorgSystem.ChargeUi.cs`](BorgSystem.ChargeUi.cs)
 - [`Content.Server/_WG/Cyborgs/BorgSystem.FirstHand.cs`](BorgSystem.FirstHand.cs)
+- [`Content.Server/_WG/Cyborgs/BorgSystem.OldItems.cs`](BorgSystem.OldItems.cs)
 - [`Content.Server/_WG/Cyborgs/StationAiSystem.WGDoors.cs`](StationAiSystem.WGDoors.cs)
 - [`Content.Server/_WG/Cyborgs/StationSpawningSystem.BorgHat.cs`](StationSpawningSystem.BorgHat.cs)
 - [`Content.Server/_WG/Cyborgs/WGAiAlarmsComponent.cs`](WGAiAlarmsComponent.cs)
 - [`Content.Server/_WG/Cyborgs/WGAiAlarmSystem.cs`](WGAiAlarmSystem.cs)
+- [`Content.Server/_WG/Cyborgs/WGAiCoreClosedComponent.cs`](WGAiCoreClosedComponent.cs)
+- [`Content.Server/_WG/Cyborgs/WGAiCoreExitSystem.cs`](WGAiCoreExitSystem.cs)
 - [`Content.Server/_WG/Cyborgs/WGAiCoreGhostRoleSystem.cs`](WGAiCoreGhostRoleSystem.cs)
 - [`Content.Server/_WG/Cyborgs/WGAiDoorOverrideComponent.cs`](WGAiDoorOverrideComponent.cs)
 - [`Content.Server/_WG/Cyborgs/WGAiDoorSystem.cs`](WGAiDoorSystem.cs)
@@ -196,6 +221,7 @@ and the cockpit, `WGAiDoorTest` the doors, `WGAiSystemsTest` the menu and alarms
 - [`Content.Server/_WG/Cyborgs/WGBorgAdultDescriptionSystem.cs`](WGBorgAdultDescriptionSystem.cs)
 - [`Content.Server/_WG/Cyborgs/WGBorgDescriptionSystem.cs`](WGBorgDescriptionSystem.cs)
 - [`Content.Server/_WG/Cyborgs/WGBorgIdCardServerSystem.cs`](WGBorgIdCardServerSystem.cs)
+- [`Content.Server/_WG/Cyborgs/WGBorgOldModuleSystem.cs`](WGBorgOldModuleSystem.cs)
 - [`Content.Server/_WG/Cyborgs/WGBorgPdaSystem.cs`](WGBorgPdaSystem.cs)
 - [`Content.Server/_WG/Cyborgs/WGBorgPowerSystem.cs`](WGBorgPowerSystem.cs)
 - [`Content.Server/_WG/Cyborgs/WGBorgRadioKeysServerSystem.cs`](WGBorgRadioKeysServerSystem.cs)
@@ -207,7 +233,7 @@ and the cockpit, `WGAiDoorTest` the doors, `WGAiSystemsTest` the menu and alarms
 ### Shared
 
 - [`Content.Shared/_WG/Cyborgs/DroppableBorgModuleSystem.Refresh.cs`](../../../Content.Shared/_WG/Cyborgs/DroppableBorgModuleSystem.Refresh.cs)
-- [`Content.Shared/_WG/Cyborgs/HandPlaceholderSystem.Whitelist.cs`](../../../Content.Shared/_WG/Cyborgs/HandPlaceholderSystem.Whitelist.cs)
+- [`Content.Shared/_WG/Cyborgs/HandPlaceholderSystem.Update.cs`](../../../Content.Shared/_WG/Cyborgs/HandPlaceholderSystem.Update.cs)
 - [`Content.Shared/_WG/Cyborgs/HumanoidCharacterProfile.CyborgDescription.cs`](../../../Content.Shared/_WG/Cyborgs/HumanoidCharacterProfile.CyborgDescription.cs)
 - [`Content.Shared/_WG/Cyborgs/SharedStationAiSystem.WGBody.cs`](../../../Content.Shared/_WG/Cyborgs/SharedStationAiSystem.WGBody.cs)
 - [`Content.Shared/_WG/Cyborgs/SharedStationAiSystem.WGDoors.cs`](../../../Content.Shared/_WG/Cyborgs/SharedStationAiSystem.WGDoors.cs)
@@ -226,6 +252,7 @@ and the cockpit, `WGAiDoorTest` the doors, `WGAiSystemsTest` the menu and alarms
 - [`Content.Shared/_WG/Cyborgs/WGBorgRescueSystem.cs`](../../../Content.Shared/_WG/Cyborgs/WGBorgRescueSystem.cs)
 - [`Content.Shared/_WG/Cyborgs/WGBorgSelfInstallDoAfterEvent.cs`](../../../Content.Shared/_WG/Cyborgs/WGBorgSelfInstallDoAfterEvent.cs)
 - [`Content.Shared/_WG/Cyborgs/WGBorgStackRefillComponent.cs`](../../../Content.Shared/_WG/Cyborgs/WGBorgStackRefillComponent.cs)
+- [`Content.Shared/_WG/Cyborgs/WGLeaveAiCoreActionEvent.cs`](../../../Content.Shared/_WG/Cyborgs/WGLeaveAiCoreActionEvent.cs)
 
 ### Client
 
@@ -239,6 +266,7 @@ and the cockpit, `WGAiDoorTest` the doors, `WGAiSystemsTest` the menu and alarms
 
 ### Integration tests
 
+- [`Content.IntegrationTests/Tests/_WG/Cyborgs/BorgCardRecordTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Cyborgs/BorgCardRecordTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Cyborgs/BorgDescriptionTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Cyborgs/BorgDescriptionTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Cyborgs/BorgHatTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Cyborgs/BorgHatTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Cyborgs/BorgLimbAimTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Cyborgs/BorgLimbAimTest.cs)
@@ -268,9 +296,11 @@ and the cockpit, `WGAiDoorTest` the doors, `WGAiSystemsTest` the menu and alarms
 
 ### Prototypes
 
+- [`Resources/Prototypes/_WG/Cyborgs/ai_actions.yml`](../../../Resources/Prototypes/_WG/Cyborgs/ai_actions.yml)
 - [`Resources/Prototypes/_WG/Cyborgs/ai_holograms.yml`](../../../Resources/Prototypes/_WG/Cyborgs/ai_holograms.yml)
 - [`Resources/Prototypes/_WG/Cyborgs/ai_ship.yml`](../../../Resources/Prototypes/_WG/Cyborgs/ai_ship.yml)
 - [`Resources/Prototypes/_WG/Cyborgs/ai_systems.yml`](../../../Resources/Prototypes/_WG/Cyborgs/ai_systems.yml)
+- [`Resources/Prototypes/_WG/Cyborgs/gripper_module.yml`](../../../Resources/Prototypes/_WG/Cyborgs/gripper_module.yml)
 - [`Resources/Prototypes/_WG/Cyborgs/hats.yml`](../../../Resources/Prototypes/_WG/Cyborgs/hats.yml)
 - [`Resources/Prototypes/_WG/Cyborgs/id.yml`](../../../Resources/Prototypes/_WG/Cyborgs/id.yml)
 - [`Resources/Prototypes/_WG/Cyborgs/materials.yml`](../../../Resources/Prototypes/_WG/Cyborgs/materials.yml)
@@ -285,11 +315,13 @@ and the cockpit, `WGAiDoorTest` the doors, `WGAiSystemsTest` the menu and alarms
 ### Localization
 
 - [`Resources/Locale/en-US/_WG/Cyborgs/ai_bank.ftl`](../../../Resources/Locale/en-US/_WG/Cyborgs/ai_bank.ftl)
+- [`Resources/Locale/en-US/_WG/Cyborgs/ai_core.ftl`](../../../Resources/Locale/en-US/_WG/Cyborgs/ai_core.ftl)
 - [`Resources/Locale/en-US/_WG/Cyborgs/ai_doors.ftl`](../../../Resources/Locale/en-US/_WG/Cyborgs/ai_doors.ftl)
 - [`Resources/Locale/en-US/_WG/Cyborgs/ai_hologram.ftl`](../../../Resources/Locale/en-US/_WG/Cyborgs/ai_hologram.ftl)
 - [`Resources/Locale/en-US/_WG/Cyborgs/ai_systems.ftl`](../../../Resources/Locale/en-US/_WG/Cyborgs/ai_systems.ftl)
 - [`Resources/Locale/en-US/_WG/Cyborgs/description.ftl`](../../../Resources/Locale/en-US/_WG/Cyborgs/description.ftl)
 - [`Resources/Locale/en-US/_WG/Cyborgs/emotes.ftl`](../../../Resources/Locale/en-US/_WG/Cyborgs/emotes.ftl)
+- [`Resources/Locale/en-US/_WG/Cyborgs/gripper.ftl`](../../../Resources/Locale/en-US/_WG/Cyborgs/gripper.ftl)
 - [`Resources/Locale/en-US/_WG/Cyborgs/hats.ftl`](../../../Resources/Locale/en-US/_WG/Cyborgs/hats.ftl)
 - [`Resources/Locale/en-US/_WG/Cyborgs/power.ftl`](../../../Resources/Locale/en-US/_WG/Cyborgs/power.ftl)
 - [`Resources/Locale/en-US/_WG/Cyborgs/self_install.ftl`](../../../Resources/Locale/en-US/_WG/Cyborgs/self_install.ftl)
@@ -322,7 +354,9 @@ and the cockpit, `WGAiDoorTest` the doors, `WGAiSystemsTest` the menu and alarms
   - the charge changes every tick with the headlight on
   - an empty cell raises this on every failed draw
   - a merge leftover switched on every module even without a charged cell
-- [`Content.Server/Silicons/Borgs/BorgSystem.Modules.cs`](../../Silicons/Borgs/BorgSystem.Modules.cs): start on a tool, not on an empty gripper hand
+- [`Content.Server/Silicons/Borgs/BorgSystem.Modules.cs`](../../Silicons/Borgs/BorgSystem.Modules.cs)
+  - start on a tool, not on an empty gripper hand
+  - a module from an older ship save can hold items it no longer lists
 - [`Content.Server/Silicons/StationAi/StationAiSystem.cs`](../../Silicons/StationAi/StationAiSystem.cs): a core whose hologram or eye was deleted no longer breaks every IC message
 - [`Content.Server/Station/Systems/StationSpawningSystem.cs`](../../Station/Systems/StationSpawningSystem.cs): the hat picked in the cyborg's loadout
 - [`Content.Server/Station/Systems/StationSystem.cs`](../../Station/Systems/StationSystem.cs): a client is told which grids share a station
@@ -338,6 +372,10 @@ and the cockpit, `WGAiDoorTest` the doors, `WGAiSystemsTest` the menu and alarms
   - for the state check below
   - the server's state says what the hand holds, so a client applying one swaps nothing
   - as for any hand, what is stuck fast stays put, such as a harpoon in a hull before it is pried out
+  - two hands can take the same item, and taking it from the other hand crossed their placeholders
+- [`Content.Shared/_NF/Silicons/Borgs/DroppableBorgModuleComponent.cs`](../../../Content.Shared/_NF/Silicons/Borgs/DroppableBorgModuleComponent.cs)
+  - for a module that also has built-in tools
+  - for a hand that takes more than its first item suggests
 - [`Content.Shared/_NF/Silicons/Borgs/DroppableBorgModuleSystem.cs`](../../../Content.Shared/_NF/Silicons/Borgs/DroppableBorgModuleSystem.cs)
   - also run for a module saved before it had these items
   - was the body of OnMapInit
@@ -366,6 +404,7 @@ and the cockpit, `WGAiDoorTest` the doors, `WGAiSystemsTest` the menu and alarms
   - share beep triggers while restricting the emote by entity
   - give borgs a separate Harpy-voiced beep emote
 - [`Resources/Prototypes/_Mono/borg_types.yml`](../../../Resources/Prototypes/_Mono/borg_types.yml)
+  - the jetpack module carries its items
   - was 2, too few to fit a printed kit
   - the treatment module carries the defibrillator
 - [`Resources/Prototypes/_Mono/Entities/Mobs/Cyborgs/base_borg_chassis.yml`](../../../Resources/Prototypes/_Mono/Entities/Mobs/Cyborgs/base_borg_chassis.yml)
@@ -378,8 +417,10 @@ and the cockpit, `WGAiDoorTest` the doors, `WGAiSystemsTest` the menu and alarms
   - the AI picks its hologram
   - the ship's consoles and alarms in one menu
   - moves the AI's view to the latest alarm
+  - an AI can leave the round
   - the hologram menu
   - the ship systems menu
+  - the jetpack module carries its items
   - passes TSF company readers (requisition station, overwatch console)
   - passes PDV company readers (requisition station, overwatch console)
 - [`Resources/Prototypes/_Mono/Entities/Objects/Specific/Robotics/borg_modules.yml`](../../../Resources/Prototypes/_Mono/Entities/Objects/Specific/Robotics/borg_modules.yml): the same scanners as the standard RCD module
@@ -390,6 +431,9 @@ and the cockpit, `WGAiDoorTest` the doors, `WGAiSystemsTest` the menu and alarms
 - [`Resources/Prototypes/_Mono/Roles/Jobs/PDV/borg.yml`](../../../Resources/Prototypes/_Mono/Roles/Jobs/PDV/borg.yml): stamped on the issued card so the PDV shipyard sells to it
 - [`Resources/Prototypes/_Mono/Roles/Jobs/TSFMC/borg.yml`](../../../Resources/Prototypes/_Mono/Roles/Jobs/TSFMC/borg.yml): stamped on the issued card so the TSFMC shipyard sells to it
 - [`Resources/Prototypes/_Mono/Shipyard/TSF/luda.yml`](../../../Resources/Prototypes/_Mono/Shipyard/TSF/luda.yml): 6900 more for the AI cyborg aboard
+- [`Resources/Prototypes/_NF/Entities/Objects/Specific/Robotics/borg_modules.yml`](../../../Resources/Prototypes/_NF/Entities/Objects/Specific/Robotics/borg_modules.yml)
+  - the GPS module's items, so flying takes one module
+  - opens on the jetpack
 - [`Resources/Prototypes/_NF/Entities/Structures/atm.yml`](../../../Resources/Prototypes/_NF/Entities/Structures/atm.yml)
   - the TSFMC AI carries the company and access this asks for
   - the PDV AI carries the company and access this asks for
@@ -409,6 +453,7 @@ and the cockpit, `WGAiDoorTest` the doors, `WGAiSystemsTest` the menu and alarms
   - so does a PDA cartridge
   - the action that opens the built-in PDA
   - Harpy noise emotes for syndicate, faction, and xenoborgs
+- [`Resources/Prototypes/Entities/Mobs/Cyborgs/borg_chassis.yml`](../../../Resources/Prototypes/Entities/Mobs/Cyborgs/borg_chassis.yml): was 5, one more for the gripper module
 - [`Resources/Prototypes/Entities/Mobs/Player/silicon.yml`](../../../Resources/Prototypes/Entities/Mobs/Player/silicon.yml)
   - the AI picks its hologram
   - the ship's consoles and alarms in one menu
@@ -417,10 +462,15 @@ and the cockpit, `WGAiDoorTest` the doors, `WGAiSystemsTest` the menu and alarms
   - the ship systems menu
   - the account of the player's selected character, as for cyborgs
   - was PowerCellMedium, half an hour of work per charge
+  - the jetpack module carries its items
 - [`Resources/Prototypes/Entities/Objects/Specific/Robotics/borg_modules.yml`](../../../Resources/Prototypes/Entities/Objects/Specific/Robotics/borg_modules.yml)
-  - gripper hands for cells, tanks, fuel, flatpacks, vehicle keys and materials, and one holding an ID card
+  - the GPS module's items, so flying takes one module
+  - opens on the extinguisher
+  - its gripper hands are in WGBorgModuleGripper
   - the RCD module, which every engineering cyborg has, carries one
+  - in the construction module
   - stocked stacks that refill from the cell, plus reinforced glass
+  - the RPED holds machine parts, and one hand takes any floor tile
   - the scanners a ship job needs, without a printed advanced tool module
   - stacks that refill from the cell, and the defibrillator without a module of its own
   - the refilling WGSutureBorg above replaces it
@@ -430,6 +480,7 @@ and the cockpit, `WGAiDoorTest` the doors, `WGAiSystemsTest` the menu and alarms
   - four beakers, two were not enough to mix anything
   - to read the patient without swapping modules
 - [`Resources/Prototypes/Loadouts/role_loadouts.yml`](../../../Resources/Prototypes/Loadouts/role_loadouts.yml): a hat on the chassis
+- [`Resources/Prototypes/Recipes/Lathes/Packs/robotics.yml`](../../../Resources/Prototypes/Recipes/Lathes/Packs/robotics.yml)
 - [`Resources/Prototypes/Voice/speech_emote_sounds.yml`](../../../Resources/Prototypes/Voice/speech_emote_sounds.yml)
   - Harpy noise emotes for cyborgs
   - Harpy noise emotes for syndicate, faction, and xenoborgs

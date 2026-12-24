@@ -196,7 +196,6 @@
   grants:
   - type: AlcoholTolerance
     visualScaleMultiplier: 0.35
-  speciesBlacklist: [ Dwarf ]
   traitBlacklist: [ LightweightDrunk ]
   icon: beer-mug-empty
 

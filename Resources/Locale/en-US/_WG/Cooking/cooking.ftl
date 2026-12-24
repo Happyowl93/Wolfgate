@@ -135,6 +135,7 @@ wg-meal-trait-hearty = full for longer
 wg-meal-trait-fresh = mending
 wg-meal-trait-warming = warm through
 wg-meal-trait-cooling = cooled
+wg-meal-trait-chilled = chilled through
 wg-meal-trait-fortifying = fortified
 wg-meal-trait-brawny = brawny
 wg-meal-trait-steady = steady at the helm
@@ -197,6 +198,7 @@ wg-hearth-stage-cooking-minded = cooking, well minded
 wg-hearth-stage-done = done
 wg-hearth-stage-smoking = smoking!
 wg-hearth-stage-burned = burned
+wg-hearth-stage-paused = paused, empty it first
 wg-hearth-stage-waiting = this hearth can't cook it
 
 wg-oven-tend = Tend the oven

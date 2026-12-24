@@ -3,6 +3,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Shared._WG.Barricades; // WOLFGATE(Barricades)
 using Content.Shared._WG.MeleeCombat; // WOLFGATE(MeleeCombat)
+using Content.Shared._WG.Perch; // WOLFGATE(Perch)
 using Content.Shared._WG.Wolfmed.Sounds; // WOLFGATE(Wolfmed)
 using Content.Shared.ActionBlocker;
 using Content.Shared.Administration.Logs;
@@ -884,6 +885,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
                 range,
                 ignore,
                 false)
+                .Where(hit => !EntityManager.System<Content.Shared._WG.CharacterSize.SharedCharacterSizeSystem>().AreRiding(ignore, hit.HitEntity)) // WOLFGATE(CharacterSize): a swing starts inside whoever rides on the fighter
                 .ToList();
 
             if (res.Count != 0)
@@ -894,6 +896,11 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
                 {
                     if (Interaction.InRangeUnobstructed(ignore, r.HitEntity, range + 0.1f, overlapCheck: false))
                         resSet.Add(r.HitEntity);
+                    // WOLFGATE(Perch) START: a swing that meets furniture also reaches whoever sits on top of it
+                    if (resSet.Contains(r.HitEntity) && HasComp<WGPerchSpotComponent>(r.HitEntity) &&
+                        TryComp<WGPerchTakenComponent>(r.HitEntity, out var wgTaken) && wgTaken.Sitter != ignore && Exists(wgTaken.Sitter))
+                        resSet.Add(wgTaken.Sitter);
+                    // WOLFGATE END
                 }
             }
         }

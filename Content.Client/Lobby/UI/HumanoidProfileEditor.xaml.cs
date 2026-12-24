@@ -710,6 +710,7 @@ namespace Content.Client.Lobby.UI
             InitializeCustomMarkings(); // WOLFGATE(CustomMarkings)
             InitializeMarkingGlow(); // WOLFGATE(MarkingGlow)
             InitializeCompanyCard(); // WOLFGATE(Companies)
+            InitializeClosedTraits(); // WOLFGATE(Traits)
             InitializeMismatchedParts(); // WOLFGATE(Species)
             InitializeBiotype(); // WOLFGATE(Biotype)
             InitializeLostTraits(); // WOLFGATE(Biotype)
@@ -1393,6 +1394,7 @@ namespace Content.Client.Lobby.UI
             PreviewDummy = EntityUid.Invalid;
 
             UpdateBodyRigStats(); // WOLFGATE(CharacterSize): apply the current layer bounds before rebuilding the preview
+            UpdateVisor(); // WOLFGATE(RaceProtogen): the Visor tab comes and goes with the species
             if (Profile == null || !_prototypeManager.HasIndex(Profile.Species))
                 return;
 
@@ -1403,6 +1405,7 @@ namespace Content.Client.Lobby.UI
             SpriteView.SetEntity(PreviewDummy);
             _entManager.System<MetaDataSystem>().SetEntityName(PreviewDummy, Profile.Name);
             SetBodyRigDirection(); // WOLFGATE(BodyRig): a custom body's anchors follow the preview's facing
+            ShowVisorMood(); // WOLFGATE(RaceProtogen): the mood being edited stays on the new doll
 
             // Check and set the dirty flag to enable the save/reset buttons as appropriate.
             SetDirty();
@@ -1438,6 +1441,7 @@ namespace Content.Client.Lobby.UI
         public void SetProfile(HumanoidCharacterProfile? profile, int? slot)
         {
             CloseVoiceColor(); // WOLFGATE(ChatFormatting): an open picker belongs to the character being left
+            ForgetVisor(); // WOLFGATE(RaceProtogen): a visor that was switched off is that character's too
             Profile = profile?.Clone();
             CharacterSlot = slot;
             IsDirty = false;
@@ -2136,6 +2140,7 @@ namespace Content.Client.Lobby.UI
             ForgetLostTraits(); // WOLFGATE(Biotype): the notice goes with the editor
             StopEmoteVoicePreview(); // WOLFGATE(EmoteVoices): a closed editor stops its voice preview
             CloseVoiceColor(); // WOLFGATE(ChatFormatting): the picker goes with the editor
+            ForgetClosedTraits(); // WOLFGATE(Traits): the notice goes with the editor
         }
 
         private void SetAge(int newAge)
@@ -2259,8 +2264,8 @@ namespace Content.Client.Lobby.UI
 
                 if (trait.SpeciesBlacklist.Contains(species) || WGBiotypeGates.TraitBlocked(trait, Profile, _prototypeManager)) // WOLFGATE(Biotype): a listed biotype drops the trait like a listed species
                     toRemove.Add(traitId);
-                // WOLFGATE(Traits) START: a saved trait the character's conditions no longer allow is dropped
-                else if (!TraitConditionUi.AllMet(trait, species.Id, _prototypeManager))
+                // WOLFGATE(Traits) START: a saved trait that is retired, or that the character's conditions no longer allow, is dropped
+                else if (trait.Retired || !TraitConditionUi.AllMet(trait, species.Id, _prototypeManager))
                     toRemove.Add(traitId);
                 // WOLFGATE END
             }
@@ -2269,6 +2274,8 @@ namespace Content.Client.Lobby.UI
             {
                 Profile = Profile.WithoutTraitPreference(traitId, _prototypeManager);
             }
+
+            NoteClosedTraits(toRemove); // WOLFGATE(Traits): says why a trait the saved character still had is gone
 
             if (toRemove.Count > 0)
                 SetDirty();

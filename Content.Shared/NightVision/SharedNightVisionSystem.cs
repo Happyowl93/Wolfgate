@@ -43,6 +43,7 @@ public abstract partial class SharedNightVisionSystem : EntitySystem
             return;
         }
 
+        ent.Comp.Enabled = false; // WOLFGATE(RaceShadekin): the refresh still finds the component, and would keep its overlay
         RefreshOverlay(ent);
         _actions.RemoveAction(ent.Owner, ent.Comp.ActionEntity);
     }
@@ -120,4 +121,5 @@ public record struct RefreshNightVisionEvent() : IInventoryRelayEvent
 {
     public SlotFlags TargetSlots => SlotFlags.WITHOUT_POCKET;
     public List<Entity<NightVisionComponent>> Entities = new();
+    public bool EyesCovered; // WOLFGATE(RaceShadekin): something over the eyes keeps every kind of it from showing
 }

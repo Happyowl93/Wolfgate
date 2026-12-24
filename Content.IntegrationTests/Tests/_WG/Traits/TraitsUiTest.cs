@@ -145,7 +145,7 @@ public sealed class TraitsUiTest
             Assert.That(voraciousTip?.Text, Does.Contain(Loc.GetString("wg-biotype-synthetic")),
                 "The popup should explain the biotype restriction.");
 
-            var shadekin = entries.First(entry => entry.Trait.ID == "ShadekinRegeneration");
+            var shadekin = entries.First(entry => entry.Trait.ID == "ExtremeShadekinRegeneration");
             Assert.That(shadekin.Visible, Is.True, "A whitelist-blocked trait should still be listed.");
             Assert.That(shadekin.FindControl<CheckBox>("TraitCheckbox")!.Disabled, Is.True,
                 "A whitelist-blocked trait should be disabled.");
