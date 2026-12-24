@@ -196,6 +196,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
   - a black spleen sets counters off
   - as above
 - [`Content.Server/Station/Systems/StationSpawningSystem.cs`](../../Station/Systems/StationSpawningSystem.cs): the body has its lungs before its internals are chosen for them
+- [`Content.Shared/_Mono/Claws/Components/ClawsComponent.cs`](../../../Content.Shared/_Mono/Claws/Components/ClawsComponent.cs): a client given claws by an organ starts without any
 - [`Content.Shared/_Onyx/Medical/HealthAnalyzerOrganInfo.cs`](../../../Content.Shared/_Onyx/Medical/HealthAnalyzerOrganInfo.cs): the organ picked in the studio, and the part it is in where that isn't the usual one
 - [`Content.Shared/_Onyx/Wounds/WoundFractureSystem.cs`](../../../Content.Shared/_Onyx/Wounds/WoundFractureSystem.cs)
   - glass bones take a hit as a harder one

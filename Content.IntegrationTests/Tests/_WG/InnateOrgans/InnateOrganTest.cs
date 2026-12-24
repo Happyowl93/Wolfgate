@@ -711,6 +711,32 @@ public sealed class InnateOrganTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>A client gets the claws an organ grants, which its own copy of the body starts without.</summary>
+    [Test]
+    public async Task ClientSeesClawOrganTest()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        _server = pair.Server;
+        var map = await pair.CreateTestMap();
+        _at = map.GridCoords;
+        EntityUid body = default;
+        await _server.WaitPost(() =>
+        {
+            var watcher = Ent.SpawnAttachedTo("MobObserver", _at);
+            _server.PlayerMan.SetAttachedEntity(pair.Player!, watcher);
+            body = Spawn("MobHuman", Pick("WGClaws", WGAugmentSlot.LeftHand));
+        });
+        await pair.RunTicksSync(10);
+        await pair.Client.WaitAssertion(() =>
+        {
+            var seen = pair.Client.EntMan.GetEntity(Ent.GetNetEntity(body));
+            Assert.That(pair.Client.EntMan.GetComponent<ClawsComponent>(seen).Claws,
+                Is.EquivalentTo(Ent.GetComponent<ClawsComponent>(body).Claws));
+        });
+        await _server.WaitPost(() => Ent.DeleteEntity(map.MapUid));
+        await pair.CleanReturnAsync();
+    }
+
     /// <summary>Sonar replaces the eyes: its owner is blind and can't be flashed, read or recognise anyone, until it is cut out.</summary>
     [TestCase("MobHuman", "WGSonarSight")]
     [TestCase("MobIPC", "WGSonarArray")]

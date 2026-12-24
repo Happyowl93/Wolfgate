@@ -121,6 +121,27 @@ public sealed class InnateOrganStudioTest : InteractionTest
         Assert.That(_profile.InnateOrgans.Select(pick => $"{pick.Option}@{pick.Host}"), Is.EqualTo(new[] { "WGVenomGland@LeftHand" }));
     }
 
+    /// <summary>Organs are in no library, so the plain Save puts them on the character and nothing is left unsaved.</summary>
+    [Test]
+    public async Task PlainSaveKeepsOrgansTest()
+    {
+        bool Unsaved() => (bool) typeof(CharacterStudioWindow).GetProperty("HasUnsavedChanges", Private)!.GetValue(_window)!;
+        await Client.WaitAssertion(() =>
+        {
+            _window.AddOrgan("WGVenomGland", WGAugmentSlot.Chest);
+            Assert.That(Unsaved(), Is.True);
+            _window.Save(false, false);
+        });
+        await RunTicks(10);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(_profile.InnateOrgans.Select(pick => pick.Option.Id), Is.EqualTo(new[] { "WGVenomGland" }));
+            Assert.That(Unsaved(), Is.False);
+            _window.Close();
+            Assert.That(_window.IsOpen, Is.False, "Nothing is left to ask about.");
+        });
+    }
+
     /// <summary>A picked organ goes on top and stays there, and a search finds the others in any group.</summary>
     [Test]
     public async Task ListIsShortTest()

@@ -42,7 +42,7 @@ body** to turn the species artwork into editable parts. Hair, facial hair and un
 - **Body stats** lists what the body changes in play next to a human's (`BodyRigShapeSystem.Stats`). It is a column of its
   own on a screen with room for one, and otherwise takes the inspector's place until something is picked.
 - The **library** at the top holds saved bodies and markings. Save keeps what changed there; Save and wear also puts
-  everything open on the character. Save as new makes a new item of the picked marking, or else of the body. A save that
+  everything open on the character. Organs are in no library, so both put them on. Save as new makes a new item of the picked marking, or else of the body. A save that
   is refused goes to the part at fault. Saving the creator leaves a studio open on the same character as it is.
 - **Browse...** opens the library window: the player's bodies and parts, and those other players share, with a
   picture of each. A part is kept with **Keep part** in its inspector, and added to a body from there. Bodies and
