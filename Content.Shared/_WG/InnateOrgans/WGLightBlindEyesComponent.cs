@@ -8,9 +8,9 @@ namespace Content.Shared._WG.InnateOrgans;
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class WGLightBlindEyesComponent : Component
 {
-    /// <summary>Light the eyes stand before it glares. A lit room gives about 1, a bright one 2 to 4.</summary>
+    /// <summary>Light the eyes stand before it glares. An ordinary lit room gives about 1, a bright one 2 to 4.</summary>
     [DataField]
-    public float Threshold = 0.4f;
+    public float Threshold = 1.3f;
 
     /// <summary>Light at which they are as good as blind.</summary>
     [DataField]
@@ -42,6 +42,17 @@ public sealed partial class WGLightBlindEyesComponent : Component
     /// <summary>How much the light hurts now, from 0 to 1.</summary>
     [DataField, AutoNetworkedField]
     public float Glare;
+
+    /// <summary>How long after getting them a sudden light passes without a word or a white-out.</summary>
+    [DataField]
+    public TimeSpan SettleTime = TimeSpan.FromSeconds(5);
+
+    /// <summary>Whether that time is over.</summary>
+    [DataField, AutoNetworkedField]
+    public bool Settled;
+
+    [ViewVariables]
+    public TimeSpan? SettledAt;
 
     [ViewVariables]
     public TimeSpan NextCheck;

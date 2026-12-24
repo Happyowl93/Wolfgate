@@ -45,6 +45,13 @@ public sealed partial class LightBlindEyesSystem : EntitySystem
                 continue;
 
             eyes.NextCheck = _timing.CurTime + eyes.Interval;
+            eyes.SettledAt ??= _timing.CurTime + eyes.SettleTime;
+            if (!eyes.Settled && _timing.CurTime >= eyes.SettledAt)
+            {
+                eyes.Settled = true;
+                Dirty(uid, eyes);
+            }
+
             SetGlare((uid, eyes), _shade.Shade(uid) ? 0f : GlareAt((uid, eyes), _light.GetLightExposure(uid)));
         }
     }
@@ -73,9 +80,9 @@ public sealed partial class LightBlindEyesSystem : EntitySystem
         if (MathHelper.CloseTo(before, glare))
             return;
 
-        if (glare - before >= ent.Comp.SearJump)
+        if (ent.Comp.Settled && glare - before >= ent.Comp.SearJump)
             _popup.PopupEntity(Loc.GetString("wg-light-sear"), ent, ent, PopupType.MediumCaution);
-        else if (before == 0f)
+        else if (ent.Comp.Settled && before == 0f)
             _popup.PopupEntity(Loc.GetString("wg-light-blind"), ent, ent, PopupType.SmallCaution);
 
         ent.Comp.Glare = glare;

@@ -19,6 +19,7 @@
   - type: Organ
     toolName: a module
   - type: WGInnateOrgan
+  - type: WGWeldableModule
   - type: WolfmedOrgan
     destructionWound: IpcMechanicalDamageWound
     destructionWoundSeverity: 25

@@ -589,3 +589,47 @@
     - type: WGGlowOrgan
     inverse: true
     reattaching: true
+
+# Mends every added organ in the part, a failed one too. The standard organs have surgeries of their own.
+- type: entity
+  parent: SurgeryBase
+  id: WGSurgeryHealAddedOrgans
+  name: Heal Added Organs
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    requirement: SurgeryOpenIncision
+    steps:
+    - WGSurgeryStepHealAddedOrgans
+    - SurgeryStepSealOrganWound
+  - type: WGSurgeryHurtOrgansCondition
+
+- type: entity
+  parent: WGSurgeryStepHealOrganBase
+  id: WGSurgeryStepHealAddedOrgans
+  name: Heal the organs
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: WGSurgeryMendOrgansStep
+
+- type: entity
+  parent: SurgeryBase
+  id: WGSurgeryRepairModules
+  name: Repair Modules
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    steps:
+    - WGSurgeryStepOpenServicePanel
+    - WGSurgeryStepRepairModules
+    - WGSurgeryStepCloseServicePanel
+  - type: WGSurgeryHurtOrgansCondition
+    mechanical: true
+
+- type: entity
+  parent: WGSurgeryStepRepairChassisBase
+  id: WGSurgeryStepRepairModules
+  name: Re-calibrate the modules
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: WGSurgeryMendOrgansStep

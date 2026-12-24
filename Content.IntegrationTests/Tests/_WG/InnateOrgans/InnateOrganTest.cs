@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.Server._Shitmed.Medical.Surgery;
 using Content.Server._WG.BodyRig;
 using Content.Server._WG.HeldBreath;
 using Content.Server._WG.InnateOrgans;
@@ -9,6 +10,7 @@ using Content.Server._WG.MeridianTraits.Hemophage;
 using Content.Server._WG.Numob;
 using Content.Server._WG.RaceReptilian;
 using Content.Server._WG.Synthetics;
+using Content.Server._WG.Wolfmed.Body;
 using Content.Server._WG.Wolfmed.Life;
 using Content.Server.Atmos.Components;
 using Content.Server.Atmos.EntitySystems;
@@ -25,6 +27,7 @@ using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Body.Components;
 using Content.Shared._Shitmed.Body.Organ;
 using Content.Shared._Shitmed.Medical.Surgery;
+using Content.Shared._Shitmed.Medical.Surgery.Steps;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CCVar;
@@ -61,6 +64,7 @@ using Content.Shared.Humanoid;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Interaction;
 using Content.Shared.Inventory;
+using Content.Shared.Item.ItemToggle;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Nutrition.Components;
 using Content.Shared.Nutrition.EntitySystems;
@@ -822,7 +826,9 @@ public sealed class InnateOrganTest
             Assert.That(eyes.Glare, Is.Zero, "It is dark.");
             var system = _server.System<LightBlindEyesSystem>();
             Assert.That(system.GlareAt((body, eyes), 0.25f), Is.Zero);
-            Assert.That(system.GlareAt((body, eyes), 1f), Is.InRange(0.2f, 0.4f));
+            Assert.That(system.GlareAt((body, eyes), 1.2f), Is.Zero, "An ordinary room doesn't glare.");
+            Assert.That(system.GlareAt((body, eyes), 2.2f), Is.InRange(0.4f, 0.7f));
+            Assert.That(eyes.Settled, Is.False, "The light they start in goes without a word.");
             for (var i = 0; i < 2; i++)
             {
                 var lamp = Ent.SpawnAttachedTo(null, _at);
@@ -862,6 +868,8 @@ public sealed class InnateOrganTest
             Equip(body, "ClothingEyesGlassesSunglasses", "eyes");
             Assert.That(vision.Enabled, Is.False);
         });
+        await pair.RunSeconds(1.5f);
+        await _server.WaitAssertion(() => Assert.That(eyes.Settled, Is.True));
         await _server.WaitPost(() => Ent.DeleteEntity(map.MapUid));
         await pair.CleanReturnAsync();
     }
@@ -1080,6 +1088,89 @@ public sealed class InnateOrganTest
             var gland = Ent.SpawnAttachedTo("WGOrganProducerGland", _at);
             Assert.That(bays.TryInstall(to, gland, to), Is.False, "Flesh doesn't go in a chassis.");
         });
+    }
+
+    /// <summary>A damaged module is repaired in its chassis and a failed gland in its body, each by its own surgery.</summary>
+    [TestCase("MobIPC", "WGRepairNanites", "WGSurgeryRepairModules", "WGSurgeryHealAddedOrgans", 0.5f)]
+    [TestCase("MobHuman", "WGVenomGland", "WGSurgeryHealAddedOrgans", "WGSurgeryRepairModules", 1f)]
+    public async Task AddedOrgansAreMendedTest(string mob, string option, string listed, string hidden, float harm)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        _server = pair.Server;
+        var map = await pair.CreateTestMap();
+        _at = map.GridCoords;
+        EntityUid body = default;
+        Entity<WolfmedOrganComponent> organ = new(default, default!);
+        await _server.WaitAssertion(() =>
+        {
+            body = Spawn(mob, Pick(option, WGAugmentSlot.LeftArm));
+            var uid = Bodies.GetBodyOrgans(body).Single(found => InnateOrganRules.IsAdded(found.Component.SlotId)).Id;
+            organ = (uid, Ent.GetComponent<WolfmedOrganComponent>(uid));
+            Assert.That(Valid(listed), Is.False, "It is whole.");
+            _server.System<OrganHealthSystem>().ChangeHealth(organ, -organ.Comp.MaxHealth * harm);
+        });
+        await pair.RunSeconds(1.5f);
+        await _server.WaitAssertion(() =>
+        {
+            Assert.That(Valid(listed), Is.True);
+            Assert.That(Valid(hidden), Is.False);
+            var step = _server.System<SurgerySystem>().GetSingleton(listed.Replace("WGSurgery", "WGSurgeryStep"))!.Value;
+            var user = Ent.SpawnAttachedTo("MobHuman", _at);
+            Assert.That(Done(step), Is.False);
+            for (var i = 0; i < 10 && organ.Comp.Health < organ.Comp.MaxHealth; i++)
+            {
+                var ev = new SurgeryStepEvent(user, body, Part(), new List<EntityUid>(), step);
+                Ent.EventBus.RaiseLocalEvent(step, ref ev);
+            }
+
+            Assert.That(organ.Comp.Health, Is.EqualTo(organ.Comp.MaxHealth));
+            Assert.That(Done(step), Is.True);
+            Assert.That(Ent.HasComponent<WolfmedOrganFailedComponent>(organ), Is.False);
+            Ent.DeleteEntity(map.MapUid);
+        });
+        await pair.CleanReturnAsync();
+
+        EntityUid Part() => Ent.GetComponent<TransformComponent>(organ).ParentUid;
+
+        bool Valid(string surgery) => _server.System<SurgerySystem>().WolfmedSurgeryValid(body, Part(), surgery);
+
+        bool Done(EntityUid step)
+        {
+            var check = new SurgeryStepCompleteCheckEvent(body, Part(), EntityUid.Invalid);
+            Ent.EventBus.RaiseLocalEvent(step, ref check);
+            return !check.Cancelled;
+        }
+    }
+
+    /// <summary>A module that is out of a body is welded whole.</summary>
+    [Test]
+    public async Task LooseModuleIsWeldedTest()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        _server = pair.Server;
+        var map = await pair.CreateTestMap();
+        _at = map.GridCoords;
+        Entity<WolfmedOrganComponent> hive = new(default, default!);
+        await _server.WaitAssertion(() =>
+        {
+            var user = Ent.SpawnAttachedTo("MobHuman", _at);
+            var uid = Ent.SpawnAttachedTo("WGOrganRepairNanites", _at);
+            hive = (uid, Ent.GetComponent<WolfmedOrganComponent>(uid));
+            _server.System<OrganHealthSystem>().ChangeHealth(hive, -4);
+            var welder = Ent.SpawnAttachedTo("WelderExperimental", _at);
+            Assert.That(_server.System<SharedHandsSystem>().TryPickupAnyHand(user, welder), Is.True);
+            Assert.That(_server.System<ItemToggleSystem>().TryActivate(welder, user), Is.True);
+            var use = new InteractUsingEvent(user, welder, hive, _at);
+            Ent.EventBus.RaiseLocalEvent(hive.Owner, use);
+            Assert.That(use.Handled, Is.True);
+        });
+        await pair.RunSeconds(5);
+        await _server.WaitAssertion(() =>
+        {
+            Assert.That(hive.Comp.Health, Is.EqualTo(hive.Comp.MaxHealth));
+            Ent.DeleteEntity(map.MapUid);
+        });
+        await pair.CleanReturnAsync();
     }
 
     #endregion

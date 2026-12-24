@@ -33,7 +33,7 @@ public sealed partial class GlareOverlaySystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<LocalPlayerAttachedEvent>(_ => Clear());
+        SubscribeLocalEvent<LocalPlayerAttachedEvent>(OnAttached);
         SubscribeLocalEvent<LocalPlayerDetachedEvent>(_ => Clear());
     }
 
@@ -41,6 +41,13 @@ public sealed partial class GlareOverlaySystem : EntitySystem
     {
         base.Shutdown();
         Clear();
+    }
+
+    /// <summary>The light a player comes to in isn't a sudden one.</summary>
+    private void OnAttached(LocalPlayerAttachedEvent args)
+    {
+        Clear();
+        _goal = CompOrNull<WGLightBlindEyesComponent>(args.Entity)?.Glare ?? 0f;
     }
 
     private void Clear()
@@ -58,7 +65,7 @@ public sealed partial class GlareOverlaySystem : EntitySystem
             return;
 
         // No white-out with reduced motion, only the glare itself.
-        if (goal - _goal >= SearFrom && !_config.GetCVar(CCVars.ReducedMotion))
+        if (eyes is { Settled: true } && goal - _goal >= SearFrom && !_config.GetCVar(CCVars.ReducedMotion))
             Sear = MathF.Min(1f, 0.5f + goal - _goal);
 
         _goal = goal;

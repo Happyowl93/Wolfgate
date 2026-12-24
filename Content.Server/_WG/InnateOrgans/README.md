@@ -28,7 +28,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
   draws them. Loud shots within 8 metres add strain that wears off; 12 at once deafen and blur for 6 seconds. Ear
   protection stops it.
 - **Night eyes:** `LightBlindEyesSystem` turns the light of the lamps around, which leaves out daylight, into `Glare` from 0
-  to 1: about 0.3 in an ordinary lit room, 0.7 in a bright one, 1 right under strong lamps. It blurs, widens
+  to 1: none in an ordinary lit room, about 0.5 in a bright one, 1 right under strong lamps. It blurs, widens
   shots (`GlareAimSystem`) and is drawn by `GlareOverlay`, where a sudden rise whites the view out. Anything worn that stops
   flashes stops it, and their night vision with it (`ShadedEyesSystem`).
 - **Sonar dome and array:** `WGSonarSight` replaces the eyes. Its owner counts as blind (`SonarSightSystem`), and it grants echo
@@ -63,6 +63,9 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
   a place for them, and never into flesh. The toxin injector and thread spinner run on the power cell, and radiation
   shielding halves what reaches the rad collector and core. Adult organs go in a chassis too, but the panel and the bay
   don't list them.
+- **Mending:** `OrganMendSurgerySystem` and `OrganMendSystem`. *Repair Modules* on a chassis part and *Heal Added Organs* on
+  flesh mend every added organ in the part, and flesh ones even after they failed; a module at 0 is lost. A welder mends a
+  module that is out of a body. Neither surgery lists adult organs.
 - **Starting gear:** `BreathingGearSystem` starts nitrogen and plasma breathers with a double emergency tank of their gas
   at hand. `survival.yml` has the plasma tanks, box and loadouts.
 - **Holding breath:** nitrogen and plasma lungs grant `WGHeldBreath` (module `HeldBreath`) with 20 seconds of breath, so their
@@ -92,6 +95,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Server/_WG/InnateOrgans/InnateOrganSystem.Grants.cs`](InnateOrganSystem.Grants.cs)
 - [`Content.Server/_WG/InnateOrgans/LightBlindEyesSystem.cs`](LightBlindEyesSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/OrganDrawbackSystem.cs`](OrganDrawbackSystem.cs)
+- [`Content.Server/_WG/InnateOrgans/OrganMendSystem.cs`](OrganMendSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/PoweredSpinnerSystem.cs`](PoweredSpinnerSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/ProducerGlandSystem.cs`](ProducerGlandSystem.cs)
 - [`Content.Server/_WG/InnateOrgans/SolutionInjectOnCollideSystem.InnateOrgans.cs`](SolutionInjectOnCollideSystem.InnateOrgans.cs)
@@ -113,6 +117,7 @@ Organs for private interactions (`adult: true`) are free, have a limit of 3 and 
 - [`Content.Shared/_WG/InnateOrgans/InnateOrganStats.cs`](../../../Content.Shared/_WG/InnateOrgans/InnateOrganStats.cs)
 - [`Content.Shared/_WG/InnateOrgans/InnateOrganSurgerySystem.cs`](../../../Content.Shared/_WG/InnateOrgans/InnateOrganSurgerySystem.cs)
 - [`Content.Shared/_WG/InnateOrgans/OrganDrawbackComponents.cs`](../../../Content.Shared/_WG/InnateOrgans/OrganDrawbackComponents.cs)
+- [`Content.Shared/_WG/InnateOrgans/OrganMendSurgery.cs`](../../../Content.Shared/_WG/InnateOrgans/OrganMendSurgery.cs)
 - [`Content.Shared/_WG/InnateOrgans/ShadedEyesSystem.cs`](../../../Content.Shared/_WG/InnateOrgans/ShadedEyesSystem.cs)
 - [`Content.Shared/_WG/InnateOrgans/SharedHumanoidAppearanceSystem.InnateOrgans.cs`](../../../Content.Shared/_WG/InnateOrgans/SharedHumanoidAppearanceSystem.InnateOrgans.cs)
 - [`Content.Shared/_WG/InnateOrgans/SilkWebs.cs`](../../../Content.Shared/_WG/InnateOrgans/SilkWebs.cs)
