@@ -246,6 +246,8 @@ wg-strike-examine-skin = { CAPITALIZE(POSS-ADJ($user)) } skin looks slimy.
 
 # Bystander popups for the surgery step.
 surgery-popup-step-WGSurgeryStepMakeOrganRoom = { $user } is making room for an organ in { $target }'s { $part }.
+surgery-popup-step-WGSurgeryStepHealAddedOrgans = { $user } is healing the organs in { $target }'s { $part }.
+surgery-popup-step-WGSurgeryStepRepairModules = { $user } is re-calibrating the modules in { $target }'s { $part }.
 
 # The character studio's Organs mode.
 wg-character-studio-mode-organs = Organs
