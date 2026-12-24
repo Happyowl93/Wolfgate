@@ -2,7 +2,7 @@
 
 - type: entity
   abstract: true
-  id: WGBaseSilkWeb
+  id: WGBaseSpunWeb
   name: silk bindings
   description: Sticky silk, wound tight. It tears if you pull at it for a few seconds, and it burns and cuts easily.
   categories: [ HideSpawnMenu ]
@@ -37,10 +37,10 @@
       behaviors:
       - !type:DoActsBehavior
         acts: [ "Destruction" ]
-  - type: WGSilkWeb
+  - type: WGSpunWeb
 
 - type: entity
-  parent: WGBaseSilkWeb
+  parent: WGBaseSpunWeb
   id: WGSilkWebWall
   components:
   - type: Sprite
@@ -54,7 +54,7 @@
     buckledAlertType: WGWebbed
 
 - type: entity
-  parent: WGBaseSilkWeb
+  parent: WGBaseSpunWeb
   id: WGSilkWebBed
   components:
   - type: Sprite

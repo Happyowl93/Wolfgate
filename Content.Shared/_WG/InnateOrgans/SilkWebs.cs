@@ -46,7 +46,7 @@ public sealed partial class WGWebSpinnerComponent : Component
 
 /// <summary>The silk that holds someone. They are free once it is gone.</summary>
 [RegisterComponent]
-public sealed partial class WGSilkWebComponent : Component
+public sealed partial class WGSpunWebComponent : Component
 {
     /// <summary>How long it takes someone else to tear it off by hand.</summary>
     [DataField]

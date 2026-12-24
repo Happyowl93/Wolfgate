@@ -74,9 +74,9 @@ public sealed partial class WebSpinnerSystem : EntitySystem
         SubscribeLocalEvent<WGWebSpinnerComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<WGWebSpinnerComponent, WGWebUpActionEvent>(OnWebUp);
         SubscribeLocalEvent<WGWebSpinnerComponent, WGWebUpDoAfterEvent>(OnWebbedUp);
-        SubscribeLocalEvent<WGSilkWebComponent, InteractHandEvent>(OnTouched, before: new[] { typeof(SharedBuckleSystem) });
-        SubscribeLocalEvent<WGSilkWebComponent, WGTearWebDoAfterEvent>(OnTorn);
-        SubscribeLocalEvent<WGSilkWebComponent, EntityTerminatingEvent>(OnWebGone);
+        SubscribeLocalEvent<WGSpunWebComponent, InteractHandEvent>(OnTouched, before: new[] { typeof(SharedBuckleSystem) });
+        SubscribeLocalEvent<WGSpunWebComponent, WGTearWebDoAfterEvent>(OnTorn);
+        SubscribeLocalEvent<WGSpunWebComponent, EntityTerminatingEvent>(OnWebGone);
         SubscribeLocalEvent<WGWebbedComponent, WGWebUnbuckleEvent>(OnUnbuckle);
         SubscribeLocalEvent<WGWebbedComponent, WGStruggleWebDoAfterEvent>(OnStruggled);
         SubscribeLocalEvent<WGWebbedComponent, UnbuckledEvent>(OnUnbuckled);
@@ -91,7 +91,7 @@ public sealed partial class WebSpinnerSystem : EntitySystem
             return;
 
         _nextCheck = _timing.CurTime + CheckInterval;
-        var query = EntityQueryEnumerator<WGSilkWebComponent>();
+        var query = EntityQueryEnumerator<WGSpunWebComponent>();
         while (query.MoveNext(out var uid, out var web))
         {
             if (web.Wall is { } wall && (TerminatingOrDeleted(wall) || !Transform(wall).Anchored))
@@ -216,7 +216,7 @@ public sealed partial class WebSpinnerSystem : EntitySystem
 
     private bool IsTaken(EntityUid wall, EntityCoordinates floor)
     {
-        var query = EntityQueryEnumerator<WGSilkWebComponent>();
+        var query = EntityQueryEnumerator<WGSpunWebComponent>();
         while (query.MoveNext(out var web))
         {
             if (web.Wall == wall && web.Floor == floor)
@@ -246,7 +246,7 @@ public sealed partial class WebSpinnerSystem : EntitySystem
             }
         }
 
-        var silk = Comp<WGSilkWebComponent>(web);
+        var silk = Comp<WGSpunWebComponent>(web);
         silk.Victim = target;
         silk.Wall = spot.Bed == null ? spot.Wall : null;
         silk.Floor = spot.Floor;
@@ -289,7 +289,7 @@ public sealed partial class WebSpinnerSystem : EntitySystem
         }
     }
 
-    private void OnTouched(Entity<WGSilkWebComponent> ent, ref InteractHandEvent args)
+    private void OnTouched(Entity<WGSpunWebComponent> ent, ref InteractHandEvent args)
     {
         if (args.Handled)
             return;
@@ -300,7 +300,7 @@ public sealed partial class WebSpinnerSystem : EntitySystem
 
     private void OnUnbuckle(Entity<WGWebbedComponent> ent, ref WGWebUnbuckleEvent args)
     {
-        if (!TryComp<WGSilkWebComponent>(ent.Comp.Web, out var web))
+        if (!TryComp<WGSpunWebComponent>(ent.Comp.Web, out var web))
             return;
 
         if (args.User != ent.Owner)
@@ -328,7 +328,7 @@ public sealed partial class WebSpinnerSystem : EntitySystem
             _popup.PopupEntity(Loc.GetString("wg-web-struggle", ("user", ent.Owner)), ent, PopupType.Small);
     }
 
-    private void StartTearing(Entity<WGSilkWebComponent> web, EntityUid user)
+    private void StartTearing(Entity<WGSpunWebComponent> web, EntityUid user)
     {
         var started = _doAfter.TryStartDoAfter(new DoAfterArgs(EntityManager, user, web.Comp.TearTime, new WGTearWebDoAfterEvent(), web, target: web)
         {
@@ -342,7 +342,7 @@ public sealed partial class WebSpinnerSystem : EntitySystem
             _popup.PopupEntity(Loc.GetString("wg-web-tear", ("user", user)), web, PopupType.Small);
     }
 
-    private void OnTorn(Entity<WGSilkWebComponent> ent, ref WGTearWebDoAfterEvent args)
+    private void OnTorn(Entity<WGSpunWebComponent> ent, ref WGTearWebDoAfterEvent args)
     {
         if (args.Handled || args.Cancelled)
             return;
@@ -361,7 +361,7 @@ public sealed partial class WebSpinnerSystem : EntitySystem
         QueueDel(ent.Comp.Web);
     }
 
-    private void OnWebGone(Entity<WGSilkWebComponent> ent, ref EntityTerminatingEvent args)
+    private void OnWebGone(Entity<WGSpunWebComponent> ent, ref EntityTerminatingEvent args)
     {
         Release(ent);
     }
@@ -369,7 +369,7 @@ public sealed partial class WebSpinnerSystem : EntitySystem
     /// <summary>The bed broke, or something took them away.</summary>
     private void OnUnbuckled(Entity<WGWebbedComponent> ent, ref UnbuckledEvent args)
     {
-        if (TryComp<WGSilkWebComponent>(ent.Comp.Web, out var web))
+        if (TryComp<WGSpunWebComponent>(ent.Comp.Web, out var web))
             Release((ent.Comp.Web, web));
     }
 
@@ -380,7 +380,7 @@ public sealed partial class WebSpinnerSystem : EntitySystem
     }
 
     /// <summary>Lets go of whoever a web holds, and sets them down in front of the wall.</summary>
-    private void Release(Entity<WGSilkWebComponent> web)
+    private void Release(Entity<WGSpunWebComponent> web)
     {
         if (web.Comp.Victim is not { } victim)
             return;
