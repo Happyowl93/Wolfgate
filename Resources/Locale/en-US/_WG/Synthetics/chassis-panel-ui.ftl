@@ -74,6 +74,9 @@ wg-chassis-slot-wg_innate_injector = INJECTOR
 wg-chassis-slot-wg_innate_spinner = SPINNER
 wg-chassis-slot-wg_innate_talons = TALON MOUNT
 wg-chassis-slot-wg_innate_actuators = WING ACTUATORS
+wg-chassis-slot-sparebay = SPARE
+wg-chassis-slot-energycoil = ENERGY COIL
+wg-chassis-slot-converter = CONVERTER
 
 # Hover tips. Sentences, not readout caps.
 wg-chassis-ui-tip-state-ok = Running within rating.
