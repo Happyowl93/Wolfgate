@@ -10,7 +10,7 @@
 
   ## Racial Features
 
-  - They can speak and understand Galactic Common and EAL.
+  - They can speak and understand Andromeda Standard and the [color=#6174ff]Encoded Audio Language[/color], which they share with cyborgs, AIs, IPCs and Protogens.
   - They rely on an internal battery, which can be [color=yellow]replaced via surgery[/color]. Mechanical functions will be [color=yellow]impaired[/color] if it reaches 0% charge.
   - They never go hungry or thirsty. Food is still useful: the nutriment in it [color=yellow]recharges the battery[/color].
   - They do not repair themselves. A welder, a wrench or a cable coil fixes most damage: see [Synths and You](WGSynthsAndYou).
@@ -37,9 +37,17 @@
   - Nanites function as the most effective means of treatment for Synth injuries, despite a [color=red]dangerous OD at >10.5 units[/color], and can be [color=yellow]created via chemistry[/color] using an [color=yellow]electrolysis[/color] machine. [color=red]Warning! Nanites are incredibly lethal to organic species and should be handled with extreme caution![/color]
   - Nanite fuel is a different reagent. It powers [color=yellow]nanite applicators[/color], repairs nothing when swallowed and [color=red]poisons whoever drinks it[/color], Synths included.
 
+  ## A Visor of Your Own
+
+  Your face can be a screen that shows how you feel. Open the Visor tab in the character creator and tick Make My Own Visor. Until you do, you keep the look you have.
+
+  - Draw its shape, pick what it is made of, and give each mood its eyes and mouth. It replaces your visor marking.
+  - [color=yellow]Hold a Mood[/color] puts one up, once every 3 seconds. A laugh, a cry, a scream or a growl shows for a few seconds by itself.
+  - It goes dark while you sleep or are knocked out. A mask or helmet over your face hides it.
+
   ## Chassis Fittings
 
-  A Synth's chest holds three working parts no other machine person has. They are on the [color=yellow]FITTINGS[/color] tab of the chassis panel, and none of them works in another body.
+  A Synth has working parts no other machine person has: three in the chest, and a core that runs programs. They are on the [color=yellow]FITTINGS[/color] tab of the chassis panel, and none of them works in another body.
 
   <Box>
     <GuideEntityEmbed Entity="WGSynthSpareCradle"/>
@@ -70,3 +78,31 @@
   - Print from the panel for 40 charge and the usual material. You can walk and not run while it prints.
   - What you print can't be sold as it is, and your converter won't take it back.
   - A hit on your torso with the bay open [color=red]spills the store[/color]. So does pulling the converter.
+
+  ### Software
+
+  <Box>
+    <GuideEntityEmbed Entity="WGProgramStickBatch"/>
+    <GuideEntityEmbed Entity="WGProgramStickTwoHands"/>
+    <GuideEntityEmbed Entity="WGProgramStickHeatRouting"/>
+  </Box>
+
+  - Your core has [color=yellow]four blocks[/color] of memory. Load a program from the panel in 5 seconds and close what you don't need. A reboot closes everything.
+  - You start with Brownout. The rest come on data sticks: use one in your hand to read it in. Look in the robotics vendor, sheriff and mercenary lockers, and wrecks. Research on advanced tools lets the exosuit fabricator print Two Hands. What you know stays with your character for later shifts.
+  - Every program that runs but Brownout adds a quarter to your draw.
+  - [color=yellow]Batch[/color] (2 blocks): do one job with a tool or a material, and you go on to the next matching thing beside you, up to 12 times. Each costs its usual time and material. You stop when you move, are hit or put the tool away.
+  - [color=yellow]Two Hands[/color] (2 blocks): start a job, swap hands and start another. Both take half as long again.
+  - Batch and Two Hands know building, welding, mending and bolting down. They don't do people, doors, lockers, weapons or taking things apart, and combat mode stops them.
+  - [color=yellow]Heat Routing[/color] (1 block): overclock heat goes into an arm or leg you pick, which gives you about twice the time. Then [color=red]that limb's servos burn out[/color]. If the heat into it stops, no limb takes more for 3 minutes.
+  - [color=yellow]Brownout[/color] (1 block): you draw a quarter of your power while you stay still. A standard cell lasts 2 hours like that.
+  - To share a program, offer it on the panel. Synths on Trinary can ask you for it, and if you agree the copy takes a minute.
+
+  ### Being the Ship
+
+  - Every machine body can do this: Synths, IPCs, Protogens and anyone with a synthetic body.
+  - Buckle into a chair beside a ship's helm, right-click the helm and [color=yellow]plug in[/color]. It takes 8 seconds. The ship's owner has to give you leave once a shift.
+  - You see what the ship's cameras see, and 7 tiles round the helm. Hang more cameras to see more.
+  - Click doors your own ID card opens, and right-click them for their bolts. Click air alarms to change the air and APCs to read the power. Right-click lights to switch them.
+  - What you say aloud also comes from the loudspeaker nearest to where you look. Whisper to talk beside your body.
+  - You can't fly or shoot. It works on ships with a registered owner and no AI core, for one of you at a time.
+  - Your body [color=red]stays helpless in the chair[/color]. Anyone can pull the cable, which stuns you for 5 seconds. A hit on the helm, an EMP or a power cut throws you out for 10. Come Back takes 3 seconds.

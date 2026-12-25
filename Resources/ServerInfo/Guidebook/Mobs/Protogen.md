@@ -6,7 +6,9 @@
 
   A Protogen is a technologically enhanced being made of both technological and biological parts. Though they have a mix of artificial and non-artificial organs, they still operate with a soul and mind, yet there are also program files that operate them. They still need to eat and be healed using normal medicines.
 
-  They are capable of playing digital music innately and suffer less damage from lacking air. They speak Canilunzt, and understand RobotTalk but can't speak it.
+  They are capable of playing digital music innately and suffer less damage from lacking air. They speak Canilunzt and the Encoded Audio Language, which cyborgs, AIs, IPCs, Synths and everyone with a Synthetic body share.
+
+  With leave from a ship's owner, a Protogen can buckle into a chair beside the helm, right-click the helm and [color=yellow]plug in[/color] to work the ship's doors, air and lights through its cameras. However it ends, they come back dazed: slower for 10 seconds and short of breath. The Synth page explains the rest.
 
   They have a built-in radio on [color=#1fb0ff]Trinary[/color] ([color=#1fb0ff]:\][/color]), the channel all machine people share. They can also give readings, offer someone a line on their radio, keep a service record and, with machine arms or legs, fit limb kits: see [Machine Systems](WGMachineSystems).
 
@@ -24,7 +26,8 @@
   You can also make your own visor. Open the Visor tab in the character creator and tick Make My Own Visor.
 
   - Pick an outline, then set its width, height, tilt, curve and how far it wraps around your head.
-  - Set the color, shine, scanlines and pixel size of the screen, and if it blinks or moves.
+  - Pick what the screen is made of: glass, nanites, an old tube, a lamp matrix or a hologram. Then set its color, shine, scanlines and pixel size, and if it blinks.
+  - Pick how it moves, how fast and how much. A mood can move in its own way.
   - Every mood has its own face with eyes, a mouth and two extras. So do laughing, crying, screaming, growling, sleeping and shutting down. Change the ones you like, or copy one to another mood.
   - It replaces your visor marking.
   - A custom body can have a visor of any shape, anywhere on it. In Character Studio, pick a decoration part and tick Visor. What you draw for that part is the outline of the screen, and your faces show inside it. A custom body made from your Protogen starts with the visor you have.

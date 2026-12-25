@@ -41,6 +41,10 @@
   - [color=yellow]Isolating a limb:[/color] the panel can cut the servos and sensors in an arm, hand, leg or foot. The limb stops hurting and stops working until you restore it. Damage to it still counts.
   - [color=yellow]Overclocking:[/color] you move about a quarter faster, but you drain power several times as fast and heat up. Keep it on and you throw sparks and short out your limbs. It won't start on low power.
 
+  ## Plugging Into a Ship
+
+  With leave from a ship's owner, you can buckle into a chair beside the helm, right-click the helm and [color=yellow]plug in[/color] to work the ship's doors, air and lights through its cameras. It takes 0.35 charge a second on top of your own draw, so a standard cell lasts 12 minutes. The Synth page explains the rest.
+
   ## Repairing
   <Box HorizontalAlignment="Stretch">
     <GuideEntityEmbed Entity="WelderIndustrialAdvanced" Caption="Welder"/>
@@ -67,6 +71,7 @@
   ## Screen
 
 <!-- WOLFGATE(RaceIpc): what only an IPC can do -->  - [color=yellow]Change Screen:[/color] put another face on your screen from a wheel, once every 3 seconds. Your head needs a screen. While you reboot, run low on charge or shut down, the screen shows that by itself, and you can't turn it off. A dark screen gets lighter for it. A helmet hides it.
+  - [color=yellow]Your own screen:[/color] open the Screen tab in the character creator and tick Make My Own Screen. Draw its shape, pick what it is made of and give each mood a face. Change Screen then has moods too, and a laugh, a cry, a scream or a growl shows for a few seconds by itself. It needs one of the seven monitor heads, or a custom body with a part marked as Screen. A helmet that closes over your face hides it.
 
   ## Shared Machine Systems
 

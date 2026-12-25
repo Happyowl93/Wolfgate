@@ -1989,6 +1989,7 @@ namespace Content.Client.Lobby.UI
             Profile = Profile.WithCharacterAppearance(Profile.Appearance.WithMarkings(markings.GetForwardEnumerator().ToList()));
             UpdateBodyRigStats(); // WOLFGATE(CharacterSize): a marking can change the frame even without a preview rebuild
             UpdateGenitalEditor(); // WOLFGATE(Genitals): undergarment and pregnancy notices
+            ShowVisorTab(); // WOLFGATE(RaceProtogen): another head of an IPC can have a screen or none
             ReloadProfilePreview();
         }
 

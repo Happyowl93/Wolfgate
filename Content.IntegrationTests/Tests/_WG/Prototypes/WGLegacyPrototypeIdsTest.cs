@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Content.Shared._Common.Consent;
+using Content.Shared._EinsteinEngines.Language;
 using Content.Shared._WG.Genitals.Prototypes;
 using Content.Shared._WG.InnateOrgans;
 using Content.Shared._WG.Prototypes;
@@ -28,6 +29,7 @@ public sealed class WGLegacyPrototypeIdsTest
             Check<ConsentTogglePrototype>(proto, WGLegacyPrototypeIds.ConsentToggles);
             Check<GenitalShapePrototype>(proto, WGLegacyPrototypeIds.GenitalShapes);
             Check<HudThemePrototype>(proto, WGLegacyPrototypeIds.HudThemes);
+            Check<LanguagePrototype>(proto, WGLegacyPrototypeIds.Languages);
             Check<LatheRecipePrototype>(proto, WGLegacyPrototypeIds.LatheRecipes);
             Check<LoadoutPrototype>(proto, WGLegacyPrototypeIds.Loadouts);
             Check<WGOrganOptionPrototype>(proto, WGLegacyPrototypeIds.OrganOptions);
